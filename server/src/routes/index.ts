@@ -171,7 +171,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         persons: strip(await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['COLLECTOR', 'SALES_PERSON', 'BROKER']))).orderBy(asc(persons.name))),
         partyGroups: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP'))).orderBy(asc(persons.name)),
         costCenters: strip(await db.select().from(costCenters).where(eq(costCenters.companyId, c)).orderBy(asc(costCenters.name))),
-        books: strip(await db.select().from(books).where(and(eq(books.companyId, c), eq(books.isActive, true))).orderBy(asc(books.name)))
+        books: bookRows(await db.select().from(books).where(and(eq(books.companyId, c), eq(books.isActive, true))).orderBy(asc(books.name))),
+        ...(await oldLists(c))
       };
     }
     return {
@@ -193,8 +194,36 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       brokers: await db.select().from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'BROKER'), eq(persons.isBlocked, false))).orderBy(asc(persons.name)),
       partyGroups: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP'))).orderBy(asc(persons.name)),
       costCenters: await db.select().from(costCenters).where(eq(costCenters.companyId, c)).orderBy(asc(costCenters.name)),
-      books: await db.select().from(books).where(and(eq(books.companyId, c), eq(books.isActive, true))).orderBy(asc(books.name))
+      books: bookRows(await db.select().from(books).where(and(eq(books.companyId, c), eq(books.isActive, true))).orderBy(asc(books.name))),
+      ...(await oldLists(c))
     };
+  }
+
+  /** books without their raw old-software fields, plus the one setting the entry screens follow: the rate
+   *  includes GST (old BookMst Bok_SaleRateExReq — the order form then takes the tax out of qty × rate) */
+  function bookRows(rows: (typeof books.$inferSelect)[]) {
+    return rows.map(({ createdAt, updatedAt, extra, ...b }) => ({ ...b, rateInclTax: ['1', 'true', 'True'].includes(String((extra as Record<string, unknown> | null)?.Bok_SaleRateExReq ?? '')) }));
+  }
+
+  /** the old software's own pick lists used on the order / bill screens: grades (Grd Rmk, grade-wise rate) and lot numbers */
+  async function oldLists(c: number) {
+    const has = async (t: string) => Boolean((await db.execute<{ r: string | null }>(sql`select to_regclass(${t}) as r`)).rows[0]?.r);
+    const grades = (await has('public.lookups'))
+      ? (await db.execute<{ code: string; name: string }>(sql`
+          select code, trim(name) as name from lookups
+          where type = 'Grade' and trim(coalesce(name, '')) <> '' and coalesce(extra->>'Desc_Block', 'NO') <> 'YES'
+          order by trim(name)`)).rows
+      : [];
+    // the old Lot No list: active lots that are not merged (LotMst Lot_IsActive = 1, Lot_FType <> MERGE), as columns + rows
+    const lr = (await db.execute<Record<string, unknown>>(sql`
+      select id, number, item_id as "itemId", brand_id as "brandId", party_id as "partyId" from lots
+      where company_id = ${c} and is_active and coalesce(extra->>'Lot_FType', '') <> 'MERGE' and trim(coalesce(number, '')) <> ''
+      order by number`)).rows;
+    const cols = ['id', 'number', 'itemId', 'brandId', 'partyId'];
+    // item groups whose rates include GST (old ItemGroupMst IG_IsIncludeTax)
+    const ig = (await db.execute<{ id: number }>(sql`
+      select id from item_groups where company_id = ${c} and coalesce(extra->>'IG_IsIncludeTax', '') in ('1', 'true', 'True')`)).rows.map((r) => Number(r.id));
+    return { grades, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig };
   }
 
   /* ---------------------------------------------------------- vouchers */

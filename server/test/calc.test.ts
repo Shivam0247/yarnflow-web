@@ -19,6 +19,19 @@ describe('GST calculation', () => {
     expect(l.amount).toBe(21000);
   });
 
+  it('takes the tax out of a rate that includes GST (old order book setting), as the old software', () => {
+    // old sales order SAL0165545: 14,470.25 kg @ 13.65 incl. 5% → CGST = SGST = 4,702.83, net 1,97,519
+    const l = calcLine({ qty: 14470.25, rate: 13.65, gstRate: 5 }, { interState: false, tax: true, rateIncludesTax: true });
+    expect(l.cgstAmount).toBe(4702.83);
+    expect(l.sgstAmount).toBe(4702.83);
+    expect(l.taxableAmount).toBe(188113.25);
+    expect(l.amount).toBe(197518.91);
+    const d = calcDocument([{ qty: 1000, rate: 132.5, gstRate: 5 }], { interState: true, tax: true, rateIncludesTax: true });
+    expect(d.totals.igstAmount).toBe(6309.52);
+    expect(d.totals.taxableAmount).toBe(126190.48);
+    expect(d.totals.netAmount).toBe(132500);
+  });
+
   it('applies discount %, freight % and insurance before tax', () => {
     const l = calcLine({ qty: 100, rate: 100, discPct: 2, freightPct: 1, insuranceAmount: 50, gstRate: 5 }, { interState: false, tax: true });
     expect(l.discAmount).toBe(200);

@@ -160,7 +160,8 @@ SELECT v.id, v.comp, v.fy, v.vtype, v.ftype, CASE v.db WHEN 'UMIYA20' THEN 20 EL
   (CASE WHEN mig.b(j->>'Sal_IsCancleEinv') OR mig.b(j->>'Pur_IsCancleEinv') OR mig.b(j->>'Jv_IsCancleEinv') OR mig.b(j->>'Sal_IsCancle') THEN 'CANCELLED'
         WHEN v.tbl = 'QuotationMst' THEN 'OPEN' WHEN v.tbl = 'DispatchMst' THEN 'OPEN' ELSE 'POSTED' END)::doc_status,
   (SELECT id FROM acc WHERE code = v.vparty),
-  (SELECT id FROM acc WHERE code = coalesce(mig.s(j->>'Sal_DeleVedBy'), mig.s(j->>'Dspt_DelCode'), CASE WHEN v.tbl = 'QuotationMst' THEN mig.s(j->>'Sal_NoService') END)),
+  -- orders (QuotationMst): Delivery Party is Sal_NoService; their Sal_DeleVedBy is the Transportation (below)
+  (SELECT id FROM acc WHERE code = CASE WHEN v.tbl = 'QuotationMst' THEN mig.s(j->>'Sal_NoService') ELSE coalesce(mig.s(j->>'Sal_DeleVedBy'), mig.s(j->>'Dspt_DelCode')) END),
   (SELECT id FROM per WHERE code = coalesce(mig.s(j->>'Sal_Architect'), mig.s(j->>'Pur_Architect'), mig.s(j->>'Dspt_BrokerCode'), mig.s(j->>'Jv_BrokerCode'))),
   (SELECT id FROM per WHERE code = coalesce(mig.s(j->>'Sal_SalesPerson'), mig.s(j->>'Sal_SalesPersonCode'), mig.s(j->>'Pur_SalesPerson'), mig.s(j->>'Dspt_SalesPersonCode'), mig.s(j->>'Jv_SalePerCode'))),
   (SELECT id FROM per WHERE code = coalesce(mig.s(j->>'Sal_CollectionPerson'), mig.s(j->>'Rec_CollId'))),
@@ -170,7 +171,7 @@ SELECT v.id, v.comp, v.fy, v.vtype, v.ftype, CASE v.db WHEN 'UMIYA20' THEN 20 EL
   coalesce(mig.int(j->>'Sal_Crdays'), mig.int(j->>'Pur_Crdays'), mig.int(j->>'Dispt_CrDays'), mig.int(j->>'Jv_CrDays'), 0),
   CASE WHEN v.tbl IN ('SalesMst', 'PurchaseMst') THEN coalesce(mig.d(j->>'Pur_DueDt'), v.vdate + coalesce(mig.int(j->>'Sal_Crdays'), mig.int(j->>'Pur_Crdays'), 0)) END,
   mig.d(j->>'Sal_ExpDlyDate'),
-  (SELECT id FROM trn WHERE code = coalesce(mig.s(j->>'Sal_Transpoter'), mig.s(j->>'Pur_Transpoter'), mig.s(j->>'Dspt_Transpoter'))),
+  (SELECT id FROM trn WHERE code = coalesce(mig.s(j->>'Sal_Transpoter'), mig.s(j->>'Pur_Transpoter'), mig.s(j->>'Dspt_Transpoter'), CASE WHEN v.tbl = 'QuotationMst' THEN mig.s(j->>'Sal_DeleVedBy') END)),
   left((SELECT number FROM veh WHERE code = coalesce(mig.s(j->>'Sal_VehicleNo'), mig.s(j->>'Pur_VehicalNo'), mig.s(j->>'Dspt_VehicalNo'))), 20),
   left(coalesce(mig.s(j->>'Sal_LrNo'), mig.s(j->>'Pur_LrNo'), mig.s(j->>'Dspt_Lrno')), 40), coalesce(mig.d(j->>'Sal_LrDate'), mig.d(j->>'Pur_LrDate'), mig.d(j->>'Dspt_LrDate')),
   left(coalesce(mig.s(j->>'Sal_DriverName'), mig.s(j->>'Pur_DriverName')), 120),

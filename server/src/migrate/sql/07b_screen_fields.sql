@@ -168,7 +168,12 @@ UPDATE public.vouchers v SET
   ref_name = coalesce(v.ref_name, left(mig.s(qm.j->>'Sal_ReffName'), 120)),
   -- the old Order Type list (QuotationMst.Sal_OrderType is its position): Yarn, Beam, Spool, Pcs, Taka, Bag, Saree, Job, Stock taka, Stock saree
   order_type = (ARRAY['Yarn','Beam','Spool','Pcs','Taka','Bag','Saree','Job','Stock taka','Stock saree'])[coalesce(mig.int(qm.j->>'Sal_OrderType'), 0) + 1],
-  extra = (coalesce(v.extra, '{}'::jsonb) - ARRAY['priority','approved','approvedOn','approvedBy','followUp','netVat','expDelDays']) || pg_temp.jx(
+  -- the order Terms window (delivery, payment, dispatch instruction, terms & condition, other details)
+  terms = coalesce(v.terms, nullif(jsonb_strip_nulls(jsonb_build_object('dly', mig.s(qm.j->>'Sal_TermDly'), 'pay', mig.s(qm.j->>'Sal_TermPay'),
+    'dispatch', mig.s(qm.j->>'Sal_TermDis'), 'condition', mig.s(qm.j->>'Sal_TermCondi'), 'other', mig.s(qm.j->>'Sal_TermOther'))), '{}'::jsonb)::text),
+  extra = (coalesce(v.extra, '{}'::jsonb) - ARRAY['priority','approved','approvedOn','approvedBy','followUp','netVat','expDelDays','brokeragePct','partyGroup']) || pg_temp.jx(
+    'partyGroup', (SELECT name FROM per WHERE code = qm.j->>'Sal_Mistry'),
+    'brokeragePct', CASE WHEN mig.num(qm.j->>'Sal_BrkPerRate') <> 0 THEN mig.s(qm.j->>'Sal_BrkPerRate') END,
     'expDelDays', mig.s(qm.j->>'Sal_ExpDelDays'),
     'priority', mig.s(qm.j->>'Sal_Priority'),
     'approved', CASE WHEN qm.j->>'Sal_ApproveQuatation' = '1' THEN 'Yes' END,

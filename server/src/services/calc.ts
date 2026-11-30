@@ -42,6 +42,9 @@ export interface HeaderInput {
   addLess?: number;
   /** order-level discounts (quantity / cash / rate difference) */
   discounts?: { label: string; amount: number }[];
+  /** the rate already includes GST (old book setting Bok_SaleRateExReq / item group IG_IsIncludeTax):
+   *  the line amount stays qty × rate and the tax is taken out of it */
+  rateIncludesTax?: boolean;
 }
 
 export interface Totals {
@@ -63,7 +66,7 @@ export interface Totals {
   netAmount: number;
 }
 
-export function calcLine(l: LineInput, h: Pick<HeaderInput, 'interState' | 'tax'>): LineCalc {
+export function calcLine(l: LineInput, h: Pick<HeaderInput, 'interState' | 'tax' | 'rateIncludesTax'>): LineCalc {
   const qty = Number(l.qty) || 0;
   const rate = Number(l.rate) || 0;
   const basic = qty || rate ? r2(qty * rate) : r2(Number(l.amount) || 0);
@@ -71,10 +74,19 @@ export function calcLine(l: LineInput, h: Pick<HeaderInput, 'interState' | 'tax'
   const afterDisc = basic - disc;
   const freight = l.freightPct ? r2((afterDisc * l.freightPct) / 100) : r2(Number(l.freightAmount) || 0);
   const ins = l.insurancePct ? r2((afterDisc * l.insurancePct) / 100) : r2(Number(l.insuranceAmount) || 0);
-  const taxable = r2(afterDisc + freight + ins);
   const g = h.tax ? Number(l.gstRate) || 0 : 0;
+  let taxable = r2(afterDisc + freight + ins);
   let cgst = 0, sgst = 0, igst = 0;
-  if (g) {
+  if (g && h.rateIncludesTax) {
+    // as the old software: each tax = amount × rate% ÷ (100 + GST%), taxable = amount − tax
+    const gross = taxable;
+    if (h.interState) igst = r2((gross * g) / (100 + g));
+    else {
+      cgst = r2((gross * g) / 2 / (100 + g));
+      sgst = cgst;
+    }
+    taxable = r2(gross - cgst - sgst - igst);
+  } else if (g) {
     if (h.interState) igst = r2((taxable * g) / 100);
     else {
       cgst = r2((taxable * g) / 200);

@@ -1,0 +1,1876 @@
+/* eslint-disable */
+// OrderEntry — converted 1:1 from the YarnFlow design (OrderEntry.dc.html).
+// Markup, styles, sample data and behaviour are identical to the design.
+import { Fragment } from 'react';
+import { DCLogic, useTheme, DcLink } from '@/dc/runtime';
+import Assistant from '@/components/Assistant/Assistant';
+import Lookup from '@/components/Lookup/Lookup';
+import Share from '@/components/Share/Share';
+import Sidebar from '@/components/Sidebar/Sidebar';
+
+import CSS from './OrderEntry.css?raw';
+
+/* ----- screen logic (same as the design) ----- */
+/**
+ * Sales order and purchase order entry — the old software's FrmOrderGst (one form for both), field for field:
+ *  header  : Cost Center · Book Name · Ord Base (Direct / Indent Base) · Ord Mode (Local / Outstation / Export, read-only)
+ *            S.Ord.No. (P.Ord.No.) · Date · Broker · Brokerage (kgs) · Rs (%)
+ *            Party Name · Party Group · Ref Ord No
+ *            Delivery Party · Credit Days · due date · Priority (A / B / C)
+ *            Supplier · Sales Person · Exp. Delivery Days · Exp. Delivery Date · Process Type
+ *  grid    : the trading-mode columns of the old layouts (sales order: designer default; purchase order: the
+ *            saved BOK040 layout). CGST / SGST, or IGST when the party is in another state.
+ *            Enter on Qty. opens the Grade Wise Rate window; Ctrl+Shift+C lists the pending orders of the item.
+ *  footer  : Discount Structure · Tax Summary · Qty. · Sq.Ft/Mt/Pieces · Gross. Amt · Dis Amt · Excise · Gr. Total ·
+ *            Transportation · Order Type · Amt.(Add To Net Vat) · Net Vat Amt · Add/Less · Amount.(+)(-) · Net Amount ·
+ *            Remark · Terms / Save / Delete / Cancel / Close · party and delivery addresses.
+ */
+const KINDS = {
+  sale: { slug: 'sales-orders', vt: 'SALES_ORDER', view: 'yf-view-so', viewPage: 'SalesOrderView', listPage: 'SalesOrderList', reg: 'Sales order register', regNew: 'Sales Orders', noL: 'S.Ord.No.', dtL: 'S.Ord.Date.', side: ['so', 'soe'], ai: 'soe', partyErr: 'Select the party' },
+  purchase: { slug: 'purchase-orders', vt: 'PURCHASE_ORDER', view: 'yf-view-po', viewPage: 'PurchaseOrderView', listPage: 'PurchaseOrderList', reg: 'Purchase order register', regNew: 'Purchase Orders', noL: 'P.Ord.No.', dtL: 'P.Ord.Date.', side: ['po', 'poe'], ai: 'poe', partyErr: 'Select the party' }
+};
+// the old Order Type list (QuotationMst.Sal_OrderType is the position); the last two exist in older orders only
+const ORDER_TYPES = ['Yarn', 'Beam', 'Spool', 'Pcs', 'Taka', 'Bag', 'Saree', 'Job'];
+const DISC0 = [['', '', ''], ['', '', ''], ['', '', '']];
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { f: this.blank(), lines: [this.blankLine()], disc: DISC0.map((d) => d.slice()), terms: {}, note: '', err: false, busy: false, cur: -1, gp: null, pd: null, tm: null };
+  }
+  K() { return KINDS[this.props.kind === 'purchase' ? 'purchase' : 'sale']; }
+  api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
+  sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
+  today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
+  blank() { return { costCenterId: '', bookId: '', number: '', date: this.today(), brokerId: '', brokerageRate: '', brokeragePct: '', partyId: '', partyGroup: '', deliveryPartyId: '', refNo: '', creditDays: '', priority: 'A', millId: '', salesPersonId: '', expDelDays: '', expDeliveryDate: '', processType: '', orderMode: 'Direct', transporterId: '', orderType: 'Yarn', vatAddLess: '', addLess2: '', addLess: '', remark: '', agentId: '', godownId: '', refName: '', rateInclTax: '' }; }
+  blankLine() { return { itemId: null, itemName: '', brandId: null, brand: '', lotNo: '', unit: 'Kg', grade: '', pcs: '', qty: '', rate: '', discPct: '', freightPct: '', gstRate: '5', remark1: '', remark2: '', hsn: '', rb: null }; }
+  isView() { return this.props.mode === 'view'; }
+
+  componentDidMount() {
+    try { const b = JSON.parse(window.localStorage.getItem('yf-back') || 'null'); if (b && b.href) this.setState({ back: b }); } catch (e) {}
+    try { const fl = window.localStorage.getItem('yf-flash'); if (fl) { window.localStorage.removeItem('yf-flash'); this.setState({ note: fl }); } } catch (e) {}
+    this.onKeys = (e) => this.globalKey(e);
+    try { window.addEventListener('keydown', this.onKeys); } catch (e) {}
+    this.init();
+    if (!this.isView()) return;
+    const rd = () => { try { const raw = window.localStorage.getItem(this.K().view); if (raw && raw !== this._raw) { this._raw = raw; this.openRec(JSON.parse(raw)); } } catch (e) {} };
+    this._rd = rd; rd(); this._iv = setInterval(rd, 700);
+    try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
+  }
+  componentWillUnmount() { clearInterval(this._iv); try { window.removeEventListener('keydown', this.onKeys); window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
+
+  async init() {
+    const api = this.api(); if (!api) return;
+    const K = this.K();
+    try {
+      const [lk, stock] = await Promise.all([api.lookups(), this.props.kind === 'purchase' ? api.get('/reports/stock').catch(() => ({ rows: [] })) : Promise.resolve({ rows: [] })]);
+      const stk = {}; (stock.rows || []).forEach((r) => { stk[r.itemId] = (stk[r.itemId] || 0) + Number(r.qty || 0); });
+      const book = lk.books.find((b) => b.voucherType === K.vt && b.isDefault) || lk.books.find((b) => b.voucherType === K.vt);
+      const cc = lk.costCenters.find((c) => c.isDefault) || lk.costCenters[0];
+      const f = this.state.f;
+      const bk = f.bookId ? lk.books.find((b) => String(b.id) === String(f.bookId)) : book;
+      this.setState({ lk, stk, f: { ...f, bookId: f.bookId || (book ? String(book.id) : ''), costCenterId: f.costCenterId || (cc ? String(cc.id) : ''), rateInclTax: this.state.doc ? f.rateInclTax : bk && bk.rateInclTax ? '1' : '' } });
+      if (!this.isView()) this.peekNumber(book ? book.id : null);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  async peekNumber(bookId) {
+    const api = this.api(); if (!api) return;
+    try { const nx = await api.get('/vouchers/' + this.K().slug + '/next-number', bookId ? { bookId } : undefined); this.setState({ nextNo: nx.number }); } catch (e) {}
+  }
+
+  async openRec(rec) {
+    const api = this.api();
+    if (!api || !rec || !rec.id) return;
+    try { const d = await api.get('/vouchers/' + this.K().slug + '/' + rec.id); this.fill(d); } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+
+  fill(d) {
+    const s = (v) => (v === null || v === undefined ? '' : String(v));
+    const dmy = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('-') : '');
+    const x = d.extra || {};
+    const pct = d.brokerageType === 'PERCENT';
+    const num = (v) => Number(v) || 0;
+    // Amount (+)(-) is what is left of the add/less total once Add/Less and the net-VAT addition are taken out
+    const al2 = num(x.addLess2), va = num(x.vatAddLess);
+    let terms = {}; try { terms = d.terms ? JSON.parse(d.terms) : {}; } catch (e) { terms = { other: d.terms }; }
+    const dl = Array.isArray(d.discounts) ? d.discounts : [];
+    const disc = [0, 1, 2].map((i) => (dl[i] ? [s(dl[i].label), s(x['discPct' + (i + 1)]), s(dl[i].amount)] : ['', '', '']));
+    // the old Priority (A / B / C) is kept as it was typed; orders made before this screen had none, the old default is A
+    const pri = /^[ABC]$/.test(s(x.priority)) ? s(x.priority) : 'A';
+    this.setState({
+      doc: d, terms, disc, cur: -1,
+      f: { costCenterId: s(d.costCenterId), bookId: s(d.bookId), number: s(d.number), date: dmy(d.date), brokerId: s(d.brokerId),
+        brokerageRate: pct ? '' : (num(d.brokerageRate) ? s(d.brokerageRate) : ''), brokeragePct: pct ? s(d.brokerageRate) : s(x.brokeragePct),
+        partyId: s(d.partyId), partyGroup: s(x.partyGroup || d.partyGroupName), deliveryPartyId: s(d.deliveryPartyId), refNo: s(d.refNo), creditDays: s(d.creditDays), priority: pri,
+        millId: s(d.millId), salesPersonId: s(d.salesPersonId), expDelDays: num(x.expDelDays) ? s(x.expDelDays) : '', expDeliveryDate: dmy(d.expDeliveryDate), processType: s(d.processType),
+        orderMode: d.orderMode === 'Indent Base' || d.orderMode === 'Indent' ? 'Indent Base' : 'Direct', transporterId: s(d.transporterId), orderType: d.orderType || 'Yarn',
+        vatAddLess: va ? s(va) : '', addLess2: al2 ? s(al2) : '', addLess: num(d.addLess) - al2 - va ? s(Math.round((num(d.addLess) - al2 - va) * 100) / 100) : '', remark: s(d.remark),
+        agentId: s(d.agentId), godownId: s(d.godownId), refName: s(d.refName), rateInclTax: x.rateInclTax === '1' ? '1' : '' },
+      lines: d.lines.map((l) => {
+        const lx = l.extra || {};
+        return { id: l.id, itemId: l.itemId, itemName: l.itemName || l.description || '', brandId: null, brand: s(l.brand), lotNo: s(l.lotNo), unit: l.unit === 'KG' ? 'Kg' : s(l.unit), grade: s(l.grade),
+          pcs: num(l.pcs) ? s(l.pcs) : '', qty: s(l.qty), rate: s(l.rate), discPct: num(l.discPct) ? s(l.discPct) : '', freightPct: num(l.freightPct) ? s(l.freightPct) : '', gstRate: s(l.gstRate),
+          remark1: s(l.remark1), remark2: s(l.remark2), hsn: s(l.hsn), rb: Array.isArray(lx.rateBreakup) ? lx.rateBreakup : null, sourceLineId: l.sourceLineId || null,
+          doneQty: num(l.doneQty), pendingQty: l.pendingQty, lineStatus: l.lineStatus, saved: true };
+      }).concat([this.blankLine()])
+    });
+  }
+
+  /* ---------------------------------------------------------------- lists for the dropdowns (built once per lookups) */
+  lkx(live, lk) {
+    const k = this._lkx;
+    if (k && k.lk === lk && k.live === live && k.kind === this.props.kind) return k.v;
+    const api = this.api();
+    const pur = this.props.kind === 'purchase';
+    const v = {
+      partyCols: api ? api.partyCols('order') : [{ k: 'name', l: 'Party Name', w: 260 }],
+      millCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
+      personCols: [{ k: 'name', l: 'Name', w: 240 }, { k: 'code', l: 'Code', w: 96 }, { k: 'phone', l: 'Phone', w: 130 }, { k: 'city', l: 'City', w: 120 }],
+      groupCols: [{ k: 'name', l: 'Party Group', w: 280 }, { k: 'code', l: 'Code', w: 100 }],
+      transCols: [{ k: 'name', l: 'Transporter', w: 250 }, { k: 'transporterId', l: 'Transporter ID', w: 150 }, { k: 'gstin', l: 'GST No', w: 150 }, { k: 'mobile', l: 'Mobile', w: 120 }, { k: 'city', l: 'City', w: 110 }],
+      itemCols: [{ k: 'name', l: 'Item Name', w: 220 }, { k: 'code', l: 'Code', w: 110 }, { k: 'description', l: 'Description', w: 220 }, { k: 'hsn', l: 'HSN', w: 90 }, { k: 'gstRate', l: 'GST %', w: 70, a: 'r' }],
+      brandCols: [{ k: 'name', l: 'Brand', w: 240 }],
+      lotCols: [{ k: 'number', l: 'Lot No', w: 160 }, { k: 'brandName', l: 'Brand', w: 180 }],
+      gradeCols: [{ k: 'name', l: 'Grade', w: 220 }, { k: 'code', l: 'Code', w: 80 }],
+      parties: live ? (pur ? lk.suppliers : lk.customers) || [] : [],
+      delParties: live ? lk.parties || lk.customers || [] : [],
+      suppliers: live ? lk.suppliers || [] : [],
+      groups: live ? lk.partyGroups || [] : [],
+      brokers: live ? lk.brokers || [] : [],
+      salesPersons: live ? lk.salesPersons || [] : [],
+      transporters: live ? lk.transporters || [] : [],
+      items: live ? (lk.items || []).filter((i) => !i.isGeneral) : [],
+      brands: live ? lk.brands || [] : [],
+      lots: live ? lk.lots || [] : [],
+      grades: live ? (lk.grades || []).map((g) => ({ id: g.code, code: g.code, name: g.name })) : []
+    };
+    v.at = new Map((live ? lk.ledgers || [] : []).map((c) => [String(c.id), c]));
+    v.itemAt = new Map(v.items.map((i) => [i.id, i]));
+    v.brandAt = new Map(v.brands.map((b) => [b.id, b]));
+    v.brandBy = new Map(v.brands.map((b) => [String(b.name).trim().toLowerCase(), b]));
+    v.lotBy = new Map(v.lots.map((l) => [String(l.number).trim().toLowerCase(), l]));
+    v.gradeAt = new Map(v.grades.map((g) => [String(g.code), g]));
+    v.gradeBy = new Map(v.grades.map((g) => [String(g.name).trim().toLowerCase(), g]));
+    v.groupBy = new Map(v.groups.map((g) => [String(g.name).trim().toLowerCase(), g]));
+    this._lkx = { lk, live, kind: this.props.kind, v };
+    return v;
+  }
+  L() { return this.lkx(!!this.api() && !!this.state.lk, this.state.lk || {}); }
+
+  /* ---------------------------------------------------------------- header */
+  setF(patch) { this.setState({ f: { ...this.state.f, ...patch }, note: this.state.err ? '' : this.state.note, err: false }); }
+  pickParty(p) {
+    const f = this.state.f;
+    if (!p) { this.setF({ partyId: '' }); return; }
+    const patch = { partyId: String(p.id) };
+    if (p.creditDays != null) patch.creditDays = String(p.creditDays);
+    if (p.brokerId) patch.brokerId = String(p.brokerId);
+    if (p.salesPersonId) patch.salesPersonId = String(p.salesPersonId);
+    if (p.transporterId && !f.transporterId) patch.transporterId = String(p.transporterId);
+    if (p.brokerageRate) { if (p.brokerageType === 'PERCENT') patch.brokeragePct = String(p.brokerageRate); else patch.brokerageRate = String(p.brokerageRate); }
+    if (p.partyGroupName) patch.partyGroup = p.partyGroupName;
+    if (!f.deliveryPartyId || f.deliveryPartyId === f.partyId) patch.deliveryPartyId = String(p.id);
+    this.setF(patch);
+  }
+  dmyAdd(dmy, days) {
+    const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(dmy || ''); if (!m) return '';
+    const t = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1] + days)); const z = (x) => String(x).padStart(2, '0');
+    return z(t.getUTCDate()) + '-' + z(t.getUTCMonth() + 1) + '-' + t.getUTCFullYear();
+  }
+  dmyDiff(a, b) {
+    const p = (d) => { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(d || ''); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : null; };
+    const x = p(a), y = p(b); return x == null || y == null ? null : Math.round((y - x) / 86400000);
+  }
+  /** dd-mm-yyyy from what was typed: 5 → 05-<this month>-<year>, 5-11 → 05-11-<year>, 051126 → 05-11-2026 */
+  normDate(v) {
+    const t = String(v || '').trim(); if (!t) return '';
+    const now = new Date(); const z = (n) => String(n).padStart(2, '0');
+    let d, m, y;
+    const a = t.split(/[^0-9]+/).filter(Boolean);
+    if (a.length === 1 && /^\d{6}$|^\d{8}$/.test(a[0])) { d = +a[0].slice(0, 2); m = +a[0].slice(2, 4); y = +a[0].slice(4); }
+    else { d = +a[0]; m = a[1] ? +a[1] : now.getMonth() + 1; y = a[2] ? +a[2] : now.getFullYear(); }
+    if (y < 100) y += 2000;
+    if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12 && y > 1900)) return t;
+    return z(d) + '-' + z(m) + '-' + y;
+  }
+
+  /* ---------------------------------------------------------------- item lines */
+  setLine(i, patch) {
+    const lines = this.state.lines.slice();
+    lines[i] = { ...lines[i], ...patch };
+    const last = lines[lines.length - 1];
+    if (last.itemName || last.qty) lines.push(this.blankLine());
+    this.setState({ lines, cur: i });
+  }
+  pickItem(i, r) {
+    if (!r) { this.setLine(i, { itemId: null, itemName: '' }); return; }
+    const l = this.state.lines[i]; const L = this.L();
+    const patch = { itemId: r.id, itemName: r.name, gstRate: String(r.gstRate ?? l.gstRate), hsn: r.hsn || '', unit: r.unit === 'KG' ? 'Kg' : r.unit || l.unit };
+    if (!l.rate && r.rate) patch.rate = String(r.rate);
+    if (!l.brand && r.brandId) { const b = L.brandAt.get(r.brandId); if (b) patch.brand = b.name; }
+    this.setLine(i, patch);
+  }
+  removeLine(i) {
+    const lines = this.state.lines;
+    if (i < 0 || i >= lines.length) return;
+    const l = lines[i]; if (!l.itemName && !l.qty) return;
+    if (!window.confirm('Are You Sure Want To Delete Selected Item?')) return;
+    const nl = lines.filter((_, j) => j !== i);
+    if (!nl.length || nl[nl.length - 1].itemName || nl[nl.length - 1].qty) nl.push(this.blankLine());
+    this.setState({ lines: nl, cur: -1 });
+  }
+  rowOf(e) { const tr = e.target && e.target.closest ? e.target.closest('tr[data-row]') : null; return tr ? Number(tr.getAttribute('data-row')) : -1; }
+  gridKey(e) {
+    const i = this.rowOf(e); if (i < 0) return;
+    const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (k === 'C' || k === 'c')) { e.preventDefault(); this.openPending(i); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'Delete') { e.preventDefault(); this.removeLine(i); return; }
+    if (k === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.getAttribute && e.target.getAttribute('data-col') === 'qty') {
+      const l = this.state.lines[i];
+      if (l && l.itemId) { e.preventDefault(); this.openGrade(i); }
+    }
+  }
+  globalKey(e) {
+    if (e.key === 'F2') {
+      if (this.state.gp) { e.preventDefault(); this.saveGrade(); return; }
+      if (this.state.tm) { e.preventDefault(); this.okTerms(); return; }
+    }
+    if (e.key === 'Escape') {
+      if (this.state.gp) { e.preventDefault(); this.closeGrade(); return; }
+      if (this.state.pd) { e.preventDefault(); this.setState({ pd: null }); return; }
+      if (this.state.tm) { e.preventDefault(); this.setState({ tm: null }); return; }
+    }
+  }
+  focusId(id, select) { setTimeout(() => { const el = document.getElementById(id); if (el) { el.focus(); if (select && el.select) try { el.select(); } catch (e) {} } }, 0); }
+
+  /* ---------------------------------------------------------------- Grade Wise Rate (old FrmGradeWiseRate) */
+  gradeRow(r) { return { grade: r ? String(r.grade || '') : '', rate: r ? String(r.rate || '') : '', rd: r ? String(r.rd || '') : '', rdp: r ? String(r.rdp || '') : '', qd: r ? String(r.qd || '') : '', cd: r ? String(r.cd || '') : '', usd: r ? String(r.usd || '') : '' }; }
+  openGrade(i) {
+    const l = this.state.lines[i]; if (!l) return;
+    const L = this.L(); const z = (v) => (v == null || Number(v) === 0 ? '' : String(v));
+    let rows = (l.rb || []).map((x) => this.gradeRow({ grade: x.SalSS_Grade, rate: z(x.SalSS_Rate), rd: z(x.SalSS_RD), rdp: z(x.SalSS_QDDisPer), qd: z(x.SalSS_QD), cd: z(x.SalSS_CD), usd: z(x.SalSS_UsdRate) }));
+    if (!rows.length && (l.grade || l.rate)) { const g = L.gradeBy.get(String(l.grade).trim().toLowerCase()); rows = [this.gradeRow({ grade: g ? g.code : '', rate: l.rate })]; }
+    rows.push(this.gradeRow(null));
+    this.setState({ gp: { i, rows, err: '' } });
+    this.focusId('gp-g-0');
+  }
+  setGrade(j, patch) {
+    const gp = this.state.gp; const rows = gp.rows.slice();
+    rows[j] = { ...rows[j], ...patch };
+    const last = rows[rows.length - 1]; if (last.grade || last.rate) rows.push(this.gradeRow(null));
+    this.setState({ gp: { ...gp, rows, err: '' } });
+  }
+  closeGrade() { const i = this.state.gp ? this.state.gp.i : -1; this.setState({ gp: null }); if (i >= 0) this.focusId('ol-' + i + '-qty', true); }
+  saveGrade() {
+    const gp = this.state.gp; if (!gp) return;
+    const L = this.L(); const n = (v) => Number(String(v || '').replace(/,/g, '')) || 0;
+    const rows = gp.rows.filter((r) => r.grade || r.rate || r.rd || r.rdp || r.qd || r.cd || r.usd);
+    if (rows.some((r) => !(n(r.rate) > 0))) { this.setState({ gp: { ...gp, err: 'Please Enter Rate' } }); return; }
+    const seen = new Set();
+    for (const r of rows) { if (!r.grade) continue; if (seen.has(r.grade)) { this.setState({ gp: { ...gp, err: 'Duplicate Grade Found' } }); return; } seen.add(r.grade); }
+    const i = gp.i;
+    const rb = rows.map((r) => ({ SalSS_Grade: r.grade || null, SalSS_Rate: String(n(r.rate)), SalSS_RD: String(n(r.rd)), SalSS_QDDisPer: String(n(r.rdp)), SalSS_QD: String(n(r.qd)), SalSS_CD: String(n(r.cd)), SalSS_UsdRate: r.usd ? String(n(r.usd)) : null, SalSS_Qty: '0' }));
+    const patch = { rb: rb.length ? rb : null };
+    if (rows.length) { const g = L.gradeAt.get(String(rows[0].grade)); if (g) patch.grade = g.name; patch.rate = String(n(rows[0].rate)); }
+    this.setLine(i, patch);
+    this.setState({ gp: null });
+    this.focusId('ol-' + i + '-rate', true);
+  }
+
+  /* ---------------------------------------------------------------- Ctrl+Shift+C: pending orders of the item */
+  async openPending(i) {
+    const l = this.state.lines[i]; const K = this.K();
+    const label = this.props.kind === 'purchase' ? 'Pending Purchase Order List' : 'Pending Sales Order List';
+    if (!l || !l.itemId) { this.setState({ pd: { label, title: '', rows: [], msg: 'Select an item on the line first' } }); this.focusId('pd-close'); return; }
+    this.setState({ pd: { label, title: l.itemName, rows: [], msg: 'Loading…' } });
+    this.focusId('pd-close');
+    const api = this.api(); if (!api) return;
+    try {
+      const rows = await api.get('/vouchers/' + K.slug + '/pending-lines', { for: this.props.kind === 'purchase' ? 'purchase-bills' : 'sale-bills' });
+      const mine = (rows || []).filter((r) => r.itemId === l.itemId && (!this.state.doc || r.voucherId !== this.state.doc.id));
+      if (!this.state.pd) return;
+      this.setState({ pd: { label, title: l.itemName, rows: mine, msg: mine.length ? '' : 'No pending order for this item' } });
+    } catch (e) { if (this.state.pd) this.setState({ pd: { label, title: l.itemName, rows: [], msg: api.message(e) } }); }
+  }
+
+  /* ---------------------------------------------------------------- Terms (old FrmOrderTerms) */
+  openTerms() { this.setState({ tm: { v: { ...this.state.terms } } }); this.focusId('tm-dly'); }
+  okTerms() { const tm = this.state.tm; if (!tm) return; this.setState({ terms: { ...tm.v }, tm: null }); }
+
+  /* ---------------------------------------------------------------- save */
+  body() {
+    const st = this.state, f = st.f;
+    const iso = (d) => { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; };
+    const n = (v) => (v === '' || v === null || v === undefined ? null : Number(String(v).replace(/,/g, '')));
+    const id = (v) => (v ? Number(v) : null);
+    if (!f.partyId) return this.fail(this.K().partyErr);
+    if (!iso(f.date)) return this.fail('Date must be dd-mm-yyyy');
+    if (f.expDeliveryDate && !iso(f.expDeliveryDate)) return this.fail('Exp. Delivery Date must be dd-mm-yyyy');
+    const lines = st.lines.filter((l) => l.itemName || l.qty);
+    const bad = st.lines.findIndex((l) => (l.itemName || l.qty) && !l.itemId);
+    if (bad >= 0) return this.fail('Pick the item from the list on line ' + (bad + 1));
+    if (!lines.length) return this.fail('Add at least one item');
+    const zq = lines.findIndex((l) => !(n(l.qty) > 0)); if (zq >= 0) return this.fail('Qty Is Zero Please Enter Qty. (line ' + (zq + 1) + ')');
+    const kg = n(f.brokerageRate) || 0, pc = n(f.brokeragePct) || 0;
+    const al = n(f.addLess) || 0, al2 = n(f.addLess2) || 0, va = n(f.vatAddLess) || 0;
+    const t = st.terms || {}; const tj = Object.fromEntries(Object.entries(t).filter(([, v]) => String(v || '').trim()));
+    const auto = this.state.doc ? this.state.doc.number : this.state.nextNo;
+    const disc = st.disc.map((d, i) => ({ i, label: String(d[0] || '').trim() || 'Discount ' + (i + 1), pct: n(d[1]) || 0, amount: n(d[2]) || 0 }));
+    const extra = { expDelDays: String(f.expDelDays || '').trim(), priority: f.priority, partyGroup: f.partyGroup || '', brokeragePct: kg && pc ? String(pc) : '',
+      addLess2: al2 ? String(al2) : '', vatAddLess: va ? String(va) : '', rateInclTax: this.inclTax() ? '1' : '' };
+    disc.forEach((d) => { extra['discPct' + (d.i + 1)] = d.amount && d.pct ? String(d.pct) : ''; });
+    return {
+      bookId: id(f.bookId), costCenterId: id(f.costCenterId), number: f.number && f.number !== auto ? f.number.trim() : undefined, date: iso(f.date),
+      partyId: id(f.partyId), deliveryPartyId: id(f.deliveryPartyId), brokerId: id(f.brokerId),
+      brokerageRate: kg || pc || 0, brokerageType: !kg && pc ? 'PERCENT' : 'PER_KG',
+      refNo: f.refNo || null, refName: f.refName || null, creditDays: n(f.creditDays), millId: id(f.millId), salesPersonId: id(f.salesPersonId), agentId: id(f.agentId),
+      expDeliveryDate: iso(f.expDeliveryDate), processType: f.processType || null, orderMode: f.orderMode || 'Direct', orderType: f.orderType || 'Yarn',
+      transporterId: id(f.transporterId), godownId: this.props.kind === 'purchase' ? id(f.godownId) || id(this.defGodown()) : undefined,
+      addLess: Math.round((al + al2 + va) * 100) / 100, remark: f.remark || null, terms: Object.keys(tj).length ? JSON.stringify(tj) : null, extra,
+      discounts: disc.filter((d) => d.amount).map((d) => ({ label: d.label, amount: d.amount })),
+      lines: lines.map((l) => ({ itemId: l.itemId, brand: l.brand || null, lotNo: l.lotNo || null, grade: l.grade || null, unit: /^kg$/i.test(l.unit) ? 'KG' : l.unit, pcs: n(l.pcs) || 0, qty: n(l.qty) || 0, rate: n(l.rate) || 0,
+        discPct: n(l.discPct) || 0, freightPct: n(l.freightPct) || 0, gstRate: n(l.gstRate) ?? 5, remark1: l.remark1 || null, remark2: l.remark2 || null, sourceLineId: l.sourceLineId || undefined,
+        extra: { rateBreakup: l.rb && l.rb.length ? l.rb : [] } }))
+    };
+  }
+  /** rates include GST: the order's own setting once saved; a new order follows its book (old Bok_SaleRateExReq)
+   *  or the item group of any of its items (old IG_IsIncludeTax), as the old order form */
+  inclTax() {
+    if (this.state.f.rateInclTax === '1') return true;
+    if (this.state.doc) return false;
+    const lk = this.state.lk; const g = lk && lk.inclTaxGroups ? new Set(lk.inclTaxGroups) : null;
+    if (!g || !g.size) return false;
+    const L = this.L();
+    return this.state.lines.some((l) => { const it = l.itemId != null ? L.itemAt.get(l.itemId) : null; return !!(it && it.groupId != null && g.has(it.groupId)); });
+  }
+  defGodown() { const lk = this.state.lk; const g = lk && lk.godowns ? lk.godowns.find((x) => x.isDefault) || lk.godowns[0] : null; return g ? String(g.id) : ''; }
+  fail(msg) { this.setState({ note: msg, err: true }); return null; }
+
+  async save() {
+    const api = this.api(); const K = this.K();
+    const isRec = !!this.state.doc;
+    if (!api) { this.setState({ note: 'Saved (design preview)', err: false }); return; }
+    const body = this.body(); if (!body) return;
+    this.setState({ busy: true, note: 'Saving…', err: false });
+    try {
+      const doc = isRec ? await api.put('/vouchers/' + K.slug + '/' + this.state.doc.id, body) : await api.post('/vouchers/' + K.slug, body);
+      api.invalidate();
+      const msg = (isRec ? '✓ Updated ' : '✓ Saved ') + doc.number + (doc.status === 'PENDING_APPROVAL' ? ' — waiting for approval' : '');
+      if (isRec) { this.fill(doc); this.setState({ busy: false, note: msg, err: false }); return; }
+      try { window.localStorage.setItem(K.view, JSON.stringify({ t: Date.now(), id: doc.id, no: doc.number })); window.localStorage.setItem('yf-flash', msg); } catch (e) {}
+      this.go(K.viewPage + this.sfx() + '.dc.html');
+    } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+  async remove() {
+    const api = this.api(); const doc = this.state.doc; const K = this.K();
+    if (!doc) { this.cancel(); return; }
+    if (!api) return;
+    if (!window.confirm('Delete ' + doc.number + '?')) return;
+    this.setState({ busy: true });
+    try { await api.del('/vouchers/' + K.slug + '/' + doc.id); api.invalidate(); this.go(K.listPage + this.sfx() + '.dc.html'); }
+    catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+  /** Cancel: a new order is cleared; an opened order goes back to what was saved */
+  cancel() {
+    if (this.state.doc) { this.fill(this.state.doc); this.setState({ note: 'Changes cancelled', err: false }); return; }
+    const f = this.state.f;
+    this.setState({ f: { ...this.blank(), bookId: f.bookId, costCenterId: f.costCenterId }, lines: [this.blankLine()], disc: DISC0.map((d) => d.slice()), terms: {}, note: 'Cleared', err: false, cur: -1 });
+    this.focusId('o-pt');
+  }
+
+  renderVals() {
+    const v = this.renderVals0();
+    const st = this.state || {};
+    v.bootCls = this.api() && !st.lk && !st.err ? 'booting' : '';
+    return v;
+  }
+  renderVals0() {
+    const st = this.state; const K = this.K();
+    const theme = this.props.theme ?? 'dark'; const sfx = this.sfx();
+    const pur = this.props.kind === 'purchase';
+    const live = !!this.api() && !!st.lk; const lk = st.lk || {};
+    const L = this.lkx(live, lk);
+    const f = st.f;
+    const inr = (x, d) => { const v = Number(x) || 0; const s = Math.abs(v).toFixed(d); let [i, fr] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + (fr ? '.' + fr : ''); };
+    const num = (x) => Number(String(x ?? '').replace(/,/g, '')) || 0;
+    const r2 = (x) => Math.round(x * 100) / 100;
+
+    const doc = st.doc;
+    const isRec = this.isView() && !!doc;
+    const STL = { PENDING_APPROVAL: 'Waiting for approval', OPEN: 'Pending', PARTIAL: 'Partly done', COMPLETED: 'Clear', CANCELLED: 'Cancelled', LOCKED: 'Locked', REJECTED: 'Rejected' };
+    const TAGC = { Pending: 'tag t-blue', 'Partly done': 'tag t-orange', 'Waiting for approval': 'tag t-orange', Clear: 'tag t-green', Cancelled: 'tag t-red', Rejected: 'tag t-red', Locked: 'tag t-gray' };
+    const stL = doc ? STL[doc.status] || doc.status : 'New';
+    const recNo = doc ? doc.number : st.nextNo || '';
+
+    // party, state → Ord Mode and CGST/SGST or IGST
+    const party = L.at.get(String(f.partyId));
+    const dparty = L.at.get(String(f.deliveryPartyId));
+    const pState = party ? party.stateCode : null;
+    const inter = !!(pState && lk.companyStateCode && String(pState) !== String(lk.companyStateCode));
+    const ordMode = party ? (pState && /^(96|97)$/.test(String(pState)) ? 'Export' : inter ? 'Outstation' : 'Local') : '';
+    const addrOf = (a) => (a ? [a.name, [a.address1, a.area, a.city].filter(Boolean).join(', '), a.gstin ? 'GST ' + a.gstin : '', a.mobile ? 'Mo. ' + a.mobile : ''].filter(Boolean).join(' · ') : '—');
+
+    // lines and totals (the old grid: Dis(Rs.) on rate × qty, freight on the amount after discount, tax on that)
+    const stk = st.stk || {};
+    const inc = this.inclTax();
+    let tPcs = 0, tQty = 0, tGross = 0, tDis = 0, tFr = 0, tTaxable = 0, tA = 0, tB = 0, tG = 0, tPq = 0, tPpcs = 0;
+    const byRate = new Map();
+    const lines = st.lines.map((l, i) => {
+      const blank = !l.itemName && !l.qty;
+      const qty = num(l.qty), rate = num(l.rate), g = num(l.gstRate);
+      const gross = qty * rate; const dis = gross * num(l.discPct) / 100; const fr = (gross - dis) * num(l.freightPct) / 100;
+      // a rate that includes GST: the tax is taken out of the amount (old: amount × GST% ÷ (100 + GST%))
+      const taxable = inc ? (gross - dis + fr) * 100 / (100 + g) : gross - dis + fr;
+      const gst = inc ? gross - dis + fr - taxable : taxable * g / 100;
+      const ga = inter ? gst : gst / 2, gb = inter ? 0 : gst / 2;
+      const pq = l.saved ? (l.pendingQty ?? qty) : qty;
+      const ppcs = qty ? Math.round(pq / qty * num(l.pcs)) : 0;
+      if (!blank) {
+        tPcs += num(l.pcs); tQty += qty; tGross += gross; tDis += dis; tFr += fr; tTaxable += taxable; tA += ga; tB += gb; tG += gst; tPq += pq; tPpcs += ppcs;
+        if (g) byRate.set(g, (byRate.get(g) || 0) + gst);
+      }
+      const on = {};
+      ['unit', 'grade', 'pcs', 'qty', 'rate', 'discPct', 'freightPct', 'gstRate', 'remark1', 'remark2'].forEach((k) => { on[k] = (e) => this.setLine(i, { [k]: e.target.value }); });
+      on.halfGst = (e) => { const x = String(e.target.value).trim(); this.setLine(i, { gstRate: x === '' ? '' : String(r2(num(x) * 2)) }); };
+      const lot = l.lotNo ? L.lotBy.get(String(l.lotNo).trim().toLowerCase()) : null;
+      const brand = l.brand ? L.brandBy.get(String(l.brand).trim().toLowerCase()) : null;
+      const st0 = !l.saved ? (blank ? '' : 'New') : l.lineStatus === 'CLOSED' ? 'Closed' : pq <= 0.0005 ? 'Clear' : (l.doneQty || 0) > 0 ? 'Partly done' : 'Pending';
+      const have = l.itemId != null ? stk[l.itemId] : null;
+      return { ...l, i, n: i + 1, on, rc: st.cur === i ? 'cur' : '',
+        idItem: 'ol-' + i + '-item', idQty: 'ol-' + i + '-qty', idRate: 'ol-' + i + '-rate',
+        brandId: brand ? brand.id : null, lotId: lot ? lot.id : null,
+        pickItem: (r) => this.pickItem(i, r), pickBrand: (r) => this.setLine(i, { brand: r ? r.name : '' }),
+        pickLot: (r) => { const p = { lotNo: r ? r.number : '' }; if (r && r.brandName && !l.brand) p.brand = r.brandName; this.setLine(i, p); },
+        openGrade: () => { if (l.itemId) this.openGrade(i); }, gbc: l.rb && l.rb.length ? 'gb on' : 'gb',
+        halfGst: blank || l.gstRate === '' ? '' : String(r2(num(l.gstRate) / 2)), gstRate: blank ? '' : l.gstRate,
+        disA: blank ? '' : inr(dis, 2), frA: blank ? '' : inr(fr, 2), gA: blank ? '' : inr(ga, 2), gB: blank ? '' : inr(gb, 2), gAll: blank ? '' : inr(gst, 2),
+        hsn: l.hsn || '', avg: blank || !qty ? '' : inr(taxable / qty, 2), avgG: blank || !qty ? '' : inr((taxable + gst) / qty, 2),
+        ppcs: blank ? '' : inr(ppcs, 0), pq: blank ? '' : inr(pq, 3), amt: blank ? '' : inr(inc ? taxable + gst : taxable, 2),
+        stock: have == null ? '' : inr(have, 3), st: st0, stc: st0 === 'Clear' || st0 === 'Closed' ? 'st-ok' : st0 === 'Partly done' ? 'st-pt' : 'muted' };
+    });
+    const tt = { pcs: inr(tPcs, 0), qty: inr(tQty, 3), dis: inr(tDis, 2), fr: inr(tFr, 2), ga: inr(tA, 2), gb: inr(tB, 2), gst: inr(tG, 2), amt: inr(inc ? tTaxable + tG : tTaxable, 2), pq: inr(tPq, 3), ppcs: inr(tPpcs, 0) };
+
+    // discount structure: Per (%) of the gross amount, or the amount itself
+    const dsc = st.disc.map((d, i) => ({ l: d[0], p: d[1], v: d[2],
+      onL: (e) => { const disc = this.state.disc.map((x) => x.slice()); disc[i][0] = e.target.value; this.setState({ disc }); },
+      onP: (e) => { const disc = this.state.disc.map((x) => x.slice()); const p = e.target.value; disc[i][1] = p; disc[i][2] = String(p).trim() === '' ? '' : String(r2(tGross * num(p) / 100)); this.setState({ disc }); },
+      onV: (e) => { const disc = this.state.disc.map((x) => x.slice()); disc[i][2] = e.target.value; disc[i][1] = ''; this.setState({ disc }); } }));
+    const hdrDisc = st.disc.reduce((a, d) => a + num(d[2]), 0);
+    const taxable = Math.max(0, tTaxable - hdrDisc); const scale = tTaxable > 0 ? taxable / tTaxable : 0;
+    const gst = tG * scale;
+    const taxRows = [...byRate.entries()].sort((a, b) => a[0] - b[0]).flatMap(([g, v]) => inter ? [{ l: 'IGST ' + g + '%', v: inr(v * scale, 2) }] : [{ l: 'CGST ' + r2(g / 2) + '%', v: inr(v * scale / 2, 2) }, { l: 'SGST ' + r2(g / 2) + '%', v: inr(v * scale / 2, 2) }]);
+    const va = num(f.vatAddLess), al = num(f.addLess), al2 = num(f.addLess2);
+    const netVat = gst + va;
+    const grand = taxable + gst;
+    const net = Math.round(taxable + netVat + al + al2);
+    const am = { qty: inr(tQty, 3), pcs: inr(tPcs, 0), gross: inr(tGross, 2), disc: inr(tDis + hdrDisc, 2), excise: inr(0, 2), grand: inr(grand, 2), netVat: inr(netVat, 2), net: inr(net, 2) };
+
+    // dropdown options
+    const opts = (list, l = (x) => x.name) => (list || []).map((x) => ({ v: String(x.id), l: l(x) }));
+    const ot = ORDER_TYPES.slice(); if (f.orderType && !ot.includes(f.orderType)) ot.push(f.orderType);
+    const opt = {
+      costCenters: live ? opts(lk.costCenters) : [{ v: '', l: 'TRADING DIVISION' }],
+      books: live ? opts(lk.books.filter((b) => b.voucherType === K.vt)) : [{ v: '', l: pur ? 'PURCHASE ORDER' : 'SALES ORDER' }],
+      ordBase: [{ v: 'Direct', l: 'Direct' }, { v: 'Indent Base', l: 'Indent Base' }],
+      orderTypes: ot.map((x) => ({ v: x, l: x.toUpperCase() })),
+      process: f.processType ? [{ v: f.processType, l: f.processType }] : []
+    };
+    const set = {}; Object.keys(this.blank()).forEach((k) => { set[k] = (e) => this.setF({ [k]: e.target.value }); });
+    set.bookId = (e) => { const v = e.target.value; const b = (lk.books || []).find((x) => String(x.id) === String(v)); const p = { bookId: v }; if (!this.state.doc) p.rateInclTax = b && b.rateInclTax ? '1' : ''; this.setF(p); if (!this.state.doc) this.peekNumber(v); };
+    const pickTo = {}; ['brokerId', 'millId', 'salesPersonId', 'transporterId', 'deliveryPartyId'].forEach((k) => { pickTo[k] = (r) => this.setF({ [k]: r ? String(r.id) : '' }); });
+    const fixDate = {}; ['date', 'expDeliveryDate'].forEach((k) => { fixDate[k] = () => { const v = this.normDate(this.state.f[k]); if (v !== this.state.f[k]) { const p = { [k]: v }; if (k === 'expDeliveryDate') { const d = this.dmyDiff(this.state.f.date, v); if (d != null) p.expDelDays = String(d); } this.setF(p); } }; });
+    const pg = L.groupBy.get(String(f.partyGroup || '').trim().toLowerCase());
+
+    // popups
+    let gp = { open: false };
+    if (st.gp) {
+      const l0 = st.lines[st.gp.i] || {};
+      gp = { open: true, err: st.gp.err, title: [l0.itemName, l0.qty ? 'Qty. ' + l0.qty : ''].filter(Boolean).join(' · '),
+        rows: st.gp.rows.map((r, j) => { const on = {}; ['rate', 'rd', 'rdp', 'qd', 'cd', 'usd'].forEach((k) => { on[k] = (e) => this.setGrade(j, { [k]: e.target.value }); }); return { ...r, n: j + 1, idGrade: 'gp-g-' + j, on, pick: (x) => this.setGrade(j, { grade: x ? String(x.id) : '' }) }; }),
+        save: () => this.saveGrade(), close: () => this.closeGrade(), backdrop: (e) => { if (e.target === e.currentTarget) this.closeGrade(); } };
+    }
+    let pd = { open: false };
+    if (st.pd) {
+      let tq = 0, tp = 0;
+      const rows = st.pd.rows.map((r) => { tq += Number(r.qty) || 0; tp += Number(r.pendingQty) || 0; return { no: r.number, dt: String(r.date || '').slice(0, 10).split('-').reverse().join('-'), party: r.partyName || '', item: r.itemName || '', brand: r.brand || '', lot: r.lotNo || '', grade: r.grade || '', rate: inr(r.rate, 2), qty: inr(r.qty, 3), pq: inr(r.pendingQty, 3) }; });
+      pd = { open: true, label: st.pd.label, title: st.pd.title, rows, has: rows.length > 0, none: rows.length === 0, msg: st.pd.msg, tq: inr(tq, 3), tp: inr(tp, 3),
+        close: () => this.setState({ pd: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ pd: null }); } };
+    }
+    let tm = { open: false };
+    if (st.tm) {
+      const on = {}; ['dly', 'pay', 'dispatch', 'condition', 'other', 'special'].forEach((k) => { on[k] = (e) => this.setState({ tm: { v: { ...this.state.tm.v, [k]: e.target.value } } }); });
+      tm = { open: true, v: { dly: '', pay: '', dispatch: '', condition: '', other: '', special: '', ...st.tm.v }, on, ok: () => this.okTerms(), close: () => this.setState({ tm: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ tm: null }); } };
+    }
+
+    const BK = st.back;
+    return {
+      theme, isSale: !pur, isPur: pur, inter, intra: !inter, incTax: inc, sideKey: isRec ? K.side[0] : K.side[1], aiPage: K.ai,
+      regHref: K.listPage + sfx + '.dc.html', regLabel: isRec ? K.reg : K.regNew, backHref: BK ? BK.href : K.listPage + sfx + '.dc.html',
+      recTitle: isRec ? recNo : 'New order', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', recNo, isRec,
+      shareId: isRec && doc && doc.id ? String(doc.id) : '',
+      noL: K.noL, dtL: K.dtL, numberShown: f.number || recNo, setNumber: (e) => this.setF({ number: e.target.value }),
+      f, set, opt, pickTo, fixDate, ordMode, dueDate: this.dmyAdd(f.date, num(f.creditDays)) || '—',
+      setExpDays: (e) => { const d = e.target.value; const p = { expDelDays: d }; if (String(d).trim() !== '' && /^\d+$/.test(String(d).trim())) p.expDeliveryDate = this.dmyAdd(this.state.f.date, num(d)); this.setF(p); },
+      setExpDate: (e) => { const v = e.target.value; const p = { expDeliveryDate: v }; const d = this.dmyDiff(this.state.f.date, v); if (d != null) p.expDelDays = String(d); this.setF(p); },
+      lkx: L, pickParty: (r) => this.pickParty(r), pgId: pg ? pg.id : null, pickGroup: (r) => this.setF({ partyGroup: r ? r.name : '' }),
+      newPartyHref: 'AccountMaster' + sfx + '.dc.html',
+      lines, tt, dsc, taxRows, noTax: taxRows.length === 0, am,
+      gridKey: (e) => this.gridKey(e),
+      addr: { p: addrOf(party), d: addrOf(dparty) },
+      note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy,
+      saveLabel: st.busy ? 'Saving…' : 'Save', save: () => this.save(), remove: () => this.remove(), cancel: () => this.cancel(), print: () => window.print(),
+      openTerms: () => this.openTerms(), gp, pd, tm
+    };
+  }
+}
+
+/* ----- view ----- */
+class OrderEntryView extends Component {
+  render() {
+    const v = this.renderVals() || {};
+    return (
+      <>
+        <style>{CSS}</style>
+      <div className={`app ${v.theme ?? ""}`} data-entry="1">
+        <div className="sbw">
+          <Sidebar active={v.sideKey} />
+        </div>
+        <div className={`main ${v.bootCls ?? ""}`}>
+          <header className="hdr">
+            <div className="bc">
+              <DcLink className="m" href={v.regHref}>
+                {v.regLabel}
+              </DcLink>
+              <span className="m">
+                /
+              </span>
+              <span>
+                {v.recTitle}
+              </span>
+              <span className={v.recTagC}>
+                {v.recTag}
+              </span>
+            </div>
+            <DcLink className="btn gh" href={v.regHref} data-enter="skip">
+              Show record
+            </DcLink>
+          </header>
+          <div className="body">
+            <section className="ohd" aria-label="Order details">
+              <div className="orow r1">
+                <div className="oc">
+                  <label htmlFor="o-cc">
+                    Cost Center
+                  </label>
+                  <select id="o-cc" className="fi" value={v.f?.costCenterId} onChange={v.set?.costCenterId}>
+                    {(v.opt?.costCenters || []).map((o, $index) => (
+                      <Fragment key={$index}>
+                        <option value={o?.v}>
+                          {o?.l}
+                        </option>
+                      </Fragment>
+                    ))}
+                  </select>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-bk">
+                    Book Name
+                  </label>
+                  <select id="o-bk" className="fi" value={v.f?.bookId} onChange={v.set?.bookId}>
+                    {(v.opt?.books || []).map((o, $index) => (
+                      <Fragment key={$index}>
+                        <option value={o?.v}>
+                          {o?.l}
+                        </option>
+                      </Fragment>
+                    ))}
+                  </select>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-ob">
+                    Ord Base
+                  </label>
+                  <select id="o-ob" className="fi" value={v.f?.orderMode} onChange={v.set?.orderMode}>
+                    {(v.opt?.ordBase || []).map((o, $index) => (
+                      <Fragment key={$index}>
+                        <option value={o?.v}>
+                          {o?.l}
+                        </option>
+                      </Fragment>
+                    ))}
+                  </select>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-om">
+                    Ord Mode
+                  </label>
+                  <input id="o-om" className="fi" type="text" value={v.ordMode} readOnly tabIndex="-1" />
+                </div>
+              </div>
+              <div className="orow r2">
+                <div className="oc">
+                  <label htmlFor="o-no">
+                    {v.noL}
+                  </label>
+                  <input id="o-no" className="fi" type="text" value={v.numberShown} onChange={v.setNumber} />
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-dt">
+                    {v.dtL}
+                  </label>
+                  <input id="o-dt" className="fi dt" type="text" value={v.f?.date} onChange={v.set?.date} onBlur={v.fixDate?.date} placeholder="dd-mm-yyyy" />
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-br">
+                    Broker
+                  </label>
+                  <div className="fw">
+                    <Lookup fid="o-br" cls="fi" rows={v.lkx?.brokers} cols={v.lkx?.personCols} value={v.f?.brokerId} onPick={v.pickTo?.brokerId} ph="Broker" noun="broker" />
+                  </div>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-bkg">
+                    Brokerage (kgs)
+                  </label>
+                  <input id="o-bkg" className="fi r" type="text" inputMode="decimal" value={v.f?.brokerageRate} onChange={v.set?.brokerageRate} />
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-bpc">
+                    Rs (%)
+                  </label>
+                  <input id="o-bpc" className="fi r" type="text" inputMode="decimal" value={v.f?.brokeragePct} onChange={v.set?.brokeragePct} />
+                </div>
+              </div>
+              <div className="orow r3">
+                <div className="oc">
+                  <label htmlFor="o-pt">
+                    Party Name
+                    <i>
+                      *
+                    </i>
+                  </label>
+                  <div className="fw">
+                    <Lookup fid="o-pt" cls="fi" rows={v.lkx?.parties} cols={v.lkx?.partyCols} value={v.f?.partyId} onPick={v.pickParty} ph="Type party name, code, group, GST, city…" noun="party" addHref={v.newPartyHref} />
+                  </div>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-pg">
+                    Party Group
+                  </label>
+                  <div className="fw">
+                    <Lookup fid="o-pg" cls="fi" rows={v.lkx?.groups} cols={v.lkx?.groupCols} value={v.pgId} text={v.f?.partyGroup} onPick={v.pickGroup} ph="Party group" noun="party group" />
+                  </div>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-ref">
+                    Ref Ord No
+                  </label>
+                  <input id="o-ref" className="fi" type="text" value={v.f?.refNo} onChange={v.set?.refNo} />
+                </div>
+              </div>
+              <div className="orow r4">
+                <div className="oc">
+                  <label htmlFor="o-dp">
+                    Delivery Party
+                  </label>
+                  <div className="fw">
+                    <Lookup fid="o-dp" cls="fi" rows={v.lkx?.delParties} cols={v.lkx?.partyCols} value={v.f?.deliveryPartyId} onPick={v.pickTo?.deliveryPartyId} ph="Delivery party" noun="party" />
+                  </div>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-cd">
+                    Credit Days
+                  </label>
+                  <input id="o-cd" className="fi r" type="text" inputMode="numeric" value={v.f?.creditDays} onChange={v.set?.creditDays} />
+                </div>
+                <div className="oc">
+                  <span className="due">
+                    {"Due "}
+                    <b>
+                      {v.dueDate}
+                    </b>
+                  </span>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-pr">
+                    Priority
+                  </label>
+                  <select id="o-pr" className="fi" value={v.f?.priority} onChange={v.set?.priority}>
+                    <option value="A">
+                      A
+                    </option>
+                    <option value="B">
+                      B
+                    </option>
+                    <option value="C">
+                      C
+                    </option>
+                  </select>
+                </div>
+              </div>
+              <div className="orow r5">
+                <div className="oc">
+                  <label htmlFor="o-sp">
+                    Supplier
+                  </label>
+                  <div className="fw">
+                    <Lookup fid="o-sp" cls="fi" rows={v.lkx?.suppliers} cols={v.lkx?.millCols} value={v.f?.millId} onPick={v.pickTo?.millId} ph="Supplier" noun="supplier" />
+                  </div>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-sm">
+                    Sales Person
+                  </label>
+                  <div className="fw">
+                    <Lookup fid="o-sm" cls="fi" rows={v.lkx?.salesPersons} cols={v.lkx?.personCols} value={v.f?.salesPersonId} onPick={v.pickTo?.salesPersonId} ph="Sales person" noun="sales person" />
+                  </div>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-edd">
+                    Exp. Delivery Days
+                  </label>
+                  <input id="o-edd" className="fi r" type="text" inputMode="numeric" value={v.f?.expDelDays} onChange={v.setExpDays} />
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-edt">
+                    Exp. Delivery Date
+                  </label>
+                  <input id="o-edt" className="fi dt" type="text" value={v.f?.expDeliveryDate} onChange={v.setExpDate} onBlur={v.fixDate?.expDeliveryDate} placeholder="dd-mm-yyyy" />
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-ps">
+                    Process Type
+                  </label>
+                  <select id="o-ps" className="fi" value={v.f?.processType} onChange={v.set?.processType}>
+                    <option value="" />
+                    {(v.opt?.process || []).map((o, $index) => (
+                      <Fragment key={$index}>
+                        <option value={o?.v}>
+                          {o?.l}
+                        </option>
+                      </Fragment>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </section>
+            <section className="items" aria-label="Item selection">
+              <div className="cap">
+                <b>
+                  Item Selection
+                </b>
+                <span>
+                  (Ctrl + Shift + C to Open Pending Ord For Selected Item)
+                </span>
+                {v.incTax ? (
+                  <>
+                    <span className="tag t-blue" title="The rate includes GST: the tax is taken out of Qty. × Rate, as the old software (book setting)">
+                      Rate incl. GST
+                    </span>
+                  </>
+                ) : null}
+                <span style={{"marginLeft":"auto"}}>
+                  Enter on Qty. → grade-wise rate · Ctrl + Del → delete item
+                </span>
+              </div>
+              <div className="tw" onKeyDown={v.gridKey}>
+                {v.isSale ? (
+                  <>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th className="r">
+                            #
+                          </th>
+                          <th>
+                            Item Name
+                          </th>
+                          <th>
+                            Brand
+                          </th>
+                          <th>
+                            Lot No
+                          </th>
+                          <th>
+                            Unit
+                          </th>
+                          <th>
+                            Grd Rmk
+                          </th>
+                          <th className="r">
+                            Pieces
+                          </th>
+                          <th className="r">
+                            Qty.
+                          </th>
+                          <th className="r">
+                            Rate
+                          </th>
+                          <th className="r">
+                            Dis(%)
+                          </th>
+                          <th className="r">
+                            Dis(Rs.)
+                          </th>
+                          <th className="r">
+                            Freight (%)
+                          </th>
+                          <th className="r">
+                            Freight(Rs)
+                          </th>
+                          {v.intra ? (
+                            <>
+                              <th className="r">
+                                CGST(%)
+                              </th>
+                              <th className="r">
+                                CGST(Rs)
+                              </th>
+                              <th className="r">
+                                SGST(%)
+                              </th>
+                              <th className="r">
+                                SGST(Rs)
+                              </th>
+                            </>
+                          ) : null}
+                          {v.inter ? (
+                            <>
+                              <th className="r">
+                                IGST(%)
+                              </th>
+                              <th className="r">
+                                IGST(Rs)
+                              </th>
+                            </>
+                          ) : null}
+                          <th>
+                            Remark 1
+                          </th>
+                          <th>
+                            Remark 2
+                          </th>
+                          <th>
+                            HSN Code
+                          </th>
+                          <th className="r">
+                            Avg Rate With Gst
+                          </th>
+                          <th className="r">
+                            Avg Rate
+                          </th>
+                          <th className="r">
+                            Pending Pcs
+                          </th>
+                          <th className="r">
+                            Amount
+                          </th>
+                          <th className="r">
+                            Pending Qty
+                          </th>
+                          <th>
+                            Status
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(v.lines || []).map((l, $index) => (
+                          <Fragment key={$index}>
+                            <tr className={l?.rc} data-row={l?.i}>
+                              <td className="n">
+                                {l?.n}
+                              </td>
+                              <td>
+                                <span style={{"display":"block","width":"200px"}}>
+                                  <Lookup fid={l?.idItem} cls="cin" rows={v.lkx?.items} cols={v.lkx?.itemCols} value={l?.itemId} text={l?.itemName} onPick={l?.pickItem} ph="Item" aria="Item Name" noun="item" exit="table" />
+                                </span>
+                              </td>
+                              <td>
+                                <span style={{"display":"block","width":"130px"}}>
+                                  <Lookup cls="cin" rows={v.lkx?.brands} cols={v.lkx?.brandCols} value={l?.brandId} text={l?.brand} onPick={l?.pickBrand} ph="Brand" aria="Brand" noun="brand" />
+                                </span>
+                              </td>
+                              <td>
+                                <span style={{"display":"block","width":"110px"}}>
+                                  <Lookup cls="cin" rows={v.lkx?.lots} cols={v.lkx?.lotCols} lk="number" value={l?.lotId} text={l?.lotNo} onPick={l?.pickLot} ph="Lot No" aria="Lot No" noun="lot" />
+                                </span>
+                              </td>
+                              <td>
+                                <input className="cin" type="text" aria-label="Unit" value={l?.unit} onChange={l?.on?.unit} style={{"width":"50px"}} />
+                              </td>
+                              <td>
+                                <span className="gr" style={{"width":"96px"}}>
+                                  <input className="cin" type="text" aria-label="Grd Rmk" value={l?.grade} onChange={l?.on?.grade} />
+                                  <button className={l?.gbc} type="button" onClick={l?.openGrade} title="Grade-wise rate (Enter on Qty.)" aria-label="Grade-wise rate" tabIndex="-1">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                      <path d="M4 6h16M4 12h16M4 18h10" />
+                                    </svg>
+                                  </button>
+                                </span>
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="Pieces" value={l?.pcs} onChange={l?.on?.pcs} style={{"width":"60px"}} />
+                              </td>
+                              <td>
+                                <input id={l?.idQty} className="cin r" type="text" inputMode="decimal" aria-label="Qty." data-col="qty" value={l?.qty} onChange={l?.on?.qty} style={{"width":"86px"}} />
+                              </td>
+                              <td>
+                                <input id={l?.idRate} className="cin r" type="text" inputMode="decimal" aria-label="Rate" value={l?.rate} onChange={l?.on?.rate} style={{"width":"76px"}} />
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="Dis(%)" value={l?.discPct} onChange={l?.on?.discPct} style={{"width":"54px"}} />
+                              </td>
+                              <td className="r c">
+                                {l?.disA}
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="Freight (%)" value={l?.freightPct} onChange={l?.on?.freightPct} style={{"width":"54px"}} />
+                              </td>
+                              <td className="r c">
+                                {l?.frA}
+                              </td>
+                              {v.intra ? (
+                                <>
+                                  <td>
+                                    <input className="cin r" type="text" inputMode="decimal" aria-label="CGST(%)" value={l?.halfGst} onChange={l?.on?.halfGst} style={{"width":"52px"}} />
+                                  </td>
+                                  <td className="r c">
+                                    {l?.gA}
+                                  </td>
+                                  <td className="r c">
+                                    {l?.halfGst}
+                                  </td>
+                                  <td className="r c">
+                                    {l?.gB}
+                                  </td>
+                                </>
+                              ) : null}
+                              {v.inter ? (
+                                <>
+                                  <td>
+                                    <input className="cin r" type="text" inputMode="decimal" aria-label="IGST(%)" value={l?.gstRate} onChange={l?.on?.gstRate} style={{"width":"52px"}} />
+                                  </td>
+                                  <td className="r c">
+                                    {l?.gAll}
+                                  </td>
+                                </>
+                              ) : null}
+                              <td>
+                                <input className="cin" type="text" aria-label="Remark 1" value={l?.remark1} onChange={l?.on?.remark1} style={{"width":"100px"}} />
+                              </td>
+                              <td>
+                                <input className="cin" type="text" aria-label="Remark 2" value={l?.remark2} onChange={l?.on?.remark2} style={{"width":"100px"}} />
+                              </td>
+                              <td className="c">
+                                {l?.hsn}
+                              </td>
+                              <td className="r c">
+                                {l?.avgG}
+                              </td>
+                              <td className="r c">
+                                {l?.avg}
+                              </td>
+                              <td className="r c">
+                                {l?.ppcs}
+                              </td>
+                              <td className="r">
+                                {l?.amt}
+                              </td>
+                              <td className="r c">
+                                {l?.pq}
+                              </td>
+                              <td>
+                                <span className={l?.stc}>
+                                  {l?.st}
+                                </span>
+                              </td>
+                            </tr>
+                          </Fragment>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td />
+                          <td>
+                            Total
+                          </td>
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                          <td className="r">
+                            {v.tt?.pcs}
+                          </td>
+                          <td className="r">
+                            {v.tt?.qty}
+                          </td>
+                          <td />
+                          <td />
+                          <td className="r">
+                            {v.tt?.dis}
+                          </td>
+                          <td />
+                          <td className="r">
+                            {v.tt?.fr}
+                          </td>
+                          {v.intra ? (
+                            <>
+                              <td />
+                              <td className="r">
+                                {v.tt?.ga}
+                              </td>
+                              <td />
+                              <td className="r">
+                                {v.tt?.gb}
+                              </td>
+                            </>
+                          ) : null}
+                          {v.inter ? (
+                            <>
+                              <td />
+                              <td className="r">
+                                {v.tt?.gst}
+                              </td>
+                            </>
+                          ) : null}
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                          <td className="r">
+                            {v.tt?.ppcs}
+                          </td>
+                          <td className="r">
+                            {v.tt?.amt}
+                          </td>
+                          <td className="r">
+                            {v.tt?.pq}
+                          </td>
+                          <td />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </>
+                ) : null}
+                {' '}
+                {v.isPur ? (
+                  <>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th className="r">
+                            #
+                          </th>
+                          <th>
+                            Item Name
+                          </th>
+                          <th>
+                            Brand
+                          </th>
+                          <th>
+                            Unit
+                          </th>
+                          <th>
+                            Lot No
+                          </th>
+                          <th className="r">
+                            Pieces
+                          </th>
+                          <th>
+                            Grd Rmk
+                          </th>
+                          <th className="r">
+                            Qty.
+                          </th>
+                          <th className="r">
+                            Rate
+                          </th>
+                          <th className="r">
+                            Freight (%)
+                          </th>
+                          <th className="r">
+                            Freight(Rs)
+                          </th>
+                          {v.intra ? (
+                            <>
+                              <th className="r">
+                                CGST(%)
+                              </th>
+                              <th className="r">
+                                CGST(Rs)
+                              </th>
+                              <th className="r">
+                                SGST(%)
+                              </th>
+                              <th className="r">
+                                SGST(Rs)
+                              </th>
+                            </>
+                          ) : null}
+                          {v.inter ? (
+                            <>
+                              <th className="r">
+                                IGST(%)
+                              </th>
+                              <th className="r">
+                                IGST(Rs)
+                              </th>
+                            </>
+                          ) : null}
+                          <th>
+                            Remark 1
+                          </th>
+                          <th>
+                            Remark 2
+                          </th>
+                          <th>
+                            HSN Code
+                          </th>
+                          <th className="r">
+                            Stock
+                          </th>
+                          <th className="r">
+                            Pending Pcs
+                          </th>
+                          <th className="r">
+                            Pending Qty
+                          </th>
+                          <th className="r">
+                            Amount
+                          </th>
+                          <th>
+                            Status
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(v.lines || []).map((l, $index) => (
+                          <Fragment key={$index}>
+                            <tr className={l?.rc} data-row={l?.i}>
+                              <td className="n">
+                                {l?.n}
+                              </td>
+                              <td>
+                                <span style={{"display":"block","width":"200px"}}>
+                                  <Lookup fid={l?.idItem} cls="cin" rows={v.lkx?.items} cols={v.lkx?.itemCols} value={l?.itemId} text={l?.itemName} onPick={l?.pickItem} ph="Item" aria="Item Name" noun="item" exit="table" />
+                                </span>
+                              </td>
+                              <td>
+                                <span style={{"display":"block","width":"130px"}}>
+                                  <Lookup cls="cin" rows={v.lkx?.brands} cols={v.lkx?.brandCols} value={l?.brandId} text={l?.brand} onPick={l?.pickBrand} ph="Brand" aria="Brand" noun="brand" />
+                                </span>
+                              </td>
+                              <td>
+                                <input className="cin" type="text" aria-label="Unit" value={l?.unit} onChange={l?.on?.unit} style={{"width":"50px"}} />
+                              </td>
+                              <td>
+                                <span style={{"display":"block","width":"110px"}}>
+                                  <Lookup cls="cin" rows={v.lkx?.lots} cols={v.lkx?.lotCols} lk="number" value={l?.lotId} text={l?.lotNo} onPick={l?.pickLot} ph="Lot No" aria="Lot No" noun="lot" />
+                                </span>
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="Pieces" value={l?.pcs} onChange={l?.on?.pcs} style={{"width":"60px"}} />
+                              </td>
+                              <td>
+                                <span className="gr" style={{"width":"96px"}}>
+                                  <input className="cin" type="text" aria-label="Grd Rmk" value={l?.grade} onChange={l?.on?.grade} />
+                                  <button className={l?.gbc} type="button" onClick={l?.openGrade} title="Grade-wise rate (Enter on Qty.)" aria-label="Grade-wise rate" tabIndex="-1">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                      <path d="M4 6h16M4 12h16M4 18h10" />
+                                    </svg>
+                                  </button>
+                                </span>
+                              </td>
+                              <td>
+                                <input id={l?.idQty} className="cin r" type="text" inputMode="decimal" aria-label="Qty." data-col="qty" value={l?.qty} onChange={l?.on?.qty} style={{"width":"86px"}} />
+                              </td>
+                              <td>
+                                <input id={l?.idRate} className="cin r" type="text" inputMode="decimal" aria-label="Rate" value={l?.rate} onChange={l?.on?.rate} style={{"width":"76px"}} />
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="Freight (%)" value={l?.freightPct} onChange={l?.on?.freightPct} style={{"width":"54px"}} />
+                              </td>
+                              <td className="r c">
+                                {l?.frA}
+                              </td>
+                              {v.intra ? (
+                                <>
+                                  <td>
+                                    <input className="cin r" type="text" inputMode="decimal" aria-label="CGST(%)" value={l?.halfGst} onChange={l?.on?.halfGst} style={{"width":"52px"}} />
+                                  </td>
+                                  <td className="r c">
+                                    {l?.gA}
+                                  </td>
+                                  <td className="r c">
+                                    {l?.halfGst}
+                                  </td>
+                                  <td className="r c">
+                                    {l?.gB}
+                                  </td>
+                                </>
+                              ) : null}
+                              {v.inter ? (
+                                <>
+                                  <td>
+                                    <input className="cin r" type="text" inputMode="decimal" aria-label="IGST(%)" value={l?.gstRate} onChange={l?.on?.gstRate} style={{"width":"52px"}} />
+                                  </td>
+                                  <td className="r c">
+                                    {l?.gAll}
+                                  </td>
+                                </>
+                              ) : null}
+                              <td>
+                                <input className="cin" type="text" aria-label="Remark 1" value={l?.remark1} onChange={l?.on?.remark1} style={{"width":"100px"}} />
+                              </td>
+                              <td>
+                                <input className="cin" type="text" aria-label="Remark 2" value={l?.remark2} onChange={l?.on?.remark2} style={{"width":"100px"}} />
+                              </td>
+                              <td className="c">
+                                {l?.hsn}
+                              </td>
+                              <td className="r c">
+                                {l?.stock}
+                              </td>
+                              <td className="r c">
+                                {l?.ppcs}
+                              </td>
+                              <td className="r c">
+                                {l?.pq}
+                              </td>
+                              <td className="r">
+                                {l?.amt}
+                              </td>
+                              <td>
+                                <span className={l?.stc}>
+                                  {l?.st}
+                                </span>
+                              </td>
+                            </tr>
+                          </Fragment>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <td />
+                          <td>
+                            Total
+                          </td>
+                          <td />
+                          <td />
+                          <td />
+                          <td className="r">
+                            {v.tt?.pcs}
+                          </td>
+                          <td />
+                          <td className="r">
+                            {v.tt?.qty}
+                          </td>
+                          <td />
+                          <td />
+                          <td className="r">
+                            {v.tt?.fr}
+                          </td>
+                          {v.intra ? (
+                            <>
+                              <td />
+                              <td className="r">
+                                {v.tt?.ga}
+                              </td>
+                              <td />
+                              <td className="r">
+                                {v.tt?.gb}
+                              </td>
+                            </>
+                          ) : null}
+                          {v.inter ? (
+                            <>
+                              <td />
+                              <td className="r">
+                                {v.tt?.gst}
+                              </td>
+                            </>
+                          ) : null}
+                          <td />
+                          <td />
+                          <td />
+                          <td />
+                          <td className="r">
+                            {v.tt?.ppcs}
+                          </td>
+                          <td className="r">
+                            {v.tt?.pq}
+                          </td>
+                          <td className="r">
+                            {v.tt?.amt}
+                          </td>
+                          <td />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </>
+                ) : null}
+              </div>
+            </section>
+            <section className="ft" aria-label="Totals">
+              <div className="mini">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>
+                        Discount type
+                      </th>
+                      <th className="r">
+                        Per (%)
+                      </th>
+                      <th className="r">
+                        Amount
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(v.dsc || []).map((d, $index) => (
+                      <Fragment key={$index}>
+                        <tr>
+                          <td>
+                            <input className="cin" type="text" aria-label="Discount type" value={d?.l} onChange={d?.onL} style={{"width":"84px"}} />
+                          </td>
+                          <td>
+                            <input className="cin r" type="text" inputMode="decimal" aria-label="Per (%)" value={d?.p} onChange={d?.onP} style={{"width":"44px"}} />
+                          </td>
+                          <td>
+                            <input className="cin r" type="text" inputMode="decimal" aria-label="Amount" value={d?.v} onChange={d?.onV} style={{"width":"62px"}} />
+                          </td>
+                        </tr>
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mini">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>
+                        Tax Summary
+                      </th>
+                      <th className="r">
+                        Total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(v.taxRows || []).map((x, $index) => (
+                      <Fragment key={$index}>
+                        <tr>
+                          <td>
+                            {x?.l}
+                          </td>
+                          <td className="r">
+                            {x?.v}
+                          </td>
+                        </tr>
+                      </Fragment>
+                    ))}
+                    {v.noTax ? (
+                      <>
+                        <tr>
+                          <td className="muted">
+                            —
+                          </td>
+                          <td />
+                        </tr>
+                      </>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+              <div className="tot">
+                <div className="trow ta">
+                  <div className="oc">
+                    <label>
+                      Qty.
+                    </label>
+                    <span className="tv">
+                      {v.am?.qty}
+                    </span>
+                  </div>
+                  <div className="oc">
+                    <label>
+                      Sq.Ft/Mt/Pieces
+                    </label>
+                    <span className="tv">
+                      {v.am?.pcs}
+                    </span>
+                  </div>
+                  <div className="oc">
+                    <label>
+                      Gross. Amt
+                    </label>
+                    <span className="tv">
+                      {v.am?.gross}
+                    </span>
+                  </div>
+                  <div className="oc">
+                    <label>
+                      Dis Amt
+                    </label>
+                    <span className="tv">
+                      {v.am?.disc}
+                    </span>
+                  </div>
+                  <div className="oc">
+                    <label>
+                      Excise
+                    </label>
+                    <span className="tv">
+                      {v.am?.excise}
+                    </span>
+                  </div>
+                  <div className="oc">
+                    <label>
+                      Gr. Total
+                    </label>
+                    <span className="tv">
+                      {v.am?.grand}
+                    </span>
+                  </div>
+                </div>
+                <div className="trow tb">
+                  <div className="oc">
+                    <label htmlFor="o-tr">
+                      Transportation
+                    </label>
+                    <div className="fw">
+                      <Lookup fid="o-tr" cls="fi" rows={v.lkx?.transporters} cols={v.lkx?.transCols} value={v.f?.transporterId} onPick={v.pickTo?.transporterId} ph="Transportation" noun="transporter" />
+                    </div>
+                  </div>
+                  <div className="oc">
+                    <label htmlFor="o-ot">
+                      Order Type
+                    </label>
+                    <select id="o-ot" className="fi" value={v.f?.orderType} onChange={v.set?.orderType}>
+                      {(v.opt?.orderTypes || []).map((o, $index) => (
+                        <Fragment key={$index}>
+                          <option value={o?.v}>
+                            {o?.l}
+                          </option>
+                        </Fragment>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="oc">
+                    <label htmlFor="o-va">
+                      Amt.(Add To Net Vat)
+                    </label>
+                    <input id="o-va" className="fi r" type="text" inputMode="decimal" value={v.f?.vatAddLess} onChange={v.set?.vatAddLess} />
+                  </div>
+                  <div className="oc">
+                    <label>
+                      Net Vat Amt
+                    </label>
+                    <span className="tv">
+                      {v.am?.netVat}
+                    </span>
+                  </div>
+                </div>
+                <div className="trow tc">
+                  <div className="sp" />
+                  <div className="oc">
+                    <label htmlFor="o-al2">
+                      Add/Less
+                    </label>
+                    <input id="o-al2" className="fi r" type="text" inputMode="decimal" value={v.f?.addLess2} onChange={v.set?.addLess2} />
+                  </div>
+                  <div className="oc">
+                    <label htmlFor="o-al">
+                      Amount.(+)(-)
+                    </label>
+                    <input id="o-al" className="fi r" type="text" inputMode="decimal" value={v.f?.addLess} onChange={v.set?.addLess} />
+                  </div>
+                  <div className="oc">
+                    <label>
+                      Net Amount
+                    </label>
+                    <span className="tv big">
+                      {v.am?.net}
+                    </span>
+                  </div>
+                </div>
+                <div className="oc">
+                  <label htmlFor="o-rm">
+                    Remark
+                  </label>
+                  <input id="o-rm" className="fi" type="text" value={v.f?.remark} onChange={v.set?.remark} />
+                </div>
+              </div>
+            </section>
+          </div>
+          <div className="act">
+            <button className="btn" type="button" onClick={v.openTerms} data-enter="skip">
+              Terms
+            </button>
+            {' '}
+            <span className={`${v.noteCls ?? ""} note`} role="status" title={v.note}>
+              {v.note}
+            </span>
+            <div style={{"flex":"1"}} />
+            {v.shareId ? (
+              <>
+                <Share vid={v.shareId} />
+              </>
+            ) : null}
+            {' '}
+            {v.isRec ? (
+              <>
+                <button className="btn" type="button" onClick={v.print} data-enter="skip">
+                  Print
+                </button>
+              </>
+            ) : null}
+            {' '}
+            <button className="btn pr" type="button" onClick={v.save} disabled={v.busy} data-save="1">
+              {v.saveLabel}
+            </button>
+            {' '}
+            <button className="btn no" type="button" onClick={v.remove} disabled={v.busy} data-enter="skip">
+              Delete
+            </button>
+            {' '}
+            <button className="btn" type="button" onClick={v.cancel} data-enter="skip">
+              Cancel
+            </button>
+            {' '}
+            <DcLink className="btn gh" href={v.backHref} data-enter="skip">
+              Close
+            </DcLink>
+          </div>
+          <div className="addr">
+            <span>
+              {"Party: "}
+              <b>
+                {v.addr?.p}
+              </b>
+            </span>
+            <span>
+              {"Delivery: "}
+              <b>
+                {v.addr?.d}
+              </b>
+            </span>
+          </div>
+        </div>
+        <div className="aiw">
+          <Assistant page={v.aiPage} />
+        </div>
+        {v.gp?.open ? (
+          <>
+            <div className="ov" onMouseDown={v.gp?.backdrop}>
+              <div className="dlg gw" role="dialog" aria-modal="true" aria-label="Grade Wise Rate" data-entry="1">
+                <div className="dh">
+                  <b>
+                    Grade Wise Rate
+                  </b>
+                  <span>
+                    {v.gp?.title}
+                  </span>
+                </div>
+                <div className="db">
+                  <div className="tw">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th className="r">
+                            #
+                          </th>
+                          <th>
+                            Grade
+                          </th>
+                          <th className="r">
+                            Rate
+                          </th>
+                          <th className="r">
+                            RD
+                          </th>
+                          <th className="r">
+                            RD(%)
+                          </th>
+                          <th className="r">
+                            QD
+                          </th>
+                          <th className="r">
+                            CD
+                          </th>
+                          <th className="r">
+                            Usd Rate
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(v.gp?.rows || []).map((g, $index) => (
+                          <Fragment key={$index}>
+                            <tr className="gprow">
+                              <td className="n">
+                                {g?.n}
+                              </td>
+                              <td>
+                                <span style={{"display":"block","width":"200px"}}>
+                                  <Lookup fid={g?.idGrade} cls="cin" rows={v.lkx?.grades} cols={v.lkx?.gradeCols} value={g?.grade} onPick={g?.pick} ph="Grade" aria="Grade" noun="grade" exit="table" />
+                                </span>
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="Rate" value={g?.rate} onChange={g?.on?.rate} style={{"width":"90px"}} />
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="RD" value={g?.rd} onChange={g?.on?.rd} style={{"width":"70px"}} />
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="RD(%)" value={g?.rdp} onChange={g?.on?.rdp} style={{"width":"70px"}} />
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="QD" value={g?.qd} onChange={g?.on?.qd} style={{"width":"70px"}} />
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="CD" value={g?.cd} onChange={g?.on?.cd} style={{"width":"70px"}} />
+                              </td>
+                              <td>
+                                <input className="cin r" type="text" inputMode="decimal" aria-label="Usd Rate" value={g?.usd} onChange={g?.on?.usd} style={{"width":"80px"}} />
+                              </td>
+                            </tr>
+                          </Fragment>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div className="df gprows">
+                  <span className="err" role="alert">
+                    {v.gp?.err}
+                  </span>
+                  <button className="btn gh" type="button" onClick={v.gp?.close} data-enter="skip">
+                    {"Cancel "}
+                    <kbd>
+                      Esc
+                    </kbd>
+                  </button>
+                  <button className="btn pr" type="button" onClick={v.gp?.save} data-save="1">
+                    {"Save "}
+                    <kbd>
+                      F2
+                    </kbd>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
+        {' '}
+        {v.pd?.open ? (
+          <>
+            <div className="ov" onMouseDown={v.pd?.backdrop}>
+              <div className="dlg pw" role="dialog" aria-modal="true" aria-label={v.pd?.label}>
+                <div className="dh">
+                  <b>
+                    {v.pd?.label}
+                  </b>
+                  <span>
+                    {v.pd?.title}
+                  </span>
+                </div>
+                <div className="db">
+                  {v.pd?.has ? (
+                    <>
+                      <div className="tw">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>
+                                Ord No
+                              </th>
+                              <th>
+                                Date
+                              </th>
+                              <th>
+                                Party Name
+                              </th>
+                              <th>
+                                Item Name
+                              </th>
+                              <th>
+                                Brand
+                              </th>
+                              <th>
+                                Lot No
+                              </th>
+                              <th>
+                                Grd Rmk
+                              </th>
+                              <th className="r">
+                                Rate
+                              </th>
+                              <th className="r">
+                                Qty.
+                              </th>
+                              <th className="r">
+                                Pending Qty
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(v.pd?.rows || []).map((p, $index) => (
+                              <Fragment key={$index}>
+                                <tr>
+                                  <td>
+                                    {p?.no}
+                                  </td>
+                                  <td>
+                                    {p?.dt}
+                                  </td>
+                                  <td>
+                                    {p?.party}
+                                  </td>
+                                  <td>
+                                    {p?.item}
+                                  </td>
+                                  <td>
+                                    {p?.brand}
+                                  </td>
+                                  <td>
+                                    {p?.lot}
+                                  </td>
+                                  <td>
+                                    {p?.grade}
+                                  </td>
+                                  <td className="r">
+                                    {p?.rate}
+                                  </td>
+                                  <td className="r">
+                                    {p?.qty}
+                                  </td>
+                                  <td className="r">
+                                    {p?.pq}
+                                  </td>
+                                </tr>
+                              </Fragment>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr>
+                              <td>
+                                Total
+                              </td>
+                              <td />
+                              <td />
+                              <td />
+                              <td />
+                              <td />
+                              <td />
+                              <td />
+                              <td className="r">
+                                {v.pd?.tq}
+                              </td>
+                              <td className="r">
+                                {v.pd?.tp}
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    </>
+                  ) : null}
+                  {v.pd?.none ? (
+                    <>
+                      <div className="pempty">
+                        {v.pd?.msg}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+                <div className="df">
+                  <span style={{"flex":"1"}} />
+                  <button id="pd-close" className="btn pr" type="button" onClick={v.pd?.close}>
+                    {"Close "}
+                    <kbd>
+                      Esc
+                    </kbd>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
+        {' '}
+        {v.tm?.open ? (
+          <>
+            <div className="ov" onMouseDown={v.tm?.backdrop}>
+              <div className="dlg tmw" role="dialog" aria-modal="true" aria-label="Terms" data-entry="1">
+                <div className="dh">
+                  <b>
+                    Terms
+                  </b>
+                  <span>
+                    {v.recNo}
+                  </span>
+                </div>
+                <div className="db">
+                  <div className="tmg">
+                    <label>
+                      Delivery Terms
+                      <textarea id="tm-dly" className="fi" value={v.tm?.v?.dly} onChange={v.tm?.on?.dly} />
+                    </label>
+                    {' '}
+                    <label>
+                      Payment Terms
+                      <textarea className="fi" value={v.tm?.v?.pay} onChange={v.tm?.on?.pay} />
+                    </label>
+                    {' '}
+                    <label>
+                      Dispatch Instruction
+                      <textarea className="fi" value={v.tm?.v?.dispatch} onChange={v.tm?.on?.dispatch} />
+                    </label>
+                    {' '}
+                    <label>
+                      {"Terms & condition"}
+                      <textarea className="fi" value={v.tm?.v?.condition} onChange={v.tm?.on?.condition} />
+                    </label>
+                    {' '}
+                    <label>
+                      Other Details
+                      <textarea className="fi" value={v.tm?.v?.other} onChange={v.tm?.on?.other} />
+                    </label>
+                    {' '}
+                    <label>
+                      Special Instruction
+                      <textarea className="fi" value={v.tm?.v?.special} onChange={v.tm?.on?.special} />
+                    </label>
+                  </div>
+                </div>
+                <div className="df">
+                  <span style={{"flex":"1"}} />
+                  <button className="btn gh" type="button" onClick={v.tm?.close} data-enter="skip">
+                    {"Cancel "}
+                    <kbd>
+                      Esc
+                    </kbd>
+                  </button>
+                  <button className="btn pr" type="button" onClick={v.tm?.ok} data-save="1">
+                    {"OK "}
+                    <kbd>
+                      F2
+                    </kbd>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
+      </div>
+      </>
+    );
+  }
+}
+
+export default function OrderEntry(props) {
+  const theme = useTheme();
+  return <OrderEntryView {...props} theme={theme} />;
+}

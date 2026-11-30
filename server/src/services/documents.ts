@@ -67,8 +67,9 @@ export const lineSchema = z.object({
   purchaseInvNo: optStr,
   lrNo: optStr,
   sourceLineId: z.coerce.number().int().positive().optional().nullable(),
-  /** fields of the old software's line that have no column of their own (TCS %, order rate, box/pallet …) */
-  extra: z.record(z.string(), z.string().max(120)).optional().nullable()
+  /** fields of the old software's line that have no column of their own (TCS %, order rate, box/pallet …);
+   *  `rateBreakup` is the grade-wise rate list of an order line (the old Grade Wise Rate window, one row per grade) */
+  extra: z.record(z.string(), z.union([z.string().max(120), z.array(z.record(z.string(), z.string().max(60).nullable())).max(60)])).optional().nullable()
 });
 export type LineIn = z.infer<typeof lineSchema>;
 
@@ -445,7 +446,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
         purchaseRef: l.purchaseRef ?? null,
         purchaseInvNo: l.purchaseInvNo ?? null,
         lrNo: l.lrNo ?? null,
-        extra: l.extra && Object.keys(l.extra).length ? l.extra : null,
+        extra: mergeExtra(null, l.extra),
         sourceLineId: l.sourceLineId ?? null,
         orderLineId
       };
@@ -474,7 +475,13 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     const amt = r2(Number(input.amount) || Math.max(sum(lines, (l) => Number(l.debit) || 0), sum(lines, (l) => Number(l.credit) || 0)));
     totals = { amount: amt, netAmount: 0 };
   } else if (def.lines === 'item') {
-    const c = calcDocument(lines as never[], { interState, tax: def.tax, isTcs, tcsRate, tdsRate, addLess: input.addLess ?? 0, discounts: input.discounts });
+    // rates that already include GST (extra.rateInclTax = '1'): kept from the saved document unless the screen says otherwise
+    let inclTax = input.extra && 'rateInclTax' in input.extra ? input.extra.rateInclTax === '1' : undefined;
+    if (inclTax === undefined && existingId) {
+      const [o] = await ctx.db.select({ extra: vouchers.extra }).from(vouchers).where(eq(vouchers.id, existingId));
+      inclTax = (o?.extra as Record<string, unknown> | null)?.rateInclTax === '1';
+    }
+    const c = calcDocument(lines as never[], { interState, tax: def.tax, isTcs, tcsRate, tdsRate, addLess: input.addLess ?? 0, discounts: input.discounts, rateIncludesTax: !!inclTax });
     lines = c.lines as never;
     totals = c.totals as never;
   } else if (def.lines === 'journal') {
@@ -578,7 +585,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     refName: input.refName ?? null,
     doNo: input.doNo ?? null,
     opportunityNo: input.opportunityNo ?? null,
-    extra: jf ? { ...(input.extra ?? {}), jvFormat: '1' } : input.extra ?? null,
+    extra: jf ? { ...(input.extra ?? {}), jvFormat: '1' } : mergeExtra(null, input.extra),
     reason: input.reason ?? null,
     creditDays,
     dueDate: input.dueDate ?? (def.bill || def.posting === 'note' || def.type === 'SALES_ORDER' ? addDays(input.date, creditDays) : null),
@@ -906,7 +913,10 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   oldLines.sort((x, y) => x.lineNo - y.lineNo);
   const kept = p.lines.map((l, i) => {
     const o = oldLines[i];
-    return o && o.itemId === (l as { itemId?: number | null }).itemId ? { ...l, extra: mergeExtra(o.extra, (l as { extra?: unknown }).extra) } : l;
+    // … including a line closed by hand (or closed in the old software) and the old software's line code
+    return o && o.itemId === (l as { itemId?: number | null }).itemId
+      ? { ...l, extra: mergeExtra(o.extra, (l as { extra?: unknown }).extra), lineStatus: o.lineStatus === 'CLOSED' ? 'CLOSED' : (l as { lineStatus?: string | null }).lineStatus ?? o.lineStatus, legacyCode: o.legacyCode }
+      : l;
   });
   const lines = kept.length ? await ctx.db.insert(voucherLines).values(kept.map((l) => ({ ...l, voucherId: id })) as never).returning() : [];
   await post(ctx, def, v, lines);
@@ -925,7 +935,7 @@ function isJournalForm(def: TypeDef, input: DocIn) {
 /** saved extra fields stay unless the screen sends a new value; an empty value clears one */
 function mergeExtra(old: unknown, next: unknown): Record<string, unknown> | null {
   const m: Record<string, unknown> = { ...((old as Record<string, unknown>) ?? {}), ...((next as Record<string, unknown>) ?? {}) };
-  for (const k of Object.keys(m)) if (m[k] === '' || m[k] === null) delete m[k];
+  for (const k of Object.keys(m)) if (m[k] === '' || m[k] === null || (Array.isArray(m[k]) && !(m[k] as unknown[]).length)) delete m[k];
   return Object.keys(m).length ? m : null;
 }
 

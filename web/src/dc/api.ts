@@ -103,8 +103,14 @@ function expandLookups(r: any) {
     a.salesPersonName = a.salesPersonId ? pn.get(a.salesPersonId) ?? null : null;
   }
   const role = (...k: string[]) => ps.filter((p) => k.includes(p.role));
+  // lot numbers come as { cols, rows } too; each gets its brand name for the Lot No list
+  const LT = r.lots;
+  const brandName = new Map<number, string>((r.brands ?? []).map((b: any) => [b.id, b.name]));
+  const lots: any[] = Array.isArray(LT) ? LT : (LT?.rows ?? []).map((row: unknown[]) => { const o: Record<string, any> = {}; LT.cols.forEach((c: string, i: number) => { o[c] = row[i]; }); o.brandName = o.brandId ? brandName.get(o.brandId) ?? null : null; return o; });
   return {
     ...r,
+    lots,
+    grades: r.grades ?? [],
     ...accountLists(acc),
     collectionPersons: role('COLLECTOR', 'SALES_PERSON'),
     salesPersons: role('SALES_PERSON', 'COLLECTOR'),
