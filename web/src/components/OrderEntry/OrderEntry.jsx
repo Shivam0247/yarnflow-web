@@ -2,7 +2,7 @@
 // OrderEntry — converted 1:1 from the YarnFlow design (OrderEntry.dc.html).
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
-import { DCLogic, useTheme, DcLink } from '@/dc/runtime';
+import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import Lookup from '@/components/Lookup/Lookup';
 import Share from '@/components/Share/Share';
@@ -56,6 +56,28 @@ class Component extends DCLogic {
     const rd = () => { try { const raw = window.localStorage.getItem(this.K().view); if (raw && raw !== this._raw) { this._raw = raw; this.openRec(JSON.parse(raw)); } } catch (e) {} };
     this._rd = rd; rd(); this._iv = setInterval(rd, 700);
     try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
+  }
+  componentDidUpdate() { this.loadCredit(); }
+  /** credit key: the order's party group (whole group, as the old software), else the party alone */
+  creditKey() {
+    const f = this.state.f; if (!f.partyId || !this.state.lk) return '';
+    const L = this.L();
+    const pg = f.partyGroup ? L.groupBy.get(String(f.partyGroup).trim().toLowerCase()) : null;
+    const p = L.at.get(String(f.partyId));
+    const gid = pg ? pg.id : p && p.partyGroupId ? p.partyGroupId : null;
+    return gid ? 'g' + gid : 'p' + f.partyId;
+  }
+  async loadCredit() {
+    const key = this.creditKey(); const api = this.api();
+    if (!api || key === this._ck) return;
+    this._ck = key;
+    if (!key) { this.setState({ cs: null }); return; }
+    const side = this.props.kind === 'purchase' ? 'payable' : 'receivable';
+    this.setState({ cs: { key, loading: true } });
+    try {
+      const d = key[0] === 'g' ? await api.get('/party-groups/' + key.slice(1) + '/summary', { side }) : await api.get('/accounts/' + key.slice(1) + '/summary');
+      if (this._ck === key) this.setState({ cs: { key, d } });
+    } catch (e) { if (this._ck === key) this.setState({ cs: { key, err: api.message(e) } }); }
   }
   componentWillUnmount() { clearInterval(this._iv); try { window.removeEventListener('keydown', this.onKeys); window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
 
@@ -502,8 +524,24 @@ class Component extends DCLogic {
       tm = { open: true, v: { dly: '', pay: '', dispatch: '', condition: '', other: '', special: '', ...st.tm.v }, on, ok: () => this.okTerms(), close: () => this.setState({ tm: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ tm: null }); } };
     }
 
+    // credit position of the party's group (or the party alone when it has no group)
+    const cs = st.cs; let cr = { show: false };
+    if (cs && f.partyId) {
+      const d = cs.d || {}; const fmt0 = (x) => '₹ ' + inr(Math.round(Number(x) || 0), 0);
+      const isG = cs.key[0] === 'g';
+      const out = Number(d.outstanding ?? d.balance) || 0;
+      const lim = Number(isG ? d.creditLimit : d.account && d.account.creditLimit) || 0;
+      const pct = lim ? Math.round(Math.max(0, out) / lim * 100) : 0;
+      const od = Number(d.overdue) || 0;
+      cr = { show: true, whoL: isG ? 'Party group' : 'Party', who: isG ? (d.group ? d.group.name : f.partyGroup || '…') : party ? party.name : '', sub: isG && d.parties ? '· ' + d.parties + ' parties' : '', whoT: isG ? 'Outstanding, credit limit and due payment of every party in this group' : '',
+        out: cs.loading ? '…' : cs.err ? '—' : fmt0(out), lim: cs.loading ? '…' : lim ? fmt0(lim) : 'No limit', pct: cs.loading || !lim ? '' : pct + '% used',
+        bar: 'width: ' + Math.min(100, pct) + '%' + (pct >= 80 ? '; background: #EF4444' : ''), limC: lim && pct >= 100 ? 'kp over' : 'kp',
+        due: cs.loading ? '…' : cs.err ? cs.err : od > 0 ? fmt0(od) + ' · ' + d.maxOverdueDays + ' d late' : 'None', dueC: cs.loading || cs.err ? 'kp' : od > 0 ? 'kp due' : 'kp ok' };
+    }
+
     const BK = st.back;
     return {
+      cr,
       theme, isSale: !pur, isPur: pur, inter, intra: !inter, incTax: inc, sideKey: isRec ? K.side[0] : K.side[1], aiPage: K.ai,
       regHref: K.listPage + sfx + '.dc.html', regLabel: isRec ? K.reg : K.regNew, backHref: BK ? BK.href : K.listPage + sfx + '.dc.html',
       recTitle: isRec ? recNo : 'New order', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', recNo, isRec,
@@ -557,6 +595,49 @@ class OrderEntryView extends Component {
           </header>
           <div className="body">
             <section className="ohd" aria-label="Order details">
+              {v.cr?.show ? (
+                <>
+                  <div className="crd" role="status" aria-live="polite">
+                    <span className="who" title={v.cr?.whoT}>
+                      {v.cr?.whoL}{" "}
+                      <b>
+                        {v.cr?.who}
+                      </b>
+                      {" "}{v.cr?.sub}
+                    </span>
+                    <span className="kp">
+                      <span>
+                        Outstanding
+                      </span>
+                      <b>
+                        {v.cr?.out}
+                      </b>
+                    </span>
+                    <span className={v.cr?.limC}>
+                      <span>
+                        Credit limit
+                      </span>
+                      <b>
+                        {v.cr?.lim}
+                      </b>
+                      <span className="mt" aria-hidden="true">
+                        <i style={sx(v.cr?.bar)} />
+                      </span>
+                      <span>
+                        {v.cr?.pct}
+                      </span>
+                    </span>
+                    <span className={v.cr?.dueC}>
+                      <span>
+                        Due payment
+                      </span>
+                      <b>
+                        {v.cr?.due}
+                      </b>
+                    </span>
+                  </div>
+                </>
+              ) : null}
               <div className="orow r1">
                 <div className="oc">
                   <label htmlFor="o-cc">

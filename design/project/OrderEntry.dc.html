@@ -64,6 +64,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 .fi::placeholder{color:var(--t3)}
 select.fi{cursor:pointer;padding-right:4px}
 .fi.r{text-align:right;font-variant-numeric:tabular-nums}
+.crd{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:0 0 4px}
+.crd .who{font-size:12.5px;color:var(--t3);margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.crd .who b{font-weight:600;color:var(--t1)}
+.kp{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:var(--s1);border:1px solid var(--bd);font-size:12px;color:var(--t3);white-space:nowrap}
+.kp b{font-size:13px;font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
+.kp .mt{display:inline-block;width:52px;height:4px;border-radius:2px;background:var(--s3);overflow:hidden}
+.kp .mt i{display:block;height:4px;border-radius:2px;background:#3B82F6}
+.kp.due{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3)}
+.kp.due b{color:#F87171}.light .kp.due b{color:#B91C1C}
+.kp.ok b{color:#4ADE80}.light .kp.ok b{color:#15803D}
+.kp.over{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3)}
 .due{font-size:12.5px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .due b{font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums}
 @media (max-width:1100px){.orow{grid-template-columns:repeat(2,minmax(0,1fr))!important}.orow>.oc:first-child>label{width:auto}}
@@ -160,6 +171,7 @@ td.n{color:var(--t3);text-align:right;padding-right:8px;width:30px}
 
 <div class="body">
 <section class="ohd" aria-label="Order details">
+<sc-if value="{{cr.show}}" hint-placeholder-val="{{false}}"><div class="crd" role="status" aria-live="polite"><span class="who" title="{{cr.whoT}}">{{cr.whoL}} <b>{{cr.who}}</b> {{cr.sub}}</span><span class="kp"><span>Outstanding</span><b>{{cr.out}}</b></span><span class="{{cr.limC}}"><span>Credit limit</span><b>{{cr.lim}}</b><span class="mt" aria-hidden="true"><i style="{{cr.bar}}"></i></span><span>{{cr.pct}}</span></span><span class="{{cr.dueC}}"><span>Due payment</span><b>{{cr.due}}</b></span></div></sc-if>
 <div class="orow r1">
 <div class="oc"><label for="o-cc">Cost Center</label><select id="o-cc" class="fi" value="{{f.costCenterId}}" onChange="{{set.costCenterId}}"><sc-for list="{{opt.costCenters}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div>
 <div class="oc"><label for="o-bk">Book Name</label><select id="o-bk" class="fi" value="{{f.bookId}}" onChange="{{set.bookId}}"><sc-for list="{{opt.books}}" as="o" hint-placeholder-count="1"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div>
@@ -413,6 +425,28 @@ class Component extends DCLogic {
     const rd = () => { try { const raw = window.localStorage.getItem(this.K().view); if (raw && raw !== this._raw) { this._raw = raw; this.openRec(JSON.parse(raw)); } } catch (e) {} };
     this._rd = rd; rd(); this._iv = setInterval(rd, 700);
     try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
+  }
+  componentDidUpdate() { this.loadCredit(); }
+  /** credit key: the order's party group (whole group, as the old software), else the party alone */
+  creditKey() {
+    const f = this.state.f; if (!f.partyId || !this.state.lk) return '';
+    const L = this.L();
+    const pg = f.partyGroup ? L.groupBy.get(String(f.partyGroup).trim().toLowerCase()) : null;
+    const p = L.at.get(String(f.partyId));
+    const gid = pg ? pg.id : p && p.partyGroupId ? p.partyGroupId : null;
+    return gid ? 'g' + gid : 'p' + f.partyId;
+  }
+  async loadCredit() {
+    const key = this.creditKey(); const api = this.api();
+    if (!api || key === this._ck) return;
+    this._ck = key;
+    if (!key) { this.setState({ cs: null }); return; }
+    const side = this.props.kind === 'purchase' ? 'payable' : 'receivable';
+    this.setState({ cs: { key, loading: true } });
+    try {
+      const d = key[0] === 'g' ? await api.get('/party-groups/' + key.slice(1) + '/summary', { side }) : await api.get('/accounts/' + key.slice(1) + '/summary');
+      if (this._ck === key) this.setState({ cs: { key, d } });
+    } catch (e) { if (this._ck === key) this.setState({ cs: { key, err: api.message(e) } }); }
   }
   componentWillUnmount() { clearInterval(this._iv); try { window.removeEventListener('keydown', this.onKeys); window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
 
@@ -859,8 +893,24 @@ class Component extends DCLogic {
       tm = { open: true, v: { dly: '', pay: '', dispatch: '', condition: '', other: '', special: '', ...st.tm.v }, on, ok: () => this.okTerms(), close: () => this.setState({ tm: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ tm: null }); } };
     }
 
+    // credit position of the party's group (or the party alone when it has no group)
+    const cs = st.cs; let cr = { show: false };
+    if (cs && f.partyId) {
+      const d = cs.d || {}; const fmt0 = (x) => '₹ ' + inr(Math.round(Number(x) || 0), 0);
+      const isG = cs.key[0] === 'g';
+      const out = Number(d.outstanding ?? d.balance) || 0;
+      const lim = Number(isG ? d.creditLimit : d.account && d.account.creditLimit) || 0;
+      const pct = lim ? Math.round(Math.max(0, out) / lim * 100) : 0;
+      const od = Number(d.overdue) || 0;
+      cr = { show: true, whoL: isG ? 'Party group' : 'Party', who: isG ? (d.group ? d.group.name : f.partyGroup || '…') : party ? party.name : '', sub: isG && d.parties ? '· ' + d.parties + ' parties' : '', whoT: isG ? 'Outstanding, credit limit and due payment of every party in this group' : '',
+        out: cs.loading ? '…' : cs.err ? '—' : fmt0(out), lim: cs.loading ? '…' : lim ? fmt0(lim) : 'No limit', pct: cs.loading || !lim ? '' : pct + '% used',
+        bar: 'width: ' + Math.min(100, pct) + '%' + (pct >= 80 ? '; background: #EF4444' : ''), limC: lim && pct >= 100 ? 'kp over' : 'kp',
+        due: cs.loading ? '…' : cs.err ? cs.err : od > 0 ? fmt0(od) + ' · ' + d.maxOverdueDays + ' d late' : 'None', dueC: cs.loading || cs.err ? 'kp' : od > 0 ? 'kp due' : 'kp ok' };
+    }
+
     const BK = st.back;
     return {
+      cr,
       theme, isSale: !pur, isPur: pur, inter, intra: !inter, incTax: inc, sideKey: isRec ? K.side[0] : K.side[1], aiPage: K.ai,
       regHref: K.listPage + sfx + '.dc.html', regLabel: isRec ? K.reg : K.regNew, backHref: BK ? BK.href : K.listPage + sfx + '.dc.html',
       recTitle: isRec ? recNo : 'New order', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', recNo, isRec,

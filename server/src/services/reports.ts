@@ -171,6 +171,8 @@ export interface OutOpts {
   brokerId?: number;
   salesPersonId?: number;
   collectionPersonId?: number;
+  /** every party of one party group (old Mistry) */
+  partyGroupId?: number;
   minDays?: number;
 }
 
@@ -192,7 +194,8 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     opts.groupId ? sql`and p.group_id = ${opts.groupId}` : sql``,
     opts.brokerId ? sql`and coalesce(v.broker_id, p.broker_id) = ${opts.brokerId}` : sql``,
     opts.salesPersonId ? sql`and coalesce(v.sales_person_id, p.sales_person_id) = ${opts.salesPersonId}` : sql``,
-    opts.collectionPersonId ? sql`and p.collection_person_id = ${opts.collectionPersonId}` : sql``
+    opts.collectionPersonId ? sql`and p.collection_person_id = ${opts.collectionPersonId}` : sql``,
+    opts.partyGroupId ? sql`and p.party_group_id = ${opts.partyGroupId}` : sql``
   ], sql` `);
   const res = await ctx.db.execute(sql`
     select v.id, v.type, v.number, v.date, v.due_date as "dueDate", v.net_amount as net, v.tds_amount as tds, v.party_id as "partyId",
@@ -226,7 +229,8 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
   const extraParties = await ctx.db.execute(sql`
     select a.id from accounts a join account_groups g on g.id = a.group_id
     where a.company_id = ${ctx.mcId} and g.show_in_outstanding = true and g.nature = ${side === 'receivable' ? 'ASSET' : 'LIABILITY'}
-      ${opts.partyId ? sql`and a.id = ${opts.partyId}` : sql``} ${opts.groupId ? sql`and a.group_id = ${opts.groupId}` : sql``}`);
+      ${opts.partyId ? sql`and a.id = ${opts.partyId}` : sql``} ${opts.groupId ? sql`and a.group_id = ${opts.groupId}` : sql``}
+      ${opts.partyGroupId ? sql`and a.party_group_id = ${opts.partyGroupId}` : sql``}`);
   const sign = side === 'receivable' ? 1 : -1;
   const balRows = await ctx.db.execute(sql`
     select a.id, a.name, a.city, a.area, a.state, a.credit_limit as "creditLimit", a.credit_days as "creditDays", g.name as "groupName", pg.name as "partyGroupName",
@@ -239,7 +243,8 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
       left join persons pb on pb.id = a.broker_id left join persons psp on psp.id = a.sales_person_id left join persons cp on cp.id = a.collection_person_id
     where a.company_id = ${ctx.mcId} and a.id in ${sql.raw('(' + [0, ...partyIds, ...extraParties.rows.map((r: Row) => Number(r.id))].join(',') + ')')}
       ${opts.brokerId ? sql`and a.broker_id = ${opts.brokerId}` : sql``} ${opts.salesPersonId ? sql`and a.sales_person_id = ${opts.salesPersonId}` : sql``}
-      ${opts.collectionPersonId ? sql`and a.collection_person_id = ${opts.collectionPersonId}` : sql``}`);
+      ${opts.collectionPersonId ? sql`and a.collection_person_id = ${opts.collectionPersonId}` : sql``}
+      ${opts.partyGroupId ? sql`and a.party_group_id = ${opts.partyGroupId}` : sql``}`);
 
   type P = { partyId: number; partyName: string; city: unknown; area: unknown; state: unknown; groupName: unknown; partyGroupName: unknown; brokerName: unknown; salesPersonName: unknown; collectionPersonName: unknown;
     creditLimit: number; creditDays: unknown; billsPending: number; overdue: number; onAccount: number; net: number; buckets: number[]; bills: number; maxDays: number; overLimit: boolean };

@@ -319,6 +319,30 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     };
   }));
 
+  /** credit position of a whole party group (old Mistry): what all its parties owe, the group's credit limit
+   *  (group master Brk_CrLimit; else the parties' own limits added up) and what is overdue across them */
+  app.get('/api/party-groups/:id/summary', read(async (ctx, req) => {
+    const id = idParam(req);
+    const [g] = await db.select().from(persons).where(and(eq(persons.id, id), eq(persons.companyId, ctx.mcId), eq(persons.role, 'PARTY_GROUP')));
+    if (!g) throw notFound('Party group');
+    const side = q(req).side === 'payable' ? 'payable' : 'receivable';
+    const members = await db.select({ id: accounts.id, creditLimit: accounts.creditLimit }).from(accounts).where(and(eq(accounts.companyId, ctx.mcId), eq(accounts.partyGroupId, id)));
+    const out = await rep.outstanding(ctx, side, { partyGroupId: id });
+    const gx = (g.extra ?? {}) as Record<string, unknown>;
+    const own = Number(gx.Brk_CrLimit) || 0;
+    const creditLimit = own > 0 ? own : members.reduce((a, m) => a + (Number(m.creditLimit) || 0), 0);
+    const outstanding = out.totals.net;
+    return {
+      group: { id: g.id, name: g.name },
+      parties: members.length,
+      outstanding,
+      overdue: out.totals.overdue,
+      maxOverdueDays: Math.max(0, ...out.bills.map((b) => b.overdueDays)),
+      creditLimit,
+      creditUsedPct: creditLimit > 0 ? Math.round((Math.max(0, outstanding) / creditLimit) * 100) : null
+    };
+  }));
+
   /* ------------------------------------------------------------- reports */
   app.get('/api/reports/ledger/:id', read((ctx, req) => rep.ledger(ctx, idParam(req), q(req).from, q(req).to)));
   app.get('/api/reports/trial-balance', read((ctx, req) => rep.trialBalance(ctx, q(req).asOn)));
