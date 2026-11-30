@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YarnFlow · Date field</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.dfw{position:relative;display:flex;align-items:center;min-width:0;flex:1}
+.dfw .dfi{width:100%;padding-right:32px;font-variant-numeric:tabular-nums}
+.dfw .dfb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--t3);display:grid;place-items:center;cursor:pointer;padding:0}
+.dfw .dfb:hover,.dfw .dfb.on{background:var(--s3);color:var(--t1)}
+.dfp{position:fixed;z-index:1000;width:280px;background:var(--pop,var(--bg));border:1px solid var(--bd2);border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.32);padding:12px;font-size:13px;color:var(--t1);user-select:none}
+.light .dfp{box-shadow:0 18px 48px rgba(0,0,0,.14)}
+.dfh{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+.dfh b{flex:1;text-align:center;font-size:14px;font-weight:600}
+.dfh button{width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--t2);cursor:pointer;display:grid;place-items:center;padding:0;font:inherit}
+.dfh button:hover{background:var(--s2);color:var(--t1)}
+.dfg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0}
+.dfg .wd{font-size:11px;font-weight:600;color:var(--t3);text-align:center;height:24px;line-height:24px}
+.dfd{height:34px;border:0;background:transparent;color:var(--t1);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;padding:0}
+.dfd span{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px}
+.dfd:hover span{background:var(--s2)}
+.dfd.out{color:var(--t3);opacity:.55}
+.dfd.sel span{background:#2563EB!important;color:#fff;font-weight:600}
+.dfd.cur span{box-shadow:0 0 0 2px #3B82F6 inset}
+.dfd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.dff{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd);align-items:center}
+.dff button{height:26px;padding:0 10px;border:1px solid var(--bd2);border-radius:7px;background:transparent;color:var(--t2);font:inherit;font-size:12px;cursor:pointer}
+.dff button:hover{background:var(--s2);color:var(--t1)}
+.dff span{margin-left:auto;font-size:11px;color:var(--t3)}
+</style>
+</helmet>
+<span class="dfw">
+<input id="{{fid}}" class="{{cls}}" type="text" inputmode="numeric" value="{{shown}}" placeholder="dd-mm-yyyy" aria-label="{{aria}}" autocomplete="off" onChange="{{type}}" onKeyDown="{{key}}" onBlur="{{blur}}">
+<button class="{{btnCls}}" type="button" tabindex="-1" aria-label="Open calendar" title="Calendar (F4)" onMouseDown="{{keep}}" onClick="{{toggle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+<sc-if value="{{open}}">
+<div class="dfp" style="{{popStyle}}" onMouseDown="{{keep}}" role="dialog" aria-label="Choose a date">
+<div class="dfh"><button type="button" tabindex="-1" aria-label="Previous year" onClick="{{prevY}}">«</button><button type="button" tabindex="-1" aria-label="Previous month" onClick="{{prevM}}">‹</button><b>{{title}}</b><button type="button" tabindex="-1" aria-label="Next month" onClick="{{nextM}}">›</button><button type="button" tabindex="-1" aria-label="Next year" onClick="{{nextY}}">»</button></div>
+<div class="dfg"><sc-for list="{{wds}}" as="w"><span class="wd">{{w}}</span></sc-for><sc-for list="{{days}}" as="d"><button class="{{d.cls}}" type="button" tabindex="-1" aria-label="{{d.aria}}" onClick="{{d.pick}}"><span>{{d.n}}</span></button></sc-for></div>
+<div class="dff"><button type="button" tabindex="-1" onClick="{{pickToday}}">Today</button><button type="button" tabindex="-1" onClick="{{clear}}">Clear</button><span>← → ↑ ↓ · Enter</span></div>
+</div>
+</sc-if>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"fid":{"editor":"string","default":"df-demo"},"value":{"editor":"string","default":""},"$preview":{"width":360,"height":420}}'>
+/**
+ * One date: type it (5 → 05-this month, 5-11, 051126, 05/11/2026 …) or pick it from the calendar.
+ *  value: 'dd-mm-yyyy' (or what is being typed); onChange(text) on every change; the text is tidied to
+ *  dd-mm-yyyy when the field is left or a day is picked. F4 / Alt+↓ opens the calendar; while it is open
+ *  the arrow keys move the day, PgUp / PgDn the month, Enter picks, Esc closes.
+ *  fid, cls, aria
+ */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const z = (n) => String(n).padStart(2, '0');
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { open: false, cur: null, pos: null };
+    this.onWin = () => { if (this.state.open) this.place(); };
+    this.onDoc = (e) => { if (!this.state.open) return; const el = document.getElementById(this.props.fid); const w = el && el.parentElement; if (w && w.contains(e.target)) return; if (e.target.closest && e.target.closest('.dfp')) return; this.setState({ open: false }); };
+  }
+  componentDidUpdate(pp, ps) {
+    if (this.state.open && !ps.open) { window.addEventListener('resize', this.onWin); window.addEventListener('scroll', this.onWin, true); document.addEventListener('mousedown', this.onDoc, true); }
+    if (!this.state.open && ps.open) this.unlisten();
+  }
+  componentWillUnmount() { this.unlisten(); }
+  unlisten() { window.removeEventListener('resize', this.onWin); window.removeEventListener('scroll', this.onWin, true); document.removeEventListener('mousedown', this.onDoc, true); }
+  parse(v) { const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(String(v || '').trim()); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] ? d : null; }
+  fmt(d) { return z(d.getDate()) + '-' + z(d.getMonth() + 1) + '-' + d.getFullYear(); }
+  norm(v) {
+    const t = String(v || '').trim(); if (!t) return '';
+    const now = new Date(); const a = t.split(/[^0-9]+/).filter(Boolean); let d, m, y;
+    if (a.length === 1 && /^(\d{6}|\d{8})$/.test(a[0])) { d = +a[0].slice(0, 2); m = +a[0].slice(2, 4); y = +a[0].slice(4); }
+    else if (a.length === 1 && /^\d{4}$/.test(a[0])) { d = +a[0].slice(0, 2); m = +a[0].slice(2, 4); y = now.getFullYear(); }
+    else { d = +a[0]; m = a[1] ? +a[1] : now.getMonth() + 1; y = a[2] ? +a[2] : now.getFullYear(); }
+    if (y < 100) y += 2000;
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d ? this.fmt(dt) : t;
+  }
+  emit(v) { if (this.props.onChange) this.props.onChange(v); }
+  place() {
+    const el = document.getElementById(this.props.fid); if (!el) return;
+    const r = el.getBoundingClientRect(); const W = window.innerWidth, H = window.innerHeight; const w = 280, h = 340;
+    const left = Math.max(8, Math.min(r.left, W - w - 8));
+    const top = H - r.bottom > h + 8 || r.top < h + 8 ? r.bottom + 4 : r.top - h - 4;
+    this.setState({ pos: { left, top } });
+  }
+  openCal() { const d = this.parse(this.norm(this.props.value)) || new Date(); this.setState({ open: true, cur: new Date(d.getFullYear(), d.getMonth(), d.getDate()) }); setTimeout(() => this.place(), 0); }
+  pick(d) { this.emit(this.fmt(d)); this.setState({ open: false }); const el = document.getElementById(this.props.fid); if (el) el.focus(); }
+  move(days, months) { const c = this.state.cur || new Date(); const n = new Date(c.getFullYear(), c.getMonth() + (months || 0), c.getDate() + (days || 0)); this.setState({ cur: n }); }
+  key(e) {
+    const k = e.key;
+    if (k === 'F4' || (e.altKey && k === 'ArrowDown')) { e.preventDefault(); this.state.open ? this.setState({ open: false }) : this.openCal(); return; }
+    if (!this.state.open) return;
+    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); this.setState({ open: false }); return; }
+    if (k === 'Enter') { e.preventDefault(); this.pick(this.state.cur || new Date()); return; }
+    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [-7, 0], ArrowDown: [7, 0], PageUp: [0, -1], PageDown: [0, 1] }[k];
+    if (mv) { e.preventDefault(); this.move(mv[0], mv[1]); }
+  }
+  renderVals() {
+    const st = this.state; const v = this.props.value || '';
+    const sel = this.parse(v); const cur = st.cur || sel || new Date();
+    const y = cur.getFullYear(), m = cur.getMonth();
+    const first = new Date(y, m, 1); const start = new Date(y, m, 1 - first.getDay());
+    const t = new Date(); const tk = t.toDateString();
+    const days = [];
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const cls = ['dfd', d.getMonth() !== m ? 'out' : '', sel && d.toDateString() === sel.toDateString() ? 'sel' : '', d.toDateString() === cur.toDateString() ? 'cur' : '', d.toDateString() === tk ? 'today' : ''].filter(Boolean).join(' ');
+      days.push({ n: d.getDate(), cls, aria: this.fmt(d), pick: () => this.pick(d) });
+    }
+    const shift = (mo) => () => this.setState({ cur: new Date(y, m + mo, Math.min(cur.getDate(), 28)) });
+    return {
+      fid: this.props.fid, cls: (this.props.cls || 'fi') + ' dfi', aria: this.props.aria || 'Date', shown: v,
+      type: (e) => this.emit(e.target.value),
+      blur: () => { const n = this.norm(this.props.value); if (n !== (this.props.value || '')) this.emit(n); },
+      key: (e) => this.key(e),
+      keep: (e) => e.preventDefault(),
+      toggle: () => { if (st.open) this.setState({ open: false }); else { this.openCal(); const el = document.getElementById(this.props.fid); if (el) el.focus(); } },
+      btnCls: st.open ? 'dfb on' : 'dfb', open: st.open,
+      popStyle: st.pos ? 'left: ' + st.pos.left + 'px; top: ' + st.pos.top + 'px' : 'visibility: hidden',
+      title: MONTHS[m] + ' ' + y, wds: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], days,
+      prevM: shift(-1), nextM: shift(1), prevY: shift(-12), nextY: shift(12),
+      pickToday: () => this.pick(new Date()), clear: () => { this.emit(''); this.setState({ open: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

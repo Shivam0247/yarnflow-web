@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
 import Share from '@/components/Share/Share';
 import Sidebar from '@/components/Sidebar/Sidebar';
@@ -42,7 +43,7 @@ class Component extends DCLogic {
   go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
-  blank() { return { costCenterId: '', bookId: '', number: '', date: this.today(), brokerId: '', brokerageRate: '', brokeragePct: '', partyId: '', partyGroup: '', deliveryPartyId: '', refNo: '', creditDays: '', priority: 'A', millId: '', salesPersonId: '', expDelDays: '', expDeliveryDate: '', processType: '', orderMode: 'Direct', transporterId: '', orderType: 'Yarn', vatAddLess: '', addLess2: '', addLess: '', remark: '', agentId: '', godownId: '', refName: '', rateInclTax: '' }; }
+  blank() { return { costCenterId: '', bookId: '', number: '', date: this.today(), brokerId: '', brokerageRate: '0.50', brokeragePct: '', partyId: '', partyGroup: '', deliveryPartyId: '', refNo: '', creditDays: '', priority: 'A', millId: '', salesPersonId: '', expDelDays: '', expDeliveryDate: '', processType: '', orderMode: 'Direct', transporterId: '', orderType: 'Yarn', vatAddLess: '', addLess2: '', addLess: '', remark: '', agentId: '', godownId: '', refName: '', rateInclTax: '' }; }
   blankLine() { return { itemId: null, itemName: '', brandId: null, brand: '', lotNo: '', unit: 'Kg', grade: '', pcs: '', qty: '', rate: '', discPct: '', freightPct: '', gstRate: '5', remark1: '', remark2: '', hsn: '', rb: null }; }
   isView() { return this.props.mode === 'view'; }
 
@@ -91,7 +92,7 @@ class Component extends DCLogic {
       const cc = lk.costCenters.find((c) => c.isDefault) || lk.costCenters[0];
       const f = this.state.f;
       const bk = f.bookId ? lk.books.find((b) => String(b.id) === String(f.bookId)) : book;
-      this.setState({ lk, stk, f: { ...f, bookId: f.bookId || (book ? String(book.id) : ''), costCenterId: f.costCenterId || (cc ? String(cc.id) : ''), rateInclTax: this.state.doc ? f.rateInclTax : bk && bk.rateInclTax ? '1' : '' } });
+      this.setState({ lk, stk, f: { ...f, bookId: f.bookId || (book ? String(book.id) : ''), costCenterId: f.costCenterId || (cc ? String(cc.id) : ''), rateInclTax: this.state.doc ? f.rateInclTax : bk && bk.rateInclTax ? '1' : '', brokerId: f.brokerId || (this.state.doc || this.isView() ? '' : this.directBroker(lk)) } });
       if (!this.isView()) this.peekNumber(book ? book.id : null);
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
@@ -171,6 +172,9 @@ class Component extends DCLogic {
     v.brandAt = new Map(v.brands.map((b) => [b.id, b]));
     v.brandBy = new Map(v.brands.map((b) => [String(b.name).trim().toLowerCase(), b]));
     v.lotBy = new Map(v.lots.map((l) => [String(l.number).trim().toLowerCase(), l]));
+    // Lot No list of one brand (the brand chosen on the line), built once per brand
+    v.lotsOf = new Map();
+    for (const l of v.lots) { if (l.brandId == null) continue; const a = v.lotsOf.get(l.brandId); if (a) a.push(l); else v.lotsOf.set(l.brandId, [l]); }
     v.gradeAt = new Map(v.grades.map((g) => [String(g.code), g]));
     v.gradeBy = new Map(v.grades.map((g) => [String(g.name).trim().toLowerCase(), g]));
     v.groupBy = new Map(v.groups.map((g) => [String(g.name).trim().toLowerCase(), g]));
@@ -232,6 +236,16 @@ class Component extends DCLogic {
     if (!l.brand && r.brandId) { const b = L.brandAt.get(r.brandId); if (b) patch.brand = b.name; }
     this.setLine(i, patch);
   }
+  /** a new brand: the Lot No list shows only that brand's lots, so a lot of another brand is cleared */
+  pickBrand(i, r) {
+    const l = this.state.lines[i]; const L = this.L();
+    const patch = { brand: r ? r.name : '' };
+    const lot = l.lotNo ? L.lotBy.get(String(l.lotNo).trim().toLowerCase()) : null;
+    if (r && lot && lot.brandId != null && lot.brandId !== r.id) patch.lotNo = '';
+    this.setLine(i, patch);
+  }
+  /** the broker named DIRECT, which the old order form had selected on a new order */
+  directBroker(lk) { const b = (lk && lk.brokers || []).find((x) => String(x.name || '').trim().toUpperCase() === 'DIRECT'); return b ? String(b.id) : ''; }
   removeLine(i) {
     const lines = this.state.lines;
     if (i < 0 || i >= lines.length) return;
@@ -396,7 +410,7 @@ class Component extends DCLogic {
   cancel() {
     if (this.state.doc) { this.fill(this.state.doc); this.setState({ note: 'Changes cancelled', err: false }); return; }
     const f = this.state.f;
-    this.setState({ f: { ...this.blank(), bookId: f.bookId, costCenterId: f.costCenterId }, lines: [this.blankLine()], disc: DISC0.map((d) => d.slice()), terms: {}, note: 'Cleared', err: false, cur: -1 });
+    this.setState({ f: { ...this.blank(), bookId: f.bookId, costCenterId: f.costCenterId, rateInclTax: f.rateInclTax, brokerId: this.directBroker(this.state.lk) }, lines: [this.blankLine()], disc: DISC0.map((d) => d.slice()), terms: {}, note: 'Cleared', err: false, cur: -1 });
     this.focusId('o-pt');
   }
 
@@ -461,7 +475,8 @@ class Component extends DCLogic {
       return { ...l, i, n: i + 1, on, rc: st.cur === i ? 'cur' : '',
         idItem: 'ol-' + i + '-item', idQty: 'ol-' + i + '-qty', idRate: 'ol-' + i + '-rate',
         brandId: brand ? brand.id : null, lotId: lot ? lot.id : null,
-        pickItem: (r) => this.pickItem(i, r), pickBrand: (r) => this.setLine(i, { brand: r ? r.name : '' }),
+        lots: brand ? L.lotsOf.get(brand.id) || [] : L.lots,
+        pickItem: (r) => this.pickItem(i, r), pickBrand: (r) => this.pickBrand(i, r),
         pickLot: (r) => { const p = { lotNo: r ? r.number : '' }; if (r && r.brandName && !l.brand) p.brand = r.brandName; this.setLine(i, p); },
         openGrade: () => { if (l.itemId) this.openGrade(i); }, gbc: l.rb && l.rb.length ? 'gb on' : 'gb',
         halfGst: blank || l.gstRate === '' ? '' : String(r2(num(l.gstRate) / 2)), gstRate: blank ? '' : l.gstRate,
@@ -500,7 +515,6 @@ class Component extends DCLogic {
     const set = {}; Object.keys(this.blank()).forEach((k) => { set[k] = (e) => this.setF({ [k]: e.target.value }); });
     set.bookId = (e) => { const v = e.target.value; const b = (lk.books || []).find((x) => String(x.id) === String(v)); const p = { bookId: v }; if (!this.state.doc) p.rateInclTax = b && b.rateInclTax ? '1' : ''; this.setF(p); if (!this.state.doc) this.peekNumber(v); };
     const pickTo = {}; ['brokerId', 'millId', 'salesPersonId', 'transporterId', 'deliveryPartyId'].forEach((k) => { pickTo[k] = (r) => this.setF({ [k]: r ? String(r.id) : '' }); });
-    const fixDate = {}; ['date', 'expDeliveryDate'].forEach((k) => { fixDate[k] = () => { const v = this.normDate(this.state.f[k]); if (v !== this.state.f[k]) { const p = { [k]: v }; if (k === 'expDeliveryDate') { const d = this.dmyDiff(this.state.f.date, v); if (d != null) p.expDelDays = String(d); } this.setF(p); } }; });
     const pg = L.groupBy.get(String(f.partyGroup || '').trim().toLowerCase());
 
     // popups
@@ -547,9 +561,10 @@ class Component extends DCLogic {
       recTitle: isRec ? recNo : 'New order', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', recNo, isRec,
       shareId: isRec && doc && doc.id ? String(doc.id) : '',
       noL: K.noL, dtL: K.dtL, numberShown: f.number || recNo, setNumber: (e) => this.setF({ number: e.target.value }),
-      f, set, opt, pickTo, fixDate, ordMode, dueDate: this.dmyAdd(f.date, num(f.creditDays)) || '—',
+      f, set, opt, pickTo, ordMode, dueDate: this.dmyAdd(f.date, num(f.creditDays)) || '—',
       setExpDays: (e) => { const d = e.target.value; const p = { expDelDays: d }; if (String(d).trim() !== '' && /^\d+$/.test(String(d).trim())) p.expDeliveryDate = this.dmyAdd(this.state.f.date, num(d)); this.setF(p); },
-      setExpDate: (e) => { const v = e.target.value; const p = { expDeliveryDate: v }; const d = this.dmyDiff(this.state.f.date, v); if (d != null) p.expDelDays = String(d); this.setF(p); },
+      setExpDate: (v) => { const p = { expDeliveryDate: v }; const d = this.dmyDiff(this.state.f.date, v); if (d != null) p.expDelDays = String(d); this.setF(p); },
+      setDate: (v) => { const p = { date: v }; const n = String(this.state.f.expDelDays || '').trim(); if (/^\d+$/.test(n) && /^\d{2}-\d{2}-\d{4}$/.test(v)) p.expDeliveryDate = this.dmyAdd(v, Number(n)); this.setF(p); },
       lkx: L, pickParty: (r) => this.pickParty(r), pgId: pg ? pg.id : null, pickGroup: (r) => this.setF({ partyGroup: r ? r.name : '' }),
       newPartyHref: 'AccountMaster' + sfx + '.dc.html',
       lines, tt, dsc, taxRows, noTax: taxRows.length === 0, am,
@@ -699,7 +714,9 @@ class OrderEntryView extends Component {
                   <label htmlFor="o-dt">
                     {v.dtL}
                   </label>
-                  <input id="o-dt" className="fi dt" type="text" value={v.f?.date} onChange={v.set?.date} onBlur={v.fixDate?.date} placeholder="dd-mm-yyyy" />
+                  <div className="fw dtw">
+                    <DateField fid="o-dt" cls="fi" value={v.f?.date} onChange={v.setDate} aria={v.dtL} />
+                  </div>
                 </div>
                 <div className="oc">
                   <label htmlFor="o-br">
@@ -816,7 +833,9 @@ class OrderEntryView extends Component {
                   <label htmlFor="o-edt">
                     Exp. Delivery Date
                   </label>
-                  <input id="o-edt" className="fi dt" type="text" value={v.f?.expDeliveryDate} onChange={v.setExpDate} onBlur={v.fixDate?.expDeliveryDate} placeholder="dd-mm-yyyy" />
+                  <div className="fw dtw">
+                    <DateField fid="o-edt" cls="fi" value={v.f?.expDeliveryDate} onChange={v.setExpDate} aria="Exp. Delivery Date" />
+                  </div>
                 </div>
                 <div className="oc">
                   <label htmlFor="o-ps">
@@ -973,7 +992,7 @@ class OrderEntryView extends Component {
                               </td>
                               <td>
                                 <span style={{"display":"block","width":"110px"}}>
-                                  <Lookup cls="cin" rows={v.lkx?.lots} cols={v.lkx?.lotCols} lk="number" value={l?.lotId} text={l?.lotNo} onPick={l?.pickLot} ph="Lot No" aria="Lot No" noun="lot" />
+                                  <Lookup cls="cin" rows={l?.lots} cols={v.lkx?.lotCols} lk="number" value={l?.lotId} text={l?.lotNo} onPick={l?.pickLot} ph="Lot No" aria="Lot No" noun="lot" />
                                 </span>
                               </td>
                               <td>
@@ -1247,7 +1266,7 @@ class OrderEntryView extends Component {
                               </td>
                               <td>
                                 <span style={{"display":"block","width":"110px"}}>
-                                  <Lookup cls="cin" rows={v.lkx?.lots} cols={v.lkx?.lotCols} lk="number" value={l?.lotId} text={l?.lotNo} onPick={l?.pickLot} ph="Lot No" aria="Lot No" noun="lot" />
+                                  <Lookup cls="cin" rows={l?.lots} cols={v.lkx?.lotCols} lk="number" value={l?.lotId} text={l?.lotNo} onPick={l?.pickLot} ph="Lot No" aria="Lot No" noun="lot" />
                                 </span>
                               </td>
                               <td>

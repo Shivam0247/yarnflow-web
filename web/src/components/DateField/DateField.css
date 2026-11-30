@@ -1,0 +1,24 @@
+/* DateField styles — identical to the design. Injected only while this screen is mounted. */
+.dfw{position:relative;display:flex;align-items:center;min-width:0;flex:1}
+.dfw .dfi{width:100%;padding-right:32px;font-variant-numeric:tabular-nums}
+.dfw .dfb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--t3);display:grid;place-items:center;cursor:pointer;padding:0}
+.dfw .dfb:hover,.dfw .dfb.on{background:var(--s3);color:var(--t1)}
+.dfp{position:fixed;z-index:1000;width:280px;background:var(--pop,var(--bg));border:1px solid var(--bd2);border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.32);padding:12px;font-size:13px;color:var(--t1);user-select:none}
+.light .dfp{box-shadow:0 18px 48px rgba(0,0,0,.14)}
+.dfh{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+.dfh b{flex:1;text-align:center;font-size:14px;font-weight:600}
+.dfh button{width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--t2);cursor:pointer;display:grid;place-items:center;padding:0;font:inherit}
+.dfh button:hover{background:var(--s2);color:var(--t1)}
+.dfg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0}
+.dfg .wd{font-size:11px;font-weight:600;color:var(--t3);text-align:center;height:24px;line-height:24px}
+.dfd{height:34px;border:0;background:transparent;color:var(--t1);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;padding:0}
+.dfd span{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px}
+.dfd:hover span{background:var(--s2)}
+.dfd.out{color:var(--t3);opacity:.55}
+.dfd.sel span{background:#2563EB!important;color:#fff;font-weight:600}
+.dfd.cur span{box-shadow:0 0 0 2px #3B82F6 inset}
+.dfd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.dff{display:flex;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd);align-items:center}
+.dff button{height:26px;padding:0 10px;border:1px solid var(--bd2);border-radius:7px;background:transparent;color:var(--t2);font:inherit;font-size:12px;cursor:pointer}
+.dff button:hover{background:var(--s2);color:var(--t1)}
+.dff span{margin-left:auto;font-size:11px;color:var(--t3)}

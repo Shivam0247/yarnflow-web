@@ -44,7 +44,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .oc>.fi{min-width:64px}
 .oc>select.fi{min-width:108px}
 .oc>input.fi[type=text]{min-width:72px}
-.oc>input.fi.dt{min-width:104px}
+.oc>.fw.dtw{min-width:132px;flex:1}
 .fi{height:30px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);padding:0 9px;font-size:13.5px;color:var(--t1);width:100%;min-width:0}
 .dark .fi{background:var(--s1)}
 .fi:hover{border-color:var(--bd2)}
