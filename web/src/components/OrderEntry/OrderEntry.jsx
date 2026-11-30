@@ -859,16 +859,6 @@ class OrderEntryView extends Component {
                 <b>
                   Item Selection
                 </b>
-                <span>
-                  (Ctrl + Shift + C to Open Pending Ord For Selected Item)
-                </span>
-                {v.incTax ? (
-                  <>
-                    <span className="tag t-blue" title="The rate includes GST: the tax is taken out of Qty. × Rate, as the old software (book setting)">
-                      Rate incl. GST
-                    </span>
-                  </>
-                ) : null}
                 <span style={{"marginLeft":"auto"}}>
                   Enter on Qty. → grade-wise rate · Ctrl + Del → delete item
                 </span>
