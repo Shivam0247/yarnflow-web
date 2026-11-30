@@ -859,9 +859,6 @@ class OrderEntryView extends Component {
                 <b>
                   Item Selection
                 </b>
-                <span style={{"marginLeft":"auto"}}>
-                  Enter on Qty. → grade-wise rate · Ctrl + Del → delete item
-                </span>
               </div>
               <div className="tw" onKeyDown={v.gridKey}>
                 {v.isSale ? (
