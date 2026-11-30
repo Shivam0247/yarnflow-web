@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './SaleBillList.css?raw';
@@ -12,6 +13,20 @@ import CSS from './SaleBillList.css?raw';
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { tab: 'All', loaded: 20, sel: [], gen: {}, toast: '' }; }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample data below is used */
+  /** the register's date range (dd-mm-yyyy); default: the whole selected financial year */
+  dr() {
+    const st = this.state; const api = this.api(); const fy = api && api.fy;
+    const dmy = (iso) => (iso ? iso.split('-').reverse().join('-') : '');
+    const from = st.dFrom ?? dmy(fy && fy.startDate), to = st.dTo ?? dmy(fy && fy.endDate);
+    return { from, to, set: ({ from, to }) => this.setState({ dFrom: from, dTo: to }) };
+  }
+  /** only the rows dated inside the range (rows carry dt as dd-mm-yyyy) */
+  inRange(rows) {
+    const r = this.dr(); const k = (s) => { const m = String(s || '').match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? m[3] + m[2] + m[1] : ''; };
+    const a = k(r.from), b = k(r.to);
+    if (!a && !b) return rows;
+    return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
+  }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   async load() {
     const api = this.api(); if (!api) return;
@@ -75,6 +90,7 @@ class Component extends DCLogic {
     const v = this.renderVals0();
     const st = this.state || {};
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.toast ? 'booting' : '';
+    v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
     if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
@@ -94,7 +110,7 @@ class Component extends DCLogic {
       const ec = cancel ? 'tag t-gray' : b.hasIrn || b.ewbNo ? 'tag t-green' : b.ewbStatus === 'PENDING' ? 'tag t-orange' : 'tag';
       return { id: b.id, ewbStatus: b.ewbStatus, veh: b.ewbStatus === 'GENERATED' ? b.vehicleNo : null, ewb: b.ewbNo && b.ewbStatus !== 'CANCELLED' ? fmtE(b.ewbNo) : null, ewbValid: dmy(b.ewbValidTill), no: b.number, dt: dmy(b.date), inv: b.refNo || '', p: b.partyName, g: b.partyGroupName || b.partyName,
         ord: b.orderNumbers ? b.orderNumbers.split(', ').map((x) => x.replace(/\/\d{2}-\d{2}$/, '')).join(', ') : '—', it: b.itemNames || '—', br: b.brands || '—', lot: b.lots || '—', gr: b.grades || '—', q: b.totalQty, tx: b.taxableAmount, amt: b.netAmount, rc, od, e, ec, cancel }; };
-    const D = LIVE ? LIVE.map(fromLive) : DEMO;
+    const D = this.inRange(LIVE ? LIVE.map(fromLive) : DEMO);
     const splitIt = (s) => { const m = String(s).match(/(\d+(?:\/\d+){1,2}|\b\d{2,3}\b)/); if (!m) return { den: '\u2014', itn: s }; const rest = String(s).replace(m[1], '').replace(/\s+/g, ' ').trim(); return { den: m[1], itn: rest || s }; };
     const GRS = ['A+', 'A', '1ST', 'PQ', 'A1', 'F1']; D.forEach((r) => { const z = splitIt(r.it); r.den = z.den; r.itn = z.itn; r.gr = r.gr || GRS[[...String(r.lot)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % GRS.length]; });
     const PC = { Paid: 'tag t-green', Unpaid: 'tag t-gray', Overdue: 'tag t-red', Part: 'tag t-orange', Cancelled: 'tag t-gray' };
@@ -213,11 +229,7 @@ class SaleBillListView extends Component {
             ))}
           </div>
           <div className="fbar">
-            <input className="inp" type="text" defaultValue="01-04-2026" aria-label="From date" style={{"maxWidth":"120px"}} />
-            <span className="muted">
-              to
-            </span>
-            <input className="inp" type="text" defaultValue="31-03-2027" aria-label="To date" style={{"maxWidth":"120px"}} />
+            <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
             <div style={{"flex":"1"}} />
           </div>
           {v.hasSel ? (

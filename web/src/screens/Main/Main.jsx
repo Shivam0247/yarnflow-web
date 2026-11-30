@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './Main.css?raw';
@@ -29,9 +30,16 @@ class Component extends DCLogic {
     const api = this.api(); if (!api) return;
     const [f, t] = from ? [from, to] : this.range(per);
     this.setState({ per, from: f, to: t });
-    try { this.setState({ d: await api.get('/reports/dashboard', { from: f, to: t }), at: Date.now() }); } catch (e) {}
+    try { this.setState({ d: await api.get('/reports/dashboard', { from: f, to: t }), at: Date.now(), derr: null }); } catch (e) { this.setState({ derr: api.message(e) }); }
   }
+  /** in the app nothing is shown until the real figures are here (never the design's sample numbers) */
   renderVals() {
+    const v = this.renderVals0(); const st = this.state;
+    // loading: spinner; could not load: say so (the sample figures underneath are never shown in the app)
+    v.bootCls = !this.api() ? '' : st.derr && !st.d ? 'booting bootfail' : !(!!(st.d || st.derr)) ? 'booting' : '';
+    return v;
+  }
+  renderVals0() {
     const st = this.state; const theme = this.props.theme ?? 'dark';
     const sfx = theme === 'light' ? 'Light' : '';
     const L = (f) => f + sfx + '.dc.html';
@@ -102,7 +110,8 @@ class Component extends DCLogic {
       exportCsv: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'Dashboard ' + st.from + ' to ' + st.to + '.csv'; a.click(); } catch (e) {} },
       coId: String(api.session.companyId), cos, setCo: async (e) => { try { await api.switchCompany(Number(e.target.value)); window.location.reload(); } catch (er) {} },
       ccs: st.lk ? ['All cost centers'].concat(st.lk.costCenters.map((c) => c.name)) : ['All cost centers'],
-      from: dmy(st.from), to: dmy(st.to), setFrom: (e) => { const v = iso(e.target.value); if (v) this.load('custom', v, st.to); }, setTo: (e) => { const v = iso(e.target.value); if (v) this.load('custom', st.from, v); },
+      from: dmy(st.from), to: dmy(st.to), setFrom: (e) => { const v = iso(e.target.value); if (v) this.load('custom', v, st.to); },
+      setRange: ({ from, to }) => { const a = iso(from), b = iso(to); if (a && b) this.load('custom', a, b); }, setTo: (e) => { const v = iso(e.target.value); if (v) this.load('custom', st.from, v); },
       pers: PL.map(([k, l]) => ({ l, cls: k === st.per ? 'on' : '', pick: () => this.load(k) })),
       tg: { l: (PLN[st.per] || 'Period') + ' vs average', w: 'display: block; width: ' + pct + '%; height: 6px; background: ' + (pct >= 100 ? '#22C55E' : '#F97316'), v: LK(d.sales.amount), of: 'of ' + LK(tgt) + ' usual' },
       glance: (PLN[st.per] || 'Period') + ' at a glance',
@@ -121,7 +130,7 @@ class MainView extends Component {
         <div className="sbw">
           <Sidebar active="dash" />
         </div>
-        <div className="main">
+        <div className={`main ${v.bootCls ?? ""}`}>
           <header className="hdr" style={{"position":"relative"}}>
             <div className="bc">
               <span>
@@ -204,14 +213,7 @@ class MainView extends Component {
                 </Fragment>
               ))}
             </select>
-            {' '}
-            <span style={{"display":"inline-flex","alignItems":"center","gap":"6px"}}>
-              <input className="inp" type="text" value={v.from} onChange={v.setFrom} aria-label="From date" style={{"width":"118px"}} />
-              <span className="muted">
-                to
-              </span>
-              <input className="inp" type="text" value={v.to} onChange={v.setTo} aria-label="To date" style={{"width":"118px"}} />
-            </span>
+            <DateRange from={v.from} to={v.to} onRange={v.setRange} />
             <div className="seg" role="group" aria-label="Quick period">
               {(v.pers || []).map((p, $index) => (
                 <Fragment key={$index}>

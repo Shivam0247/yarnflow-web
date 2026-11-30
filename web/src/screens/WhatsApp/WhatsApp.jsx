@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './WhatsApp.css?raw';
@@ -71,6 +72,7 @@ class Component extends DCLogic {
       filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO MOBILE', 'No mobile'], ['SKIPPED', 'Skipped'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : k === 'SENT' ? (c.SENT || 0) + (c.DELIVERED || 0) + (c.READ || 0) : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })),
       forms: FORMS.map(([v, l]) => ({ v, l })), form: st.form, setForm: (e) => this.load({ form: e.target.value, selId: null }),
       from: st.from, to: st.to, setFrom: (e) => this.load({ from: e.target.value }), setTo: (e) => this.load({ to: e.target.value }),
+      setRange: ({ from, to }) => this.load({ from, to }),
       rows: rowsAll.map((m) => ({ short: SHORT[m.formType] || 'WA', no: (m.billNo || '—') + (m.msgType === 'PDF' ? ' · PDF' : ''), when: when(m.createdAt), line: (m.mobile ? '+' + m.mobile + ' · ' : '') + String(m.msgType === 'PDF' ? m.caption || '' : m.body || '').replace(/[*\n]+/g, ' ').slice(0, 80), status: m.status === 'READ' ? 'READ ✓✓' : m.status === 'DELIVERED' ? 'DELIVERED ✓✓' : m.status, tagCls: 'tag ' + tone(m.status), cls: selM && m.id === selM.id ? 'item on' : 'item', pick: () => this.setState({ selId: m.id, done: '' }) })),
       listNote: st.live ? (rowsAll.length >= 500 ? 'Showing the latest 500 — narrow by date or search.' : rowsAll.length ? '' : 'No messages.') : 'Loading…',
       sel, done: st.done || '',
@@ -145,8 +147,7 @@ class WhatsAppView extends Component {
                         </Fragment>
                       ))}
                     </select>
-                    <input className="inp" type="date" aria-label="From" value={v.from} onChange={v.setFrom} />
-                    <input className="inp" type="date" aria-label="To" value={v.to} onChange={v.setTo} />
+                    <DateRange fmt="iso" free="1" from={v.from} to={v.to} onRange={v.setRange} />
                   </div>
                   <div className="list">
                     {(v.rows || []).map((it, $index) => (

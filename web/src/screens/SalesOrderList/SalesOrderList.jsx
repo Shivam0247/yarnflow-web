@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './SalesOrderList.css?raw';
@@ -12,6 +13,20 @@ import CSS from './SalesOrderList.css?raw';
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { tab: 'Pending', view: 'order', sel: [], focus: typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? null : 'SAL02722', bill: null, top: 690, bot: 300, over: {} }; }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample data below is used */
+  /** the register's date range (dd-mm-yyyy); default: the whole selected financial year */
+  dr() {
+    const st = this.state; const api = this.api(); const fy = api && api.fy;
+    const dmy = (iso) => (iso ? iso.split('-').reverse().join('-') : '');
+    const from = st.dFrom ?? dmy(fy && fy.startDate), to = st.dTo ?? dmy(fy && fy.endDate);
+    return { from, to, set: ({ from, to }) => this.setState({ dFrom: from, dTo: to }) };
+  }
+  /** only the rows dated inside the range (rows carry dt as dd-mm-yyyy) */
+  inRange(rows) {
+    const r = this.dr(); const k = (s) => { const m = String(s || '').match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? m[3] + m[2] + m[1] : ''; };
+    const a = k(r.from), b = k(r.to);
+    if (!a && !b) return rows;
+    return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
+  }
   api() { return typeof window !== 'undefined' ? window.YF_API : null; }
   async load() {
     const api = this.api(); if (!api || !api.session) return;
@@ -87,6 +102,7 @@ class Component extends DCLogic {
     const v = this.renderVals0();
     const st = this.state || {};
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.err ? 'booting' : '';
+    v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
     if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
@@ -154,7 +170,7 @@ class Component extends DCLogic {
       ['SAL06932', '27-07-2026', 15, 'Geeta Fab', 'Ved Textiles', '110 Vichitra', 'Wellknown', '57460', 'PQ', 152, 3050, 2595.73, 'Direct', 'Pending'],
       ['SAL06939', '27-07-2026', 10, 'Omkar Synthetics', 'Omkar Filaments', '50/36 Bright', 'Sanathan', 'D723A2', '1ST', 176.25, 2050, 0, 'Direct', 'Cancelled']
     ].map((r) => { const base = r[13] === 'Pending' && r[11] >= r[10] ? 'Clear' : r[13]; return { no: r[0], dt: r[1], cr: r[2], p: r[3], g: r[4], it: r[5], br: r[6], lot: r[7], gr: r[8], rate: r[9], oq: r[10], dq: r[11], bk: r[12], st: this.state.over[r[0]] || base }; });
-    const D = LIVE ? LIVE.map(fromLive) : DEMO;
+    const D = this.inRange(LIVE ? LIVE.map(fromLive) : DEMO);
     const splitIt = (s) => { const m = String(s).match(/(\d+(?:\/\d+){1,2}|\b\d{2,3}\b)/); if (!m) return { den: '\u2014', itn: s }; const rest = String(s).replace(m[1], '').replace(/\s+/g, ' ').trim(); return { den: m[1], itn: rest || s }; };
     D.forEach((r) => { const z = splitIt(r.it); r.den = z.den; r.itn = z.itn; });
     const nOrd = (st) => new Set(D.filter((r) => !st || r.st === st).map((r) => r.no)).size;
@@ -332,11 +348,7 @@ class SalesOrderListView extends Component {
                 ))}
               </div>
               <div className="fbar">
-                <input className="inp" type="text" defaultValue="01-04-2026" aria-label="From date" style={{"maxWidth":"120px"}} />
-                <span className="muted">
-                  to
-                </span>
-                <input className="inp" type="text" defaultValue="31-03-2027" aria-label="To date" style={{"maxWidth":"120px"}} />
+                <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
                 <div style={{"flex":"1"}} />
               </div>
               {v.hasSel ? (

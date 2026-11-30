@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YarnFlow · Date range</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.drw{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.drw .muted{color:var(--t3);font-size:13px}
+.drf{position:relative;display:inline-flex;align-items:center}
+.drf .dri{width:128px;padding-right:30px;font-variant-numeric:tabular-nums}
+.drf .dri.bad{border-color:#DC2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.15)}
+.drf .drb{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--t3);display:grid;place-items:center;cursor:pointer;padding:0}
+.drf .drb:hover,.drf .drb.on{background:var(--s3);color:var(--t1)}
+.drp{position:fixed;z-index:1000;width:296px;background:var(--pop,var(--bg));border:1px solid var(--bd2);border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.32);padding:12px;font-size:13px;color:var(--t1);user-select:none}
+.light .drp{box-shadow:0 18px 48px rgba(0,0,0,.14)}
+.drh{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+.drh b{flex:1;text-align:center;font-size:14px;font-weight:600}
+.drh button{width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--t2);cursor:pointer;display:grid;place-items:center;padding:0}
+.drh button:hover{background:var(--s2);color:var(--t1)}
+.drt{font-size:12px;color:var(--t3);margin:0 2px 8px;display:flex;justify-content:space-between}
+.drt b{color:var(--t1);font-weight:600}
+.drg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0}
+.drg .wd{font-size:11px;font-weight:600;color:var(--t3);text-align:center;height:24px;line-height:24px}
+.drd{height:34px;border:0;background:transparent;color:var(--t1);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;padding:0;position:relative}
+.drd span{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px}
+.drd:hover span{background:var(--s2)}
+.drd.out{color:var(--t3);opacity:.55}
+.drd.in{background:rgba(59,130,246,.14)}
+.light .drd.in{background:#E3ECFB}
+.drd.s{border-radius:8px 0 0 8px}.drd.e{border-radius:0 8px 8px 0}.drd.s.e{border-radius:8px}
+.drd.s span,.drd.e span{background:#2563EB!important;color:#fff;font-weight:600}
+.drd.cur span{box-shadow:0 0 0 2px #3B82F6 inset}
+.drd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.drd:disabled{cursor:not-allowed;opacity:.28}
+.drd:disabled:hover span{background:transparent}
+.drq{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)}
+.drq button{height:26px;padding:0 9px;border:1px solid var(--bd2);border-radius:7px;background:transparent;color:var(--t2);font:inherit;font-size:12px;cursor:pointer}
+.drq button:hover{background:var(--s2);color:var(--t1)}
+.drq button.on{background:var(--t1);color:var(--bg);border-color:var(--t1)}
+.drk{margin-top:8px;font-size:11px;color:var(--t3)}
+</style>
+</helmet>
+<span class="drw">
+<span class="drf"><input id="{{idF}}" class="{{clsF}}" type="text" inputmode="numeric" value="{{shownF}}" placeholder="dd-mm-yyyy" aria-label="{{ariaF}}" autocomplete="off" onChange="{{typeF}}" onKeyDown="{{keyF}}" onFocus="{{focus}}" onBlur="{{blurF}}"><button class="{{btnF}}" type="button" tabindex="-1" aria-label="Open calendar" onMouseDown="{{toggleF}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button></span>
+<span class="muted">to</span>
+<span class="drf"><input id="{{idT}}" class="{{clsT}}" type="text" inputmode="numeric" value="{{shownT}}" placeholder="dd-mm-yyyy" aria-label="{{ariaT}}" autocomplete="off" onChange="{{typeT}}" onKeyDown="{{keyT}}" onFocus="{{focus}}" onBlur="{{blurT}}"><button class="{{btnT}}" type="button" tabindex="-1" aria-label="Open calendar" onMouseDown="{{toggleT}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button></span>
+<sc-if value="{{open}}">
+<div class="drp" style="{{popStyle}}" onMouseDown="{{keep}}" role="dialog" aria-label="Choose dates">
+<div class="drh"><button type="button" tabindex="-1" aria-label="Previous year" onClick="{{prevY}}">«</button><button type="button" tabindex="-1" aria-label="Previous month" onClick="{{prevM}}">‹</button><b>{{title}}</b><button type="button" tabindex="-1" aria-label="Next month" onClick="{{nextM}}">›</button><button type="button" tabindex="-1" aria-label="Next year" onClick="{{nextY}}">»</button></div>
+<div class="drt"><span>From <b>{{fromTxt}}</b></span><span>To <b>{{toTxt}}</b></span></div>
+<div class="drg"><sc-for list="{{wds}}" as="w"><span class="wd">{{w}}</span></sc-for><sc-for list="{{days}}" as="d"><button class="{{d.cls}}" type="button" tabindex="-1" disabled="{{d.off}}" aria-label="{{d.aria}}" onClick="{{d.pick}}"><span>{{d.n}}</span></button></sc-for></div>
+<div class="drq"><sc-for list="{{presets}}" as="p"><button class="{{p.cls}}" type="button" tabindex="-1" onClick="{{p.go}}">{{p.l}}</button></sc-for></div>
+<div class="drk">{{hint}}</div>
+</div>
+</sc-if>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"from":{"editor":"string","default":"01-04-2026"},"to":{"editor":"string","default":"31-03-2027"},"$preview":{"width":420,"height":460}}'>
+/**
+ * From – To date range with a calendar, used by every register and report.
+ *  from, to : the dates, as dd-mm-yyyy (or yyyy-mm-dd with fmt="iso"); '' = open-ended
+ *  min, max : yyyy-mm-dd limits (default: the selected financial year)
+ *  onRange  : ({ from, to }) => void   both dates at once (preferred)
+ *  onFrom / onTo : (event-like { target: { value } }) => void   for screens that take one date at a time
+ *  cls      : input class (default 'inp');  fid: id of the From box
+ * Type a date (01-04-2026, 1/4/26, 010426, or 1-4 for this financial year) and press Enter or leave the box,
+ * or open the calendar (calendar button, Alt+↓ or F4): pick From, then To. In the calendar ← → ↑ ↓ move,
+ * PgUp / PgDn change month, Enter picks, Esc closes. Quick choices set both dates.
+ */
+const MS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const pad = (n) => (n < 10 ? '0' : '') + n;
+const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const dOf = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const dmyOf = (iso) => (iso ? iso.split('-').reverse().join('-') : '');
+const addD = (iso, n) => { const d = dOf(iso); d.setDate(d.getDate() + n); return isoOf(d); };
+const addM = (iso, n) => { const d = dOf(iso); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last)); return isoOf(d); };
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { open: null, view: null, cur: null, tf: null, tt: null, bad: null, pos: null };
+    this.uid = 'dr' + Math.random().toString(36).slice(2, 8);
+    this.onWin = (e) => { if (e && e.target && e.target.closest && e.target.closest('.drp')) return; if (this.state.open) this.place(this.state.open); };
+  }
+  componentDidUpdate(pp, ps) {
+    if (this.state.open && !ps.open) { window.addEventListener('resize', this.onWin); window.addEventListener('scroll', this.onWin, true); }
+    if (!this.state.open && ps.open) this.unlisten();
+  }
+  componentWillUnmount() { this.unlisten(); }
+  unlisten() { window.removeEventListener('resize', this.onWin); window.removeEventListener('scroll', this.onWin, true); }
+  iso() { return this.props.fmt === 'iso'; }
+  // value in → yyyy-mm-dd
+  toIso(v) { if (!v) return ''; v = String(v); if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); const m = v.match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+  out(iso) { return this.iso() ? iso : dmyOf(iso); }
+  fy() {
+    const api = typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null;
+    const f = api && api.fy;
+    const now = new Date(); const y = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    return { s: (f && f.startDate) || y + '-04-01', e: (f && f.endDate) || y + 1 + '-03-31' };
+  }
+  lim() { const f = this.fy(); return { min: this.props.min || (this.props.free ? '' : f.s), max: this.props.max || (this.props.free ? '' : f.e) }; }
+  F() { return this.toIso(this.props.from); }
+  T() { return this.toIso(this.props.to); }
+  /** what was typed → yyyy-mm-dd, or null */
+  parse(txt) {
+    const s = String(txt || '').trim();
+    if (!s) return '';
+    const fy = this.fy(); const ys = Number(fy.s.slice(0, 4));
+    let d, m, y;
+    let mm = s.match(/^(\d{1,2})[-/.\s](\d{1,2})(?:[-/.\s](\d{2}|\d{4}))?$/);
+    if (mm) { d = +mm[1]; m = +mm[2]; y = mm[3] ? +mm[3] : null; }
+    else if ((mm = s.match(/^(\d{2})(\d{2})(\d{2}|\d{4})?$/))) { d = +mm[1]; m = +mm[2]; y = mm[3] ? +mm[3] : null; }
+    else if ((mm = s.match(/^(\d{4})-(\d{2})-(\d{2})$/))) { y = +mm[1]; m = +mm[2]; d = +mm[3]; }
+    else return null;
+    if (y === null) y = m >= 4 ? ys : ys + 1; // no year: inside the selected financial year
+    else if (y < 100) y += 2000;
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return isoOf(dt);
+  }
+  emit(f, t) {
+    const p = this.props; if (f && t && f > t) { if (this.state.open === 'to') f = t; else t = f; }
+    const F = this.out(f), T = this.out(t);
+    if (p.onRange) p.onRange({ from: F, to: T });
+    else { if (f !== this.F() && p.onFrom) p.onFrom({ target: { value: F }, currentTarget: { value: F } }); if (t !== this.T() && p.onTo) p.onTo({ target: { value: T }, currentTarget: { value: T } }); }
+  }
+  place(which) {
+    const el = document.getElementById(which === 'to' ? this.uid + 't' : this.idF()); if (!el) return;
+    const r = el.getBoundingClientRect(); const W = 296, H = 400;
+    const left = Math.max(12, Math.min(r.left, window.innerWidth - W - 12));
+    const below = window.innerHeight - r.bottom - 12;
+    const top = below >= H || below > r.top ? r.bottom + 6 : Math.max(8, r.top - 6 - H);
+    this.setState({ pos: { left, top } });
+  }
+  idF() { return this.props.fid || this.uid + 'f'; }
+  openCal(which) {
+    const cur = (which === 'to' ? this.T() : this.F()) || (which === 'to' ? this.F() : '') || isoOf(new Date());
+    this.place(which);
+    this.setState({ open: which, view: cur.slice(0, 8) + '01', cur });
+  }
+  close() { if (this.state.open) this.setState({ open: null }); }
+  pickDay(iso) {
+    const which = this.state.open; let f = this.F(), t = this.T();
+    if (which === 'from') {
+      f = iso; if (t && t < f) t = f;
+      this.emit(f, t);
+      // then the To date, like the old software's range: the calendar stays open on it
+      const el = document.getElementById(this.uid + 't'); if (el) el.focus();
+      this.place('to'); this.setState({ open: 'to', cur: t || f, tf: null });
+    } else {
+      t = iso; if (f && f > t) f = t;
+      this.emit(f, t); this.setState({ open: null, tt: null });
+    }
+  }
+  commit(which) {
+    const st = this.state; const txt = which === 'to' ? st.tt : st.tf;
+    if (txt === null) return true;
+    const v = this.parse(txt);
+    if (v === null) { this.setState({ bad: which }); return false; }
+    const f = which === 'from' ? v : this.F(), t = which === 'to' ? v : this.T();
+    this.setState(which === 'to' ? { tt: null, bad: null } : { tf: null, bad: null });
+    this.emit(f, t);
+    return true;
+  }
+  key(e, which) {
+    const k = e.key; const st = this.state;
+    if ((k === 'ArrowDown' && e.altKey) || k === 'F4') { e.preventDefault(); if (st.open) this.close(); else this.openCal(which); return; }
+    if (k === 'Escape') { if (st.open || st.tf !== null || st.tt !== null) { e.preventDefault(); e.stopPropagation(); this.setState({ open: null, tf: null, tt: null, bad: null }); } return; }
+    if (st.open === which && (st.tf === null && st.tt === null)) {
+      const mv = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[k];
+      if (mv !== undefined) { e.preventDefault(); const cur = addD(st.cur, mv); this.setState({ cur, view: cur.slice(0, 8) + '01' }); return; }
+      if (k === 'PageUp' || k === 'PageDown') { e.preventDefault(); const cur = addM(st.cur, k === 'PageUp' ? -1 : 1); this.setState({ cur, view: cur.slice(0, 8) + '01' }); return; }
+      if (k === 'Enter') { e.preventDefault(); const L = this.lim(); if ((!L.min || st.cur >= L.min) && (!L.max || st.cur <= L.max)) this.pickDay(st.cur); return; }
+    }
+    if (k === 'Enter') { if (!this.commit(which)) e.preventDefault(); else this.close(); }
+  }
+  renderVals() {
+    const st = this.state; const F = this.F(), T = this.T(); const L = this.lim();
+    const today = isoOf(new Date()); const fy = this.fy();
+    let days = [], title = '';
+    if (st.open && st.view) {
+      const v = dOf(st.view); title = MS[v.getMonth()] + ' ' + v.getFullYear();
+      const start = new Date(v); start.setDate(1 - v.getDay()); // weeks start on Sunday
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(start); d.setDate(start.getDate() + i); const iso = isoOf(d);
+        const off = (L.min && iso < L.min) || (L.max && iso > L.max);
+        const inR = F && T && iso >= F && iso <= T;
+        days.push({ n: d.getDate(), off: !!off, aria: dmyOf(iso),
+          cls: 'drd' + (d.getMonth() !== v.getMonth() ? ' out' : '') + (inR ? ' in' : '') + (iso === F ? ' s' : '') + (iso === T ? ' e' : '') + (iso === st.cur ? ' cur' : '') + (iso === today ? ' today' : ''),
+          pick: () => this.pickDay(iso) });
+      }
+    }
+    // quick choices (inside the financial year)
+    const clamp = (a, b) => [L.min && a < L.min ? L.min : a, L.max && b > L.max ? L.max : b];
+    const td = dOf(today); const mS = isoOf(new Date(td.getFullYear(), td.getMonth(), 1)), mE = isoOf(new Date(td.getFullYear(), td.getMonth() + 1, 0));
+    const lmS = isoOf(new Date(td.getFullYear(), td.getMonth() - 1, 1)), lmE = isoOf(new Date(td.getFullYear(), td.getMonth(), 0));
+    const q0 = Math.floor(td.getMonth() / 3) * 3; const qS = isoOf(new Date(td.getFullYear(), q0, 1)), qE = isoOf(new Date(td.getFullYear(), q0 + 3, 0));
+    const P = [['Today', today, today], ['Yesterday', addD(today, -1), addD(today, -1)], ['This month', mS, mE], ['Last month', lmS, lmE], ['This quarter', qS, qE], ['Whole year', fy.s, fy.e]];
+    const presets = P.map(([l, a, b]) => { const [x, y] = clamp(a, b); return { l, cls: x === F && y === T ? 'on' : '', go: () => { this.setState({ open: null, tf: null, tt: null, bad: null }); this.emit(x, y); } }; });
+    const pos = st.pos || { left: 0, top: 0 };
+    const cls = this.props.cls || 'inp';
+    return {
+      idF: this.idF(), idT: this.uid + 't', open: !!st.open,
+      clsF: cls + ' dri' + (st.bad === 'from' ? ' bad' : ''), clsT: cls + ' dri' + (st.bad === 'to' ? ' bad' : ''),
+      btnF: 'drb' + (st.open === 'from' ? ' on' : ''), btnT: 'drb' + (st.open === 'to' ? ' on' : ''),
+      ariaF: this.props.ariaFrom || 'From date', ariaT: this.props.ariaTo || 'To date',
+      shownF: st.tf !== null ? st.tf : dmyOf(F), shownT: st.tt !== null ? st.tt : dmyOf(T),
+      popStyle: 'left: ' + pos.left + 'px; top: ' + pos.top + 'px',
+      title, days, wds: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], presets,
+      fromTxt: dmyOf(F) || '—', toTxt: dmyOf(T) || '—',
+      hint: st.open === 'from' ? 'Pick the From date' : 'Pick the To date',
+      typeF: (e) => this.setState({ tf: e.target.value, bad: null }), typeT: (e) => this.setState({ tt: e.target.value, bad: null }),
+      keyF: (e) => this.key(e, 'from'), keyT: (e) => this.key(e, 'to'),
+      focus: (e) => { try { e.target.select(); } catch (x) {} },
+      blurF: () => { this.commit('from'); setTimeout(() => { const a = document.activeElement; if (!a || a.id !== this.uid + 't') this.close(); }, 0); },
+      blurT: () => { this.commit('to'); setTimeout(() => { const a = document.activeElement; if (!a || a.id !== this.idF()) this.close(); }, 0); },
+      toggleF: (e) => { e.preventDefault(); if (st.open === 'from') this.close(); else { const el = document.getElementById(this.idF()); if (el) el.focus(); this.openCal('from'); } },
+      toggleT: (e) => { e.preventDefault(); if (st.open === 'to') this.close(); else { const el = document.getElementById(this.uid + 't'); if (el) el.focus(); this.openCal('to'); } },
+      keep: (e) => e.preventDefault(),
+      prevM: () => this.setState({ view: addM(st.view, -1) }), nextM: () => this.setState({ view: addM(st.view, 1) }),
+      prevY: () => this.setState({ view: addM(st.view, -12) }), nextY: () => this.setState({ view: addM(st.view, 12) })
+    };
+  }
+}
+</script>
+</body>
+</html>

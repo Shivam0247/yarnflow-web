@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './Reports.css?raw';
@@ -70,7 +71,8 @@ class Component extends DCLogic {
     const q = st.q.trim().toLowerCase();
     const rv = { on: live && !!st.key, key: st.key || '', title: t ? t.title : st.busy ? 'Loading…' : '', sub: t ? t.sub : '', from: dmy(st.rf), to: dmy(st.rt),
       opts: list.filter((r) => !q || r.title.toLowerCase().indexOf(q) >= 0 || r.key === st.key).map((r) => ({ v: r.key, l: r.title })), pick: (e) => this.open(e.target.value),
-      setFrom: (e) => { const v = iso(e.target.value); if (v) this.open(st.key, v, st.rt); }, setTo: (e) => { const v = iso(e.target.value); if (v) this.open(st.key, st.rf, v); },
+      setFrom: (e) => { const v = iso(e.target.value); if (v) this.open(st.key, v, st.rt); },
+      setRange: ({ from, to }) => { const a = iso(from), b = iso(to); if (a && b) this.open(st.key, a, b); }, setTo: (e) => { const v = iso(e.target.value); if (v) this.open(st.key, st.rf, v); },
       print: () => window.print(), old: () => { try { window.open('/print/report/914', '_blank'); } catch (e) {} }, excel: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = (t ? t.title : 'report') + '.csv'; a.click(); } catch (e) {} }, close: () => this.setState({ key: null, tbl: null }),
       cols: t ? t.cols.map((c) => ({ l: c.l, cls: isR(c) ? 'r' : '' })) : [],
       rows: t ? t.rows.slice(0, 2000).map((r) => ({ cls: r.bold ? 'b' : '', cells: t.cols.map((c) => ({ v: fmt(c, r[c.k]), cls: isR(c) ? 'r' : '' })) })) : [],
@@ -212,11 +214,7 @@ class ReportsView extends Component {
                         </Fragment>
                       ))}
                     </select>
-                    <input className="inp" type="text" value={v.rv?.from} onChange={v.rv?.setFrom} aria-label="From" style={{"width":"120px"}} />
-                    <span className="muted">
-                      to
-                    </span>
-                    <input className="inp" type="text" value={v.rv?.to} onChange={v.rv?.setTo} aria-label="To" style={{"width":"120px"}} />
+                    <DateRange from={v.rv?.from} to={v.rv?.to} onRange={v.rv?.setRange} />
                     <button className="btn sm" type="button" onClick={v.rv?.old} title="The old software's saved report designs">
                       Old designs
                     </button>

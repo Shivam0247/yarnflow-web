@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 
@@ -54,6 +55,7 @@ class Component extends DCLogic {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const live = !!this.api() && !!st.lk; const lk = st.lk || {};
     const inr = (n, d) => { const v = Number(n) || 0; const s = Math.abs(v).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); };
     const set = {}; ['bankId', 'from', 'to', 'show', 'cd'].forEach((k) => { set[k] = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, [k]: v } }, () => { if (k === 'bankId' || k === 'show') this.load(); }); }; });
+    set.range = ({ from, to }) => this.setState({ f: { ...this.state.f, from, to } });
     const T = { RECEIPT: 'Receipt', PAYMENT: 'Payment', RECEIPT_RETURN: 'Rec. return', PAYMENT_RETURN: 'Pay. return', CONTRA: 'Contra', JOURNAL: 'Journal', DEBIT_NOTE: 'Debit note', CREDIT_NOTE: 'Credit note' };
     const src = live && st.data ? st.data.rows : [
       { id: 1, number: 'SRC14142/26-27', date: '2026-11-30', party: 'SAINATH ENTERPRISE(274)', partyBank: 'SURAT MERCANTILE COOP BANK', chequeNo: '000767', clearedDate: '', slipNo: '1898', type: 'RECEIPT', deposit: 159778, withdrawal: 0, remark: '' },
@@ -136,17 +138,11 @@ class BankRecoView extends Component {
                     ))}
                   </select>
                 </div>
-                <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"130px"}}>
+                <div style={{"display":"flex","flexDirection":"column","gap":"4px"}}>
                   <label className="muted" style={{"fontSize":"12.5px"}}>
-                    From
+                    Date range
                   </label>
-                  <input className="inp" type="text" aria-label="From" value={v.f?.from} onChange={v.set?.from} placeholder="dd-mm-yyyy" />
-                </div>
-                <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"130px"}}>
-                  <label className="muted" style={{"fontSize":"12.5px"}}>
-                    To
-                  </label>
-                  <input className="inp" type="text" aria-label="To" value={v.f?.to} onChange={v.set?.to} placeholder="dd-mm-yyyy" />
+                  <DateRange from={v.f?.from} to={v.f?.to} onRange={v.set?.range} />
                 </div>
                 <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"170px"}}>
                   <label className="muted" style={{"fontSize":"12.5px"}}>

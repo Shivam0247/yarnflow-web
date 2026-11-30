@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './VoucherList.css?raw';
@@ -12,6 +13,20 @@ import CSS from './VoucherList.css?raw';
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { tab: 'All', loaded: 22, sel: [], selAll: false, excl: [], focus: null, toast: '', over: {} }; }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample rows are used */
+  /** the register's date range (dd-mm-yyyy); default: the whole selected financial year */
+  dr() {
+    const st = this.state; const api = this.api(); const fy = api && api.fy;
+    const dmy = (iso) => (iso ? iso.split('-').reverse().join('-') : '');
+    const from = st.dFrom ?? dmy(fy && fy.startDate), to = st.dTo ?? dmy(fy && fy.endDate);
+    return { from, to, set: ({ from, to }) => this.setState({ dFrom: from, dTo: to }) };
+  }
+  /** only the rows dated inside the range (rows carry dt as dd-mm-yyyy) */
+  inRange(rows) {
+    const r = this.dr(); const k = (s) => { const m = String(s || '').match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? m[3] + m[2] + m[1] : ''; };
+    const a = k(r.from), b = k(r.to);
+    if (!a && !b) return rows;
+    return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
+  }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   slug() { return { ds: 'dispatch-schedules', gs: 'general-sales', sr: 'sale-returns', gp: 'general-purchases', pr: 'purchase-returns', dn: 'debit-notes', cn: 'credit-notes', jv: 'journals', rc: 'receipts', py: 'payments', rr: 'receipt-returns' }[this.props.kind || 'ds']; }
   async load() {
@@ -165,6 +180,7 @@ function makeRows(kind) {
     const v = this.renderVals0();
     const st = this.state || {};
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live ? 'booting' : '';
+    v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
     if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
@@ -192,7 +208,7 @@ function makeRows(kind) {
         remark: (b.narration || b.remark || '').trim(), book: b.bookName || '', einv: ex.einvCancelled || 'No', colp: b.collectionPersonName || '', grp: b.partyGroupName || '', gst: b.partyGstin || '', st: b.status === 'CANCELLED' ? 'Cancelled' : 'Saved' }; }
       if (false) return { id: b.id, no: b.number, dt: dmy(b.date), p: b.partyName, gst: b.partyGstin || '', reason: b.reason || b.remark || '', adj: b.sourceNumber || '', tax: b.taxableAmount, amt: b.netAmount, st: b.sourceNumber ? 'Adjusted' : b.pending > 0.5 ? 'Open' : 'Adjusted' };
       return { id: b.id, no: b.number, dt: dmy(b.date), inv: b.refNo || '', p: b.partyName, it: b.itemNames || '', pcs: b.totalPcs, wt: b.totalQty, amt: b.netAmount, adj: b.sourceNumber || ex.debitNoteNo || '', adjdt: dmy(b.sourceDate), gst: b.partyGstin || '', tr: b.transporterName || '', st: ex.adjusted || (b.sourceNumber ? 'Adjusted' : 'Pending') }; };
-    const D = LIVE ? LIVE.map(fromLive) : this._rows.map((r) => (over[r.no] ? Object.assign({}, r, over[r.no]) : r));
+    const D = this.inRange(LIVE ? LIVE.map(fromLive) : this._rows.map((r) => (over[r.no] ? Object.assign({}, r, over[r.no]) : r)));
     const SPLIT = (s) => { const m = String(s).match(/(\d+(?:\/\d+){1,2}|\b\d{2,3}\b)/); if (!m) return ['\u2014', s]; return [m[1], String(s).replace(m[1], '').replace(/\s+/g, ' ').trim() || s]; };
     // ---- per-kind columns, tabs, totals
     const T = (k, l, o) => Object.assign({ k, l }, o || {});
@@ -343,11 +359,7 @@ class VoucherListView extends Component {
             ))}
           </div>
           <div className="fbar">
-            <input className="inp" type="text" defaultValue="01-04-2026" aria-label="From date" style={{"maxWidth":"120px"}} />
-            <span className="muted">
-              to
-            </span>
-            <input className="inp" type="text" defaultValue="24-10-2026" aria-label="To date" style={{"maxWidth":"120px"}} />
+            <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
           </div>
           {v.cf?.hasChips ? (
             <>

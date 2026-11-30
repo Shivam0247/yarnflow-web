@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 
@@ -84,6 +85,7 @@ class Component extends DCLogic {
   renderVals() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const f = st.f; const td = this.tabDef();
     const set = {}; ['company', 'cc', 'from', 'to', 'fmt', 'type'].forEach((k) => { set[k] = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, [k]: v } }, () => { if (k !== 'from' && k !== 'to') this.load(); }); }; });
+    set.range = ({ from, to }) => this.setState({ f: { ...this.state.f, from, to } });
     const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T|$)/.test(v);
     const dmy = (v) => v.slice(0, 10).split('-').reverse().join('/');
     const num = (v, d) => (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -224,17 +226,11 @@ class ManageDeskView extends Component {
                     ))}
                   </select>
                 </div>
-                <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"130px"}}>
+                <div style={{"display":"flex","flexDirection":"column","gap":"4px"}}>
                   <label className="muted" style={{"fontSize":"12.5px"}}>
-                    From Date
+                    Date range
                   </label>
-                  <input className="inp" type="text" aria-label="From date" value={v.f?.from} onChange={v.set?.from} placeholder="dd-mm-yyyy" />
-                </div>
-                <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"130px"}}>
-                  <label className="muted" style={{"fontSize":"12.5px"}}>
-                    To Date
-                  </label>
-                  <input className="inp" type="text" aria-label="To date" value={v.f?.to} onChange={v.set?.to} placeholder="dd-mm-yyyy" />
+                  <DateRange from={v.f?.from} to={v.f?.to} onRange={v.set?.range} />
                 </div>
                 {v.hasFormats ? (
                   <>

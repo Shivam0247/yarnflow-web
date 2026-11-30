@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 
@@ -44,6 +45,7 @@ class Component extends DCLogic {
     const n3 = (v) => (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     const n2 = (v) => (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const set = {}; ['from', 'to', 'company', 'q'].forEach((k) => { set[k] = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, [k]: v } }, () => { if (k === 'company') this.load(); }); }; });
+    set.range = ({ from, to }) => this.setState({ f: { ...this.state.f, from, to } });
     const modes = [['pending', 'Pending'], ['clear', 'Clear'], ['lock', 'Lock']].map(([v, l]) => ({ l, c: f.mode === v ? 'on' : '', go: () => this.setState({ f: { ...this.state.f, mode: v } }, () => this.load()) }));
     const src = live && st.data ? st.data.rows : [{ id: 1, number: 'R00166/26-27', date: '2026-09-20', party: 'RELIANCE INDUSTRIES LTD', deliveryParty: 'MAHAKALI TEXTILES', supplier: '', transporter: 'SHREE RAM ROADLINES', itemName: '50/24 FDY', brand: 'RELIANCE (RPL)', grade: 'A2', lot: 'FD001F2462', challanNo: '8100316633', challanDate: '2026-09-19', invNo: '2690046604', lrNo: '', w: 1115.38, dispatchQty: 0, pendingQty: 1115.38, pendingBox: 32, rate: 132, avgRate: '132', com: 'SUY', lock: null, clear: null }];
     const rows = src.map((r) => { const on = !!st.on[r.id]; return { on, tog: () => this.setState({ on: { ...this.state.on, [r.id]: !on } }), no: r.number, dt: this.dmy(r.date), party: r.party || '', dly: r.deliveryParty || '', supp: r.supplier || '', tr: r.transporter || '', item: r.itemName, brand: r.brand || '', grade: r.grade || '', lot: r.lot || '', ch: r.challanNo || '', chDt: this.dmy(r.challanDate), inv: r.invNo || '', lr: r.lrNo || '', qty: n3(r.w), dis: n3(r.dispatchQty), pen: n3(r.pendingQty), box: n3(r.pendingBox), rate: n2(r.rate), avg: r.avgRate ? n2(r.avgRate) : '', com: r.com || '', lock: r.lock ? 'Yes' : 'No', clr: r.clear ? 'Yes' : 'No' }; });
@@ -141,17 +143,11 @@ class PurchaseStockView extends Component {
                     ))}
                   </div>
                 </div>
-                <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"130px"}}>
+                <div style={{"display":"flex","flexDirection":"column","gap":"4px"}}>
                   <label className="muted" style={{"fontSize":"12.5px"}}>
-                    From
+                    Date range
                   </label>
-                  <input className="inp" type="text" aria-label="From" value={v.f?.from} onChange={v.set?.from} placeholder="dd-mm-yyyy" />
-                </div>
-                <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"130px"}}>
-                  <label className="muted" style={{"fontSize":"12.5px"}}>
-                    To
-                  </label>
-                  <input className="inp" type="text" aria-label="To" value={v.f?.to} onChange={v.set?.to} placeholder="dd-mm-yyyy" />
+                  <DateRange from={v.f?.from} to={v.f?.to} onRange={v.set?.range} />
                 </div>
                 <div style={{"display":"flex","flexDirection":"column","gap":"4px","width":"230px"}}>
                   <label className="muted" style={{"fontSize":"12.5px"}}>

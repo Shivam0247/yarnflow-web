@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './Ledger.css?raw';
@@ -34,7 +35,14 @@ class Component extends DCLogic {
       this.setState({ id, led, sm, nOrd: so.total || 0 });
     } catch (e) { this.setState({ err: api.message(e) }); }
   }
+  /** in the app nothing is shown until the real figures are here (never the design's sample numbers) */
   renderVals() {
+    const v = this.renderVals0(); const st = this.state;
+    // loading: spinner; could not load: say so (the sample figures underneath are never shown in the app)
+    v.bootCls = !this.api() ? '' : st.err && !(st.led && st.lk) ? 'booting bootfail' : !(!!((st.led && st.lk) || st.err)) ? 'booting' : '';
+    return v;
+  }
+  renderVals0() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const sfx = theme === 'light' ? 'Light' : '';
     const tab = st.tab; const tc = {}, go = {}, show = {};
     ['led', 'bills', 'act'].forEach((k) => { tc[k] = k === tab ? 'tab on' : 'tab'; show[k] = k === tab; go[k] = () => this.setState({ tab: k }); });
@@ -81,7 +89,8 @@ class Component extends DCLogic {
       editAcc: () => { try { window.localStorage.setItem('yf-edit-acc', JSON.stringify({ id: a0.id })); } catch (e) {} },
       recordPay: () => { try { window.localStorage.setItem('yf-pay-kind', isSup ? 'p' : 'r'); window.localStorage.setItem('yf-pay-party', JSON.stringify({ id: a0.id })); } catch (e) {} }, payLabel: isSup ? 'Record payment' : 'Record receipt',
       nBills: String(bills.length), nOrders: String(st.nOrd || 0), ordHref: (isSup ? 'PurchaseOrderList' : 'SalesOrderList') + sfx + '.dc.html',
-      from: st.from, to: st.to, setFrom: (e) => { this.setState({ from: e.target.value }); if (this.iso(e.target.value)) this.open(st.id, e.target.value, st.to); }, setTo: (e) => { this.setState({ to: e.target.value }); if (this.iso(e.target.value)) this.open(st.id, st.from, e.target.value); },
+      from: st.from, to: st.to, setFrom: (e) => { this.setState({ from: e.target.value }); if (this.iso(e.target.value)) this.open(st.id, e.target.value, st.to); },
+      setRange: ({ from, to }) => { this.setState({ from, to }); if (this.iso(from) && this.iso(to)) this.open(st.id, from, to); }, setTo: (e) => { this.setState({ to: e.target.value }); if (this.iso(e.target.value)) this.open(st.id, st.from, e.target.value); },
       op: { dt: dmy(led.from), bal: inr(led.opening, 2) + ' ' + (led.openingType === 'DR' ? 'Dr' : 'Cr') }, rows,
       tot: { dr: inr(led.totalDebit, 2), cr: inr(led.totalCredit, 2), bal: inr(led.closing, 2) + ' ' + (led.closingType === 'DR' ? 'Dr' : 'Cr') },
       bills, billTot: inr(ob.reduce((x, b) => x + b.pending, 0), 2),
@@ -102,7 +111,7 @@ class LedgerView extends Component {
         <div className="sbw">
           <Sidebar active="led" />
         </div>
-        <div className="main">
+        <div className={`main ${v.bootCls ?? ""}`}>
           <header className="hdr">
             <div className="bc">
               <DcLink className="m" href="AccountMaster.dc.html">
@@ -182,12 +191,7 @@ class LedgerView extends Component {
               {v.show?.led ? (
                 <>
                   <div className="fbar">
-                    <input className="inp" type="text" value={v.from} onChange={v.setFrom} aria-label="From date" style={{"width":"130px"}} />
-                    <span className="muted">
-                      to
-                    </span>
-                    <input className="inp" type="text" value={v.to} onChange={v.setTo} aria-label="To date" style={{"width":"130px"}} />
-                    {' '}
+                    <DateRange from={v.from} to={v.to} onRange={v.setRange} />
                     <select className="inp" aria-label="Voucher type" value={v.vt} onChange={v.setVt}>
                       <option>
                         All vouchers

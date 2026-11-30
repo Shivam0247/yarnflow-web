@@ -149,8 +149,7 @@ select.pv{cursor:pointer}
 <div class="sh"><h2>Bank entries</h2><span class="{{noteCls}}" style="font-size: 13px" role="status">{{note}}</span></div>
 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 12px">
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 280px"><label class="muted" style="font-size: 12.5px">Bank</label><select class="inp" aria-label="Bank" value="{{f.bankId}}" onChange="{{set.bankId}}"><sc-for list="{{banks}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div>
-<div style="display: flex; flex-direction: column; gap: 4px; width: 130px"><label class="muted" style="font-size: 12.5px">From</label><input class="inp" type="text" aria-label="From" value="{{f.from}}" onChange="{{set.from}}" placeholder="dd-mm-yyyy"></div>
-<div style="display: flex; flex-direction: column; gap: 4px; width: 130px"><label class="muted" style="font-size: 12.5px">To</label><input class="inp" type="text" aria-label="To" value="{{f.to}}" onChange="{{set.to}}" placeholder="dd-mm-yyyy"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label class="muted" style="font-size: 12.5px">Date range</label><dc-import name="DateRange" from="{{f.from}}" to="{{f.to}}" on-range="{{set.range}}"></dc-import></div>
 <div style="display: flex; flex-direction: column; gap: 4px; width: 170px"><label class="muted" style="font-size: 12.5px">Show</label><select class="inp" aria-label="Show" value="{{f.show}}" onChange="{{set.show}}"><option value="pending">Not cleared</option><option value="all">All entries</option></select></div>
 <div style="display: flex; flex-direction: column; gap: 4px; width: 150px"><label class="muted" style="font-size: 12.5px">Clearing date (F11)</label><input class="inp" type="text" aria-label="Clearing date for ticked entries" value="{{f.cd}}" onChange="{{set.cd}}" placeholder="dd-mm-yyyy"></div>
 <button class="btn" type="button" onClick="{{applyCd}}">Set on ticked</button>
@@ -222,6 +221,7 @@ class Component extends DCLogic {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const live = !!this.api() && !!st.lk; const lk = st.lk || {};
     const inr = (n, d) => { const v = Number(n) || 0; const s = Math.abs(v).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); };
     const set = {}; ['bankId', 'from', 'to', 'show', 'cd'].forEach((k) => { set[k] = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, [k]: v } }, () => { if (k === 'bankId' || k === 'show') this.load(); }); }; });
+    set.range = ({ from, to }) => this.setState({ f: { ...this.state.f, from, to } });
     const T = { RECEIPT: 'Receipt', PAYMENT: 'Payment', RECEIPT_RETURN: 'Rec. return', PAYMENT_RETURN: 'Pay. return', CONTRA: 'Contra', JOURNAL: 'Journal', DEBIT_NOTE: 'Debit note', CREDIT_NOTE: 'Credit note' };
     const src = live && st.data ? st.data.rows : [
       { id: 1, number: 'SRC14142/26-27', date: '2026-11-30', party: 'SAINATH ENTERPRISE(274)', partyBank: 'SURAT MERCANTILE COOP BANK', chequeNo: '000767', clearedDate: '', slipNo: '1898', type: 'RECEIPT', deposit: 159778, withdrawal: 0, remark: '' },

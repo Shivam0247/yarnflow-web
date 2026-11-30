@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './EwayBills.css?raw';
@@ -12,6 +13,20 @@ import CSS from './EwayBills.css?raw';
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { f: 'all', sel: [], gen: {}, modal: null, mset: [], done: false, toast: '' }; }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample rows are used */
+  /** the register's date range (dd-mm-yyyy); default: the whole selected financial year */
+  dr() {
+    const st = this.state; const api = this.api(); const fy = api && api.fy;
+    const dmy = (iso) => (iso ? iso.split('-').reverse().join('-') : '');
+    const from = st.dFrom ?? dmy(fy && fy.startDate), to = st.dTo ?? dmy(fy && fy.endDate);
+    return { from, to, set: ({ from, to }) => this.setState({ dFrom: from, dTo: to }) };
+  }
+  /** only the rows dated inside the range (rows carry dt as dd-mm-yyyy) */
+  inRange(rows) {
+    const r = this.dr(); const k = (s) => { const m = String(s || '').match(/^(\d{2})-(\d{2})-(\d{4})$/); return m ? m[3] + m[2] + m[1] : ''; };
+    const a = k(r.from), b = k(r.to);
+    if (!a && !b) return rows;
+    return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
+  }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   componentDidMount() { this.load(); }
@@ -76,6 +91,7 @@ class Component extends DCLogic {
     const v = this.renderVals0();
     const st = this.state || {};
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.toast ? 'booting' : '';
+    v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
     if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
@@ -93,7 +109,7 @@ class Component extends DCLogic {
     const fromLive = (b) => { const till = b.ewbValidTill ? new Date(b.ewbValidTill) : null;
       const s0 = b.ewbStatus === 'PENDING' ? 'pend' : b.ewbStatus === 'PARTB_PENDING' ? 'partb' : b.ewbStatus === 'CANCELLED' ? 'cancel' : b.ewbStatus === 'EXPIRED' || (b.ewbStatus === 'GENERATED' && till && till <= endToday) ? 'exp' : 'active';
       return { id: b.id, no: b.number, dt: dmy(b.date), p: b.partyName, gst: b.partyGstin || '—', val: b.netAmount, km: b.distanceKm || 0, tr: b.transporterName || '—', st: s0, ewb: b.ewbNo ? String(b.ewbNo).replace(/(\d{4})(?=\d)/g, '$1 ') : null, valid: till ? fdt(till) : '', veh: b.vehicleNo || null }; };
-    const R = LIVE ? LIVE.map(fromLive) : R0;
+    const R = this.inRange(LIVE ? LIVE.map(fromLive) : R0);
     const gen = this.state.gen;
     const st = (r) => gen[r.no] ? 'partb' : r.st;
     const pend = R.filter((r) => st(r) === 'pend');
@@ -227,11 +243,7 @@ class EwayBillsView extends Component {
             ))}
           </div>
           <div className="fbar">
-            <input className="inp" type="text" defaultValue="01-10-2026" aria-label="From date" style={{"maxWidth":"120px"}} />
-            <span className="muted">
-              to
-            </span>
-            <input className="inp" type="text" defaultValue="23-10-2026" aria-label="To date" style={{"maxWidth":"120px"}} />
+            <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
           </div>
           {v.hasSel ? (
             <>

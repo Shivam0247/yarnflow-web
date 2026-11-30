@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './Email.css?raw';
@@ -49,6 +50,7 @@ class Component extends DCLogic {
       filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO EMAIL', 'No email'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })),
       forms: FORMS.map(([v, l]) => ({ v, l })), form: st.form, setForm: (e) => this.load({ form: e.target.value, selId: null }),
       from: st.from, to: st.to, setFrom: (e) => this.load({ from: e.target.value }), setTo: (e) => this.load({ to: e.target.value }),
+      setRange: ({ from, to }) => this.load({ from, to }),
       rows: rows.map((m) => ({ short: SHORT[m.formType] || '@', subject: m.subject || m.billNo || '—', when: when(m.createdAt), line: (m.to || 'no email') + (atts(m).length ? ' · 📎 PDF' : ''), status: m.status, tagCls: 'tag ' + tone(m.status), cls: selM && m.id === selM.id ? 'item on' : 'item', pick: () => this.setState({ selId: m.id, done: '' }) })),
       listNote: st.live ? (rows.length >= 500 ? 'Showing the latest 500 — narrow by date or search.' : rows.length ? '' : 'No emails.') : 'Loading…',
       sel, done: st.done || '',
@@ -120,8 +122,7 @@ class EmailView extends Component {
                         </Fragment>
                       ))}
                     </select>
-                    <input className="inp" type="date" aria-label="From" value={v.from} onChange={v.setFrom} />
-                    <input className="inp" type="date" aria-label="To" value={v.to} onChange={v.setTo} />
+                    <DateRange fmt="iso" free="1" from={v.from} to={v.to} onRange={v.setRange} />
                   </div>
                   <div className="list">
                     {(v.rows || []).map((it, $index) => (

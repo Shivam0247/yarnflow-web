@@ -155,8 +155,7 @@ select.pv{cursor:pointer}
 <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end">
 <div style="display: flex; flex-direction: column; gap: 4px; width: 230px"><label class="muted" style="font-size: 12.5px">Company</label><select class="inp" aria-label="Company" value="{{f.company}}" onChange="{{set.company}}"><option value="">All companies</option><sc-for list="{{companies}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div>
 <div style="display: flex; flex-direction: column; gap: 4px; width: 180px"><label class="muted" style="font-size: 12.5px">Cost Center</label><select class="inp" aria-label="Cost center" value="{{f.cc}}" onChange="{{set.cc}}"><option value="">All</option><sc-for list="{{ccs}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div>
-<div style="display: flex; flex-direction: column; gap: 4px; width: 130px"><label class="muted" style="font-size: 12.5px">From Date</label><input class="inp" type="text" aria-label="From date" value="{{f.from}}" onChange="{{set.from}}" placeholder="dd-mm-yyyy"></div>
-<div style="display: flex; flex-direction: column; gap: 4px; width: 130px"><label class="muted" style="font-size: 12.5px">To Date</label><input class="inp" type="text" aria-label="To date" value="{{f.to}}" onChange="{{set.to}}" placeholder="dd-mm-yyyy"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label class="muted" style="font-size: 12.5px">Date range</label><dc-import name="DateRange" from="{{f.from}}" to="{{f.to}}" on-range="{{set.range}}"></dc-import></div>
 <sc-if value="{{hasFormats}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 4px; width: 300px"><label class="muted" style="font-size: 12.5px">Report Format</label><select class="inp" aria-label="Report format" value="{{f.fmt}}" onChange="{{set.fmt}}"><sc-for list="{{formats}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div></sc-if>
 <sc-if value="{{hasType}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 4px; width: 170px"><label class="muted" style="font-size: 12.5px">{{typeL}}</label><select class="inp" aria-label="Type" value="{{f.type}}" onChange="{{set.type}}"><sc-for list="{{typeOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div></sc-if>
 </div>
@@ -254,6 +253,7 @@ class Component extends DCLogic {
   renderVals() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const f = st.f; const td = this.tabDef();
     const set = {}; ['company', 'cc', 'from', 'to', 'fmt', 'type'].forEach((k) => { set[k] = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, [k]: v } }, () => { if (k !== 'from' && k !== 'to') this.load(); }); }; });
+    set.range = ({ from, to }) => this.setState({ f: { ...this.state.f, from, to } });
     const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T|$)/.test(v);
     const dmy = (v) => v.slice(0, 10).split('-').reverse().join('/');
     const num = (v, d) => (Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });

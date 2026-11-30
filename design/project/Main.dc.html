@@ -84,11 +84,16 @@ kbd{font:500 11px Inter,sans-serif;color:var(--t3);border:1px solid var(--bd2);b
 /* gen27: collapsible sidebar */
 .sbw{transition:flex-basis .18s ease,width .18s ease}
 .sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
+.main.booting{position:relative;min-height:70vh;--boot-top:64px}
+.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:var(--boot-top,0);bottom:0;background:var(--bg);z-index:20;display:flex;justify-content:center;padding-top:84px;color:var(--t3,#8F8F8F);font-size:14px}
+.main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
+.main.bootfail::after{content:'Couldn\2019t load the figures \2014  refresh the page to try again'}
+.main.bootfail::before{display:none}
 </style>
 </helmet>
 <div class="app {{theme}}">
 <div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="dash" hint-size="236px,960px"></dc-import></div>
-<div class="main">
+<div class="main {{bootCls}}">
 <header class="hdr" style="position: relative">
 <div class="bc"><span>Dashboard</span></div>
 <button class="btn" type="button" onClick="{{exportCsv}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Export</button>
@@ -106,7 +111,7 @@ kbd{font:500 11px Inter,sans-serif;color:var(--t3);border:1px solid var(--bd2);b
 <div class="fbar2">
 <select class="inp" aria-label="Company / branch" value="{{coId}}" onChange="{{setCo}}"><sc-for list="{{cos}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select>
 <select class="inp" aria-label="Cost center"><sc-for list="{{ccs}}" as="o" hint-placeholder-count="2"><option>{{o}}</option></sc-for></select>
-<span style="display: inline-flex; align-items: center; gap: 6px"><input class="inp" type="text" value="{{from}}" onChange="{{setFrom}}" aria-label="From date" style="width: 118px"><span class="muted">to</span><input class="inp" type="text" value="{{to}}" onChange="{{setTo}}" aria-label="To date" style="width: 118px"></span>
+<dc-import name="DateRange" from="{{from}}" to="{{to}}" on-range="{{setRange}}"></dc-import>
 <div class="seg" role="group" aria-label="Quick period"><sc-for list="{{pers}}" as="p" hint-placeholder-count="4"><button type="button" class="{{p.cls}}" onClick="{{p.pick}}">{{p.l}}</button></sc-for></div>
 <div style="flex: 1"></div>
 <span style="display: inline-flex; align-items: center; gap: 10px; font-size: 13px"><span class="muted">{{tg.l}}</span><span style="width: 120px; height: 6px; border-radius: 3px; background: var(--s2); overflow: hidden; display: inline-block"><i style="{{tg.w}}"></i></span><b style="font-weight: 600">{{tg.v}}</b><span class="muted">{{tg.of}}</span></span>
@@ -183,9 +188,16 @@ class Component extends DCLogic {
     const api = this.api(); if (!api) return;
     const [f, t] = from ? [from, to] : this.range(per);
     this.setState({ per, from: f, to: t });
-    try { this.setState({ d: await api.get('/reports/dashboard', { from: f, to: t }), at: Date.now() }); } catch (e) {}
+    try { this.setState({ d: await api.get('/reports/dashboard', { from: f, to: t }), at: Date.now(), derr: null }); } catch (e) { this.setState({ derr: api.message(e) }); }
   }
+  /** in the app nothing is shown until the real figures are here (never the design's sample numbers) */
   renderVals() {
+    const v = this.renderVals0(); const st = this.state;
+    // loading: spinner; could not load: say so (the sample figures underneath are never shown in the app)
+    v.bootCls = !this.api() ? '' : st.derr && !st.d ? 'booting bootfail' : !(!!(st.d || st.derr)) ? 'booting' : '';
+    return v;
+  }
+  renderVals0() {
     const st = this.state; const theme = this.props.theme ?? 'dark';
     const sfx = theme === 'light' ? 'Light' : '';
     const L = (f) => f + sfx + '.dc.html';
@@ -256,7 +268,8 @@ class Component extends DCLogic {
       exportCsv: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'Dashboard ' + st.from + ' to ' + st.to + '.csv'; a.click(); } catch (e) {} },
       coId: String(api.session.companyId), cos, setCo: async (e) => { try { await api.switchCompany(Number(e.target.value)); window.location.reload(); } catch (er) {} },
       ccs: st.lk ? ['All cost centers'].concat(st.lk.costCenters.map((c) => c.name)) : ['All cost centers'],
-      from: dmy(st.from), to: dmy(st.to), setFrom: (e) => { const v = iso(e.target.value); if (v) this.load('custom', v, st.to); }, setTo: (e) => { const v = iso(e.target.value); if (v) this.load('custom', st.from, v); },
+      from: dmy(st.from), to: dmy(st.to), setFrom: (e) => { const v = iso(e.target.value); if (v) this.load('custom', v, st.to); },
+      setRange: ({ from, to }) => { const a = iso(from), b = iso(to); if (a && b) this.load('custom', a, b); }, setTo: (e) => { const v = iso(e.target.value); if (v) this.load('custom', st.from, v); },
       pers: PL.map(([k, l]) => ({ l, cls: k === st.per ? 'on' : '', pick: () => this.load(k) })),
       tg: { l: (PLN[st.per] || 'Period') + ' vs average', w: 'display: block; width: ' + pct + '%; height: 6px; background: ' + (pct >= 100 ? '#22C55E' : '#F97316'), v: LK(d.sales.amount), of: 'of ' + LK(tgt) + ' usual' },
       glance: (PLN[st.per] || 'Period') + ' at a glance',
