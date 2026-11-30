@@ -129,5 +129,7 @@ FROM (
         UNION ALL SELECT 'UMIYA24', to_jsonb(t) - '_row' - '_sha' FROM legacy_umiya24."QuotationSubSMst" t) s
   JOIN mig.vmap v ON v.db = s.db AND v.tbl = 'QuotationMst' AND v.code = s.j->>'SalSS_Code'
   GROUP BY v.id, mig.int(s.j->>'SalSS_ItemAutoNo')) x
-WHERE vl.voucher_id = x.voucher_id AND vl.line_no = coalesce(x.line_no, 0);
+-- rows that name no item line belong to the order's first line (YarnFlow numbers lines from 1)
+WHERE vl.voucher_id = x.voucher_id
+  AND vl.line_no = coalesce(x.line_no, (SELECT min(l2.line_no) FROM public.voucher_lines l2 WHERE l2.voucher_id = x.voucher_id));
 SELECT mig.note('lines: order rate break-ups attached');
