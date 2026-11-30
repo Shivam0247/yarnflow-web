@@ -3,5 +3,5 @@
 .yf-screen-spin{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#141414;color:#8F8F8F;font:14px Inter,system-ui,sans-serif}
 .yf-screen-spin .yf-spin{width:28px;height:28px;border-width:3px;color:#3B82F6}
 @keyframes yfrot{to{transform:rotate(360deg)}}
-@media (prefers-color-scheme: light){.yf-screen-spin{background:#EEEDE9;color:#625F59}}
+@media (prefers-color-scheme: light){.yf-screen-spin{background:#F4F3F0;color:#625F59}}
 @media (prefers-reduced-motion: reduce){.yf-spin{animation-duration:2.6s}}
