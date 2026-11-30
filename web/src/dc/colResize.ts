@@ -11,13 +11,18 @@
  */
 const MINW = 28; // narrowest a column can be dragged
 const CAP = 360; // an automatic width stops here (very long text ends in "…"; drag the column wider to see more)
-const EDGE = 6; // px either side of a header's right edge that grabs it
+const EDGE = 5; // px either side of a column border that grab it (10 px in all)
 const KEY = 'yf-cols:';
 
 const CSS = `
 .app table.yf-grid{width:max-content!important;min-width:0!important;max-width:none!important}
 .app table.yf-grid>thead>tr>th{white-space:nowrap}
-.app th.yf-rz-near{cursor:col-resize!important;box-shadow:inset -2px 0 0 #3B82F6!important}
+.app table.yf-grid>thead>tr:first-child>th+th{background-image:linear-gradient(var(--bd2),var(--bd2));background-size:1px 46%;background-position:0 50%;background-repeat:no-repeat}
+body.yf-rz-hot .app thead th,body.yf-rz-hot .app thead th *{cursor:col-resize!important}
+body.yf-rz-hot .app thead th *{pointer-events:none!important}
+.yf-rz-pill{position:fixed;z-index:2147483000;width:4px;margin-left:-2px;border-radius:3px;background:#3B82F6;pointer-events:none;display:none;box-shadow:0 0 0 2px rgba(59,130,246,.18)}
+.yf-rz-line{position:fixed;z-index:2147482999;width:0;margin-left:-.5px;border-left:1px dashed #3B82F6;pointer-events:none;display:none;opacity:.9}
+.yf-rz-tip{position:fixed;z-index:2147483001;padding:2px 7px;border-radius:5px;background:#1C1B19;color:#fff;font:600 11px/18px Inter,system-ui,sans-serif;pointer-events:none;display:none;white-space:nowrap}
 .app table.yf-grid.yf-sized{table-layout:fixed;width:var(--yf-w)!important}
 .app table.yf-sized>*>tr>th,.app table.yf-sized>*>tr>td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .app table.yf-sized>*>tr>td input,.app table.yf-sized>*>tr>td select,.app table.yf-sized>*>tr>td textarea{max-width:100%;min-width:0}
@@ -135,15 +140,7 @@ function bestFit(t: HTMLTableElement, i: number) {
   return max + 4;
 }
 
-let near: HTMLTableCellElement | null = null;
-function setNear(th: HTMLTableCellElement | null) {
-  if (near === th) return;
-  near?.classList.remove('yf-rz-near');
-  near = th;
-  near?.classList.add('yf-rz-near');
-}
-
-/** the header cell whose right edge is under the pointer (also from just inside the next cell) */
+/** the column border under the pointer: the header cell to its left, or null */
 function edgeAt(e: PointerEvent | MouseEvent): HTMLTableCellElement | null {
   const el = e.target instanceof Element ? e.target.closest('th') : null;
   if (!(el instanceof HTMLTableCellElement)) return null;
@@ -152,10 +149,43 @@ function edgeAt(e: PointerEvent | MouseEvent): HTMLTableCellElement | null {
   const cells = heads(t);
   if (!cells || !cells.includes(el)) return null;
   const r = el.getBoundingClientRect();
-  if (r.right - e.clientX <= EDGE && r.right - e.clientX >= -2) return el;
   const i = cells.indexOf(el);
-  if (i > 0 && e.clientX - r.left <= EDGE - 2) return cells[i - 1];
+  if (e.clientX >= r.right - EDGE) return el; // its own right border
+  if (i > 0 && e.clientX <= r.left + EDGE) return cells[i - 1]; // the left border is the previous column's
   return null;
+}
+
+// ---- what the user sees: a handle on the border on hover, a guide line down the table while dragging
+let pill: HTMLDivElement, line: HTMLDivElement, tip: HTMLDivElement;
+function ui() {
+  if (pill) return;
+  pill = document.createElement('div'); pill.className = 'yf-rz-pill';
+  line = document.createElement('div'); line.className = 'yf-rz-line';
+  tip = document.createElement('div'); tip.className = 'yf-rz-tip';
+  document.body.append(pill, line, tip);
+}
+function showHandle(th: HTMLTableCellElement | null, dragging = false) {
+  ui();
+  document.body.classList.toggle('yf-rz-hot', !!th);
+  if (!th) { pill.style.display = line.style.display = tip.style.display = 'none'; return; }
+  const r = th.getBoundingClientRect();
+  const x = r.right;
+  pill.style.display = 'block';
+  pill.style.left = x + 'px';
+  pill.style.top = r.top + 5 + 'px';
+  pill.style.height = Math.max(12, r.height - 10) + 'px';
+  if (!dragging) { line.style.display = tip.style.display = 'none'; return; }
+  const t = th.closest('table')!;
+  const tr = t.getBoundingClientRect();
+  const bottom = Math.min(tr.bottom, window.innerHeight);
+  line.style.display = 'block';
+  line.style.left = x + 'px';
+  line.style.top = r.bottom + 'px';
+  line.style.height = Math.max(0, bottom - r.bottom) + 'px';
+  tip.style.display = 'block';
+  tip.textContent = Math.round(r.width) + ' px';
+  tip.style.left = x + 8 + 'px';
+  tip.style.top = r.top + r.height / 2 - 9 + 'px';
 }
 
 /** a table wider than its holder gets a horizontal scrollbar there (like the old grids), never cut off */
@@ -243,10 +273,11 @@ export function installColResize() {
       const w = Math.max(MINW, drag.w + e.clientX - drag.x);
       setW(drag.th, w);
       tw(drag.t, drag.tw - drag.w + w);
+      showHandle(drag.th, true);
       return;
     }
     if (e.buttons) return;
-    setNear(edgeAt(e));
+    showHandle(edgeAt(e));
   }, { passive: true });
 
   document.addEventListener('pointerdown', (e) => {
@@ -261,13 +292,18 @@ export function installColResize() {
     userSized.add(t);
     drag = { t, th, x: e.clientX, w: th.getBoundingClientRect().width, tw: t.getBoundingClientRect().width };
     document.body.classList.add('yf-rz-drag');
+    showHandle(th, true);
   }, true);
+  // on a column border the header's own buttons (sort, filter) never get the press
+  document.addEventListener('mousedown', (e) => { if (drag || edgeAt(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+  window.addEventListener('scroll', () => { if (!drag) showHandle(null); }, true);
 
   const end = () => {
     if (!drag) return;
     const { t } = drag;
     drag = null;
     document.body.classList.remove('yf-rz-drag');
+    showHandle(null);
     const cells = heads(t);
     if (cells) store(storeKey(t, cells), cells.map((c) => c.getBoundingClientRect().width));
     ensureScroll(t);
