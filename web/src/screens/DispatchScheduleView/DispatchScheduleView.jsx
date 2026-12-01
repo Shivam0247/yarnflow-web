@@ -3,13 +3,14 @@
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
 import { DCLogic, useTheme } from '@/dc/runtime';
-import VoucherEntry from '@/components/VoucherEntry/VoucherEntry';
+import ScheduleEntry from '@/components/ScheduleEntry/ScheduleEntry';
 
-import CSS from './DispatchScheduleView.css?raw';
+
 
 /* ----- screen logic (same as the design) ----- */
+/** Dispatch schedule: the old software's dispatch schedule form (FrmDispatchSchedule) — see ScheduleEntry. */
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() { return { theme: this.props.theme ?? 'dark' }; }
 }
 
 /* ----- view ----- */
@@ -18,10 +19,8 @@ class DispatchScheduleViewView extends Component {
     const v = this.renderVals() || {};
     return (
       <>
-        <style>{CSS}</style>
-      <div style={{"height":"100vh","background":"#141414"}}>
-        <VoucherEntry kind="ds" mode="view" />
-      </div>
+        
+      <ScheduleEntry mode="view" />
       </>
     );
   }

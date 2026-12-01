@@ -20,6 +20,7 @@ import { outstandingFilters, outstandingPrint } from '../services/outstandingPri
 import * as savedq from '../services/savedQueries.js';
 import * as trading from '../services/trading.js';
 import { MASTERS, createMaster, deleteMaster, getMaster, listMaster, updateMaster } from '../services/masters.js';
+import * as schedule from '../services/schedule.js';
 import * as rep from '../services/reports.js';
 import * as assistant from '../services/assistant.js';
 import * as tables from '../services/tables.js';
@@ -202,7 +203,11 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   /** books without their raw old-software fields, plus the one setting the entry screens follow: the rate
    *  includes GST (old BookMst Bok_SaleRateExReq — the order form then takes the tax out of qty × rate) */
   function bookRows(rows: (typeof books.$inferSelect)[]) {
-    return rows.map(({ createdAt, updatedAt, extra, ...b }) => ({ ...b, rateInclTax: ['1', 'true', 'True'].includes(String((extra as Record<string, unknown> | null)?.Bok_SaleRateExReq ?? '')) }));
+    return rows.map(({ createdAt, updatedAt, extra, ...b }) => {
+      const x = (extra ?? {}) as Record<string, unknown>;
+      // … and for a dispatch schedule book, the sale book its sale bills are made in (old Bok_DispBaseSale_SlBkCode)
+      return { ...b, rateInclTax: ['1', 'true', 'True'].includes(String(x.Bok_SaleRateExReq ?? '')), autoSaleBookId: Number(x.autoSaleBookId) || null };
+    });
   }
 
   /** the old software's own pick lists used on the order / bill screens: grades (Grd Rmk, grade-wise rate) and lot numbers */
@@ -342,6 +347,10 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       creditUsedPct: creditLimit > 0 ? Math.round((Math.max(0, outstanding) / creditLimit) * 100) : null
     };
   }));
+
+  /* ---------------------------------------------- dispatch schedule pick lists (old FrmDispatchSchedule) */
+  app.get('/api/dispatch-schedule/orders', read((ctx, req) => schedule.scheduleOrders(ctx, q(req) as never)));
+  app.get('/api/dispatch-schedule/stock', read((ctx, req) => schedule.scheduleStock(ctx, q(req) as never)));
 
   /* ------------------------------------------------------------- reports */
   app.get('/api/reports/ledger/:id', read((ctx, req) => rep.ledger(ctx, idParam(req), q(req).from, q(req).to)));

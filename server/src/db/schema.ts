@@ -633,6 +633,8 @@ export const voucherLines = pgTable(
     sourceLineId: integer('source_line_id'),
     /** root order line (sales / purchase order) — drives pending qty */
     orderLineId: integer('order_line_id'),
+    /** purchase bill line whose stock a dispatch schedule line takes (old Dispt_PurCode + challan) */
+    stockLineId: integer('stock_line_id'),
     lineStatus: varchar('line_status', { length: 20 }),
     legacyCode: varchar('legacy_code', { length: 40 }),
     extra: jsonb('extra').$type<Record<string, unknown>>()
@@ -641,6 +643,10 @@ export const voucherLines = pgTable(
     index('vline_voucher').on(t.voucherId),
     index('vline_source').on(t.sourceLineId),
     index('vline_order').on(t.orderLineId),
+    index('vline_stock').on(t.stockLineId),
+    index('vline_order_code').on(sql`(extra->>'orderCode')`).where(sql`extra ? 'orderCode'`),
+    index('vline_pur_code').on(sql`(extra->>'purCode')`).where(sql`extra ? 'purCode'`),
+    index('vline_stk_pur_code').on(sql`(extra->>'stkPurCode')`).where(sql`extra ? 'stkPurCode'`),
     index('vline_item').on(t.itemId)
   ]
 );

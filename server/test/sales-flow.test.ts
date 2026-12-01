@@ -120,7 +120,9 @@ describe('dispatch schedule → sale bill', () => {
     expect(post.find((e) => e.account === 'Surat Weavers')!.debit).toBe(226706);
     expect(post.find((e) => e.account === 'Yarn Sales A/c')!.credit).toBe(215910);
     expect(post.find((e) => e.account === 'Output CGST')!.credit).toBe(5397.75);
-    expect(post.find((e) => e.account === 'Round Off')!.credit).toBe(0.5);
+    // as the old software, the round off stays in the book's sales ledger
+    expect(post.filter((e) => e.account === 'Yarn Sales A/c').reduce((a, e) => a + e.credit, 0)).toBe(215910.5);
+    expect(post.find((e) => e.account === 'Round Off')).toBeUndefined();
 
     expect(await stockOf(w.db, w.item.id, 'L1')).toBe(before - 1199.5);
     expect((await w.api.ok(w.api.get(`/vouchers/dispatch-schedules/${ds.id}`))).status).toBe('COMPLETED');

@@ -24,6 +24,7 @@ import { BILL_SQL, BILL_TYPES, isBill, ORDER_TYPES, TYPES, type TypeDef, type Vo
 import { enqueueFor } from './whatsapp.js';
 import { enqueueEmailFor } from './email.js';
 import { clearDashboardCache } from './reports.js';
+import * as schedule from './schedule.js';
 
 /** over-delivery allowed against an order / schedule (yarn weights vary) */
 export const TOLERANCE = 0.1;
@@ -67,6 +68,8 @@ export const lineSchema = z.object({
   purchaseInvNo: optStr,
   lrNo: optStr,
   sourceLineId: z.coerce.number().int().positive().optional().nullable(),
+  /** dispatch schedule: the purchase bill line whose stock it takes */
+  stockLineId: z.coerce.number().int().positive().optional().nullable(),
   /** fields of the old software's line that have no column of their own (TCS %, order rate, box/pallet …);
    *  `rateBreakup` is the grade-wise rate list of an order line (the old Grade Wise Rate window, one row per grade) */
   extra: z.record(z.string(), z.union([z.string().max(120), z.array(z.record(z.string(), z.string().max(60).nullable())).max(60)])).optional().nullable()
@@ -404,6 +407,12 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
       }
     }
 
+    if (def.type === 'DISPATCH_SCHEDULE') {
+      // as the old schedule: a rate on every line, and the purchase stock it takes must still be there
+      const z0 = raw.findIndex((l) => !(Number(l.rate) > 0));
+      if (z0 >= 0) throw unprocessable('Rate Is Zero Please Enter Proper Rate.');
+      await schedule.checkScheduleStock(ctx, raw, input.date, existingId);
+    }
     lines = raw.map((l, i) => {
       const it = l.itemId ? itemMap.get(l.itemId) : undefined;
       if (l.itemId && !it) throw unprocessable(`Item on line ${i + 1} not found`);
@@ -448,6 +457,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
         lrNo: l.lrNo ?? null,
         extra: mergeExtra(null, l.extra),
         sourceLineId: l.sourceLineId ?? null,
+        stockLineId: def.type === 'DISPATCH_SCHEDULE' ? l.stockLineId ?? null : null,
         orderLineId
       };
     });
@@ -685,7 +695,8 @@ export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 
 /* ----------------------------------------------------------- posting */
 async function post(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, lines: (typeof voucherLines.$inferSelect)[]) {
   const db = ctx.db;
-  const S = (code: string) => sysAccount(db, ctx.companyId, code);
+  // ledgers are shared by the master company and its companies (like every other account)
+  const S = (code: string) => sysAccount(db, ctx.mcId, code);
   const entries: { accountId: number; debit: number; credit: number; narration?: string }[] = [];
   const dr = (accountId: number, amt: number, narration?: string) => amt && entries.push({ accountId, debit: amt > 0 ? r2(amt) : 0, credit: amt < 0 ? r2(-amt) : 0, narration });
   const cr = (accountId: number, amt: number, narration?: string) => dr(accountId, -amt, narration);
@@ -713,7 +724,8 @@ async function post(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, lin
     if (v.igstAmount) cr(await S(i), sign * v.igstAmount);
     if (v.tcsAmount) cr(await S(isSale ? SYS.TCS_PAYABLE : SYS.TCS_RECEIVABLE), sign * v.tcsAmount);
     if (v.addLess) cr(await S(SYS.OTHER_CHARGES), sign * v.addLess);
-    if (v.roundOff) cr(await S(SYS.ROUND_OFF), sign * v.roundOff);
+    // the old software kept the round off in the book's own sales / purchase ledger (no separate ledger)
+    if (v.roundOff) cr(book?.postingAccountId ?? (await S(SYS.ROUND_OFF)), sign * v.roundOff);
     // TDS deducted on purchase (194Q): party Dr, TDS payable Cr
     if (v.tdsAmount) {
       dr(v.partyId!, v.tdsAmount, `TDS on ${v.number}`);
@@ -792,8 +804,11 @@ async function post(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, lin
         rows.push({ ...base, godownId: v.toGodownId, qtyIn: l.qty, pcsIn: l.pcs });
       }
     }
-    if (def.stock === -1 || def.stock === 2) {
-      // never allow stock to go negative
+    // never allow stock to go negative — except in books brought over from the old software, which never checked it
+    // (its "Nagative Stock Checking Req?" is off in every book: trading stock is held by the purchase lines a
+    // dispatch schedule takes, and the old stock never came over as stock movements)
+    const checkStock = !book?.legacyCode || ['1', 'true', 'True'].includes(String((book.extra as Record<string, unknown> | null)?.NagativeStockCheckingReq ?? ''));
+    if ((def.stock === -1 || def.stock === 2) && checkStock) {
       const need = new Map<string, { k: { itemId: number; lotNo: string | null; grade: string | null; godownId: number | null }; q: number; name: string }>();
       for (const l of lines) {
         if (!l.itemId) continue;
@@ -874,8 +889,10 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown) {
   await audit(ctx, def.slug, v.id, 'CREATE', `${def.label} ${number} created`);
   await enqueueFor(ctx, v.id);
   await enqueueEmailFor(ctx, v.id);
+  // a dispatch schedule makes its sale bill at once, in its book's sale book (old Bok_DispBaseSale_SlBkCode)
+  const autoBill = def.type === 'DISPATCH_SCHEDULE' ? await schedule.syncAutoBill(ctx, v.id) : null;
   clearDashboardCache();
-  return getDoc(ctx, def, v.id);
+  return { ...(await getDoc(ctx, def, v.id)), ...(autoBill ? { autoBill } : {}) };
 }
 
 export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown) {
@@ -885,6 +902,8 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   await assertWritableFy(ctx, old.date);
   await assertWritableFy(ctx, input.date);
   if (['CANCELLED', 'LOCKED'].includes(old.status)) throw conflict(`${old.number} is ${old.status.toLowerCase()} and cannot be edited`);
+  // a schedule's own sale bill is made again after the change (same number), as the old software
+  const keepBill = def.type === 'DISPATCH_SCHEDULE' ? await schedule.releaseAutoBill(ctx, id, old.number) : null;
   const deps = (await dependents(ctx.db, id)).filter((d) => !(def.bill && ['RECEIPT', 'PAYMENT'].includes(d.type)));
   if (deps.length) throw conflict(`${old.number} is already used in ${deps.map((d) => d.number).join(', ')} — change those first`);
 
@@ -924,7 +943,8 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   if (status === 'PENDING_APPROVAL' && old.status !== 'PENDING_APPROVAL') await ctx.db.insert(approvalLogs).values({ voucherId: id, action: 'SUBMITTED', reason: p.approvalReasons.join('; '), userId: ctx.userId });
   await refreshStatuses(ctx.db, [...p.touchedOrders, ...[...oldSources.values()].map((s) => s.voucherId), ...(await orderVouchersOf(ctx.db, oldLines.map((l) => l.orderLineId))), id]);
   await audit(ctx, def.slug, id, 'UPDATE', `${def.label} ${number} updated`);
-  return getDoc(ctx, def, id);
+  const autoBill = def.type === 'DISPATCH_SCHEDULE' ? await schedule.syncAutoBill(ctx, id, keepBill ?? undefined) : null;
+  return { ...(await getDoc(ctx, def, id)), ...(autoBill ? { autoBill } : {}) };
 }
 
 /** a journal / debit note / credit note entered in the old software's journal form */
@@ -944,6 +964,8 @@ export async function deleteDoc(ctx: Ctx, def: TypeDef, id: number) {
   const old = await mustGet(ctx, def, id);
   await assertWritableFy(ctx, old.date);
   if (old.status === 'LOCKED') throw conflict(`${old.number} is locked`);
+  // deleting a schedule deletes the sale bill made with it
+  if (def.type === 'DISPATCH_SCHEDULE') await schedule.releaseAutoBill(ctx, id, old.number);
   const deps = await dependents(ctx.db, id);
   if (deps.length) throw conflict(`${old.number} is used in ${deps.map((d) => d.number).join(', ')} — delete those first`);
   const lines = await ctx.db.select().from(voucherLines).where(eq(voucherLines.voucherId, id));
@@ -981,6 +1003,7 @@ export async function docAction(ctx: Ctx, def: TypeDef, id: number, action: stri
       if (action === 'approve') {
         await set('OPEN', 'APPROVED');
         await refreshStatuses(ctx.db, [id]);
+        if (def.type === 'DISPATCH_SCHEDULE') await schedule.syncAutoBill(ctx, id);
       } else {
         if (!reason) throw unprocessable('Give a reason for rejecting');
         await set('REJECTED', 'REJECTED');

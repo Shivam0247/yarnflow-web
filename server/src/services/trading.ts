@@ -14,7 +14,7 @@ type Row = Record<string, unknown>;
 const N = (v: unknown) => Number(v ?? 0) || 0;
 const idList = (v?: string) => (v ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
 
-interface Filters { companies?: string; costCenters?: string; items?: string }
+interface Filters { companies?: string; costCenters?: string; items?: string; /** purchase parties (comma list) */ parties?: string }
 
 function scope(ctx: Ctx, f: Filters, alias = 'v') {
   const co = idList(f.companies);
@@ -40,19 +40,20 @@ export function pendingPurchaseSql(ctx: Ctx, f: Filters, mode: 'stock' | 'pendin
       where v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED' and coalesce(l.extra->>'purType', 'PUR') in ('PUR', 'AUTPUR') and l.extra->>'grnCode' is null
         and coalesce(it.extra->>'I_ISTOCK', 'YES') <> 'NO' and ${sql.raw(flag)} ${scope(ctx, f)}
         ${idList(f.items).length ? sql.raw(` and l.item_id in (${idList(f.items).join(',')})`) : sql``}
+        ${idList(f.parties).length ? sql.raw(` and v.party_id in (${idList(f.parties).join(',')})`) : sql``}
     ), d as materialized (
       select l.extra->>'purCode' as pc, btrim(coalesce(l.extra->>'purChNo', '')) as ch, l.item_id, coalesce(l.grade, '') as gr, sum(l.qty) as q, sum(l.pcs) as b, count(*) as n
       from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' and l.extra ? 'purCode' group by 1, 2, 3, 4
-    ), dn as materialized (  -- new dispatches made from a purchase line
-      select l.source_line_id as pid, sum(l.qty) as q, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' and l.source_line_id is not null and not l.extra ? 'purCode' group by 1
+      where l.extra ? 'purCode' and l.extra->>'purCode' in (select pc from p) and v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' group by 1, 2, 3, 4
+    ), dn as materialized (  -- new dispatches taking stock of a purchase line
+      select l.stock_line_id as pid, sum(l.qty) as q, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
+      where l.stock_line_id in (select id from p) and v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' and not coalesce(l.extra, '{}'::jsonb) ? 'purCode' group by 1
     ), r as materialized (
       select l.extra->>'stkPurCode' as pc, l.item_id, coalesce(l.grade, '') as gr, sum(l.qty) as q, sum(l.pcs) as b, count(*) as n
-      from voucher_lines l where l.extra ? 'stkPurCode' group by 1, 2, 3
+      from voucher_lines l where l.extra ? 'stkPurCode' and l.extra->>'stkPurCode' in (select pc from p) group by 1, 2, 3
     ), rn as materialized (  -- new purchase returns made from a purchase line
       select l.source_line_id as pid, sum(l.qty) as q, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'PURCHASE_RETURN' and v.status <> 'CANCELLED' and l.source_line_id is not null and not l.extra ? 'stkPurCode' group by 1
+      where l.source_line_id in (select id from p) and v.type = 'PURCHASE_RETURN' and v.status <> 'CANCELLED' and not coalesce(l.extra, '{}'::jsonb) ? 'stkPurCode' group by 1
     )
     select p.*,
       coalesce(d.q, 0) * coalesce(r.n, 1) + coalesce(r.q, 0) * coalesce(d.n, 1) + coalesce(dn.q, 0) + coalesce(rn.q, 0) as "dispatchQty",
@@ -78,10 +79,10 @@ export function pendingSalesOrderLinesSql(ctx: Ctx, f: Filters) {
       where v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' and l.extra ? 'orderCode' group by 1
     ), s as materialized (
       select l.extra->>'orderCode' as oc, l.item_id, sum(l.qty) as w, sum(l.pcs) as b, count(*) as n from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'SALE_BILL' and v.status <> 'CANCELLED' and l.extra ? 'orderCode' and not l.extra ? 'disptCode' group by 1, 2
+      where v.type = 'SALE_BILL' and v.status <> 'CANCELLED' and l.extra ? 'orderCode' and not coalesce(l.extra, '{}'::jsonb) ? 'disptCode' group by 1, 2
     ), nw as materialized (  -- new dispatches / bills made from an order line
       select l.source_line_id as oid, sum(l.qty) as q, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type in ('DISPATCH_SCHEDULE', 'SALE_BILL') and v.status <> 'CANCELLED' and l.source_line_id is not null and not l.extra ? 'orderCode' group by 1
+      where v.type in ('DISPATCH_SCHEDULE', 'SALE_BILL') and v.status <> 'CANCELLED' and l.source_line_id is not null and not coalesce(l.extra, '{}'::jsonb) ? 'orderCode' group by 1
     )
     select o.id, o."voucherId", o.item_id as "itemId", o.brand, o.qty as "ordQty", o.pcs as "ordPcs", o.ot,
       case when o.ot = '1' then o.pcs - (coalesce(d.b, 0) * coalesce(s.n, 1) + coalesce(s.b, 0) * coalesce(d.n, 1) + coalesce(nw.b, 0))
@@ -106,7 +107,7 @@ export function pendingPurchaseOrderLinesSql(ctx: Ctx, f: Filters) {
       where l.extra ? 'poCode' group by 1, 2
     ), nw as materialized (
       select l.source_line_id as oid, sum(l.qty) as w, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED' and l.source_line_id is not null and not l.extra ? 'poCode' group by 1
+      where v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED' and l.source_line_id is not null and not coalesce(l.extra, '{}'::jsonb) ? 'poCode' group by 1
     )
     select o.id, o."voucherId", o.item_id as "itemId", o.brand, o.qty as "ordQty", o.pcs as "ordPcs", o.ot,
       case when o.ot = '1' then coalesce(p.b, 0) + coalesce(nw.b, 0) else coalesce(p.w, 0) + coalesce(nw.w, 0) end as "purQty",

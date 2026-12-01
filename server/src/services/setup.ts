@@ -5,7 +5,7 @@ import { bump } from '../lib/cache.js';
  * automatic postings (sales, purchase, GST, TCS/TDS, round off…), voucher
  * books for every document type, a default godown and cost center.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../db/index.js';
 import { accountGroups, accounts, books, companies, costCenters, financialYears, godowns, userCompanies } from '../db/schema.js';
 import { fyRange } from '../lib/dates.js';
@@ -195,16 +195,44 @@ export async function createCompany(db: Tx, input: CompanyInput, ownerUserId?: n
 
 /** id of a system ledger (cached per company for the life of the process) */
 const sysCache = new Map<string, number>();
+/** the old software's own ledgers for these postings: GST in and out both went to CGST A/C, SGST A/C and IGST A/C,
+ *  TDS to "TDS PAYABLE !194Q". Books brought over from it keep posting there, so its ledgers and reports go on as before. */
+const OLD_LEDGERS: Record<string, string[]> = {
+  [SYS.CGST_OUT]: ['CGST A/C'], [SYS.CGST_IN]: ['CGST A/C'],
+  [SYS.SGST_OUT]: ['SGST A/C'], [SYS.SGST_IN]: ['SGST A/C'],
+  [SYS.IGST_OUT]: ['IGST A/C'], [SYS.IGST_IN]: ['IGST A/C'],
+  [SYS.TDS_PAYABLE]: ['TDS PAYABLE !194Q', 'TDS PAYABLE 194Q']
+};
+
+/** the old software's names for the standard groups */
+const OLD_GROUPS: Record<string, string[]> = {
+  'Indirect Expenses': ['EXPENSES(INDIRECT/ NON OPR. )', 'EXPENSES(INDIRECT/NON OPR.)'],
+  'Indirect Incomes': ['INCOME(INDIRECT/NON OPR. )', 'OTHER INCOME'],
+  'Direct Expenses': ['EXPENSES(DIRECT/MFR. )'],
+  'Sales Accounts': ['SALE'],
+  'Purchase Accounts': ['PURCHASE']
+};
+
+/** a system ledger of a company's master books (`companyId` is the master company: ledgers are shared) */
 export async function sysAccount(db: Tx, companyId: number, code: string) {
   const key = companyId + ':' + code;
   const hit = sysCache.get(key);
   if (hit) return hit;
   let [row] = await db.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.companyId, companyId), eq(accounts.code, code)));
+  if (!row && OLD_LEDGERS[code]) {
+    const names = OLD_LEDGERS[code].map((n) => n.toUpperCase());
+    [row] = await db.select({ id: accounts.id }).from(accounts)
+      .where(and(eq(accounts.companyId, companyId), inArray(sql`upper(btrim(${accounts.name}))`, names)))
+      .orderBy(accounts.id).limit(1);
+  }
   if (!row) {
     // companies created before this ledger existed get it on first use
     const def = SYSTEM_ACCOUNTS.find((a) => a.code === code);
     if (!def) throw notFound(`System account ${code}`);
-    const [g] = await db.select({ id: accountGroups.id }).from(accountGroups).where(and(eq(accountGroups.companyId, companyId), eq(accountGroups.name, def.group)));
+    // group names brought over from the old software are in capitals and some have their own names
+    const names = [def.group, ...(OLD_GROUPS[def.group] ?? [])].map((n) => n.toUpperCase());
+    const gs = await db.select({ id: accountGroups.id, name: accountGroups.name }).from(accountGroups).where(and(eq(accountGroups.companyId, companyId), inArray(sql`upper(btrim(${accountGroups.name}))`, names)));
+    const g = names.map((n) => gs.find((x) => String(x.name).trim().toUpperCase() === n)).find(Boolean);
     if (!g) throw notFound(`Group ${def.group}`);
     [row] = await db.insert(accounts).values({ companyId, groupId: g.id, code: def.code, name: def.name, kind: def.kind as never, isSystem: true }).onConflictDoNothing().returning({ id: accounts.id });
     if (!row) [row] = await db.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.companyId, companyId), eq(accounts.code, code)));
