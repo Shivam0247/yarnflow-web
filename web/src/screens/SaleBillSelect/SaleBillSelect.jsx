@@ -3,13 +3,14 @@
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
 import { DCLogic, useTheme } from '@/dc/runtime';
-import Dispatch from '@/screens/Dispatch/Dispatch';
+import BillEntry from '@/components/BillEntry/BillEntry';
 
-import CSS from './SaleBillSelect.css?raw';
+
 
 /* ----- screen logic (same as the design) ----- */
+/** Sale bill · new: the old software's bill form — see BillEntry. */
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  renderVals() { return { theme: this.props.theme ?? 'dark' }; }
 }
 
 /* ----- view ----- */
@@ -18,10 +19,8 @@ class SaleBillSelectView extends Component {
     const v = this.renderVals() || {};
     return (
       <>
-        <style>{CSS}</style>
-      <div style={{"height":"100vh","background":"#141414"}}>
-        <Dispatch startPicker={true} />
-      </div>
+        
+      <BillEntry kind="sale" mode="" />
       </>
     );
   }

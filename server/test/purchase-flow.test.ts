@@ -43,11 +43,10 @@ describe('purchase order → bill → return → payment', () => {
     expect((await w.api.ok(w.api.get(`/vouchers/purchase-orders/${po.id}`))).status).toBe('PARTIAL');
   });
 
-  it('allows a little over-receipt but not too much', async () => {
+  it('bills what the mill sent, even over the order (as the old purchase bill)', async () => {
     const pl = (await w.api.ok(w.api.get(`/vouchers/purchase-orders/pending-lines?for=purchase-bills&partyId=${w.supplier.id}`))).find((l: any) => l.voucherId === po.id);
     expect(pl.pendingQty).toBe(1000);
-    expect((await w.api.post('/vouchers/purchase-bills', { date: '2026-09-12', partyId: w.supplier.id, lines: [{ itemId: w.item.id, lotNo: 'R78', qty: 1200, rate: 165, sourceLineId: pl.lineId }] })).status).toBe(422);
-    await w.api.ok(w.api.post('/vouchers/purchase-bills', { date: '2026-09-12', partyId: w.supplier.id, lines: [{ itemId: w.item.id, lotNo: 'R78', qty: 1050, rate: 165, sourceLineId: pl.lineId }] }));
+    await w.api.ok(w.api.post('/vouchers/purchase-bills', { date: '2026-09-12', partyId: w.supplier.id, lines: [{ itemId: w.item.id, lotNo: 'R78', qty: 1200, rate: 165, sourceLineId: pl.lineId }] }));
     expect((await w.api.ok(w.api.get(`/vouchers/purchase-orders/${po.id}`))).status).toBe('COMPLETED');
   });
 

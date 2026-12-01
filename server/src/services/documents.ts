@@ -320,7 +320,29 @@ interface Prepared {
   approvalReasons: string[];
 }
 
-async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number): Promise<Prepared> {
+/** a purchase bill of this supplier with this invoice number in the year (old CheckPtyInvNo), if there is one */
+export async function purchaseByInvoice(ctx: Ctx, partyId: number, invNo: string, exceptId?: number) {
+  const r = await ctx.db.execute<{ id: number; number: string }>(sql`
+    select id, number from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = 'PURCHASE_BILL'
+      and party_id = ${partyId} and upper(trim(ref_no)) = upper(trim(${invNo})) and status <> 'CANCELLED'
+      ${exceptId ? sql`and id <> ${exceptId}` : sql``} order by id limit 1`);
+  return r.rows[0] ? { id: Number(r.rows[0].id), number: String(r.rows[0].number) } : null;
+}
+
+/** the TDS % of a purchase book: its own (extra.tdsRate), else 0.1 % (194Q) when the old book cut TDS (Bok_IsTds) */
+export function tdsRateOfBook(extra: unknown) {
+  const x = (extra ?? {}) as Record<string, unknown>;
+  if (x.tdsRate !== undefined && x.tdsRate !== null && x.tdsRate !== '') return Number(x.tdsRate) || 0;
+  return ['1', 'true', 'True'].includes(String(x.Bok_IsTds ?? '')) ? 0.1 : 0;
+}
+async function bookTdsRate(ctx: Ctx, type: VoucherType, bookId?: number | null, existingId?: number) {
+  let id = bookId ?? null;
+  if (!id && existingId) id = (await ctx.db.select({ b: vouchers.bookId }).from(vouchers).where(eq(vouchers.id, existingId)))[0]?.b ?? null;
+  const book = id ? (await ctx.db.select().from(books).where(and(eq(books.id, id), eq(books.companyId, ctx.mcId))))[0] : await defaultBook(ctx.db, ctx.companyId, type);
+  return book ? tdsRateOfBook(book.extra) : 0;
+}
+
+async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number, hadLines?: Set<number>): Promise<Prepared> {
   const db = ctx.db;
   const [company] = await db.select().from(companies).where(eq(companies.id, ctx.companyId));
 
@@ -331,6 +353,14 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     if (party.status === 'BLOCKED') throw unprocessable(`${party.name} is blocked — unblock the account first`);
     // like the old software, a trading party may buy and sell; only books / tax / cash ledgers are refused
     if (def.party !== 'none' && ['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(party.kind)) throw unprocessable(`${party.name} is not a party account`);
+  }
+  // as the old purchase bill (CheckPtyInvNo): one supplier invoice number is billed once in a year
+  if (def.type === 'PURCHASE_BILL' && party && input.refNo && input.refNo.trim()) {
+    // checked when the number is typed, not on every save of an old bill that already shares it
+    const was = existingId ? (await db.select({ r: vouchers.refNo, p: vouchers.partyId }).from(vouchers).where(eq(vouchers.id, existingId)))[0] : undefined;
+    const same = was && was.p === party.id && String(was.r ?? '').trim().toUpperCase() === input.refNo.trim().toUpperCase();
+    const dup = same ? null : await purchaseByInvoice(ctx, party.id, input.refNo, existingId);
+    if (dup) throw conflict(`Party Invoice No Already Exists (${dup.number})`);
   }
   for (const [k, label] of [['deliveryPartyId', 'Delivery party'], ['agentId', 'Agent'], ['millId', 'Supplier (mill)'], ['bankAccountId', 'Bank account']] as const) {
     await getAccount(ctx, input[k], label);
@@ -390,13 +420,22 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
         // how much of each source line is already used by documents of this type
         const by = ['SALES_ORDER', 'PURCHASE_ORDER'].includes(stype) && def.type !== 'DISPATCH_SCHEDULE' ? 'order' : 'source';
         const used = await consumedQty(db, ids, [def.type], by, existingId);
+        // lines the saved document already took (an old bill opened and saved again) were checked when they were made
+        const had = hadLines ?? new Set<number>();
+        // as the old purchase bill: any pending purchase order may be billed (the list shows every party's), and a
+        // purchase may go over the order quantity; a sale bill takes challans of the party or of its party group
+        const anyParty = def.type === 'PURCHASE_BILL' && stype === 'PURCHASE_ORDER';
+        const groupOf = async (id: number | null) => (id ? (await db.select({ g: accounts.partyGroupId }).from(accounts).where(eq(accounts.id, id)))[0]?.g ?? null : null);
+        const myGroup = party ? party.partyGroupId ?? null : null;
         for (const id of ids) {
           const s = src.get(id)!;
+          if (had.has(id)) continue;
           if (['SALES_ORDER', 'PURCHASE_ORDER', 'DISPATCH_SCHEDULE'].includes(stype) && !['OPEN', 'PARTIAL'].includes(s.vStatus)) {
             throw unprocessable(`${s.vNumber} is ${s.vStatus.toLowerCase().replace('_', ' ')} — it cannot be used`);
           }
-          if (party && s.vPartyId && s.vPartyId !== party.id) throw unprocessable(`${s.vNumber} belongs to another party`);
+          if (!anyParty && party && s.vPartyId && s.vPartyId !== party.id && !(myGroup && (await groupOf(s.vPartyId)) === myGroup)) throw unprocessable(`${s.vNumber} belongs to another party`);
           if (s.lineStatus === 'CLOSED') throw unprocessable(`A line of ${s.vNumber} is closed`);
+          if (anyParty) continue;
           const want = bySource.get(id) ?? 0;
           const left = r3(s.qty - (used.get(id) ?? 0));
           const allowed = ['SALE_RETURN', 'PURCHASE_RETURN', 'DISPATCH_SCHEDULE'].includes(def.type) ? left + 0.0005 : left * (1 + TOLERANCE) + 0.0005;
@@ -476,7 +515,13 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
   }
 
   // ---- totals
-  const tdsRate = def.type === 'PURCHASE_BILL' ? Number(input.tdsRate ?? (party?.tdsApplicable ? party.tdsRate : 0)) || 0 : 0;
+  // TDS on a purchase: as the old software, a party marked for TDS (Map_PIsTdsReq) is cut at its own rate, else at
+  // the rate of the book's TDS section (Bok_IsTds / Bok_TdsSection — 194Q, 0.1 %)
+  let tdsRate = 0;
+  if (def.type === 'PURCHASE_BILL') {
+    if (input.tdsRate !== undefined && input.tdsRate !== null) tdsRate = Number(input.tdsRate) || 0;
+    else if (party?.tdsApplicable) tdsRate = Number(party.tdsRate) || (await bookTdsRate(ctx, def.type, input.bookId, existingId));
+  }
   const isTcs = input.isTcs ?? (def.posting === 'sale' ? !!party?.tcsApplicable : false);
   const tcsRate = isTcs ? Number(input.tcsRate ?? party?.tcsRate ?? 0.1) || 0 : 0;
   let totals: Record<string, number> = {};
@@ -911,7 +956,8 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   const oldSources = (await loadSourceLines(ctx.db, ctx.companyId, oldLines.map((l) => l.sourceLineId).filter(Boolean) as number[]));
   await clearPostings(ctx.db, id);
   await ctx.db.delete(voucherLines).where(eq(voucherLines.voucherId, id));
-  const p = await prepare(ctx, def, input, id);
+  const had = new Set<number>(oldLines.flatMap((l) => [l.sourceLineId, l.orderLineId]).filter(Boolean) as number[]);
+  const p = await prepare(ctx, def, input, id, had);
 
   // bills that are already (partly) settled cannot drop below the settled amount
   if (def.bill) {
@@ -1346,6 +1392,9 @@ export interface PendingLine {
   lineId: number; itemId: number; itemName: string; itemCode: string; brand: string | null; lotNo: string | null; grade: string | null;
   hsn: string | null; unit: string; pcs: number; cops: number; qty: number; rate: number; gstRate: number; discPct: number; freightPct: number;
   godownId: number | null; orderLineId: number | null; usedQty: number; pendingQty: number;
+  bookId: number | null; deliveryPartyId: number | null; brokerId: number | null; brokerName: string | null; salesPersonId: number | null; millId: number | null; millName: string | null;
+  creditDays: number | null; remark: string | null; partyGroup: string | null; refNo: string | null; remark1: string | null; challanNo: string | null; challanDate: string | null;
+  purchaseRef: string | null; purchaseInvNo: string | null; lrNo: string | null; boxType: string | null; vLrNo: string | null; lrDate: string | null;
 }
 
 /** Lines still open on orders / schedules / bills — for "pick dispatch schedule", "pick order", returns */
@@ -1361,6 +1410,10 @@ export async function pendingLines(ctx: Ctx, sourceType: VoucherType, forType: V
            l.id as "lineId", l.item_id as "itemId", i.name as "itemName", i.code as "itemCode", l.brand, l.lot_no as "lotNo", l.grade, l.hsn, l.unit,
            l.pcs, l.cops, l.qty, l.rate, l.gst_rate as "gstRate", l.disc_pct as "discPct", l.freight_pct as "freightPct", l.godown_id as "godownId",
            l.order_line_id as "orderLineId",
+           v.book_id as "bookId", v.delivery_party_id as "deliveryPartyId", v.broker_id as "brokerId", br.name as "brokerName", v.sales_person_id as "salesPersonId",
+           v.mill_id as "millId", ml.name as "millName", v.credit_days as "creditDays", v.remark, pg.name as "partyGroup", v.ref_no as "refNo",
+           l.remark1, l.challan_no as "challanNo", l.challan_date as "challanDate", l.purchase_ref as "purchaseRef", l.purchase_inv_no as "purchaseInvNo",
+           l.lr_no as "lrNo", l.extra->>'boxType' as "boxType", v.lr_no as "vLrNo", v.lr_date as "lrDate",
            coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
                      where c.${col} = l.id and cv.type in ${types} and cv.status <> 'CANCELLED'), 0) as used
     from vouchers v
@@ -1370,6 +1423,9 @@ export async function pendingLines(ctx: Ctx, sourceType: VoucherType, forType: V
     left join accounts dp on dp.id = v.delivery_party_id
     left join transporters t on t.id = v.transporter_id
     left join vouchers sv on sv.id = v.source_id
+    left join persons br on br.id = v.broker_id
+    left join accounts ml on ml.id = v.mill_id
+    left join persons pg on pg.id = p.party_group_id
     where v.company_id = ${ctx.companyId} and v.type = ${sourceType} ${openOnly}
       ${partyId ? sql`and v.party_id = ${partyId}` : sql``}
     order by v.date, v.id, l.line_no`);

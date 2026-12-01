@@ -206,7 +206,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     return rows.map(({ createdAt, updatedAt, extra, ...b }) => {
       const x = (extra ?? {}) as Record<string, unknown>;
       // … and for a dispatch schedule book, the sale book its sale bills are made in (old Bok_DispBaseSale_SlBkCode)
-      return { ...b, rateInclTax: ['1', 'true', 'True'].includes(String(x.Bok_SaleRateExReq ?? '')), autoSaleBookId: Number(x.autoSaleBookId) || null };
+      return { ...b, rateInclTax: ['1', 'true', 'True'].includes(String(x.Bok_SaleRateExReq ?? '')), autoSaleBookId: Number(x.autoSaleBookId) || null, tdsRate: docs.tdsRateOfBook(x) };
     });
   }
 
@@ -233,6 +233,15 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
 
   /* ---------------------------------------------------------- vouchers */
   app.get('/api/vouchers/:slug', read((ctx, req) => docs.listDocs(ctx, typeOf(req), q(req) as never)));
+  /** a document of this type by its number in the year (old forms: Enter on Bill No opens that bill) */
+  app.get('/api/vouchers/:slug/by-number', read(async (ctx, req) => {
+    const def = typeOf(req); const no = String(q(req).number ?? '').trim();
+    if (!no) throw badRequest('Pass number');
+    const r = await ctx.db.execute<{ id: number; number: string }>(sql`
+      select id, number from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = ${def.type}
+        and upper(number) = upper(${no}) ${Number(q(req).bookId) ? sql`and book_id = ${Number(q(req).bookId)}` : sql``} order by id limit 1`);
+    return { doc: r.rows[0] ? { id: Number(r.rows[0].id), number: String(r.rows[0].number) } : null };
+  }));
   app.get('/api/vouchers/:slug/next-number', read((ctx, req) => docs.peekNumber(ctx, typeOf(req).type, Number(q(req).bookId) || null)));
   /** open lines of this document type that another document can be made from */
   app.get('/api/vouchers/:slug/pending-lines', read((ctx, req) => {
@@ -346,6 +355,13 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       creditLimit,
       creditUsedPct: creditLimit > 0 ? Math.round((Math.max(0, outstanding) / creditLimit) * 100) : null
     };
+  }));
+
+  /* ---------------------------------------------- purchase bill: the bill of a supplier invoice number (old CheckPtyInvNo) */
+  app.get('/api/purchase-bills/by-invoice', read(async (ctx, req) => {
+    const p = q(req);
+    if (!Number(p.partyId) || !String(p.invNo ?? '').trim()) throw badRequest('Pass partyId and invNo');
+    return { bill: await docs.purchaseByInvoice(ctx, Number(p.partyId), String(p.invNo), Number(p.exceptId) || undefined) };
   }));
 
   /* ---------------------------------------------- dispatch schedule pick lists (old FrmDispatchSchedule) */
