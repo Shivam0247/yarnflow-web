@@ -13,6 +13,7 @@ import * as admin from '../services/admin.js';
 import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
 import * as docs from '../services/documents.js';
+import { usableBooks } from '../services/setup.js';
 import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
 import { printData } from '../services/print.js';
@@ -213,7 +214,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         persons: strip(await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['COLLECTOR', 'SALES_PERSON', 'BROKER']))).orderBy(asc(persons.name))),
         partyGroups: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP'))).orderBy(asc(persons.name)),
         costCenters: strip(await db.select().from(costCenters).where(eq(costCenters.companyId, c)).orderBy(asc(costCenters.name))),
-        books: bookRows(await db.select().from(books).where(and(eq(books.companyId, c), eq(books.isActive, true))).orderBy(asc(books.name))),
+        books: bookRows(await db.select().from(books).where(and(usableBooks(ctx.companyId, ctx.mcId), eq(books.isActive, true))).orderBy(asc(books.name))),
         ...(await oldLists(c))
       };
     }
@@ -236,7 +237,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       brokers: await db.select().from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'BROKER'), eq(persons.isBlocked, false))).orderBy(asc(persons.name)),
       partyGroups: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP'))).orderBy(asc(persons.name)),
       costCenters: await db.select().from(costCenters).where(eq(costCenters.companyId, c)).orderBy(asc(costCenters.name)),
-      books: bookRows(await db.select().from(books).where(and(eq(books.companyId, c), eq(books.isActive, true))).orderBy(asc(books.name))),
+      books: bookRows(await db.select().from(books).where(and(usableBooks(ctx.companyId, ctx.mcId), eq(books.isActive, true))).orderBy(asc(books.name))),
       ...(await oldLists(c))
     };
   }

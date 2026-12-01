@@ -19,7 +19,7 @@ import { badRequest, conflict, forbidden, locked, notFound, unprocessable } from
 import { r2, r3, sum } from '../lib/money.js';
 import { calcDocument } from './calc.js';
 import { requireRole, type Ctx } from './context.js';
-import { defaultBook, SYS, sysAccount } from './setup.js';
+import { defaultBook, SYS, sysAccount, usableBooks } from './setup.js';
 import { BILL_SQL, BILL_TYPES, isBill, ORDER_TYPES, TYPES, type TypeDef, type VoucherType } from './types.js';
 import { enqueueFor } from './whatsapp.js';
 import { enqueueEmailFor } from './email.js';
@@ -175,7 +175,7 @@ export const formatNumber = (prefix: string, padding: number, fySuffix: boolean,
 
 /** what the next number will be (not reserved) */
 export async function peekNumber(ctx: Ctx, type: VoucherType, bookId?: number | null) {
-  const book = bookId ? (await ctx.db.select().from(books).where(and(eq(books.id, bookId), eq(books.companyId, ctx.mcId))))[0] : await defaultBook(ctx.db, ctx.companyId, type);
+  const book = bookId ? (await ctx.db.select().from(books).where(and(eq(books.id, bookId), usableBooks(ctx.companyId, ctx.mcId))))[0] : await defaultBook(ctx.db, ctx.companyId, type);
   if (!book) throw notFound('Book');
   const fy = await loadFy(ctx);
   const [c] = await ctx.db.select().from(counters).where(and(eq(counters.bookId, book.id), eq(counters.fyId, ctx.fyId)));
@@ -338,7 +338,7 @@ export function tdsRateOfBook(extra: unknown) {
 async function bookTdsRate(ctx: Ctx, type: VoucherType, bookId?: number | null, existingId?: number) {
   let id = bookId ?? null;
   if (!id && existingId) id = (await ctx.db.select({ b: vouchers.bookId }).from(vouchers).where(eq(vouchers.id, existingId)))[0]?.b ?? null;
-  const book = id ? (await ctx.db.select().from(books).where(and(eq(books.id, id), eq(books.companyId, ctx.mcId))))[0] : await defaultBook(ctx.db, ctx.companyId, type);
+  const book = id ? (await ctx.db.select().from(books).where(and(eq(books.id, id), usableBooks(ctx.companyId, ctx.mcId))))[0] : await defaultBook(ctx.db, ctx.companyId, type);
   return book ? tdsRateOfBook(book.extra) : 0;
 }
 
@@ -908,7 +908,7 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown) {
   const p = await prepare(ctx, def, input);
 
   const book = p.header.bookId
-    ? (await ctx.db.select().from(books).where(and(eq(books.id, p.header.bookId as number), eq(books.companyId, ctx.mcId), eq(books.voucherType, def.type))))[0]
+    ? (await ctx.db.select().from(books).where(and(eq(books.id, p.header.bookId as number), usableBooks(ctx.companyId, ctx.mcId), eq(books.voucherType, def.type))))[0]
     : await defaultBook(ctx.db, ctx.companyId, def.type);
   if (!book) throw unprocessable('Book does not belong to this document type');
 

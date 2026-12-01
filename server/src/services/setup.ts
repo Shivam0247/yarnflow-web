@@ -5,7 +5,7 @@ import { bump } from '../lib/cache.js';
  * automatic postings (sales, purchase, GST, TCS/TDS, round off…), voucher
  * books for every document type, a default godown and cost center.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Tx } from '../db/index.js';
 import { accountGroups, accounts, books, companies, costCenters, financialYears, godowns, userCompanies } from '../db/schema.js';
 import { fyRange } from '../lib/dates.js';
@@ -244,8 +244,29 @@ export async function sysAccount(db: Tx, companyId: number, code: string) {
 export const clearSysCache = () => sysCache.clear();
 
 /** default book for a voucher type */
+/** order book types every company of a group shares (old setting "Single Comapny Base Order Required?" is off) */
+export const SHARED_BOOK_TYPES: VoucherType[] = ['SALES_ORDER', 'PURCHASE_ORDER'];
+
+/**
+ * The books a company works with, as the old software listed them: its own books (BookDetail.ComCode = the company)
+ * and the order books of its group (the order forms list order books of every company).
+ */
+export function usableBooks(companyId: number, mcId: number) {
+  return or(
+    eq(books.companyId, companyId),
+    and(inArray(books.voucherType, SHARED_BOOK_TYPES), sql`${books.companyId} in (select id from companies where id = ${mcId} or master_company_id = ${mcId})`)
+  )!;
+}
+
 export async function defaultBook(db: Tx, companyId: number, type: VoucherType) {
-  const rows = await db.select().from(books).where(and(eq(books.companyId, companyId), eq(books.voucherType, type)));
+  let rows = await db.select().from(books).where(and(eq(books.companyId, companyId), eq(books.voucherType, type), eq(books.isActive, true)));
+  if (!rows.length) rows = await db.select().from(books).where(and(eq(books.companyId, companyId), eq(books.voucherType, type)));
+  if (!rows.length && SHARED_BOOK_TYPES.includes(type)) {
+    // a company without order books of its own takes the group's
+    const [c] = await db.select({ mc: companies.masterCompanyId }).from(companies).where(eq(companies.id, companyId));
+    const mc = c?.mc ?? companyId;
+    rows = await db.select().from(books).where(and(usableBooks(companyId, mc), eq(books.voucherType, type), eq(books.isActive, true)));
+  }
   const b = rows.find((r) => r.isDefault) ?? rows[0];
   if (!b) throw notFound(`Book for ${TYPES[type].label}`);
   return b;

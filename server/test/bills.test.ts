@@ -5,7 +5,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { getApp, makeWorld, type World } from './helpers.js';
+import { getApp, login, makeUser, makeWorld, type World } from './helpers.js';
+import { createCompany } from '../src/services/setup.js';
 
 let w: World;
 let pbBook: any;
@@ -58,5 +59,30 @@ describe('sale bill', () => {
     const n = await w.api.ok(w.api.get(`/vouchers/sale-bills/by-number?number=${encodeURIComponent(sb.number.toLowerCase())}`));
     expect(n.doc.id).toBe(sb.id);
     expect((await w.api.ok(w.api.get('/vouchers/sale-bills/by-number?number=NOPE-1'))).doc).toBeNull();
+  });
+});
+
+describe('books of each company (old BookDetail: a company\'s own books, the order books shared)', () => {
+  it('a sister company sees its own bill books and the group\'s order books, and cannot bill in another company\'s book', async () => {
+    const { db, app } = await getApp();
+    const { company: b, fy: bfy } = await db.transaction((tx) => createCompany(tx, { name: 'Sister ' + Date.now(), gstin: '24AAKCS4471M1Z5', stateCode: '24', city: 'Surat', fyLabel: '26-27' }));
+    await db.execute(sql`update companies set master_company_id = ${w.company.id} where id = ${b.id}`);
+    // like the old data: only the main company has order books
+    await db.execute(sql`delete from books where company_id = ${b.id} and voucher_type in ('SALES_ORDER', 'PURCHASE_ORDER')`);
+    const u = await makeUser(db, 'ADMIN', [w.company.id, b.id]);
+    const api = await login(app, u.email, u.password, b.id, bfy.id);
+    const lk = await api.ok(api.get('/lookups'));
+    const sale = lk.books.filter((x: any) => x.voucherType === 'SALE_BILL');
+    expect(sale.length).toBeGreaterThan(0);
+    const mine = (await db.execute(sql`select id, company_id from books where id in (${sql.join(sale.map((x: any) => sql`${x.id}`), sql`, `)})`)).rows;
+    expect(mine.every((r: any) => Number(r.company_id) === b.id)).toBe(true);
+    const so = lk.books.filter((x: any) => x.voucherType === 'SALES_ORDER');
+    expect(so.length).toBeGreaterThan(0); // the main company's order book
+    // a bill in the main company's sale book is refused; an order goes in the shared order book
+    const aSale = (await w.api.ok(w.api.get('/lookups'))).books.find((x: any) => x.voucherType === 'SALE_BILL');
+    const bad = await api.post('/vouchers/sale-bills', { bookId: aSale.id, date: '2026-09-25', partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 1, rate: 100 }] });
+    expect(bad.status).toBeGreaterThanOrEqual(400);
+    const ord = await api.ok(api.post('/vouchers/sales-orders', { date: '2026-09-25', partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 10, rate: 100 }] }));
+    expect(so.map((x: any) => x.id)).toContain(ord.bookId);
   });
 });
