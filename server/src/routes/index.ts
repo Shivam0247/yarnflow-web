@@ -13,6 +13,7 @@ import * as admin from '../services/admin.js';
 import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
 import * as docs from '../services/documents.js';
+import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
 import { printData } from '../services/print.js';
 import * as oldrep from '../services/oldreports.js';
@@ -92,6 +93,46 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.patch('/api/users/:id', write((ctx, req) => admin.updateUser(ctx, idParam(req), req.body)));
 
   /* ----------------------------------------------------------- masters */
+  /** how many records each master holds (the Masters page) — one query */
+  app.get('/api/masters-summary', read(async (ctx) => {
+    const m = ctx.mcId;
+    const r = await ctx.db.execute<Record<string, string>>(sql`select
+      (select count(*) from accounts where company_id = ${m} and coalesce(party_type, 'Party') = 'Party' and kind in ('CUSTOMER', 'SUPPLIER')) as party,
+      (select count(*) from accounts where company_id = ${m} and party_type = 'DelParty') as delparty,
+      (select count(*) from transporters where company_id = ${m}) as transport,
+      (select count(*) from account_groups where company_id = ${m}) as groups,
+      (select count(*) from persons where company_id = ${m} and role = 'BROKER') as brokers,
+      (select count(*) from persons where company_id = ${m} and role = 'PARTY_GROUP') as party_groups,
+      (select count(*) from persons where company_id = ${m} and role = 'COLLECTOR') as collectors,
+      (select count(*) from persons where company_id = ${m} and role = 'SALES_PERSON') as salesmen,
+      (select count(*) from persons where company_id = ${m} and role = 'GODOWN_PERSON') as company_godowns,
+      (select count(*) from accounts where company_id = ${m} and status = 'BLOCKED') + (select count(*) from persons where company_id = ${m} and role = 'PARTY_GROUP' and is_blocked) as block,
+      (select count(distinct e.account_id) from ledger_entries e join vouchers v on v.id = e.voucher_id where v.type = 'OPENING_BALANCE' and v.company_id = ${ctx.companyId} and e.ledger_period = ${ctx.period}) as opening,
+      (select count(*) from vehicles where company_id = ${m}) as vehicles,
+      (select count(*) from accounts a join account_groups g on g.id = a.group_id where a.company_id = ${m} and a.kind = 'CAPITAL' and a.status <> 'INACTIVE' and upper(g.name) in ('CAPITAL ACCOUNT', 'RESERVES & SURPLUS')) as partner_ratio,
+      (select count(*) from items where company_id = ${m}) as items,
+      (select count(*) from item_groups where company_id = ${m}) as item_groups,
+      (select count(*) from brands where company_id = ${m}) as brands,
+      (select count(*) from cost_centers where company_id = ${m}) as cost_centers,
+      (select count(*) from books where company_id = ${ctx.companyId}) as books,
+      (select count(*) from godowns where company_id = ${m}) as godowns,
+      (select count(*) from lots where company_id = ${m}) as lots`);
+    const kinds = await ctx.db.execute<{ kind: string; n: string }>(sql`select kind, count(*) as n from master_values where company_id = ${m} group by kind`);
+    const K: Record<string, string> = { AREA: 'areas', CITY: 'cities', STATE: 'states', COUNTRY: 'countries', GRADE: 'grades', TWIST: 'twists', DESIGN: 'designs', IMAINGRP: 'item-main-groups', UNIT: 'units', NARRATION: 'narrations', TDS: 'tds', TAXSLAB: 'tax-slabs', BRANCH: 'branches', MERGE: 'merges', ITEM_RATE: 'item-rates' };
+    const out: Record<string, number> = {};
+    Object.entries(r.rows[0] ?? {}).forEach(([k, v]) => { out[k.replace(/_/g, '-')] = Number(v) || 0; });
+    Object.values(K).forEach((k) => { out[k] = 0; });
+    kinds.rows.forEach((x) => { if (K[x.kind]) out[K[x.kind]] = Number(x.n) || 0; });
+    return out;
+  }));
+
+  /* old Opening Master (party opening balances of this company) and Proprietor / Partner Ratio Master */
+  app.get('/api/opening-master', read((ctx, req) => openings.listOpenings(ctx, q(req) as never)));
+  app.put('/api/opening-master/:id', write((ctx, req) => openings.setOpening(ctx, idParam(req), req.body)));
+  app.get('/api/partner-ratios', read((ctx) => openings.listPartnerRatios(ctx)));
+  app.get('/api/item-opening-master', read((ctx) => openings.listItemOpenings(ctx)));
+  app.put('/api/item-opening-master', write((ctx, req) => openings.setItemOpenings(ctx, req.body)));
+  app.put('/api/partner-ratios', write((ctx, req) => openings.setPartnerRatios(ctx, req.body)));
   app.get('/api/masters/:slug', read((ctx, req) => listMaster(ctx, masterOf(req), q(req) as never)));
   app.get('/api/masters/:slug/:id', read((ctx, req) => getMaster(ctx, masterOf(req), idParam(req))));
   app.post('/api/masters/:slug', write((ctx, req) => createMaster(ctx, masterOf(req), req.body), 201));
@@ -212,13 +253,19 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
 
   /** the old software's own pick lists used on the order / bill screens: grades (Grd Rmk, grade-wise rate) and lot numbers */
   async function oldLists(c: number) {
-    const has = async (t: string) => Boolean((await db.execute<{ r: string | null }>(sql`select to_regclass(${t}) as r`)).rows[0]?.r);
-    const grades = (await has('public.lookups'))
-      ? (await db.execute<{ code: string; name: string }>(sql`
-          select code, trim(name) as name from lookups
-          where type = 'Grade' and trim(coalesce(name, '')) <> '' and coalesce(extra->>'Desc_Block', 'NO') <> 'YES'
-          order by trim(name)`)).rows
-      : [];
+    // the old small masters (Grade, Area, City, State, Country, Unit, Narration, TDS …), kept up in their own master screens
+    const mv = (await db.execute<{ id: number; kind: string; code: string | null; name: string; legacy_code: string | null; parent: string | null; extra: Record<string, unknown> | null }>(sql`
+      select id, kind, code, trim(name) as name, legacy_code, extra->>'parentId' as parent,
+             case when kind in ('TDS', 'TAXSLAB') then extra else null end as extra
+      from master_values where company_id = ${c} and is_active and trim(name) <> '' order by trim(name)`)).rows;
+    const of = (k: string) => mv.filter((r) => r.kind === k);
+    // grade codes stay the old ones (order grade-wise rates point at them); a new grade is G<id>
+    const grades = of('GRADE').map((r) => ({ code: r.legacy_code ?? 'G' + r.id, name: r.name }));
+    const place = (k: string) => of(k).map((r) => ({ id: Number(r.id), name: r.name, code: r.code, parentId: r.parent ? Number(r.parent) : null }));
+    const places = { areas: place('AREA'), cities: place('CITY'), states: place('STATE'), countries: place('COUNTRY') };
+    const units = of('UNIT').map((r) => r.name);
+    const narrations = of('NARRATION').map((r) => r.name);
+    const tdsSections = of('TDS').map((r) => ({ id: Number(r.id), code: r.code, name: r.name, rate: Number((r.extra ?? {}).Tds_Per ?? 0) || 0, type: String((r.extra ?? {}).Tds_Type ?? '0') }));
     // the old Lot No list: active lots that are not merged (LotMst Lot_IsActive = 1, Lot_FType <> MERGE), as columns + rows
     const lr = (await db.execute<Record<string, unknown>>(sql`
       select id, number, item_id as "itemId", brand_id as "brandId", party_id as "partyId" from lots
@@ -228,7 +275,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     // item groups whose rates include GST (old ItemGroupMst IG_IsIncludeTax)
     const ig = (await db.execute<{ id: number }>(sql`
       select id from item_groups where company_id = ${c} and coalesce(extra->>'IG_IsIncludeTax', '') in ('1', 'true', 'True')`)).rows.map((r) => Number(r.id));
-    return { grades, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig };
+    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig };
   }
 
   /* ---------------------------------------------------------- vouchers */

@@ -81,7 +81,8 @@ describe('groups, items, transporters, others', () => {
     expect(t.rateBasis).toBe('PER_BOX');
     const v = await w.api.ok(w.api.post('/masters/vehicles', { number: 'gj05ab1234', transporterId: t.id }));
     expect(v.number).toBe('GJ05AB1234');
-    expect((await w.api.post('/masters/vehicles', { number: 'nonsense' })).status).toBe(422);
+    // as the old Vehical Master any name is taken (most are numbers); an empty one is not
+    expect((await w.api.post('/masters/vehicles', { number: '  ' })).status).toBe(422);
     expect((await w.api.post('/masters/godowns', { name: 'Pandesara' })).status).toBe(201);
     expect((await w.api.post('/masters/sales-persons', { name: 'Avi M', mobile: '98250 11111' })).status).toBe(201);
     expect((await w.api.post('/masters/cost-centers', { name: 'Export division' })).status).toBe(201);

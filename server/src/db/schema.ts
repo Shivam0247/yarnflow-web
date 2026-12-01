@@ -366,6 +366,25 @@ export const itemGroups = pgTable('item_groups', {
   ...stamps
 });
 
+/** The old software's small masters, one row each: Area, City, State, Country, Grade, Twist, Design, Item Main
+ *  Group (DescriptionMst), Unit (UnitMst), Narration (NarrationMst), T.D.S. (TdsMst), Tax Slab (TaxMst + TaxSubMst),
+ *  Branch (BranchMst), Merge (MergeMst), Item + Brand + Grade wise rate. Shared by every company, as in the old software. */
+export const masterValues = pgTable(
+  'master_values',
+  {
+    id: id(),
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 20 }).notNull(),
+    code: varchar('code', { length: 40 }),
+    name: varchar('name', { length: 240 }).notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+    legacyCode: varchar('legacy_code', { length: 40 }),
+    extra: jsonb('extra').$type<Record<string, unknown>>(),
+    ...stamps
+  },
+  (t) => [index('mval_kind').on(t.companyId, t.kind, t.name), uniqueIndex('mval_legacy').on(t.companyId, t.kind, t.legacyCode)]
+);
+
 /** Lots (old LotMst): mill lot numbers per item / party, used on order, challan and bill lines */
 export const lots = pgTable(
   'lots',

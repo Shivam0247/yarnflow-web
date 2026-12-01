@@ -167,7 +167,11 @@ class Component extends DCLogic {
   }
   num(v) { const n = Number(String(v ?? '').replace(/[₹,\s]/g, '')); return isNaN(n) ? 0 : n; }
   nz(v) { return v === '' || v === undefined ? null : v; }
-  componentDidMount() { this.load(); }
+  componentDidMount() {
+    // opened from Masters as Delivery Party Master / Transport Master / Block Party: that list first
+    try { const t = window.localStorage.getItem('yf-acc-type'); if (t) { window.localStorage.removeItem('yf-acc-type'); this.setState({ type: t }); } } catch (e) {}
+    this.load();
+  }
   async load() {
     const api = this.api(); if (!api) return;
     try { const [a, g, lk] = await Promise.all([api.get('/masters/accounts', { pageSize: 100000 }), api.get('/masters/groups'), api.lookups()]); this.setState({ rows: a.data, grps: g.data, lk });
@@ -215,6 +219,8 @@ class Component extends DCLogic {
     // old-software fields (kept in the account's extra record); an emptied field is cleared
     const ex = {}; Object.keys(v).filter((k) => k.indexOf('x:') === 0).forEach((k) => { let val = String(v[k] ?? '').trim(); if (k === 'x:P_GstDate' && /^\d{2}-\d{2}-\d{4}$/.test(val)) val = val.split('-').reverse().join('-'); ex[k.slice(2)] = val; });
     if (Object.keys(ex).length) b.extra = ex;
+    // the old party type: a party made in the Delivery Party Master is a delivery party (P_Type DelParty)
+    if (v.partyType) b.partyType = v.partyType; else if (this.state.type === 'Delivery parties') b.partyType = 'DelParty';
     return b;
   }
   renderVals() {
@@ -236,7 +242,7 @@ class Component extends DCLogic {
     }
     const inr = (n) => { const v = Math.round(Number(n) || 0); const s = String(Math.abs(v)); let l3 = s.slice(-3), rest = s.slice(0, -3); if (rest) l3 = ',' + l3; return rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + l3; };
     const TT = { CUSTOMER: 'Customers', SUPPLIER: 'Mills', BROKER: 'Brokers', TRANSPORTER: 'Transporters', BANK: 'Banks', CASH: 'Banks', EXPENSE: 'Expenses', PURCHASE: 'Expenses', INCOME: 'Others', SALES: 'Others' };
-    const typeOf = (r) => TT[r.kind] || 'Others';
+    const typeOf = (r) => (r.partyType === 'DelParty' ? 'Delivery parties' : TT[r.kind] || 'Others');
     const q = st.fq.trim().toLowerCase(), qg = st.fg.trim().toLowerCase(), qc = st.fc.trim().toLowerCase();
     let vis = st.rows.filter((r) => (st.type === 'All' || typeOf(r) === st.type) && (!q || (r.name + ' ' + (r.alias || '')).toLowerCase().indexOf(q) >= 0) && (!qg || String(r.gstin || '').toLowerCase().indexOf(qg) >= 0) && (!qc || String(r.city || '').toLowerCase().indexOf(qc) >= 0) && (!st.fgr || r.groupName === st.fgr));
     if (st.sk === 'bal') vis = vis.slice().sort((a, b) => b.balance - a.balance); if (st.sk === 'city') vis = vis.slice().sort((a, b) => String(a.city || '').localeCompare(String(b.city || '')));
@@ -246,7 +252,7 @@ class Component extends DCLogic {
       code: r.partyCode || r.code || '', ad: [r.address1, r.address2].filter(Boolean).join(', '), br: N.br.get(r.brokerId) || '', pg: N.pg.get(r.partyGroupId) || '', cp: r.contactPerson || '', sp: N.p.get(r.salesPersonId) || '', col: N.p.get(r.collectionPersonId) || '', ar: r.area || '', cd: r.creditDays ? String(r.creditDays) : '', gst: r.gstin || '—', m: r.mobile || '—', cl: r.creditLimit ? inr(r.creditLimit) : '—', b: inr(r.balance) + ' ' + (r.balanceType === 'DR' ? 'Dr' : 'Cr'), s: s[0], sc: '--c: ' + s[1],
       edit: () => this.edit(r), led: () => { try { window.localStorage.setItem('yf-ledger', JSON.stringify({ id: r.id })); } catch (e) {} } }; });
     const cnt = { All: st.rows.length }; st.rows.forEach((r) => { const t = typeOf(r); cnt[t] = (cnt[t] || 0) + 1; });
-    const types = ['All', 'Customers', 'Mills', 'Brokers', 'Transporters', 'Banks', 'Expenses', 'Others'];
+    const types = ['All', 'Customers', 'Mills', 'Delivery parties', 'Brokers', 'Transporters', 'Banks', 'Expenses', 'Others'];
     const csv = () => [['Name', 'Group', 'Type', 'GSTIN', 'PAN', 'City', 'State code', 'Mobile', 'Credit limit', 'Credit days', 'Balance', 'Dr/Cr', 'Status']].concat(vis.map((r) => [r.name, r.groupName, r.kind, r.gstin, r.pan, r.city, r.stateCode, r.mobile, r.creditLimit, r.creditDays, r.balance, r.balanceType, r.status])).map((a) => a.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
     return { ...base, rows, chips: types.map((n) => ({ n, k: inr(cnt[n] || 0), cls: n === st.type ? 'chip on' : 'chip', pick: () => this.setState({ type: n }) })),
       count: rows.length + ' of ' + inr(vis.length) + ' accounts' + (st.toast ? ' · ' + st.toast : ''), groups: [...new Set(st.rows.map((r) => r.groupName).filter(Boolean))].sort(),

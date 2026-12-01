@@ -63,6 +63,7 @@ export const ROUTES: Record<string, string> = {
   "Masters": "/masters",
   "AccountMaster": "/masters/accounts",
   "GroupMaster": "/masters/groups",
+  "MasterForm": "/masters/form",
   "YarnMaster": "/masters/yarn",
   "TransporterMaster": "/masters/transporters"
 };
@@ -98,6 +99,7 @@ export const PAGES: { path: string; Component: React.LazyExoticComponent<React.C
   { path: ROUTES.Login, Component: lazy(() => import('@/screens/Login/Login')) },
   { path: ROUTES.Main, Component: lazy(() => import('@/screens/Main/Main')) },
   { path: ROUTES.ManageDesk, Component: lazy(() => import('@/screens/ManageDesk/ManageDesk')) },
+  { path: ROUTES.MasterForm, Component: lazy(() => import('@/screens/MasterForm/MasterForm')) },
   { path: ROUTES.Masters, Component: lazy(() => import('@/screens/Masters/Masters')) },
   { path: ROUTES.OrderReport, Component: lazy(() => import('@/screens/OrderReport/OrderReport')) },
   { path: ROUTES.Outstanding, Component: lazy(() => import('@/screens/Outstanding/Outstanding')) },

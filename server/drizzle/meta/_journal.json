@@ -134,6 +134,13 @@
       "when": 1796120000000,
       "tag": "0018_schedule_stock_and_sale_book",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796121353940,
+      "tag": "0019_master_values",
+      "breakpoints": true
     }
   ]
 }

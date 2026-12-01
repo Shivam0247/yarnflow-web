@@ -71,6 +71,7 @@ export const ROUTES = {
   Masters: '/masters',
   AccountMaster: '/masters/accounts',
   GroupMaster: '/masters/groups',
+  MasterForm: '/masters/form',
   YarnMaster: '/masters/yarn',
   TransporterMaster: '/masters/transporters'
 };

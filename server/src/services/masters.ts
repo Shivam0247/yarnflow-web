@@ -7,7 +7,7 @@ import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
-  accountGroups, accounts, auditLogs, books, brands, costCenters, godowns, items, persons, transporters, vehicles
+  accountGroups, accounts, auditLogs, books, brands, costCenters, godowns, itemGroups, items, lots, masterValues, persons, transporters, vehicles
 } from '../db/schema.js';
 import { conflict, notFound, unprocessable } from '../lib/errors.js';
 import { r2 } from '../lib/money.js';
@@ -94,6 +94,8 @@ export const accountSchema = z.object({
   tcsApplicable: z.boolean().optional(),
   tcsRate: z.coerce.number().min(0).max(10).optional(),
   status: z.enum(['ACTIVE', 'ON_HOLD', 'BLOCKED', 'INACTIVE']).optional(),
+  /** the old party type: Party, DelParty (Delivery Party Master), TranParty (Transport Master) */
+  partyType: optS(20),
   notes: optS(2000),
   /** fields of the old software's party master that YarnFlow has no column for (P_LegName, P_LockDays …) */
   extra: z.record(z.string().max(40), z.string().max(400)).optional()
@@ -121,7 +123,7 @@ export const itemSchema = z.object({
   extra: z.record(z.string().max(40), z.string().max(400)).optional()
 });
 
-export const brandSchema = z.object({ name: s(120).min(1), millAccountId: optId, location: optS(120) });
+export const brandSchema = z.object({ name: s(120).min(1), millAccountId: optId, location: optS(120), extra: z.record(z.string().max(40), z.string().max(400)).optional() });
 
 export const transporterSchema = z.object({
   name: s(160).min(1, 'Transporter name is required'),
@@ -139,13 +141,14 @@ export const transporterSchema = z.object({
 });
 
 export const vehicleSchema = z.object({
-  number: z.string().trim().toUpperCase().regex(/^[A-Z]{2}[ -]?[0-9]{1,2}[ -]?[A-Z]{0,3}[ -]?[0-9]{1,4}$/, 'Vehicle number looks wrong (e.g. GJ05AB1234)'),
+  // as the old Vehical Master: the vehicle's name as written (most are numbers like GJ05AB1234, some are not)
+  number: z.string().trim().toUpperCase().min(1, 'Vehical No is required').max(30),
   transporterId: optId,
   driverName: optS(120),
   driverMobile: mobile
 });
 
-export const godownSchema = z.object({ name: s(120).min(1), address: optS(400), city: optS(80), isDefault: z.boolean().optional(), isActive: z.boolean().optional() });
+export const godownSchema = z.object({ name: s(120).min(1), address: optS(400), city: optS(80), isDefault: z.boolean().optional(), isActive: z.boolean().optional(), extra: z.record(z.string().max(40), z.string().max(400)).optional() });
 /** brokers, party groups, collection persons, sales persons (old BrokerMst) */
 export const personSchema = z.preprocess(
   // older screens send "mobile" for a person's phone
@@ -176,9 +179,28 @@ export const PERSON_ROLES: Record<string, string[]> = {
   brokers: ['BROKER'],
   'party-groups': ['PARTY_GROUP'],
   'sales-persons': ['SALES_PERSON', 'COLLECTOR'],
-  collectors: ['COLLECTOR']
+  collectors: ['COLLECTOR'],
+  salesmen: ['SALES_PERSON'],
+  'company-godowns': ['GODOWN_PERSON']
 };
-export const costCenterSchema = z.object({ name: s(120).min(1), isDefault: z.boolean().optional() });
+export const costCenterSchema = z.object({ name: s(120).min(1), isDefault: z.boolean().optional(), extra: z.record(z.string().max(40), z.string().max(400)).optional() });
+/** Item Group Master (old ItemGroupMst: group, CGST / SGST / IGST %, HSN, unit, main group, prefix, sale profit %) */
+export const itemGroupSchema = z.object({ name: s(120).min(1, 'Item Group is required'), hsn: optS(20), gstRate: z.coerce.number().min(0).max(28).optional().nullable(), unit: optS(10), isService: z.boolean().optional(), extra: z.record(z.string().max(40), z.string().max(400)).optional() });
+/** Lot Master (old LotMst) */
+export const lotSchema = z.object({ number: s(60).min(1, 'Lot No is required'), itemId: optId, partyId: optId, brandId: optId, isActive: z.boolean().optional(), extra: z.record(z.string().max(40), z.string().max(400)).optional() });
+/** the old software's small masters (Area, City, State, Country, Grade, Twist, Design, Item Main Group, Unit, Narration, TDS,
+ *  Tax Slab, Branch, Merge, Item + Brand + Grade wise rate): name, code and the old form's other fields in extra */
+const xval = z.union([z.string().max(400), z.number(), z.boolean(), z.null(), z.array(z.record(z.string().max(40), z.union([z.string().max(60), z.number(), z.null()]))).max(60)]);
+export const valueSchema = z.object({ code: optS(40), name: s(240).min(1, 'Name is required'), isActive: z.boolean().optional(), extra: z.record(z.string().max(40), xval).optional() });
+/** which kind of master_values row each slug is */
+export const VALUE_KINDS: Record<string, string> = {
+  areas: 'AREA', cities: 'CITY', states: 'STATE', countries: 'COUNTRY', grades: 'GRADE', twists: 'TWIST', designs: 'DESIGN', 'item-main-groups': 'IMAINGRP',
+  units: 'UNIT', narrations: 'NARRATION', tds: 'TDS', 'tax-slabs': 'TAXSLAB', branches: 'BRANCH', merges: 'MERGE', 'item-rates': 'ITEM_RATE'
+};
+const VALUE_LABELS: Record<string, string> = {
+  areas: 'Area', cities: 'City', states: 'State', countries: 'Country', grades: 'Grade', twists: 'Twist', designs: 'Design', 'item-main-groups': 'Item main group',
+  units: 'Unit', narrations: 'Narration', tds: 'TDS / TCS', 'tax-slabs': 'Tax slab', branches: 'Branch', merges: 'Merge', 'item-rates': 'Item + brand + grade rate'
+};
 export const bookSchema = z.object({
   voucherType: z.enum(['SALES_ORDER', 'PURCHASE_ORDER', 'DISPATCH_SCHEDULE', 'SALE_BILL', 'PURCHASE_BILL', 'SALE_RETURN', 'PURCHASE_RETURN', 'GENERAL_SALE', 'GENERAL_PURCHASE', 'RECEIPT', 'PAYMENT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE', 'STOCK_TRANSFER', 'OPENING_STOCK']),
   name: s(120).min(1),
@@ -200,6 +222,8 @@ interface MasterDef {
   order: string;
   /** foreign keys inside the company that must exist */
   refs?: Record<string, PgTable>;
+  /** kept per company (books), not shared by the group */
+  perCompany?: boolean;
 }
 
 export const MASTERS: Record<string, MasterDef> = {
@@ -216,8 +240,15 @@ export const MASTERS: Record<string, MasterDef> = {
   'sales-persons': { slug: 'sales-persons', label: 'Sales person', table: persons as never, schema: personSchema, write: MASTER_WRITE, search: ['name', 'code', 'phone', 'city'], order: 'name' },
   'collectors': { slug: 'collectors', label: 'Collection person', table: persons as never, schema: personSchema, write: MASTER_WRITE, search: ['name', 'code', 'phone', 'city'], order: 'name' },
   'cost-centers': { slug: 'cost-centers', label: 'Cost center', table: costCenters as never, schema: costCenterSchema, write: SETUP_WRITE, search: ['name'], order: 'name' },
-  books: { slug: 'books', label: 'Book', table: books as never, schema: bookSchema, write: SETUP_WRITE, search: ['name', 'prefix'], order: 'name', refs: { postingAccountId: accounts } }
+  books: { slug: 'books', label: 'Book', table: books as never, schema: bookSchema, write: SETUP_WRITE, search: ['name', 'prefix'], order: 'name', refs: { postingAccountId: accounts }, perCompany: true },
+  salesmen: { slug: 'salesmen', label: 'Sales person', table: persons as never, schema: personSchema, write: MASTER_WRITE, search: ['name', 'code', 'phone', 'city'], order: 'name' },
+  'company-godowns': { slug: 'company-godowns', label: 'Company godown', table: persons as never, schema: personSchema, write: MASTER_WRITE, search: ['name', 'code', 'phone', 'city'], order: 'name' },
+  'item-groups': { slug: 'item-groups', label: 'Item group', table: itemGroups as never, schema: itemGroupSchema, write: MASTER_WRITE, search: ['name', 'hsn'], order: 'name' },
+  lots: { slug: 'lots', label: 'Lot', table: lots as never, schema: lotSchema, write: MASTER_WRITE, search: ['number'], order: 'number', refs: { itemId: items, partyId: accounts, brandId: brands } },
+  ...Object.fromEntries(Object.keys(VALUE_KINDS).map((k) => [k, { slug: k, label: VALUE_LABELS[k], table: masterValues as never, schema: valueSchema as never, write: ['tds', 'tax-slabs', 'branches'].includes(k) ? SETUP_WRITE : MASTER_WRITE, search: ['name', 'code'], order: 'name' } as MasterDef]))
 };
+/** books are each company's own; every other master is shared by the companies of a group (the old software kept one master for all) */
+const cid = (ctx: Ctx, def: MasterDef) => (def.perCompany ? ctx.companyId : ctx.mcId);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const col = (t: PgTable, k: string) => (t as any)[k];
@@ -235,10 +266,15 @@ async function audit(ctx: Ctx, entity: string, entityId: number, action: string,
   await ctx.db.insert(auditLogs).values({ companyId: ctx.companyId, userId: ctx.userId, entity, entityId, action, summary });
 }
 
-export async function listMaster(ctx: Ctx, def: MasterDef, q: { q?: string; kind?: string; type?: string; groupId?: number; voucherType?: string; active?: string; page?: number; pageSize?: number }) {
+export async function listMaster(ctx: Ctx, def: MasterDef, q: { q?: string; kind?: string; partyType?: string; status?: string; blocked?: string; partyGroupId?: string; type?: string; groupId?: number; voucherType?: string; active?: string; page?: number; pageSize?: number }) {
   const t = def.table;
-  const conds: (SQL | undefined)[] = [eq(col(t, 'companyId'), ctx.mcId)];
+  const conds: (SQL | undefined)[] = [eq(col(t, 'companyId'), cid(ctx, def))];
   if (PERSON_ROLES[def.slug]) conds.push(inArray(persons.role, PERSON_ROLES[def.slug] as never));
+  if (VALUE_KINDS[def.slug]) conds.push(eq(masterValues.kind, VALUE_KINDS[def.slug]));
+  if (q.partyType && def.slug === 'accounts') conds.push(eq(accounts.partyType, q.partyType));
+  if (q.partyGroupId && def.slug === 'accounts') conds.push(eq(accounts.partyGroupId, Number(q.partyGroupId)));
+  if (q.status && def.slug === 'accounts') conds.push(inArray(accounts.status, q.status.split(',') as never));
+  if (q.blocked && PERSON_ROLES[def.slug]) conds.push(eq(persons.isBlocked, q.blocked === '1' || q.blocked === 'true'));
   if (q.q) conds.push(or(...def.search.map((k) => ilike(col(t, k), '%' + q.q + '%'))));
   if (q.kind && def.slug === 'accounts') conds.push(inArray(accounts.kind, q.kind.split(',') as never));
   if (q.groupId && def.slug === 'accounts') conds.push(eq(accounts.groupId, Number(q.groupId)));
@@ -269,7 +305,10 @@ async function decorateAccounts(ctx: Ctx, rows: (typeof accounts.$inferSelect)[]
     const b = r2((r.openingType === 'DR' ? r.openingBalance : -r.openingBalance) + (bm.get(r.id) ?? 0));
     const { extra: _extra, ...rest } = r; // the old software's full record is shown on the account itself, not in lists
     const oldId = (_extra as Record<string, unknown> | null)?.P_Id; // the old software's party code (P_Id)
-    return { ...rest, partyCode: oldId ? String(oldId) : r.code, groupName: gm.get(r.groupId) ?? null, balance: Math.abs(b), balanceType: b >= 0 ? 'DR' : 'CR', balanceSigned: b };
+    // a blocked party carries its Block Party Master remark (who, when, why) into lists
+    const x = (_extra ?? {}) as Record<string, unknown>;
+    const blok = r.status === 'BLOCKED' ? Object.fromEntries(['Blok_Rmk', 'Blok_Type', 'Blok_Uname', 'Blok_UDatetime'].filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) : null;
+    return { ...rest, ...(blok ? { extra: blok } : {}), partyCode: oldId ? String(oldId) : r.code, groupName: gm.get(r.groupId) ?? null, balance: Math.abs(b), balanceType: b >= 0 ? 'DR' : 'CR', balanceSigned: b };
   });
 }
 
@@ -320,7 +359,7 @@ async function decorateTransporters(ctx: Ctx, rows: (typeof transporters.$inferS
 
 export async function getMaster(ctx: Ctx, def: MasterDef, id: number) {
   const t = def.table;
-  const [row] = await ctx.db.select().from(t).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), ctx.mcId)));
+  const [row] = await ctx.db.select().from(t).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), cid(ctx, def)), VALUE_KINDS[def.slug] ? eq(masterValues.kind, VALUE_KINDS[def.slug]) : undefined));
   if (!row) throw notFound(def.label);
   if (def.slug === 'accounts') return { ...(await decorateAccounts(ctx, [row as never]))[0], extra: (row as { extra: unknown }).extra ?? null };
   if (def.slug === 'items') return (await decorateItems(ctx, [row as never]))[0];
@@ -328,12 +367,13 @@ export async function getMaster(ctx: Ctx, def: MasterDef, id: number) {
 }
 
 async function uniqueCheck(ctx: Ctx, def: MasterDef, data: Record<string, unknown>, exceptId?: number) {
-  const keys = def.slug === 'items' ? ['code'] : ['groups', 'accounts', 'brands'].includes(def.slug) ? ['name'] : def.slug === 'vehicles' ? ['number'] : [];
+  const keys = def.slug === 'items' ? ['code'] : ['groups', 'accounts', 'brands', 'item-groups'].includes(def.slug) || (VALUE_KINDS[def.slug] && !['merges', 'item-rates', 'narrations'].includes(def.slug)) ? ['name'] : def.slug === 'vehicles' ? ['number'] : [];
   for (const k of keys) {
     if (!data[k]) continue;
     const t = def.table;
-    const rows = await ctx.db.select({ id: col(t, 'id') }).from(t).where(and(eq(col(t, 'companyId'), ctx.mcId), sql`lower(${col(t, k)}) = lower(${data[k] as string})`));
-    if (rows.some((r: { id: number }) => r.id !== exceptId)) throw conflict(`${def.label} with this ${k} already exists`);
+    const rows = await ctx.db.select({ id: col(t, 'id') }).from(t).where(and(eq(col(t, 'companyId'), cid(ctx, def)), VALUE_KINDS[def.slug] ? eq(masterValues.kind, VALUE_KINDS[def.slug]) : undefined, sql`lower(trim(${col(t, k)})) = lower(trim(${data[k] as string}))`));
+    // as the old masters: "Name Already Exist"
+    if (rows.some((r: { id: number }) => r.id !== exceptId)) throw conflict(`${def.label} ${k === 'name' ? 'name' : k} already exists`);
   }
 }
 
@@ -354,7 +394,7 @@ export async function createMaster(ctx: Ctx, def: MasterDef, raw: unknown) {
   await checkRefs(ctx, def, data);
   await uniqueCheck(ctx, def, data);
   if (data.isDefault) await clearDefault(ctx, def, data);
-  const [row] = await ctx.db.insert(def.table).values({ ...(PERSON_ROLES[def.slug] && !data.role ? { role: PERSON_ROLES[def.slug][0] } : {}), ...data, companyId: ctx.mcId } as never).returning();
+  const [row] = await ctx.db.insert(def.table).values({ ...(PERSON_ROLES[def.slug] && !data.role ? { role: PERSON_ROLES[def.slug][0] } : {}), ...(VALUE_KINDS[def.slug] ? { kind: VALUE_KINDS[def.slug] } : {}), ...data, companyId: cid(ctx, def) } as never).returning();
   await audit(ctx, def.slug, (row as { id: number }).id, 'CREATE', `${def.label} ${(data.name ?? data.number ?? data.code) as string} created`);
   return getMaster(ctx, def, (row as { id: number }).id);
 }
@@ -383,7 +423,7 @@ export async function updateMaster(ctx: Ctx, def: MasterDef, id: number, raw: un
   await uniqueCheck(ctx, def, data, id);
   if (data.isDefault) await clearDefault(ctx, def, data);
   const t = def.table;
-  await ctx.db.update(t).set({ ...data, updatedAt: new Date() } as never).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), ctx.mcId)));
+  await ctx.db.update(t).set({ ...data, updatedAt: new Date() } as never).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), cid(ctx, def))));
   await audit(ctx, def.slug, id, 'UPDATE', `${def.label} ${(existing.name ?? existing.number ?? existing.code) as string} updated`);
   return getMaster(ctx, def, id);
 }
@@ -391,7 +431,7 @@ export async function updateMaster(ctx: Ctx, def: MasterDef, id: number, raw: un
 async function clearDefault(ctx: Ctx, def: MasterDef, data: Record<string, unknown>) {
   const t = def.table;
   const extra = def.slug === 'books' ? eq(books.voucherType, data.voucherType as never) : undefined;
-  await ctx.db.update(t).set({ isDefault: false } as never).where(and(eq(col(t, 'companyId'), ctx.mcId), extra));
+  await ctx.db.update(t).set({ isDefault: false } as never).where(and(eq(col(t, 'companyId'), cid(ctx, def)), extra));
 }
 
 /** where each master is referenced — blocks deleting records in use */
@@ -408,7 +448,19 @@ const USAGE: Record<string, string[]> = {
   persons: ['select 1 from vouchers where sales_person_id = $1 or collection_person_id = $1 or broker_id = $1', 'select 1 from accounts where sales_person_id = $1 or collection_person_id = $1 or broker_id = $1 or party_group_id = $1'],
   'cost-centers': ['select 1 from vouchers where cost_center_id = $1'],
   books: ['select 1 from vouchers where book_id = $1'],
-  brands: ['select 1 from items where brand_id = $1']
+  brands: ['select 1 from items where brand_id = $1', 'select 1 from lots where brand_id = $1'],
+  'item-groups': ['select 1 from items where group_id = $1'],
+  lots: [],
+  vehicles: []
+};
+/** the small masters are used by name (as the old software showed them): a name still on a party or a line stays */
+const VALUE_USAGE: Record<string, (name: string, c: number) => SQL> = {
+  areas: (n, c) => sql`select 1 from accounts where company_id = ${c} and lower(area) = lower(${n})`,
+  cities: (n, c) => sql`select 1 from accounts where company_id = ${c} and lower(city) = lower(${n})`,
+  states: (n, c) => sql`select 1 from accounts where company_id = ${c} and lower(state) = lower(${n})`,
+  grades: (n, c) => sql`select 1 from voucher_lines l join vouchers v on v.id = l.voucher_id join companies co on co.id = v.company_id
+                          where coalesce(co.master_company_id, co.id) = ${c} and lower(l.grade) = lower(${n})`,
+  units: (n, c) => sql`select 1 from items where company_id = ${c} and lower(unit) = lower(${n})`
 };
 
 export async function deleteMaster(ctx: Ctx, def: MasterDef, id: number) {
@@ -419,8 +471,12 @@ export async function deleteMaster(ctx: Ctx, def: MasterDef, id: number) {
     const res = await ctx.db.execute(sql.raw(q.replace(/\$1/g, String(Number(id))) + ' limit 1'));
     if (res.rows.length) throw conflict(`${def.label} is in use and cannot be deleted — mark it inactive instead`);
   }
+  if (VALUE_USAGE[def.slug] && existing.name) {
+    const res = await ctx.db.execute(sql`${VALUE_USAGE[def.slug](String(existing.name), ctx.mcId)} limit 1`);
+    if (res.rows.length) throw conflict(`${def.label} is in use and cannot be deleted — mark it inactive instead`);
+  }
   const t = def.table;
-  await ctx.db.delete(t).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), ctx.mcId)));
+  await ctx.db.delete(t).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), cid(ctx, def))));
   await audit(ctx, def.slug, id, 'DELETE', `${def.label} ${(existing.name ?? existing.number ?? existing.code) as string} deleted`);
   return { ok: true };
 }
