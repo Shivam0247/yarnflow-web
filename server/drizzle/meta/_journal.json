@@ -141,6 +141,13 @@
       "when": 1796121353940,
       "tag": "0019_master_values",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796122000000,
+      "tag": "0020_book_groups_and_rules",
+      "breakpoints": true
     }
   ]
 }

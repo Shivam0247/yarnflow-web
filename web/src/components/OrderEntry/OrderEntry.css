@@ -100,6 +100,8 @@ td.n{color:var(--t3);text-align:right;padding-right:8px;width:30px}
 
 /* footer: discount structure + tax summary on the left, totals rows on the right (as the old form) */
 .ft{flex:none;display:grid;grid-template-columns:240px 190px minmax(0,1fr);gap:10px 14px;padding:8px 18px 6px;border-top:1px solid var(--bd)}
+.ft.nv{grid-template-columns:240px minmax(0,1fr)}
+.tb.nv{grid-template-columns:minmax(min-content,514fr) minmax(min-content,257fr)}
 .mini{border:1px solid var(--bd);border-radius:8px;overflow:auto;align-self:start}
 .mini table{width:100%;font-size:12px}
 .mini th{position:static;height:26px;padding:4px 6px;font-size:11.5px}

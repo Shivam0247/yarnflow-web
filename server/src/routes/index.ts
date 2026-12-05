@@ -170,7 +170,9 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   async function lookupsNow(ctx: Ctx, compact: boolean) {
     const c = ctx.mcId; // masters are shared by the companies of one business
     const acc = await db
-      .select({ id: accounts.id, code: sql<string>`coalesce(${accounts.extra}->>'P_Id', ${accounts.code})`, name: accounts.name, kind: accounts.kind, city: accounts.city, area: accounts.area, address1: accounts.address1, mobile: accounts.mobile, contactPerson: accounts.contactPerson, gstin: accounts.gstin, stateCode: accounts.stateCode, creditDays: accounts.creditDays, creditLimit: accounts.creditLimit, brokerId: accounts.brokerId, brokerageRate: accounts.brokerageRate, brokerageType: accounts.brokerageType, transporterId: accounts.transporterId, salesPersonId: accounts.salesPersonId, collectionPersonId: accounts.collectionPersonId, partyGroupId: accounts.partyGroupId, status: accounts.status, groupId: accounts.groupId, tdsApplicable: accounts.tdsApplicable, tdsRate: accounts.tdsRate, tcsApplicable: accounts.tcsApplicable })
+      .select({ id: accounts.id, code: sql<string>`coalesce(${accounts.extra}->>'P_Id', ${accounts.code})`, name: accounts.name, kind: accounts.kind, city: accounts.city, area: accounts.area, address1: accounts.address1, mobile: accounts.mobile, contactPerson: accounts.contactPerson, gstin: accounts.gstin, stateCode: accounts.stateCode, creditDays: accounts.creditDays, creditLimit: accounts.creditLimit, brokerId: accounts.brokerId, brokerageRate: accounts.brokerageRate, brokerageType: accounts.brokerageType, transporterId: accounts.transporterId, salesPersonId: accounts.salesPersonId, collectionPersonId: accounts.collectionPersonId, partyGroupId: accounts.partyGroupId, status: accounts.status, groupId: accounts.groupId, tdsApplicable: accounts.tdsApplicable, tdsRate: accounts.tdsRate, tcsApplicable: accounts.tcsApplicable, partyType: accounts.partyType,
+        // the supplier's brand (old PartyMst P_Brand): an order line of a trading order takes it
+        brandId: sql<number | null>`(select b.id from brands b where b.company_id = "accounts"."company_id" and b.legacy_code = nullif("accounts"."extra"->>'P_Brand', '0') limit 1)` })
       .from(accounts)
       .where(and(eq(accounts.companyId, c), ne(accounts.status, 'INACTIVE')))
       .orderBy(asc(accounts.name));
@@ -208,8 +210,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         companyStateCode: company?.stateCode ?? '24',
         transporters: strip(await db.select().from(transporters).where(and(eq(transporters.companyId, c), ne(transporters.status, 'INACTIVE'))).orderBy(asc(transporters.name))),
         vehicles: strip(await db.select().from(vehicles).where(eq(vehicles.companyId, c)).orderBy(asc(vehicles.number))),
-        items: strip(await db.select().from(items).where(and(eq(items.companyId, c), eq(items.isActive, true))).orderBy(asc(items.name))),
-        brands: strip(await db.select().from(brands).where(eq(brands.companyId, c)).orderBy(asc(brands.name))),
+        items: itemRows(await db.select().from(items).where(and(eq(items.companyId, c), eq(items.isActive, true))).orderBy(asc(items.name))),
+        brands: brandRows(await db.select().from(brands).where(eq(brands.companyId, c)).orderBy(asc(brands.name))),
         godowns: strip(await db.select().from(godowns).where(and(eq(godowns.companyId, c), eq(godowns.isActive, true))).orderBy(asc(godowns.name))),
         persons: strip(await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['COLLECTOR', 'SALES_PERSON', 'BROKER']))).orderBy(asc(persons.name))),
         partyGroups: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP'))).orderBy(asc(persons.name)),
@@ -229,8 +231,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       companyStateCode: company?.stateCode ?? '24',
       transporters: await db.select().from(transporters).where(and(eq(transporters.companyId, c), ne(transporters.status, 'INACTIVE'))).orderBy(asc(transporters.name)),
       vehicles: await db.select().from(vehicles).where(eq(vehicles.companyId, c)).orderBy(asc(vehicles.number)),
-      items: await db.select().from(items).where(and(eq(items.companyId, c), eq(items.isActive, true))).orderBy(asc(items.name)),
-      brands: await db.select().from(brands).where(eq(brands.companyId, c)).orderBy(asc(brands.name)),
+      items: itemRows(await db.select().from(items).where(and(eq(items.companyId, c), eq(items.isActive, true))).orderBy(asc(items.name))),
+      brands: brandRows(await db.select().from(brands).where(eq(brands.companyId, c)).orderBy(asc(brands.name))),
       godowns: await db.select().from(godowns).where(and(eq(godowns.companyId, c), eq(godowns.isActive, true))).orderBy(asc(godowns.name)),
       collectionPersons: await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['COLLECTOR', 'SALES_PERSON']))).orderBy(asc(persons.name)),
       salesPersons: await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['SALES_PERSON', 'COLLECTOR']))).orderBy(asc(persons.name)),
@@ -242,13 +244,36 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     };
   }
 
+  /** items without their raw old-software fields, with the ones the old item list showed: the old item id (I_ID, the
+   *  list's Code), purchase rate and sale rate (I_PRate / I_SRate — a new order line starts at the sale rate) */
+  function itemRows(rows: (typeof items.$inferSelect)[]) {
+    return rows.map(({ createdAt, updatedAt, extra, ...i }) => {
+      const x = (extra ?? {}) as Record<string, unknown>;
+      return { ...i, oldId: x.I_ID == null ? null : String(x.I_ID), pRate: Number(x.I_PRate) || 0, sRate: Number(x.I_SRate) || 0 };
+    });
+  }
+
+  /** brands without their raw old-software fields, with the old Desc_TotWstPerc — the brand's credit days, which a
+   *  sales order takes when old validation rule 223 (Sale Order Cr Days Should Come From Brand) is on */
+  function brandRows(rows: (typeof brands.$inferSelect)[]) {
+    return rows.map(({ createdAt, updatedAt, extra, ...b }) => ({ ...b, creditDays: Number((extra as Record<string, unknown> | null)?.Desc_TotWstPerc) || 0 }));
+  }
+
   /** books without their raw old-software fields, plus the one setting the entry screens follow: the rate
    *  includes GST (old BookMst Bok_SaleRateExReq — the order form then takes the tax out of qty × rate) */
   function bookRows(rows: (typeof books.$inferSelect)[]) {
     return rows.map(({ createdAt, updatedAt, extra, ...b }) => {
       const x = (extra ?? {}) as Record<string, unknown>;
       // … and for a dispatch schedule book, the sale book its sale bills are made in (old Bok_DispBaseSale_SlBkCode)
-      return { ...b, rateInclTax: ['1', 'true', 'True'].includes(String(x.Bok_SaleRateExReq ?? '')), autoSaleBookId: Number(x.autoSaleBookId) || null, tdsRate: docs.tdsRateOfBook(x) };
+      const on = (v: unknown) => ['1', 'true', 'True'].includes(String(v ?? ''));
+      const ints = (v: unknown) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
+      return { ...b, rateInclTax: on(x.Bok_SaleRateExReq), autoSaleBookId: Number(x.autoSaleBookId) || null, tdsRate: docs.tdsRateOfBook(x),
+        // the account groups / item groups whose parties / items this book's entries list (old BookSubMst ACCOUNTGP / ITEMGROUP; none = all)
+        accountGroups: ints(x.accountGroups), itemGroups: ints(x.itemGroups),
+        // the book's cost center (old Bok_CostCenter, the old code of a cost center): an order in this book is made in it
+        costCenterCode: String(x.Bok_CostCenter ?? '').split(',').map((t) => t.trim()).find((t) => t && t !== '0') ?? null,
+        // old Bok_VatFlg: off, the order form shows no tax summary / net VAT / excise and the tax columns only once the party is known
+        taxFlag: x.Bok_VatFlg === undefined ? true : on(x.Bok_VatFlg) };
     });
   }
 
@@ -270,13 +295,24 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     // the old Lot No list: active lots that are not merged (LotMst Lot_IsActive = 1, Lot_FType <> MERGE), as columns + rows
     const lr = (await db.execute<Record<string, unknown>>(sql`
       select id, number, item_id as "itemId", brand_id as "brandId", party_id as "partyId" from lots
-      where company_id = ${c} and is_active and coalesce(extra->>'Lot_FType', '') <> 'MERGE' and trim(coalesce(number, '')) <> ''
+      where company_id = ${c} and is_active and upper(coalesce(extra->>'Lot_Ftype', extra->>'Lot_FType', '')) <> 'MERGE' and upper(coalesce(extra->>'Lot_Block', 'NO')) <> 'YES'
+        and trim(coalesce(number, '')) <> ''
       order by number`)).rows;
     const cols = ['id', 'number', 'itemId', 'brandId', 'partyId'];
     // item groups whose rates include GST (old ItemGroupMst IG_IsIncludeTax)
     const ig = (await db.execute<{ id: number }>(sql`
       select id from item_groups where company_id = ${c} and coalesce(extra->>'IG_IsIncludeTax', '') in ('1', 'true', 'True')`)).rows.map((r) => Number(r.id));
-    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig };
+    // account groups and their parent (old GroupMst Gr_MainGroup): a list "of group 6" is the parties of 6 and of the groups under it
+    const accountGroups = (await db.execute<{ id: number; parentId: number | null }>(sql`
+      select id, parent_id as "parentId" from account_groups where company_id = ${c} order by id`)).rows.map((r) => ({ id: Number(r.id), parentId: r.parentId == null ? null : Number(r.parentId) }));
+    // the old validation rules that are on, by the form they apply to (old ValidationMst; e.g. rules.SalOrder = [7, 55, 99 …])
+    const vr = ((await db.execute<{ r: Record<string, { on?: boolean; forms?: string[] }> | null }>(sql`
+      select extra->'validationRules' as r from companies where id = ${c}`)).rows[0]?.r) ?? {};
+    const rules: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(vr)) if (v && v.on) for (const f of v.forms ?? []) (rules[f] ??= []).push(Number(k));
+    for (const f of Object.keys(rules)) rules[f].sort((a, b) => a - b);
+    const itemGroups = (await db.execute<{ id: number; name: string }>(sql`select id, name from item_groups where company_id = ${c} order by name`)).rows.map((r) => ({ id: Number(r.id), name: r.name }));
+    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules };
   }
 
   /* ---------------------------------------------------------- vouchers */
@@ -289,6 +325,20 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       select id, number from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = ${def.type}
         and upper(number) = upper(${no}) ${Number(q(req).bookId) ? sql`and book_id = ${Number(q(req).bookId)}` : sql``} order by id limit 1`);
     return { doc: r.rows[0] ? { id: Number(r.rows[0].id), number: String(r.rows[0].number) } : null };
+  }));
+  /** the party's last rate for an item in this document type up to a date (old order form PartyWiseLastItemRate: a new
+   *  line of a sales order starts at the rate of the party's last order of that item) */
+  app.get('/api/vouchers/:slug/last-rate', read(async (ctx, req) => {
+    const def = typeOf(req); const x = q(req);
+    const partyId = Number(x.partyId), itemId = Number(x.itemId);
+    if (!partyId || !itemId) throw badRequest('Pass partyId and itemId');
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(x.date ?? '')) ? String(x.date) : null;
+    const r = await ctx.db.execute<{ rate: string }>(sql`
+      select l.rate from vouchers v join voucher_lines l on l.voucher_id = v.id
+       where v.company_id = ${ctx.companyId} and v.type = ${def.type} and v.party_id = ${partyId} and l.item_id = ${itemId}
+         and v.status <> 'CANCELLED' ${date ? sql`and v.date <= ${date}` : sql``} ${Number(x.exceptId) ? sql`and v.id <> ${Number(x.exceptId)}` : sql``}
+       order by v.date desc, v.id desc, l.id limit 1`);
+    return { rate: r.rows[0] ? Number(r.rows[0].rate) : null };
   }));
   app.get('/api/vouchers/:slug/next-number', read((ctx, req) => docs.peekNumber(ctx, typeOf(req).type, Number(q(req).bookId) || null)));
   /** open lines of this document type that another document can be made from */
