@@ -215,11 +215,13 @@ class Component extends DCLogic {
   setF(patch) { this.setState({ f: { ...this.state.f, ...patch }, note: this.state.err ? '' : this.state.note, err: false }); }
   /** old SetPartyEditValues + LookUpEditParty_EditValueChanged: the party's credit days, broker, party group and sales
    *  person come from the party master (GetPartyDetails: P_CrDay, P_BrCode, P_MtryCode, SalePerCode — empty when the party
-   *  has none), the delivery party becomes the party, Ord Mode follows its state */
+   *  has none), the delivery party becomes the party (on a purchase order the supplier too), Ord Mode follows its state */
   pickParty(p) {
     if (!p) { this.setF({ partyId: '', ordModeSet: '' }); return; }
     const sv = (x) => (x === null || x === undefined ? '' : String(x));
-    this.setF({ partyId: String(p.id), creditDays: sv(p.creditDays), brokerId: sv(p.brokerId), partyGroup: p.partyGroupName || '', salesPersonId: sv(p.salesPersonId), deliveryPartyId: String(p.id), ordModeSet: '' });
+    const patch = { partyId: String(p.id), creditDays: sv(p.creditDays), brokerId: sv(p.brokerId), partyGroup: p.partyGroupName || '', salesPersonId: sv(p.salesPersonId), deliveryPartyId: String(p.id), ordModeSet: '' };
+    if (this.props.kind === 'purchase') patch.millId = String(p.id);
+    this.setF(patch);
   }
   dmyAdd(dmy, days) {
     const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(dmy || ''); if (!m) return '';
@@ -255,16 +257,10 @@ class Component extends DCLogic {
     if (!r) { this.setLine(i, { itemId: null, itemName: '' }); return; }
     const l = this.state.lines[i]; const L = this.L();
     const patch = { itemId: r.id, itemName: r.name, gstRate: String(r.gstRate ?? l.gstRate), hsn: r.hsn || '', unit: r.unit === 'KG' ? 'Kg' : r.unit || l.unit };
-    if (this.props.kind === 'purchase') {
-      if (!l.rate && r.rate) patch.rate = String(r.rate);
-      if (!l.brand && r.brandId) { const b = L.brandAt.get(r.brandId); if (b) patch.brand = b.name; }
-      this.setLine(i, patch);
-      return;
-    }
-    // old SetEditValueForItemDetail (sales order): the rate starts at the item's sale rate and then the party's last order
-    // rate of the item; in a trading order the brand is the supplier's brand (P_Brand) and the Lot No the first lot of
-    // that item and brand (validation rule 64)
-    patch.rate = String(Number(r.sRate) || 0);
+    // old SetEditValueForItemDetail: the rate starts at the item's sale rate (purchase order: purchase rate) and then the
+    // party's last order rate of the item; in a trading order the brand is the supplier's brand (P_Brand) and the Lot No
+    // the first lot of that item and brand (validation rule 64)
+    patch.rate = String(Number(this.props.kind === 'purchase' ? r.pRate : r.sRate) || 0);
     const f = this.state.f;
     const sup = f.millId ? L.at.get(String(f.millId)) : null;
     const sb = sup && sup.brandId ? L.brandAt.get(sup.brandId) : null;
@@ -295,22 +291,17 @@ class Component extends DCLogic {
     if (itemId != null && brandId != null && this.rule(64)) return L.lots.filter((x) => x.itemId === itemId && x.brandId === brandId);
     return strict ? [] : L.lots;
   }
-  /** old validation rule 223: the order's credit days come from the brand (DescriptionMst Brand Desc_TotWstPerc) when it has some */
+  /** old validation rules 223 (sales order) / 220 (purchase order): the order's credit days come from the brand
+   *  (DescriptionMst Brand Desc_TotWstPerc) when it has some */
   brandDays(b) {
-    if (this.props.kind === 'purchase' || !b || !(Number(b.creditDays) > 0) || !this.rule(223)) return;
+    if (!b || !(Number(b.creditDays) > 0) || !this.rule(this.props.kind === 'purchase' ? 220 : 223)) return;
     this.setF({ creditDays: String(Number(b.creditDays)) });
   }
   /** a new brand on a line: the Lot No list becomes that item and brand's lots and the first one is taken (old
-   *  RepositoryItemLookUpEditBrand_EditValueChanged); on a purchase order a lot of another brand is cleared */
+   *  RepositoryItemLookUpEditBrand_EditValueChanged) */
   pickBrand(i, r) {
-    const l = this.state.lines[i]; const L = this.L();
+    const l = this.state.lines[i];
     const patch = { brand: r ? r.name : '' };
-    if (this.props.kind === 'purchase') {
-      const lot = l.lotNo ? L.lotBy.get(String(l.lotNo).trim().toLowerCase()) : null;
-      if (r && lot && lot.brandId != null && lot.brandId !== r.id) patch.lotNo = '';
-      this.setLine(i, patch);
-      return;
-    }
     if (r && l.itemId != null) {
       const list = this.lotsFor(l.itemId, r.id, true);
       if (list[0]) patch.lotNo = list[0].number;
@@ -464,8 +455,8 @@ class Component extends DCLogic {
     if (bad >= 0) return this.fail('Pick the item from the list on line ' + (bad + 1));
     if (!lines.length) return this.fail('Add at least one item');
     const zq = lines.findIndex((l) => !(n(l.qty) > 0)); if (zq >= 0) return this.fail('Qty Is Zero Please Enter Qty. (line ' + (zq + 1) + ')');
-    // old validation rules 55 (Order Rate Is Compulsary) and 99 (Lot No Complsory Req In Sale Order)
-    if (this.rule(55)) { const zr = lines.findIndex((l) => !(n(l.rate) > 0)); if (zr >= 0) return this.fail('Rate Is Zero Please Enter Proper Rate. (line ' + (zr + 1) + ')'); }
+    // old validation rules 55 / 270 (Sale / Purchase Order Rate Is Compulsary) and 99 (Lot No Complsory Req In Sale Order)
+    if (this.rule(this.props.kind === 'purchase' ? 270 : 55)) { const zr = lines.findIndex((l) => !(n(l.rate) > 0)); if (zr >= 0) return this.fail('Rate Is Zero Please Enter Proper Rate. (line ' + (zr + 1) + ')'); }
     if (this.rule(99) && this.props.kind !== 'purchase') { const nl = lines.findIndex((l) => !String(l.lotNo || '').trim()); if (nl >= 0) return this.fail('Please Add Lot No. (line ' + (nl + 1) + ')'); }
     if (!(this._net > 0)) return this.fail('Order Net Amount is Zero or Nagative... Please Check Order.');
     const kg = n(f.brokerageRate) || 0, pc = n(f.brokeragePct) || 0;
@@ -565,14 +556,16 @@ class Component extends DCLogic {
     const pState = party ? party.stateCode : null;
     const pSt = Number(pState) || 0, coSt = Number(lk.companyStateCode) || 0;
     // old HideGstCoulumn / UpdateTaxForSelectedItem: CGST + SGST when the party's GST state is the company's, IGST otherwise
-    const inter = pur ? !!(pState && lk.companyStateCode && String(pState) !== String(lk.companyStateCode)) : !(party && pSt && pSt === coSt);
+    const inter = !(party && pSt && pSt === coSt);
     // old GetOrderMode: no GST state → Export, the company's state → Local, another state → Outstation (it can be changed; it is not saved)
     const ordMode = f.ordModeSet || (party ? (!pSt ? 'Export' : pSt === coSt ? 'Local' : 'Outstation') : '');
     // old Bok_VatFlg: a book without it shows no tax summary, net VAT or excise, and the tax columns only once the party is chosen
     const bk = this.book();
-    const vat = pur || !bk || bk.taxFlag !== false;
-    const showI = pur ? inter : party ? inter : vat;
-    const showC = pur ? !inter : party ? !inter : vat;
+    const vat = !bk || bk.taxFlag !== false;
+    // before the party: a sales order book shows the designer's columns (all, or none without the VAT flag); the purchase
+    // order book its saved layout (BOK040: CGST and SGST)
+    const showI = party ? inter : pur ? false : vat;
+    const showC = party ? !inter : pur ? vat : vat;
     const addrOf = (a) => (a ? [a.name, [a.address1, a.area, a.city].filter(Boolean).join(', '), a.gstin ? 'GST ' + a.gstin : '', a.mobile ? 'Mo. ' + a.mobile : ''].filter(Boolean).join(' · ') : '—');
 
     // lines and totals (the old grid: Dis(Rs.) on rate × qty, freight on the amount after discount, tax on that)
@@ -604,7 +597,7 @@ class Component extends DCLogic {
       return { ...l, i, n: i + 1, on, rc: st.cur === i ? 'cur' : '',
         idItem: 'ol-' + i + '-item', idQty: 'ol-' + i + '-qty', idRate: 'ol-' + i + '-rate',
         brandId: brand ? brand.id : null, lotId: lot ? lot.id : null,
-        lots: pur ? (brand ? L.lotsOf.get(brand.id) || [] : L.lots) : this.lotsFor(l.itemId, brand ? brand.id : null),
+        lots: this.lotsFor(l.itemId, brand ? brand.id : null),
         pickItem: (r) => this.pickItem(i, r), pickBrand: (r) => this.pickBrand(i, r),
         pickLot: (r) => { const p = { lotNo: r ? r.number : '' }; if (r && r.brandName && !l.brand) p.brand = r.brandName; this.setLine(i, p); },
         openGrade: () => { if (l.itemId) this.openGrade(i); }, gbc: l.rb && l.rb.length ? 'gb on' : 'gb',
@@ -646,7 +639,7 @@ class Component extends DCLogic {
       process: f.processType ? [{ v: f.processType, l: f.processType }] : []
     };
     const set = {}; Object.keys(this.blank()).forEach((k) => { set[k] = (e) => this.setF({ [k]: e.target.value }); });
-    set.bookId = (e) => { const v = e.target.value; const b = (lk.books || []).find((x) => String(x.id) === String(v)); const p = { bookId: v }; if (!this.state.doc) p.rateInclTax = b && b.rateInclTax ? '1' : ''; if (!pur) { const cc = this.ccOf(lk, b); if (cc) p.costCenterId = String(cc.id); } this.setF(p); if (!this.state.doc) this.peekNumber(v); };
+    set.bookId = (e) => { const v = e.target.value; const b = (lk.books || []).find((x) => String(x.id) === String(v)); const p = { bookId: v }; if (!this.state.doc) p.rateInclTax = b && b.rateInclTax ? '1' : ''; { const cc = this.ccOf(lk, b); if (cc) p.costCenterId = String(cc.id); } this.setF(p); if (!this.state.doc) this.peekNumber(v); };
     const pickTo = {}; ['brokerId', 'millId', 'salesPersonId', 'transporterId', 'deliveryPartyId'].forEach((k) => { pickTo[k] = (r) => this.setF({ [k]: r ? String(r.id) : '' }); });
     const pg = L.groupBy.get(String(f.partyGroup || '').trim().toLowerCase());
 
@@ -1326,7 +1319,7 @@ class OrderEntryView extends Component {
                           <th className="r">
                             Freight(Rs)
                           </th>
-                          {v.intra ? (
+                          {v.showC ? (
                             <>
                               <th className="r">
                                 CGST(%)
@@ -1342,13 +1335,13 @@ class OrderEntryView extends Component {
                               </th>
                             </>
                           ) : null}
-                          {v.inter ? (
+                          {v.showI ? (
                             <>
                               <th className="r">
                                 IGST(%)
                               </th>
                               <th className="r">
-                                IGST(Rs)
+                                IGST.(Rs)
                               </th>
                             </>
                           ) : null}
@@ -1428,29 +1421,29 @@ class OrderEntryView extends Component {
                               <td className="r c">
                                 {l?.frA}
                               </td>
-                              {v.intra ? (
+                              {v.showC ? (
                                 <>
                                   <td>
-                                    <input className="cin r" type="text" inputMode="decimal" aria-label="CGST(%)" value={l?.halfGst} onChange={l?.on?.halfGst} style={{"width":"52px"}} />
+                                    <input className="cin r" type="text" inputMode="decimal" aria-label="CGST(%)" value={l?.cgP} onChange={l?.on?.halfGst} style={{"width":"52px"}} />
                                   </td>
                                   <td className="r c">
-                                    {l?.gA}
+                                    {l?.cgA}
                                   </td>
                                   <td className="r c">
-                                    {l?.halfGst}
+                                    {l?.cgP}
                                   </td>
                                   <td className="r c">
-                                    {l?.gB}
+                                    {l?.sgA}
                                   </td>
                                 </>
                               ) : null}
-                              {v.inter ? (
+                              {v.showI ? (
                                 <>
                                   <td>
-                                    <input className="cin r" type="text" inputMode="decimal" aria-label="IGST(%)" value={l?.gstRate} onChange={l?.on?.gstRate} style={{"width":"52px"}} />
+                                    <input className="cin r" type="text" inputMode="decimal" aria-label="IGST(%)" value={l?.igP} onChange={l?.on?.gstRate} style={{"width":"52px"}} />
                                   </td>
                                   <td className="r c">
-                                    {l?.gAll}
+                                    {l?.igA}
                                   </td>
                                 </>
                               ) : null}
@@ -1505,23 +1498,23 @@ class OrderEntryView extends Component {
                           <td className="r">
                             {v.tt?.fr}
                           </td>
-                          {v.intra ? (
+                          {v.showC ? (
                             <>
                               <td />
                               <td className="r">
-                                {v.tt?.ga}
+                                {v.tt?.cg}
                               </td>
                               <td />
                               <td className="r">
-                                {v.tt?.gb}
+                                {v.tt?.sg}
                               </td>
                             </>
                           ) : null}
-                          {v.inter ? (
+                          {v.showI ? (
                             <>
                               <td />
                               <td className="r">
-                                {v.tt?.gst}
+                                {v.tt?.ig}
                               </td>
                             </>
                           ) : null}
