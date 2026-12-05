@@ -150,3 +150,9 @@ textarea.fi{height:auto;min-height:96px;padding:6px 9px;resize:vertical;line-hei
 .main.booting::before{content:'';position:absolute;top:92px;left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:31}
 @keyframes yfspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.main.booting::before{animation-duration:2.4s}}
+.rnav{display:inline-flex;align-items:center;gap:2px;background:var(--s1);border-radius:8px;padding:2px}
+.rnav .nb{width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--t2);display:grid;place-items:center;cursor:pointer;padding:0}
+.rnav .nb:hover:not(:disabled){background:var(--s3);color:var(--t1)}
+.rnav .nb:disabled{opacity:.35;cursor:default}
+.rnav .np{min-width:64px;padding:0 6px;text-align:center;font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hk{font:inherit;font-size:11px;padding:0 5px;border:1px solid var(--bd2);border-radius:4px;color:var(--t3);margin-left:2px}

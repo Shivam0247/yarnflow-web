@@ -1188,6 +1188,8 @@ export interface ListQuery {
   to?: string;
   status?: string;
   partyId?: number;
+  /** one book only (the old Show Record lists the book chosen on the entry form) */
+  bookId?: number;
   q?: string;
   page?: number;
   pageSize?: number;
@@ -1233,6 +1235,7 @@ export async function listDocs(ctx: Ctx, def: TypeDef, qy: ListQuery) {
       qy.status ? sql`v.status = ${qy.status}` : undefined,
       qy.ewbStatus ? sql`v.ewb_status = ${qy.ewbStatus}` : undefined,
       qy.partyId ? sql`v.party_id = ${qy.partyId}` : undefined,
+      Number(qy.bookId) ? sql`v.book_id = ${Number(qy.bookId)}` : undefined,
       qy.q ? sql`(v.number ilike ${'%' + qy.q + '%'} or p.name ilike ${'%' + qy.q + '%'})` : undefined
     ].filter(Boolean) as ReturnType<typeof sql>[],
     sql` and `
@@ -1242,6 +1245,7 @@ export async function listDocs(ctx: Ctx, def: TypeDef, qy: ListQuery) {
     select v.status, v.ewb_status as ewb, count(*) as n from vouchers v left join accounts p on p.id = v.party_id
     where v.company_id = ${ctx.companyId} and v.fy_id = ${ctx.fyId} and v.type = ${def.type}
       ${qy.from ? sql`and v.date >= ${qy.from}` : sql``} ${qy.to ? sql`and v.date <= ${qy.to}` : sql``}
+      ${Number(qy.bookId) ? sql`and v.book_id = ${Number(qy.bookId)}` : sql``}
     group by v.status, v.ewb_status`);
   const byStatus: Record<string, number> = {};
   const byEwb: Record<string, number> = {};
@@ -1269,8 +1273,11 @@ export async function listDocs(ctx: Ctx, def: TypeDef, qy: ListQuery) {
       select v.id, v.number, v.date, v.status, v.due_date as "dueDate", v.credit_days as "creditDays", v.party_id as "partyId",
              p.name as "partyName", p.city as "partyCity", pg.name as "partyGroupName", b.name as "brokerName", sp.name as "salesPersonName",
              m.name as "millName", ag.name as "agentName", dpl.name as "deliveryPartyName", v.delivery_address as "deliveryAddress", v.lr_no as "lrNo", v.ref_no as "refNo", v.ref_name as "refName", v.approval_note as "approvalNote", v.net_amount as "netAmount", v.priority, v.exp_delivery_date as "expDeliveryDate",
+             v.remark, v.brokerage_rate as "brokerageRate", v.brokerage_type as "brokerageType", v.extra->>'brokeragePct' as "brokeragePct",
+             coalesce(nullif(v.extra->>'partyGroup', ''), pg.name) as "orderPartyGroup", v.book_id as "bookId",
              l.id as "lineId", l.line_no as "lineNo", l.item_id as "itemId", i.name as "itemName", i.denier, i.code as "itemCode",
              l.brand, l.lot_no as "lotNo", l.grade, l.unit, l.pcs, l.qty, l.rate, l.amount, l.taxable_amount as "taxableAmount", l.line_status as "lineStatus",
+             l.challan_no as "challanNo", l.purchase_ref as "purchaseRef", l.purchase_inv_no as "purchaseInvNo", coalesce(nullif(l.lr_no, ''), v.lr_no) as "lineLrNo",
              coalesce(dn.q, 0) as "doneQty", coalesce(dn.n, 0) as "doneCount"
       from base
       join voucher_lines l on l.id = base.id
@@ -1313,7 +1320,7 @@ export async function listDocs(ctx: Ctx, def: TypeDef, qy: ListQuery) {
            pg.name as "partyGroupName", ag.name as "agentName", v.irn, (v.irn is not null) as "hasIrn", v.extra - 'einvQr' as extra, p.area as "partyArea", p.state as "partyState",
            br.name as "brokerName", sp.name as "salesPersonName", cp.name as "collectionPersonName", dp.name as "deliveryPartyName", ml.name as "millName",
            v.reason, v.reverse_charge as "reverseCharge", v.source_id as "sourceId", src.date as "sourceDate", v.ewb_date as "ewbDate", v.credit_days as "creditDays", v.approval_note as "approvalNote",
-           bk.name as "bookName",
+           bk.name as "bookName", v.book_id as "bookId",
            ${(def.lines === 'journal' || def.posting === 'note') && want('partyDc')
              ? sql`(select case when l.debit > 0 then 'Dr' else 'Cr' end from voucher_lines l where l.voucher_id = v.id and l.account_id = v.party_id order by l.line_no limit 1)`
              : sql`null`} as "partyDc",

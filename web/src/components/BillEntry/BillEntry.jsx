@@ -6,6 +6,7 @@ import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
+import ShowRecord from '@/components/ShowRecord/ShowRecord';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './BillEntry.css?raw';
@@ -123,8 +124,102 @@ class Component extends DCLogic {
   }
   async openRec(rec) {
     const api = this.api(); if (!api || !rec || !rec.id) return;
-    try { const d = await api.get('/vouchers/' + this.k().slug + '/' + rec.id); this.fill(d); } catch (e) { this.setState({ note: api.message(e), err: true }); }
+    try { const d = await api.get('/vouchers/' + this.k().slug + '/' + rec.id); this.fill(d); this.navList().then(() => this.setState({ navT: Date.now() })).catch(() => {}); } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
+  /** the bills of the book chosen on the screen, one row a bill */
+  srSpec() {
+    const k = this.k(); const pur = this.isPur();
+    const T = (kk, l, w, o) => ({ k: kk, l, w, ...(o || {}) });
+    const a = { a: 'r', f: 'amt' }; const A = (kk, l) => T(kk, l, 150, a);
+    const cols = [T('number', pur ? 'Entry No' : 'Bill No', 136), T('date', pur ? 'Rec. Date' : 'Bill Date', 96, { f: 'date' }), T('partyName', 'Party Name', 230)]
+      .concat(pur ? [T('refNo', 'Inv No', 110)] : [T('deliveryPartyName', 'Delivery Party', 200)])
+      .concat([T('totalQty', 'Qty', 130, { a: 'r', f: 'qty' }), A('taxableAmount', 'Taxable Amt'), A('cgstAmount', 'CGST'), A('sgstAmount', 'SGST'), A('igstAmount', 'IGST'),
+        pur ? T('tdsAmount', 'TDS', 120, a) : T('tcsAmount', 'TCS', 120, a), A('netAmount', 'Net Amount'), T('brokerName', pur ? 'Agent' : 'Broker', 140), T('lrNo', 'L.R. No', 100)])
+      .concat(pur ? [] : [T('ewbNo', 'E-Way Bill No', 130)])
+      .concat([T('st', 'Status', 90, { st: 1 })]);
+    const ST = { CANCELLED: 'Cancel', REJECTED: 'Cancel', LOCKED: 'Lock' };
+    return { slug: k.slug, vt: k.vt, view: k.openKey, viewPage: k.page, lines: false,
+      fields: ['partyName', 'deliveryPartyName', 'refNo', 'totalQty', 'taxableAmount', 'cgstAmount', 'sgstAmount', 'igstAmount', 'tdsAmount', 'tcsAmount', 'netAmount', 'brokerName', 'lrNo', 'ewbNo'],
+      status: (o) => ST[o.status] || 'Saved', cols,
+      tabs: [['All', 'All', '#8F8F8F'], ['Lock', 'Locked', '#A855F7'], ['Cancel', 'Cancelled', '#EF4444']], tab: 'All', undated: '',
+      tots: ['totalQty', 'taxableAmount', 'cgstAmount', 'sgstAmount', 'igstAmount', 'tdsAmount', 'tcsAmount', 'netAmount'],
+      title: (pur ? 'Purchase Bill' : 'Sale Bill') + ' Show Record List', noun: 'bill', nouns: 'bills' };
+  }
+  /* ------------------------------ Show Record and |< < > >|: the records of the book chosen on the screen (old bar) */
+  srBooks(lk0) { const lk = lk0 || this.state.lk; const S = this.srSpec(); return lk ? (lk.books || []).filter((b) => b.voucherType === S.vt).map((b) => ({ id: b.id, name: b.name, isDefault: b.isDefault })) : []; }
+  openId(id, no) {
+    const S = this.srSpec();
+    try { window.localStorage.setItem(S.view, JSON.stringify({ t: Date.now(), id, no })); } catch (e) {}
+    if (this.isView()) { this._raw = null; this._rd && this._rd(); } else this.go(S.viewPage + this.sfx() + '.dc.html');
+  }
+  async showRec(which) {
+    const api = this.api(); const S = this.srSpec(); const f = this.state.f;
+    // the screen may still be loading its lists: the book is then the default one, as the screen will show
+    const lk = this.state.lk || (api ? await api.lookups().catch(() => null) : null);
+    const books = this.srBooks(lk); const def = books.find((b) => b.isDefault) || books[0];
+    const bookId = which === undefined ? String(f.bookId || (def ? def.id : '')) : String(which || '');
+    const bname = new Map(books.map((b) => [String(b.id), b.name]));
+    const fy = api && api.fy ? api.fy : {};
+    const keep = this.state.sr || {};
+    this.setState({ sr: { book: bname.get(bookId) || '', bookId, rows: keep.bookId === bookId ? keep.rows || [] : [], loading: true, err: '', min: String(fy.startDate || '').slice(0, 10), max: String(fy.endDate || '').slice(0, 10) } });
+    if (!api) { this.setState({ sr: { ...this.state.sr, loading: false } }); return; }
+    try {
+      const q = { bookId: bookId || undefined, pageSize: 100000, format: 'columns', fields: S.fields.concat(['id', 'number', 'date', 'status', 'bookId']).join(',') };
+      if (S.lines) q.view = 'lines';
+      const r = await api.get('/vouchers/' + S.slug, q);
+      if (!this.state.sr || this.state.sr.bookId !== bookId) return;
+      const rows = (r.rows || []).map((a) => { const o = {}; r.cols.forEach((c, i) => { o[c] = a[i]; }); o.date = String(o.date || '').slice(0, 10); o.bookName = bname.get(String(o.bookId)) || ''; o.st = S.status(o); if (S.map) S.map(o); return o; });
+      rows.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : String(x.number).localeCompare(String(y.number), 'en', { numeric: true }) || x.id - y.id || (x.lineNo || 0) - (y.lineNo || 0)));
+      this.setState({ sr: { ...this.state.sr, rows, loading: false } });
+    } catch (e) { if (this.state.sr) this.setState({ sr: { ...this.state.sr, loading: false, err: api.message(e) } }); }
+  }
+  async navList() {
+    const api = this.api(); const S = this.srSpec(); const bookId = String(this.state.f.bookId || '');
+    if (!api) return [];
+    if (this._nav && this._nav.bookId === bookId && Date.now() - this._nav.t < 60000) return this._nav.list;
+    const r = await api.get('/vouchers/' + S.slug, { view: 'nav', bookId: bookId || undefined, pageSize: 100000 });
+    const list = (r.data || []).map((x) => ({ id: x.id, number: x.number, date: String(x.date).slice(0, 10) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.number).localeCompare(String(b.number), 'en', { numeric: true }) || a.id - b.id));
+    this._nav = { bookId, t: Date.now(), list };
+    return list;
+  }
+  async navGo(to) {
+    const api = this.api(); if (!api) return;
+    try {
+      const list = await this.navList(); if (!list.length) return;
+      const cur = this.state.doc ? list.findIndex((x) => x.id === this.state.doc.id) : -1;
+      const i = to === 'first' ? 0 : to === 'last' ? list.length - 1 : to === 'prev' ? (cur < 0 ? list.length - 1 : cur - 1) : cur < 0 ? -1 : cur + 1;
+      if (i < 0 || i >= list.length) { this.setState({ note: to === 'next' ? 'This is the last one of the book' : 'This is the first one of the book', err: false }); return; }
+      this.openId(list[i].id, list[i].number);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  /** Alt+H, Ctrl+Home / PgUp / PgDn / End; true when the key was taken */
+  srKey(e) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.showRec(); return true; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !this.state.sr) {
+      const to = { Home: 'first', PageUp: 'prev', PageDown: 'next', End: 'last' }[e.key];
+      if (to) { e.preventDefault(); this.navGo(to); return true; }
+    }
+    return false;
+  }
+  srVals() {
+    const st = this.state; const S = this.srSpec(); const f = st.f;
+    const nv = this._nav && this._nav.bookId === String(f.bookId || '') ? this._nav.list : null;
+    const at = nv && st.doc ? nv.findIndex((x) => x.id === st.doc.id) : -1;
+    const nav = { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last'), off: !this.api(),
+      pos: at >= 0 ? (at + 1).toLocaleString('en-IN') + ' / ' + nv.length.toLocaleString('en-IN') : st.doc ? '' : 'New' };
+    const r = st.sr;
+    let sr = { open: false };
+    if (r) {
+      const cs = this._srCols || (this._srCols = S.cols);
+      const cols = r.bookId ? cs : this._srColsAll || (this._srColsAll = (() => { const c = cs.slice(); const k = c.findIndex((x) => x.k === 'number'); c.splice(k + 1, 0, { k: 'bookName', l: 'Book', w: 160 }); return c; })());
+      sr = { open: true, rows: r.rows, cols, tots: S.tots, title: S.title, book: r.book, books: st.lk ? (this._srBk && this._srBk.lk === st.lk ? this._srBk.v : (this._srBk = { lk: st.lk, v: this.srBooks() }).v) : [],
+        bookId: r.bookId, onBook: (id) => this.showRec(id), tabs: S.tabs, tab: S.tab, undated: S.undated, noun: S.noun, nouns: S.nouns, rowNoun: S.lines ? 'lines' : S.nouns, min: r.min, max: r.max, loading: r.loading, err: r.err,
+        onOpen: (row) => { this.setState({ sr: null }); this.openId(row.id, row.number); },
+        onClose: () => this.setState({ sr: null }) };
+    }
+    return { nav, sr, showRec: () => this.showRec() };
+  }
+
   dmy(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : ''; }
   iso(d) { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
   fill(d) {
@@ -327,6 +422,7 @@ class Component extends DCLogic {
 
   /* ---------------------------------------------------------------- keys */
   globalKey(e) {
+    if (this.srKey(e)) return;
     if (this.state.pl) { if (e.key === 'Escape') { e.preventDefault(); this.setState({ pl: null }); } return; }
     if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
     if (e.key === 'F3') { e.preventDefault(); this.openPick(); return; }
@@ -596,7 +692,7 @@ class Component extends DCLogic {
     const src = doc && doc.source ? (doc.source.type === 'DISPATCH_SCHEDULE' ? 'From schedule ' : 'Against order ') + doc.source.number : '';
     const books = live ? (lk.books || []).filter((b) => b.voucherType === k.vt).map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: pur ? 'YARN PURCHASE A/C NEW' : 'YARN SALES TAX A/C (UMIYA)' }];
     return {
-      theme, isSale: !pur, isPur: pur, sideKey: k.sideKey, regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
+      theme, isSale: !pur, isPur: pur, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
       recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : 'tag t-green') : 'tag', srcTag: src,
       irnTag: doc && doc.irn ? 'E-invoice' : '', isRec, canEinv: !pur && !!doc && !doc.irn && doc.status !== 'CANCELLED',
       pickTitle: k.pick, openPick: () => this.openPick(),
@@ -679,10 +775,41 @@ class BillEntryView extends Component {
                 F3
               </kbd>
             </button>
-            {' '}
-            <DcLink className="btn gh" href={v.regHref} data-enter="skip">
-              Show Records
-            </DcLink>
+            <div className="rnav" role="group" aria-label="Records of this book">
+              <button className="nb" type="button" onClick={v.nav?.first} disabled={v.nav?.off} title="First of this book (Ctrl+Home)" aria-label="First" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 5v14M18 6l-7 6 7 6" />
+                </svg>
+              </button>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.prev} disabled={v.nav?.off} title="Previous (Ctrl+PgUp)" aria-label="Previous" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 6-6 6 6 6" />
+                </svg>
+              </button>
+              {' '}
+              <span className="np" title="Position in the book (by date)">
+                {v.nav?.pos}
+              </span>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.next} disabled={v.nav?.off} title="Next (Ctrl+PgDn)" aria-label="Next" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.last} disabled={v.nav?.off} title="Last of this book (Ctrl+End)" aria-label="Last" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 5v14M6 6l7 6-7 6" />
+                </svg>
+              </button>
+            </div>
+            <button className="btn gh" type="button" onClick={v.showRec} data-enter="skip" title="The records of this book (Alt+H)">
+              {"Show Records "}
+              <kbd className="hk">
+                Alt+H
+              </kbd>
+            </button>
           </header>
           <div className="body">
             <section className="ohd" aria-label="Bill details">
@@ -1439,6 +1566,12 @@ class BillEntryView extends Component {
                 </div>
               </div>
             </div>
+          </>
+        ) : null}
+        {' '}
+        {v.sr?.open ? (
+          <>
+            <ShowRecord rows={v.sr?.rows} cols={v.sr?.cols} tots={v.sr?.tots} countKey="number" title={v.sr?.title} book={v.sr?.book} books={v.sr?.books} bookId={v.sr?.bookId} onBook={v.sr?.onBook} tabs={v.sr?.tabs} tab={v.sr?.tab} undated={v.sr?.undated} noun={v.sr?.noun} nouns={v.sr?.nouns} rowNoun={v.sr?.rowNoun} min={v.sr?.min} max={v.sr?.max} loading={v.sr?.loading} err={v.sr?.err} onOpen={v.sr?.onOpen} onClose={v.sr?.onClose} />
           </>
         ) : null}
       </div>

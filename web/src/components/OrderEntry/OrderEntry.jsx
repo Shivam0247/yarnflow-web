@@ -7,6 +7,7 @@ import Assistant from '@/components/Assistant/Assistant';
 import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
 import Share from '@/components/Share/Share';
+import ShowRecord from '@/components/ShowRecord/ShowRecord';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './OrderEntry.css?raw';
@@ -14,7 +15,7 @@ import CSS from './OrderEntry.css?raw';
 /* ----- screen logic (same as the design) ----- */
 /**
  * Sales order and purchase order entry — the old software's FrmOrderGst (one form for both), field for field:
- *  header  : Cost Center · Book Name · Ord Base (Direct / Indent Base) · Ord Mode (Local / Outstation / Export, read-only)
+ *  header  : Cost Center · Book Name · Ord Base (Direct / Indent Base) · Ord Mode (Local / Outstation / Export, from the party's state)
  *            S.Ord.No. (P.Ord.No.) · Date · Broker · Brokerage (kgs) · Rs (%)
  *            Party Name · Party Group · Ref Ord No
  *            Delivery Party · Credit Days · due date · Priority (A / B / C)
@@ -25,10 +26,12 @@ import CSS from './OrderEntry.css?raw';
  *  footer  : Discount Structure · Tax Summary · Qty. · Sq.Ft/Mt/Pieces · Gross. Amt · Dis Amt · Excise · Gr. Total ·
  *            Transportation · Order Type · Amt.(Add To Net Vat) · Net Vat Amt · Add/Less · Amount.(+)(-) · Net Amount ·
  *            Remark · Terms / Save / Delete / Cancel / Close · party and delivery addresses.
+ *  records : book-wise, as the old bar — Show Record (Alt+H: the book's orders by status and date, Enter opens,
+ *            Copy as new), |< < > >| (Ctrl+Home / Ctrl+PgUp / Ctrl+PgDn / Ctrl+End), Ctrl+F / F3 to open by number.
  */
 const KINDS = {
-  sale: { slug: 'sales-orders', vt: 'SALES_ORDER', view: 'yf-view-so', viewPage: 'SalesOrderView', listPage: 'SalesOrderList', reg: 'Sales order register', regNew: 'Sales Orders', noL: 'S.Ord.No.', dtL: 'S.Ord.Date.', side: ['so', 'soe'], ai: 'soe', partyErr: 'Please Select Party', ftype: 'SalOrder' },
-  purchase: { slug: 'purchase-orders', vt: 'PURCHASE_ORDER', view: 'yf-view-po', viewPage: 'PurchaseOrderView', listPage: 'PurchaseOrderList', reg: 'Purchase order register', regNew: 'Purchase Orders', noL: 'P.Ord.No.', dtL: 'P.Ord.Date.', side: ['po', 'poe'], ai: 'poe', partyErr: 'Please Select Party', ftype: 'PurOrder' }
+  sale: { slug: 'sales-orders', vt: 'SALES_ORDER', view: 'yf-view-so', viewPage: 'SalesOrderView', entryPage: 'SalesOrderEntry', listPage: 'SalesOrderList', reg: 'Sales order register', regNew: 'Sales Orders', noL: 'S.Ord.No.', dtL: 'S.Ord.Date.', side: ['so', 'soe'], ai: 'soe', partyErr: 'Please Select Party', ftype: 'SalOrder' },
+  purchase: { slug: 'purchase-orders', vt: 'PURCHASE_ORDER', view: 'yf-view-po', viewPage: 'PurchaseOrderView', entryPage: 'PurchaseOrderEntry', listPage: 'PurchaseOrderList', reg: 'Purchase order register', regNew: 'Purchase Orders', noL: 'P.Ord.No.', dtL: 'P.Ord.Date.', side: ['po', 'poe'], ai: 'poe', partyErr: 'Please Select Party', ftype: 'PurOrder' }
 };
 // the old Order Type list (QuotationMst.Sal_OrderType is the position); the last two exist in older orders only
 const ORDER_TYPES = ['Yarn', 'Beam', 'Spool', 'Pcs', 'Taka', 'Bag', 'Saree', 'Job'];
@@ -55,7 +58,10 @@ class Component extends DCLogic {
     this.onKeys = (e) => this.globalKey(e);
     try { window.addEventListener('keydown', this.onKeys); } catch (e) {}
     this.init();
-    if (!this.isView()) return;
+    if (!this.isView()) {
+      try { const c = JSON.parse(window.localStorage.getItem(this.K().view + '-copy') || 'null'); window.localStorage.removeItem(this.K().view + '-copy'); if (c && c.id && Date.now() - c.t < 60000) this._copy = c.id; } catch (e) {}
+      return;
+    }
     const rd = () => { try { const raw = window.localStorage.getItem(this.K().view); if (raw && raw !== this._raw) { this._raw = raw; this.openRec(JSON.parse(raw)); } } catch (e) {} };
     this._rd = rd; rd(); this._iv = setInterval(rd, 700);
     try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
@@ -96,6 +102,7 @@ class Component extends DCLogic {
       const cc = this.ccOf(lk, bk);
       this.setState({ lk, stk, f: { ...f, bookId: f.bookId || (book ? String(book.id) : ''), costCenterId: f.costCenterId || (cc ? String(cc.id) : ''), rateInclTax: this.state.doc ? f.rateInclTax : bk && bk.rateInclTax ? '1' : '' } });
       if (!this.isView()) this.peekNumber(book ? book.id : null);
+      if (this._copy) { const id = this._copy; this._copy = null; this.copyFrom(id); }
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
   /** the cost center of a book (old Bok_CostCenter), else the default one, else the first */
@@ -117,7 +124,7 @@ class Component extends DCLogic {
   async openRec(rec) {
     const api = this.api();
     if (!api || !rec || !rec.id) return;
-    try { const d = await api.get('/vouchers/' + this.K().slug + '/' + rec.id); this.fill(d); } catch (e) { this.setState({ note: api.message(e), err: true }); }
+    try { const d = await api.get('/vouchers/' + this.K().slug + '/' + rec.id); this.fill(d); this.navList().then(() => this.setState({ navT: Date.now() })).catch(() => {}); } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
 
   fill(d) {
@@ -331,6 +338,13 @@ class Component extends DCLogic {
     }
   }
   globalKey(e) {
+    // old FrmOrderGst bar: S&how Record (Alt+H), |< < > >| (Ctrl+Home / Ctrl+PgUp / Ctrl+PgDn / Ctrl+End), Serach Bill (Ctrl+F)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.showRec(); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !this.state.sr) {
+      const to = { Home: 'first', PageUp: 'prev', PageDown: 'next', End: 'last' }[e.key];
+      if (to) { e.preventDefault(); this.navGo(to); return; }
+      if (e.key === 'f' || e.key === 'F') { e.preventDefault(); this.setState({ noEdit: true }); this.focusId('o-no', true); return; }
+    }
     if (e.key === 'F2') {
       if (this.state.gp) { e.preventDefault(); this.saveGrade(); return; }
       if (this.state.tm) { e.preventDefault(); this.okTerms(); return; }
@@ -365,6 +379,110 @@ class Component extends DCLogic {
     if (e.key !== 'Enter' || !this.state.noEdit) return;
     e.preventDefault(); e.stopPropagation();
     this.openByNumber();
+  }
+  /** open a saved order of this screen (the view page shows it) */
+  openId(id, no) {
+    const K = this.K();
+    try { window.localStorage.setItem(K.view, JSON.stringify({ t: Date.now(), id, no })); } catch (e) {}
+    if (this.isView()) { this._raw = null; this._rd && this._rd(); } else this.go(K.viewPage + this.sfx() + '.dc.html');
+  }
+
+  /* ----------------------------------------- Show Record and |< < > >| — the orders of the book chosen on the screen */
+  srCols() {
+    const T = (k, l, w, o) => ({ k, l, w, ...(o || {}) });
+    const q = { a: 'r', f: 'qty' };
+    if (this.props.kind === 'purchase') // old GeneratePendingOrderColumn (PurOrder_ShowList)
+      return [T('number', 'Order Id', 136), T('date', 'Order Date', 92, { f: 'date' }), T('itemName', 'Item Name', 150), T('partyName', 'Party Name', 210), T('creditDays', 'Cr Days', 64, { a: 'r', f: 'int' }),
+        T('qty', 'Pur. Ord. Qty', 124, q), T('doneQty', 'Pur. Qty', 124, q), T('pendingQty', 'Pending Qty', 116, q), T('brand', 'Brand', 100), T('deliveryPartyName', 'Delivery Party', 190),
+        T('millName', 'Supp Party', 190), T('brokerName', 'Agent', 130), T('rate', 'Rate', 72, { a: 'r', f: 'rate' }), T('orderPartyGroup', 'Party Group', 170), T('remark', 'Remark', 170),
+        T('st', 'Status', 86, { st: 1 }), T('bPct', 'Brokrage Rs(%)', 104, { a: 'r', f: 'rate' }), T('bKg', 'Brokrage (Kg)', 100, { a: 'r', f: 'rate' }), T('grade', 'Grd Rmk', 80), T('lotNo', 'Lot No', 100), T('refNo', 'Ord Ref No.', 110)];
+    // old GeneratePendingSalesOrderColumn (SalOrder_ShowList)
+    return [T('orderPartyGroup', 'Party Group', 170), T('number', 'Order Id', 136), T('date', 'Order Date', 92, { f: 'date' }), T('partyName', 'Party Name', 210), T('deliveryPartyName', 'Delivery Party', 190),
+      T('rate', 'Rate', 72, { a: 'r', f: 'rate' }), T('creditDays', 'Cr Days', 64, { a: 'r', f: 'int' }), T('itemName', 'Item Name', 150), T('brand', 'Brand', 100), T('lotNo', 'Lot No', 100),
+      T('qty', 'Sal. Ord. Qty', 124, q), T('doneQty', 'Disp. Qty', 124, q), T('pendingQty', 'Pending Qty', 116, q), T('grade', 'Grd Rmk', 80), T('brokerName', 'Broker', 130),
+      T('remark', 'Remark', 170), T('st', 'Status', 86, { st: 1 }), T('bPct', 'Brokrage Rs(%)', 104, { a: 'r', f: 'rate' }), T('bKg', 'Brokrage (Kg)', 100, { a: 'r', f: 'rate' }),
+      T('millName', 'Purchase Party', 190), T('refNo', 'Order Reff No', 110), T('salesPersonName', 'Sales Person Name', 150)];
+  }
+  /** the old line status: Pending, Clear (dispatched / closed), Hold (waiting for approval), Cancel, Lock */
+  srStatus(r) {
+    if (r.status === 'CANCELLED' || r.status === 'REJECTED') return 'Cancel';
+    if (r.status === 'LOCKED') return 'Lock';
+    if (r.status === 'PENDING_APPROVAL' || r.status === 'DRAFT') return 'Hold';
+    if (r.status === 'COMPLETED' || r.lineStatus === 'CLOSED' || !(Number(r.pendingQty) > 0)) return 'Clear';
+    return 'Pending';
+  }
+  /** the books of this kind the list can switch between */
+  srBooks(lk0) { const lk = lk0 || this.state.lk; return lk ? (lk.books || []).filter((b) => b.voucherType === this.K().vt).map((b) => ({ id: b.id, name: b.name, isDefault: b.isDefault })) : []; }
+  /** Show Record: the book chosen on the screen at first; with more books the list switches book ('' = all books) */
+  async showRec(which) {
+    const api = this.api(); const K = this.K(); const f = this.state.f;
+    // the screen may still be loading its lists: the book is then the default one, as the screen will show
+    const lk = this.state.lk || (api ? await api.lookups().catch(() => null) : null);
+    const books = this.srBooks(lk); const def = books.find((b) => b.isDefault) || books[0];
+    const bookId = which === undefined ? String(f.bookId || (def ? def.id : '')) : String(which || '');
+    const bname = new Map(books.map((b) => [String(b.id), b.name]));
+    const fy = api && api.fy ? api.fy : {};
+    const keep = this.state.sr || {};
+    this.setState({ sr: { book: bname.get(bookId) || '', bookId, rows: keep.bookId === bookId ? keep.rows || [] : [], loading: true, err: '', min: String(fy.startDate || '').slice(0, 10), max: String(fy.endDate || '').slice(0, 10) } });
+    if (!api) { this.setState({ sr: { ...this.state.sr, loading: false } }); return; }
+    const fields = ['id', 'number', 'date', 'status', 'lineStatus', 'lineNo', 'orderPartyGroup', 'partyName', 'deliveryPartyName', 'rate', 'creditDays', 'itemName', 'brand', 'lotNo', 'qty', 'doneQty', 'pendingQty',
+      'grade', 'brokerName', 'remark', 'brokerageRate', 'brokerageType', 'brokeragePct', 'millName', 'refNo', 'salesPersonName'];
+    try {
+      const r = await api.get('/vouchers/' + K.slug, { view: 'lines', bookId: bookId || undefined, pageSize: 100000, format: 'columns', fields: fields.concat(['bookId']).join(',') });
+      if (!this.state.sr || this.state.sr.bookId !== bookId) return;
+      const rows = (r.rows || []).map((a) => {
+        const o = {}; r.cols.forEach((c, i) => { o[c] = a[i]; });
+        o.date = String(o.date || '').slice(0, 10);
+        const pct = o.brokerageType === 'PERCENT';
+        o.bKg = pct ? 0 : Number(o.brokerageRate) || 0; o.bPct = pct ? Number(o.brokerageRate) || 0 : Number(o.brokeragePct) || 0;
+        o.st = this.srStatus(o); o.bookName = bname.get(String(o.bookId)) || '';
+        return o;
+      });
+      // the old list runs by order date (oldest first), then order number
+      rows.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : String(x.number).localeCompare(String(y.number), 'en', { numeric: true }) || x.id - y.id || (x.lineNo || 0) - (y.lineNo || 0)));
+      this.setState({ sr: { ...this.state.sr, rows, loading: false } });
+    } catch (e) { if (this.state.sr) this.setState({ sr: { ...this.state.sr, loading: false, err: api.message(e) } }); }
+  }
+  /** Copy Order: a new order made like a saved one (old BarBtnCopyOrder) */
+  async copyFrom(id) {
+    const api = this.api(); const K = this.K();
+    if (!api || !id) return;
+    if (this.isView()) { try { window.localStorage.setItem(K.view + '-copy', JSON.stringify({ t: Date.now(), id })); } catch (e) {} this.go(K.entryPage + this.sfx() + '.dc.html'); return; }
+    try {
+      const d = await api.get('/vouchers/' + K.slug + '/' + id);
+      this.fill(d);
+      // after fill's update (queued): the same order as a new one, dated today
+      const t = this.today();
+      this.setState((s) => {
+        const n = String(s.f.expDelDays || '').trim();
+        return {
+          doc: null, f: { ...s.f, number: '', date: t, expDeliveryDate: /^\d+$/.test(n) ? this.dmyAdd(t, Number(n)) : t },
+          lines: s.lines.map((l) => ({ ...l, id: undefined, saved: false, doneQty: 0, pendingQty: undefined, lineStatus: null, sourceLineId: null })),
+          note: 'Copied from ' + d.number + ' — check and save as a new order', err: false
+        };
+      });
+      this.peekNumber(d.bookId);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  /** |< < > >|: the book's orders of the year, oldest first */
+  async navList() {
+    const api = this.api(); const K = this.K(); const bookId = String(this.state.f.bookId || '');
+    if (!api) return [];
+    if (this._nav && this._nav.bookId === bookId && Date.now() - this._nav.t < 60000) return this._nav.list;
+    const r = await api.get('/vouchers/' + K.slug, { view: 'nav', bookId: bookId || undefined, pageSize: 100000 });
+    const list = (r.data || []).map((x) => ({ id: x.id, number: x.number, date: String(x.date).slice(0, 10) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.number).localeCompare(String(b.number), 'en', { numeric: true }) || a.id - b.id));
+    this._nav = { bookId, t: Date.now(), list };
+    return list;
+  }
+  async navGo(to) {
+    const api = this.api(); if (!api) return;
+    try {
+      const list = await this.navList(); if (!list.length) return;
+      const cur = this.state.doc ? list.findIndex((x) => x.id === this.state.doc.id) : -1;
+      let i = to === 'first' ? 0 : to === 'last' ? list.length - 1 : to === 'prev' ? (cur < 0 ? list.length - 1 : cur - 1) : cur < 0 ? -1 : cur + 1;
+      if (i < 0 || i >= list.length) { this.setState({ note: to === 'next' ? 'This is the last order of the book' : 'This is the first order of the book', err: false }); return; }
+      this.openId(list[i].id, list[i].number);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
   async openByNumber() {
     const api = this.api(); const K = this.K(); const f = this.state.f; const doc = this.state.doc;
@@ -685,6 +803,24 @@ class Component extends DCLogic {
       theme, isSale: !pur, isPur: pur, inter, intra: !inter, incTax: inc, showI, showC, vat, ftCls: vat ? 'ft' : 'ft nv', tbCls: vat ? 'trow tb' : 'trow tb nv',
       // old: the cost center is read-only on a sales order (GetBookList), the number read-only until F3 (TxtBillNo_KeyDown)
       ccRO: !pur, noRO: !st.noEdit, noTitle: 'F3 to type an order number, Enter to open it',
+      showRec: () => this.showRec(),
+      nav: (() => {
+        const nv = this._nav && this._nav.bookId === String(f.bookId || '') ? this._nav.list : null;
+        const at = nv && this.state.doc ? nv.findIndex((x) => x.id === this.state.doc.id) : -1;
+        return { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last'), off: !this.api(),
+          pos: at >= 0 ? (at + 1).toLocaleString('en-IN') + ' / ' + nv.length.toLocaleString('en-IN') : this.state.doc ? '' : 'New', title: 'Position of this order in the book (by date)' };
+      })(),
+      sr: (() => {
+        const r = st.sr; if (!r) return { open: false };
+        // all books at once: the book of each order shows after its number
+        const cs = this._srCols || (this._srCols = this.srCols());
+        const cols = r.bookId ? cs : this._srColsAll || (this._srColsAll = (() => { const c = cs.slice(); const at = c.findIndex((x) => x.k === 'number'); c.splice(at + 1, 0, { k: 'bookName', l: 'Book', w: 150 }); return c; })());
+        return { open: true, rows: r.rows, cols, tots: ['qty', 'doneQty', 'pendingQty'], title: this.props.kind === 'purchase' ? 'Purchase Order Show Record List' : 'Sale Order List - Show Record',
+          book: r.book, books: st.lk ? (this._srBk && this._srBk.lk === st.lk ? this._srBk.v : (this._srBk = { lk: st.lk, v: this.srBooks() }).v) : [], bookId: r.bookId, onBook: (id) => this.showRec(id), min: r.min, max: r.max, loading: r.loading, err: r.err,
+          onOpen: (row) => { this.setState({ sr: null }); this.openId(row.id, row.number); },
+          onCopy: (row) => { this.setState({ sr: null }); this.copyFrom(row.id); },
+          onClose: () => { this.setState({ sr: null }); this.focusId('o-pt'); } };
+      })(),
       noKey: (e) => this.noKey(e), setOrdMode: (e) => this.setF({ ordModeSet: e.target.value }), sideKey: isRec ? K.side[0] : K.side[1], aiPage: K.ai,
       regHref: K.listPage + sfx + '.dc.html', regLabel: isRec ? K.reg : K.regNew, backHref: BK ? BK.href : K.listPage + sfx + '.dc.html',
       recTitle: isRec ? recNo : 'New order', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', recNo, isRec,
@@ -733,9 +869,41 @@ class OrderEntryView extends Component {
                 {v.recTag}
               </span>
             </div>
-            <DcLink className="btn gh" href={v.regHref} data-enter="skip">
-              Show record
-            </DcLink>
+            <div className="rnav" role="group" aria-label="Orders of this book">
+              <button className="nb" type="button" onClick={v.nav?.first} disabled={v.nav?.off} title="First order of this book (Ctrl+Home)" aria-label="First" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 5v14M18 6l-7 6 7 6" />
+                </svg>
+              </button>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.prev} disabled={v.nav?.off} title="Previous order (Ctrl+PgUp)" aria-label="Previous" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 6-6 6 6 6" />
+                </svg>
+              </button>
+              {' '}
+              <span className="np" title={v.nav?.title}>
+                {v.nav?.pos}
+              </span>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.next} disabled={v.nav?.off} title="Next order (Ctrl+PgDn)" aria-label="Next" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.last} disabled={v.nav?.off} title="Last order of this book (Ctrl+End)" aria-label="Last" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 5v14M6 6l7 6-7 6" />
+                </svg>
+              </button>
+            </div>
+            <button className="btn gh" type="button" onClick={v.showRec} data-enter="skip" title="The orders of this book (Alt+H)">
+              {"Show record "}
+              <kbd className="hk">
+                Alt+H
+              </kbd>
+            </button>
           </header>
           <div className="body">
             <section className="ohd" aria-label="Order details">
@@ -2101,6 +2269,12 @@ class OrderEntryView extends Component {
                 </div>
               </div>
             </div>
+          </>
+        ) : null}
+        {' '}
+        {v.sr?.open ? (
+          <>
+            <ShowRecord rows={v.sr?.rows} cols={v.sr?.cols} tots={v.sr?.tots} countKey="number" title={v.sr?.title} book={v.sr?.book} books={v.sr?.books} bookId={v.sr?.bookId} onBook={v.sr?.onBook} noun="order" nouns="orders" min={v.sr?.min} max={v.sr?.max} loading={v.sr?.loading} err={v.sr?.err} onOpen={v.sr?.onOpen} onCopy={v.sr?.onCopy} onClose={v.sr?.onClose} />
           </>
         ) : null}
       </div>
