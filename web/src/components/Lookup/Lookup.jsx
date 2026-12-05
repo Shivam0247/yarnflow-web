@@ -17,15 +17,17 @@ import CSS from './Lookup.css?raw';
  *  value is not in rows), exit: CSS selector — Enter on this box while it is empty leaves that container
  *  (an empty new line of an item table jumps to the fields after the table)
  * Deleting the text and moving on clears the field (onPick(null)).
+ * Under the headings a filter box per column (old auto filter row): a row shows only when each column contains
+ * what is typed in its box; they work together with the search typed in the field.
  * Typing filters on every column (all words must match, in any column); rows whose name or code start
  * with what was typed come first. ↑ ↓ PgUp PgDn move, Enter picks (and the screen moves to the next
  * field), Esc closes and keeps the old value, Tab picks only after something was typed.
  */
-const ROWH = 30, HDR = 32, FOOT = 34, VIEWROWS = 11, MAXW = 2200;
+const ROWH = 30, HDR = 64, FOOT = 34, VIEWROWS = 11, MAXW = 2200;
 class Component extends DCLogic {
   constructor(p) {
     super(p);
-    this.state = { open: false, q: null, hi: 0, top: 0, pos: null, ws: null };
+    this.state = { open: false, q: null, hi: 0, top: 0, pos: null, ws: null, cf: {} };
     this.uid = 'lk' + Math.random().toString(36).slice(2, 9);
     this.onWin = (e) => { if (e && e.target && e.target.closest && e.target.closest('.lkp')) return; if (this.state.open) this.place(); };
   }
@@ -60,7 +62,9 @@ class Component extends DCLogic {
   terms() { return String(this.state.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean); }
   results() {
     const ix = this.index(); const q = String(this.state.q || '').trim().toLowerCase();
-    if (this._res && this._res.ix === ix && this._res.q === q) return this._res.list;
+    const cf = Object.entries(this.state.cf || {}).map(([k, v]) => [Number(k), String(v || '').trim().toLowerCase()]).filter(([, v]) => v);
+    const fk = cf.map(([k, v]) => k + '=' + v).join('\u0002');
+    if (this._res && this._res.ix === ix && this._res.q === q && this._res.fk === fk) return this._res.list;
     let list;
     if (!q) list = ix.rows.map((_, i) => i);
     else {
@@ -74,7 +78,8 @@ class Component extends DCLogic {
       }
       list = first.concat(rest);
     }
-    this._res = { ix, q, list };
+    if (cf.length) list = list.filter((i) => { const t = ix.txt[i]; for (const [k, v] of cf) if (String(t[k] || '').toLowerCase().indexOf(v) < 0) return false; return true; });
+    this._res = { ix, q, fk, list };
     return list;
   }
   // ---- column widths: as the old layout, then as the user drags them (remembered per list, in this browser)
@@ -128,11 +133,24 @@ class Component extends DCLogic {
     if (res0) { const ix = this.index(); const at = ix.pos.get(String(this.props.value)); if (at !== undefined) hi = at; }
     this.setState({ open: true, hi, top: 0 }, () => this.reveal(hi, true));
   }
-  close() { if (this.state.open || this.state.q !== null) this.setState({ open: false, q: null }); }
+  close() { if (this.state.open || this.state.q !== null) this.setState({ open: false, q: null, cf: {} }); }
+  inPop(el) { return !!(el && el.closest && (el.closest('.lkp') || el.id === this.id())); }
+  focusMain() { const el = document.getElementById(this.id()); if (el) el.focus(); }
+  /** keys in a column filter box: the same moves as in the field; Enter picks and goes back to the field */
+  fkey(e) {
+    const k = e.key;
+    if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'PageDown' || k === 'PageUp') { e.preventDefault(); this.move(k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : k === 'PageDown' ? VIEWROWS - 1 : -(VIEWROWS - 1)); return; }
+    if (k === 'Enter') {
+      e.preventDefault(); e.stopPropagation();
+      const res = this.results(); if (!res.length) return;
+      this.pick(res[Math.min(this.state.hi, res.length - 1)]); this.focusMain(); return;
+    }
+    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); this.close(); this.focusMain(); }
+  }
   /** the user deleted the text: nothing chosen (e.g. no broker) */
   clear() { const had = this.props.value !== undefined && this.props.value !== null && this.props.value !== ''; this.setState({ open: false, q: null }); if (had && this.props.onPick) this.props.onPick(null); }
   pick(i) {
-    const row = this.index().rows[i]; this.setState({ open: false, q: null });
+    const row = this.index().rows[i]; this.setState({ open: false, q: null, cf: {} });
     if (row && this.props.onPick) this.props.onPick(row);
   }
   reveal(hi, center) {
@@ -210,18 +228,24 @@ class Component extends DCLogic {
       shown: st.q !== null ? st.q : this.label(curRow) || (p.text || ''),
       popStyle: 'left: ' + pos.left + 'px; top: ' + pos.top + 'px; width: ' + pos.width + 'px; height: ' + pos.h + 'px',
       listStyle: '', gridStyle: grid,
-      head: cols.map((c, ci) => ({ l: c.l, c: c.a === 'r' ? 'r' : '', rz: (e) => this.rzStart(e, ci), fit: (e) => this.fit(e, ci) })),
+      head: cols.map((c, ci) => { const fv = (st.cf || {})[ci] || ''; return { l: c.l, c: c.a === 'r' ? 'r' : '', rz: (e) => this.rzStart(e, ci), fit: (e) => this.fit(e, ci),
+        fv, fc: fv.trim() ? 'has' : '', fa: 'Filter ' + c.l,
+        fon: (e) => { const cf = { ...(this.state.cf || {}), [ci]: e.target.value }; this.setState({ cf, hi: 0, top: 0 }, () => { const el = document.getElementById(this.uid + '-l'); if (el) el.scrollTop = 0; }); } }; }),
+      hasF: Object.values(st.cf || {}).some((v) => String(v || '').trim()),
+      clearF: () => { this.setState({ cf: {}, hi: 0, top: 0 }); this.focusMain(); },
+      fkey: (e) => this.fkey(e),
+      fblur: (e) => { if (!this.inPop(e.relatedTarget)) this.close(); },
       vis, padTop, padBot, none,
       noneText: 'No ' + noun + ' matches “' + String(st.q || '').trim() + '”. Search works on every column: name, code, group, city, GST, mobile…',
-      count, countOf: (st.q ? 'of ' + ix.rows.length.toLocaleString('en-IN') + ' ' : '') + nouns,
+      count, countOf: (st.q || Object.values(st.cf || {}).some((v) => String(v || '').trim()) ? 'of ' + ix.rows.length.toLocaleString('en-IN') + ' ' : '') + nouns,
       addHref: p.addHref || '', addLabel: p.addLabel || '+ New ' + noun,
       type: (e) => { const q = e.target.value; this._res = null; if (!this.state.open) this.place(); this.setState({ q, open: true, hi: 0, top: 0 }, () => { const el = document.getElementById(this.uid + '-l'); if (el) el.scrollTop = 0; }); },
       key: (e) => this.key(e),
       focus: (e) => { try { e.target.select(); } catch (x) {} },
-      blur: () => { if (this.state.q !== null && !this.state.q.trim()) this.clear(); else this.close(); },
+      blur: (e) => { if (e && e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.lkp')) return; if (this.state.q !== null && !this.state.q.trim()) this.clear(); else this.close(); },
       click: () => { if (!this.state.open) this.openList(); },
       toggle: (e) => { e.preventDefault(); if (this.state.open) this.close(); else { const el = document.getElementById(this.id()); if (el) el.focus(); this.openList(); } },
-      keep: (e) => { if (e.target && e.target.closest && e.target.closest('a')) return; e.preventDefault(); },
+      keep: (e) => { if (e.target && e.target.closest && e.target.closest('a, input, button')) return; e.preventDefault(); },
       scroll: (e) => { const t = e.currentTarget.scrollTop; if (Math.abs(t - this.state.top) >= ROWH / 2) this.setState({ top: t }); }
     };
   }
@@ -253,6 +277,15 @@ class LookupView extends Component {
                       <span className={h?.c} title={h?.l}>
                         {h?.l}
                         <i className="lkrz" title="Drag to resize · double-click to fit" onPointerDown={h?.rz} onDoubleClick={h?.fit} />
+                      </span>
+                    </Fragment>
+                  ))}
+                </div>
+                <div className="lkq" style={sx(v.gridStyle)}>
+                  {(v.head || []).map((h, $index) => (
+                    <Fragment key={$index}>
+                      <span>
+                        <input className={h?.fc} type="text" value={h?.fv} placeholder="Filter" aria-label={h?.fa} autoComplete="off" spellCheck="false" onChange={h?.fon} onKeyDown={v.fkey} onBlur={v.fblur} />
                       </span>
                     </Fragment>
                   ))}
@@ -324,6 +357,13 @@ class LookupView extends Component {
                   </kbd>
                   {" close"}
                 </span>
+                {v.hasF ? (
+                  <>
+                    <button type="button" onClick={v.clearF}>
+                      Clear filters
+                    </button>
+                  </>
+                ) : null}
                 {v.addHref ? (
                   <>
                     <DcLink href={v.addHref}>
