@@ -32,12 +32,27 @@ describe('GST calculation', () => {
     expect(d.totals.netAmount).toBe(132500);
   });
 
-  it('applies discount %, freight % and insurance before tax', () => {
+  it('applies discount %, freight a unit and insurance before tax', () => {
     const l = calcLine({ qty: 100, rate: 100, discPct: 2, freightPct: 1, insuranceAmount: 50, gstRate: 5 }, { interState: false, tax: true });
     expect(l.discAmount).toBe(200);
-    expect(l.freightAmount).toBe(98); // 1% of 9,800
-    expect(l.taxableAmount).toBe(9948);
-    expect(l.cgstAmount).toBe(248.7);
+    expect(l.freightAmount).toBe(100); // Rs 1 a kg × 100 kg (old FrieghtPer)
+    expect(l.taxableAmount).toBe(9950);
+    expect(l.cgstAmount).toBe(248.75);
+  });
+
+  it('works an old purchase bill line out as the old grid (freight entered, insurance Rs a kg)', () => {
+    // YARN PURCHASE A/C NEW: 426.17 kg × 191, 1 % discount, freight 1,002 entered, insurance 0.05 a kg
+    const l = calcLine({ qty: 426.17, rate: 191, discPct: 1, freightPct: 2.3511, freightAmount: 1002, insurancePct: 0.05, gstRate: 5 }, { interState: false, tax: true, insuranceOnUnit: true });
+    expect(l.basicAmount).toBe(81398.47);
+    expect(l.discAmount).toBe(813.98);
+    expect(l.freightAmount).toBe(1002);
+    expect(l.insuranceAmount).toBe(21.31);
+    expect(l.taxableAmount).toBe(81607.8);
+  });
+
+  it('takes insurance as a % of the amount when the book does not work it a unit', () => {
+    const l = calcLine({ qty: 10, rate: 100, insurancePct: 2, gstRate: 0 }, { interState: false, tax: true });
+    expect(l.insuranceAmount).toBe(20);
   });
 
   it('does not tax documents without tax (dispatch schedule)', () => {

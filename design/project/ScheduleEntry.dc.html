@@ -457,31 +457,48 @@ class Component extends DCLogic {
 
   /* ---------------------------------------------------------------- dropdown lists, built once per lookups */
   lkx(live, lk) {
-    const k = this._lkx; if (k && k.lk === lk && k.live === live) return k.v;
+    const bookId = this.state && this.state.f ? String(this.state.f.bookId || '') : '';
+    const k = this._lkx; if (k && k.lk === lk && k.live === live && k.bookId === bookId) return k.v;
     const api = this.api();
+    // the old lists (FrmDispatchSchedule_Load / Clear / GetDeliveryParty):
+    //  Party Name — parties (P_Type Party) of group 5 (Sundry Debtors) and the groups under it;
+    //  Delivery Party — parties and delivery parties of the book's account groups (DISPATCH SCHEDULE: 27; all when none),
+    //    only those of the party's group (P_MtryCode) unless List All is ticked;
+    //  Supplier Name — every party; Transporter — the transport parties; Sales Person — BrokerMst SALEPERSON
+    const bk = live && bookId ? (lk.books || []).find((b) => String(b.id) === bookId) : null;
+    const ag = bk && bk.accountGroups && bk.accountGroups.length ? new Set(bk.accountGroups) : null;
+    const kids = new Map(); for (const g of live ? lk.accountGroups || [] : []) { if (g.parentId == null) continue; const a = kids.get(g.parentId); if (a) a.push(g.id); else kids.set(g.parentId, [g.id]); }
+    const g5 = new Set([5]); { const st = [5]; while (st.length) for (const c of kids.get(st.pop()) || []) if (!g5.has(c)) { g5.add(c); st.push(c); } }
+    const pt = (a) => String(a.partyType || (['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(a.kind) ? '' : 'Party')).toLowerCase();
+    const acc = (live ? lk.ledgers || [] : []).filter((a) => pt(a));
     const v = {
       partyCols: api ? api.partyCols('order') : [{ k: 'name', l: 'Party Name', w: 260 }],
       millCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
       personCols: [{ k: 'name', l: 'Name', w: 240 }, { k: 'code', l: 'Code', w: 96 }, { k: 'phone', l: 'Phone', w: 130 }, { k: 'city', l: 'City', w: 120 }],
       transCols: [{ k: 'name', l: 'Transporter', w: 250 }, { k: 'transporterId', l: 'Transporter ID', w: 150 }, { k: 'gstin', l: 'GST No', w: 150 }, { k: 'mobile', l: 'Mobile', w: 120 }],
       vehCols: [{ k: 'number', l: 'Vehical No', w: 180 }],
-      parties: live ? lk.customers || [] : [], allParties: live ? lk.customers || [] : [], suppliers: live ? lk.suppliers || [] : [],
-      brokers: live ? lk.brokers || [] : [], salesPersons: live ? lk.salesPersons || [] : [], transporters: live ? lk.transporters || [] : [],
+      parties: acc.filter((a) => pt(a) === 'party' && g5.has(a.groupId)),
+      allParties: acc.filter((a) => (pt(a) === 'party' || pt(a) === 'delparty') && (!ag || ag.has(a.groupId))),
+      suppliers: acc,
+      brokers: live ? lk.brokers || [] : [], salesPersons: live ? (lk.salesPersons || []).filter((p) => p.role === 'SALES_PERSON') : [], transporters: live ? lk.transporters || [] : [],
       vehicles: live ? (lk.vehicles || []).filter((x) => x.number) : [], grades: live ? lk.grades || [] : []
     };
     v.at = new Map((live ? lk.ledgers || [] : []).map((c) => [String(c.id), c]));
     v.vehBy = new Map(v.vehicles.map((x) => [String(x.number).trim().toUpperCase(), x]));
     v.gradeBy = new Map(v.grades.map((g) => [String(g.name).trim().toLowerCase(), g]));
     v.itemAt = new Map((live ? lk.items || [] : []).map((i) => [i.id, i]));
-    this._lkx = { lk, live, v }; return v;
+    this._lkx = { lk, live, bookId, v }; return v;
   }
   L() { return this.lkx(!!this.api() && !!this.state.lk, this.state.lk || {}); }
-  /** delivery parties: the parties of the party's group (old P_MtryCode), every party with List All */
+  /** delivery parties: those of the party's group (old P_MtryCode), every one with List All */
   delParties(L) {
     const f = this.state.f; const p = L.at.get(String(f.partyId));
-    if (f.listAll || !p || !p.partyGroupId) return L.allParties;
-    const key = p.partyGroupId; if (this._dp && this._dp.key === key && this._dp.L === L) return this._dp.rows;
-    const rows = L.allParties.filter((a) => a.partyGroupId === key);
+    const cur = f.deliveryPartyId ? String(f.deliveryPartyId) : '';
+    const key = (f.listAll || !p || !p.partyGroupId ? 'all' : p.partyGroupId) + '|' + cur;
+    if (this._dp && this._dp.key === key && this._dp.L === L) return this._dp.rows;
+    let rows = key.startsWith('all|') ? L.allParties : L.allParties.filter((a) => a.partyGroupId === p.partyGroupId);
+    // the delivery party the order (or the saved schedule) names stays in the list, so it shows
+    if (cur && !rows.some((a) => String(a.id) === cur)) { const a = L.at.get(cur); if (a) rows = [a, ...rows]; }
     this._dp = { key, L, rows }; return rows;
   }
 
@@ -614,13 +631,33 @@ class Component extends DCLogic {
     const f = this.state.f, ln = this.state.ln;
     const n = (v) => (v === '' || v === null || v === undefined ? null : Number(String(v).replace(/,/g, '')));
     const id = (v) => (v ? Number(v) : null);
+    // the checks of the old Save (BtnSave_Click), in its order and with its messages
+    const api = this.api(); const fy = api && api.fy ? api.fy : null; const L = this.L();
+    const bk = (((this.state.lk || {}).books) || []).find((b) => String(b.id) === String(f.bookId));
     if (!f.bookId) return this.fail('Please select Book');
+    const date = this.iso(f.date);
+    if (!date) return this.fail('Please Enter Proper Date');
+    if (fy && fy.startDate && fy.endDate && (date < fy.startDate.slice(0, 10) || date > fy.endDate.slice(0, 10))) {
+      const d = (x) => x.slice(0, 10).split('-').reverse().join('-');
+      this.setState({ f: { ...f, date: this.today() } }); this.focusId('s-dt');
+      return this.fail('Please Enter Date Between ' + d(fy.startDate) + ' TO ' + d(fy.endDate));
+    }
     if (!f.partyId) return this.fail('Please Select Party');
-    if (!this.iso(f.date)) return this.fail('Sch. Date must be dd-mm-yyyy');
+    const party = L.at.get(String(f.partyId));
+    // old CheckingSelectedPartyCreditLimit, when the book says so (PtyGroupLimitChecking): the party group's outstanding over its limit
+    const cs = this.state.cs;
+    if (bk && (bk.settings || []).includes('PtyGroupLimitChecking') && cs && cs.d && cs.key[0] === 'g') {
+      const lim = Number(cs.d.creditLimit) || 0; const os = Number(cs.d.outstanding ?? cs.d.balance) || 0;
+      if (lim > 0 && os > lim) return this.fail('Party Group Limit is Over.\n Please Check Party Group Credit Limit.\nParty Group Limit : ' + lim + '\nParty Group OS :' + Math.round(os * 100) / 100 + '\nDiff : ' + Math.round((os - lim) * 100) / 100);
+    }
+    if (party && party.status === 'BLOCKED') return this.fail('This Party is Block.\nPlease Un-Block this party for transaction.');
     if (!ln.itemId) return this.fail('Please Select Order No');
+    if (!f.millId) { this.focusId('s-sp'); return this.fail('Please Select Supplier'); }
+    if (f.orderDate && this.iso(f.orderDate) > date) return this.fail('Please Select Order That Is Less Then Schedule Date');
     if (!(n(ln.qty) > 0)) return this.fail('Please Enter Qty');
     if (!(n(ln.rate) > 0)) return this.fail('Rate Is Zero Please Enter Proper Rate.');
-    if (f.orderDate && this.iso(f.orderDate) > this.iso(f.date)) return this.fail('Please Select Order That Is Less Then Schedule Date');
+    // a schedule takes purchase stock (the book is not carton-wise): Enter on Purchase Id
+    if (!ln.stockLineId && !ln.purchaseRef) return this.fail('Stock Entry Not Selected. \n  Please Select Purchase.');
     const auto = this.state.doc ? this.state.doc.number : this.state.nextNo;
     return {
       bookId: id(f.bookId), number: f.number && f.number !== auto ? f.number.trim() : undefined, date: this.iso(f.date),
@@ -734,7 +771,8 @@ class Component extends DCLogic {
       setBook: (e) => { const v = e.target.value; this.setF({ bookId: v }); if (!this.state.doc) this.peekNumber(v); },
       opt: { books: live ? (lk.books || []).filter((b) => b.voucherType === 'DISPATCH_SCHEDULE').map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: 'DISPATCH SCHEDULE' }] },
       toggleAll: (e) => this.setF({ listAll: !!e.target.checked }),
-      pickParty: (r) => { if (!r) { this.setF({ partyId: '' }); return; } const p = { partyId: String(r.id) }; if (!this.state.f.deliveryPartyId) p.deliveryPartyId = String(r.id); this.setF(p); },
+      // old LookUpEditParty_KeyDown: on a new schedule the Delivery Party becomes the party
+      pickParty: (r) => { if (!r) { this.setF({ partyId: '' }); return; } const p = { partyId: String(r.id) }; if (!this.state.doc || !this.state.f.deliveryPartyId) p.deliveryPartyId = String(r.id); this.setF(p); },
       vehId: veh ? veh.id : null, pickVehicle: (r) => this.setF({ vehicleNo: r ? r.number : '' }),
       orderKey: (e) => { if (e.key === 'Enter' || e.key === 'F4') { e.preventDefault(); e.stopPropagation(); this.openOrders(); } },
       stockKey: (e) => { if (e.key === 'Enter' || e.key === 'F4') { e.preventDefault(); e.stopPropagation(); this.openStock(); } },

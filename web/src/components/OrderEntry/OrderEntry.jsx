@@ -613,7 +613,7 @@ class Component extends DCLogic {
     const lines = st.lines.map((l, i) => {
       const blank = !l.itemName && !l.qty;
       const qty = num(l.qty), rate = num(l.rate), g = num(l.gstRate);
-      const gross = qty * rate; const dis = gross * num(l.discPct) / 100; const fr = (gross - dis) * num(l.freightPct) / 100;
+      const gross = qty * rate; const dis = gross * num(l.discPct) / 100; const fr = Math.round(qty * num(l.freightPct) * 100) / 100; // old Frieght(%): Rs a unit (FrieghtPer × qty)
       // a rate that includes GST: the tax is taken out of the amount (old: amount × GST% ÷ (100 + GST%))
       const taxable = inc ? (gross - dis + fr) * 100 / (100 + g) : gross - dis + fr;
       const gst = inc ? gross - dis + fr - taxable : taxable * g / 100;

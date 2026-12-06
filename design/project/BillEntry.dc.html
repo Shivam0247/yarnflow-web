@@ -195,7 +195,7 @@ textarea.fi{height:auto;min-height:96px;padding:6px 9px;resize:vertical;line-hei
 <sc-if value="{{isSale}}" hint-placeholder-val="{{true}}">
 <div class="orow sb1">
 <div class="oc"><label for="b-no">Bill No</label><input id="b-no" class="fi" type="text" value="{{numberShown}}" onChange="{{setNumber}}" onKeyDown="{{noKey}}" data-enter="keep" autocomplete="off"></div>
-<div class="oc"><label for="b-dt">Bill Date</label><div class="fw dtw"><dc-import name="DateField" fid="b-dt" cls="fi" value="{{f.date}}" on-change="{{set.date}}" aria="Bill Date"></dc-import></div></div>
+<div class="oc"><label for="b-dt">Bill Date</label><div class="fw dtw"><dc-import name="DateField" fid="b-dt" cls="fi" value="{{f.date}}" on-change="{{setDate}}" aria="Bill Date"></dc-import></div></div>
 <div class="oc"><label for="b-dp">Delivery Party</label><div class="fw"><dc-import name="Lookup" fid="b-dp" cls="fi" rows="{{lkx.delParties}}" cols="{{lkx.partyCols}}" value="{{f.deliveryPartyId}}" on-pick="{{pickTo.deliveryPartyId}}" ph="Delivery party" noun="party"></dc-import></div></div>
 <div class="oc"><label for="b-sp">Sales Person</label><div class="fw"><dc-import name="Lookup" fid="b-sp" cls="fi" rows="{{lkx.salesPersons}}" cols="{{lkx.personCols}}" value="{{f.salesPersonId}}" on-pick="{{pickTo.salesPersonId}}" ph="Sales person" noun="sales person"></dc-import></div></div>
 <div class="oc"><label for="b-cd">Credit Days</label><input id="b-cd" class="fi r" type="text" inputmode="numeric" value="{{f.creditDays}}" onChange="{{set.creditDays}}"></div>
@@ -211,7 +211,7 @@ textarea.fi{height:auto;min-height:96px;padding:6px 9px;resize:vertical;line-hei
 <sc-if value="{{isPur}}" hint-placeholder-val="{{false}}">
 <div class="orow pb1">
 <div class="oc"><label for="b-no">Entry No</label><input id="b-no" class="fi" type="text" value="{{numberShown}}" onChange="{{setNumber}}" onKeyDown="{{noKey}}" data-enter="keep" autocomplete="off"></div>
-<div class="oc"><label for="b-dt">Rec. Date</label><div class="fw dtw"><dc-import name="DateField" fid="b-dt" cls="fi" value="{{f.date}}" on-change="{{set.date}}" aria="Rec. Date"></dc-import></div></div>
+<div class="oc"><label for="b-dt">Rec. Date</label><div class="fw dtw"><dc-import name="DateField" fid="b-dt" cls="fi" value="{{f.date}}" on-change="{{setDate}}" aria="Rec. Date"></dc-import></div></div>
 <div class="oc"><label for="b-dp">Delivery Party</label><div class="fw"><dc-import name="Lookup" fid="b-dp" cls="fi" rows="{{lkx.delParties}}" cols="{{lkx.partyCols}}" value="{{f.deliveryPartyId}}" on-pick="{{pickTo.deliveryPartyId}}" ph="Delivery party" noun="party"></dc-import></div></div>
 <div class="oc"><label for="b-ag">Agent</label><div class="fw"><dc-import name="Lookup" fid="b-ag" cls="fi" rows="{{lkx.brokers}}" cols="{{lkx.personCols}}" value="{{f.brokerId}}" on-pick="{{pickTo.brokerId}}" ph="Agent" noun="agent"></dc-import></div></div>
 <div class="oc"><label for="b-do">D.O. No</label><input id="b-do" class="fi" type="text" value="{{f.doNo}}" onChange="{{set.doNo}}"></div>
@@ -219,7 +219,7 @@ textarea.fi{height:auto;min-height:96px;padding:6px 9px;resize:vertical;line-hei
 <div class="orow pb2">
 <div class="oc"><label for="b-pt">Party Name<i>*</i></label><div class="fw"><dc-import name="Lookup" fid="b-pt" cls="fi" rows="{{lkx.parties}}" cols="{{lkx.partyCols}}" value="{{f.partyId}}" on-pick="{{pickParty}}" ph="Party" noun="party"></dc-import></div></div>
 <div class="oc"><label for="b-inv">Inv No</label><input id="b-inv" class="fi" type="text" value="{{f.invNo}}" onChange="{{set.invNo}}" onKeyDown="{{invKey}}" onBlur="{{invBlur}}" autocomplete="off"></div>
-<div class="oc"><label for="b-idt">Inv. Dt.</label><div class="fw dtw"><dc-import name="DateField" fid="b-idt" cls="fi" value="{{f.invDate}}" on-change="{{set.invDate}}" aria="Inv. Dt."></dc-import></div></div>
+<div class="oc"><label for="b-idt">Inv. Dt.</label><div class="fw dtw"><dc-import name="DateField" fid="b-idt" cls="fi" value="{{f.invDate}}" on-change="{{setInvDate}}" aria="Inv. Dt."></dc-import></div></div>
 <div class="oc"><label for="b-sp">Sales Person</label><div class="fw"><dc-import name="Lookup" fid="b-sp" cls="fi" rows="{{lkx.salesPersons}}" cols="{{lkx.personCols}}" value="{{f.salesPersonId}}" on-pick="{{pickTo.salesPersonId}}" ph="Sales person" noun="sales person"></dc-import></div></div>
 <div class="oc"><label for="b-cd">Cr. Days</label><input id="b-cd" class="fi r" type="text" inputmode="numeric" value="{{f.creditDays}}" onChange="{{set.creditDays}}"></div>
 <div class="oc"><label for="b-due">Due Date</label><input id="b-due" class="fi" type="text" value="{{dueShown}}" readonly tabindex="-1"></div>
@@ -353,15 +353,15 @@ const COLS = {
     ['itemCode', 'Item Id'], ['itemName', 'Item Name', 'item'], ['purchaseRef', 'Purchase Id'], ['brand', 'Brand', 'e', 124], ['purchaseInvNo', 'Pur Inv No'], ['hsn', 'HSN Code'],
     ['grade', 'Grade', 'e', 70], ['unit', 'Unit'], ['remark1', 'Remark', 'e', 120], ['challanNo', 'Challan No', 'e', 130], ['challanDate', 'Challan Date', 'd', 96], ['lotNo', 'Lot No', 'e', 80],
     ['pcs', 'Cartoon', 'n', 64, 0], ['cops', 'Cops', 'n', 64, 0], ['qty', 'Weight', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56],
-    ['disc', 'Dis(Rs.)', 'c', 0, 2], ['freightPct', 'Freight(%)', 'n', 56], ['freight', 'Freight(Rs)', 'c', 0, 2], ['insurancePct', 'Insurance Per', 'n', 56], ['ins', 'Insurance Amt', 'c', 0, 2],
+    ['disc', 'Dis(Rs.)', 'c', 0, 2], ['freightPct', 'Freight(%)', 'n', 66], ['freightAmt', 'Freight(Rs)', 'n', 76, 2], ['insurancePct', 'Insurance Per', 'n', 66], ['insAmt', 'Insurance Amt', 'n', 76, 2],
     ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'], ['igst', 'IGST.(Rs)', 'c', 0, 2], ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'],
     ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2], ['boxType', 'Box/Pallet', 'e', 90], ['amount', 'Amount', 'c', 0, 2]
   ],
   purchase: [
     ['itemCode', 'Item Code'], ['itemName', 'Item Name', 'item'], ['brand', 'Brand', 'e', 124], ['grade', 'Grade', 'e', 70], ['hsn', 'HSN Code'], ['unit', 'Unit'], ['lrNo', 'L.R. No.', 'e', 110],
     ['remark1', 'Remark', 'e', 120], ['challanNo', 'Challna No', 'e', 130], ['challanDate', 'Challan Date', 'd', 96], ['lotNo', 'Lot No', 'e', 80], ['pcs', 'Cartoon', 'n', 64, 0], ['cops', 'Cops', 'n', 64, 0],
-    ['qty', 'Weight', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56], ['disc', 'Dis(Rs)', 'c', 0, 2], ['freightPct', 'Frieght(%)', 'n', 56],
-    ['freight', 'Frieght(Rs)', 'c', 0, 2], ['insurancePct', 'Insurance(%)', 'n', 56], ['ins', 'Insurance Amt', 'c', 0, 2], ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'],
+    ['qty', 'Weight', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56], ['disc', 'Dis(Rs)', 'c', 0, 2], ['freightPct', 'Frieght(%)', 'n', 66],
+    ['freightAmt', 'Frieght(Rs)', 'n', 76, 2], ['insurancePct', 'Insurance(%)', 'n', 66], ['insAmt', 'Insurance Amt', 'n', 76, 2], ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'],
     ['igst', 'IGST(Rs)', 'c', 0, 2], ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'], ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2],
     ['boxType', 'Box/Pallet', 'e', 90], ['orderNo', 'Order Id', 'c'], ['orderRate', 'Order Rate', 'c'], ['amount', 'Amount', 'c', 0, 2]
   ]
@@ -404,8 +404,9 @@ class Component extends DCLogic {
   sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
   isView() { return this.props.mode === 'view'; }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
-  blank() { return { bookId: '', number: '', date: this.today(), isTcs: '0', partyId: '', deliveryPartyId: '', brokerId: '', salesPersonId: '', creditDays: '', doNo: '', invNo: '', invDate: '', millId: '', transporterId: '', lrNo: '', lrDate: '', vehicleNo: '', driverName: '', ewbNo: '', collectionPersonId: '', addLess: '', remark: '', qtyNoHsn: false, tdsRate: null }; }
-  blankRow() { return { key: KEYSEQ++, itemId: null, itemCode: '', itemName: '', brand: '', grade: '', hsn: '', unit: '', lrNo: '', remark1: '', challanNo: '', challanDate: '', lotNo: '', pcs: '', cops: '', qty: '', rate: '', discPct: '', freightPct: '', insurancePct: '', gstRate: '', boxType: '', sourceLineId: null, orderNo: '', orderRate: '', purchaseRef: '', purchaseInvNo: '', extra: null }; }
+  // old CleareText: a new bill starts today; a purchase bill's Inv. Dt. is today too
+  blank() { return { bookId: '', number: '', date: this.today(), isTcs: '0', partyId: '', deliveryPartyId: '', brokerId: '', salesPersonId: '', creditDays: '', doNo: '', invNo: '', invDate: this.isPur() ? this.today() : '', millId: '', transporterId: '', lrNo: '', lrDate: '', vehicleNo: '', driverName: '', ewbNo: '', collectionPersonId: '', addLess: '', remark: '', qtyNoHsn: false, tdsRate: null }; }
+  blankRow() { return { key: KEYSEQ++, itemId: null, itemCode: '', itemName: '', brand: '', grade: '', hsn: '', unit: '', lrNo: '', remark1: '', challanNo: '', challanDate: '', lotNo: '', pcs: '', cops: '', qty: '', rate: '', discPct: '', freightPct: '', freightAmt: '', fBy: 'per', insurancePct: '', insAmt: '', iBy: 'per', gstRate: '', boxType: '', sourceLineId: null, orderNo: '', orderRate: '', purchaseRef: '', purchaseInvNo: '', extra: null }; }
 
   componentDidMount() {
     try { const b = JSON.parse(window.localStorage.getItem('yf-back') || 'null'); if (b && b.href) this.setState({ back: b }); } catch (e) {}
@@ -499,7 +500,10 @@ class Component extends DCLogic {
       const lx = l.extra || {};
       return { ...this.blankRow(), itemId: l.itemId || null, itemCode: s(l.itemCode), itemName: s(l.itemName || l.description), brand: s(l.brand), grade: s(l.grade), hsn: s(l.hsn), unit: s(l.unit),
         lrNo: s(l.lrNo), remark1: s(l.remark1), challanNo: s(l.challanNo), challanDate: this.dmy(l.challanDate), lotNo: s(l.lotNo), pcs: nz(l.pcs), cops: nz(l.cops), qty: s(l.qty), rate: s(l.rate),
-        discPct: nz(l.discPct), freightPct: nz(l.freightPct), insurancePct: nz(l.insurancePct), gstRate: s(l.gstRate), boxType: s(lx.boxType),
+        discPct: nz(l.discPct), gstRate: s(l.gstRate), boxType: s(lx.boxType),
+        // freight / insurance as saved: Rs a unit, or the amount typed (the old grid kept both: amount ÷ weight)
+        ...this.byOf('f', l.qty, l.freightPct, l.freightAmount),
+        ...this.byOf('i', this.insUnit(d.bookId) ? l.qty : ((Number(l.basicAmount) || 0) - (Number(l.discAmount) || 0)) / 100, l.insurancePct, l.insuranceAmount),
         // the order (purchase) or schedule (sale) line it was billed from — kept so the order / schedule stays billed
         sourceLineId: l.sourceLineId || l.orderLineId || null, orderNo: s(l.orderNumber || lx.orderId), orderRate: s(lx.orderRate), purchaseRef: s(l.purchaseRef), purchaseInvNo: s(l.purchaseInvNo),
         extra: lx, saved: { basic: Number(l.basicAmount) || (Number(l.taxableAmount) ? r2((Number(l.qty) || 0) * (Number(l.rate) || 0)) : 0), disc: Number(l.discAmount) || 0, freight: Number(l.freightAmount) || 0, ins: Number(l.insuranceAmount) || 0,
@@ -520,36 +524,47 @@ class Component extends DCLogic {
 
   /* ---------------------------------------------------------------- lists for the dropdowns, built once per lookups */
   lkx(live, lk) {
-    const c = this._lkx; if (c && c.lk === lk && c.live === live) return c.v;
+    const bookId = this.state && this.state.f ? String(this.state.f.bookId || '') : '';
+    const c = this._lkx; if (c && c.lk === lk && c.live === live && c.bookId === bookId) return c.v;
     const api = this.api(); const pur = this.isPur();
+    // the old party lists (CreateParty / FillPartyList → UserPopupGridControl.LoadGrid):
+    //  Sale:     Party Name — parties (P_Type Party) of the book's account groups, else of group 5 (Sundry Debtors) and the
+    //            groups under it; Delivery Party — the same and the delivery parties (DelParty); Supplier — group 6 and under
+    //  Purchase: Party Name — every party but transporters (P_Type <> TranParty) of the book's account groups (YARN PURCHASE
+    //            A/C NEW: 51, 26), else of group 6 (Sundry Creditors) and under; Delivery Party — every party, delivery party
+    //            and transporter
+    const bk = live && bookId ? (lk.books || []).find((b) => String(b.id) === bookId) : null;
+    const ag = bk && bk.accountGroups && bk.accountGroups.length ? new Set(bk.accountGroups) : null;
+    const under = (root) => { const kids = new Map(); for (const g of live ? lk.accountGroups || [] : []) { if (g.parentId == null) continue; const a = kids.get(g.parentId); if (a) a.push(g.id); else kids.set(g.parentId, [g.id]); }
+      const out = new Set([root]); const st = [root]; while (st.length) { for (const k of kids.get(st.pop()) || []) if (!out.has(k)) { out.add(k); st.push(k); } } return out; };
+    const g5 = under(5), g6 = under(6);
+    const pt = (a) => String(a.partyType || (['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(a.kind) ? '' : 'Party')).toLowerCase();
+    const acc = (live ? lk.ledgers || [] : []).filter((a) => pt(a));
+    const inG = (a, dflt) => (ag ? ag.has(a.groupId) : dflt.has(a.groupId));
     const v = {
       partyCols: api ? api.partyCols(pur ? 'default' : 'order') : [{ k: 'name', l: 'Party Name', w: 260 }],
       millCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
       personCols: [{ k: 'name', l: 'Name', w: 240 }, { k: 'code', l: 'Code', w: 96 }, { k: 'phone', l: 'Phone', w: 130 }, { k: 'city', l: 'City', w: 120 }],
       transCols: [{ k: 'name', l: 'Transporter', w: 250 }, { k: 'transporterId', l: 'Transporter ID', w: 150 }, { k: 'gstin', l: 'GST No', w: 150 }, { k: 'mobile', l: 'Mobile', w: 120 }],
       vehCols: [{ k: 'number', l: 'Vehical No', w: 180 }],
-      // like the old forms, a trading party may be billed on either side: the party list is every party account
-      parties: live ? (pur ? [...(lk.suppliers || []), ...(lk.customers || [])] : lk.customers || []) : [],
-      suppliers: live ? lk.suppliers || [] : [], brokers: live ? lk.brokers || [] : [], salesPersons: live ? lk.salesPersons || [] : [],
+      parties: pur ? acc.filter((a) => pt(a) !== 'tranparty' && inG(a, g6)) : acc.filter((a) => pt(a) === 'party' && inG(a, g5)),
+      delParties: pur ? acc.filter((a) => ['party', 'delparty', 'tranparty'].includes(pt(a))) : acc.filter((a) => (pt(a) === 'party' || pt(a) === 'delparty') && inG(a, g5)),
+      suppliers: acc.filter((a) => (pt(a) === 'party' || pt(a) === 'delparty') && g6.has(a.groupId)),
+      brokers: live ? lk.brokers || [] : [],
+      // old: BrokerMst Brk_Type SALEPERSON, not blocked
+      salesPersons: live ? (lk.salesPersons || []).filter((p) => p.role === 'SALES_PERSON' && !p.isBlocked) : [],
       collectors: live ? lk.collectionPersons || [] : [], transporters: live ? lk.transporters || [] : [], vehicles: live ? (lk.vehicles || []).filter((x) => x.number) : [],
-      items: live ? (lk.items || []).filter((i) => i.isActive !== false) : []
+      // old FillItemList: the book's item groups (all items when the book names none)
+      items: live ? (lk.items || []).filter((i) => i.isActive !== false && (!bk || !bk.itemGroups || !bk.itemGroups.length || bk.itemGroups.includes(i.groupId))) : []
     };
     v.at = new Map((live ? lk.ledgers || [] : []).map((a) => [String(a.id), a]));
     v.vehBy = new Map(v.vehicles.map((x) => [String(x.number).trim().toUpperCase(), x]));
     v.itemAt = new Map((live ? lk.items || [] : []).map((i) => [i.id, i]));
     v.groupAt = new Map((live ? lk.partyGroups || [] : []).map((g) => [g.id, g]));
     v.bookAt = new Map((live ? lk.books || [] : []).map((b) => [b.id, b]));
-    this._lkx = { lk, live, v }; return v;
+    this._lkx = { lk, live, bookId, v }; return v;
   }
   L() { return this.lkx(!!this.api() && !!this.state.lk, this.state.lk || {}); }
-  /** delivery parties: the parties of the party's group (old P_MtryCode), else every party */
-  delParties(L) {
-    const p = L.at.get(String(this.state.f.partyId));
-    if (!p || !p.partyGroupId) return L.parties;
-    const key = p.partyGroupId; if (this._dp && this._dp.key === key && this._dp.L === L) return this._dp.rows;
-    const rows = L.parties.filter((a) => a.partyGroupId === key);
-    this._dp = { key, L, rows: rows.length ? rows : L.parties }; return this._dp.rows;
-  }
 
   /* ---------------------------------------------------------------- header / rows */
   setF(patch) { this.setState({ f: { ...this.state.f, ...patch }, dirty: true, note: this.state.err ? '' : this.state.note, err: false }); }
@@ -560,16 +575,36 @@ class Component extends DCLogic {
     if (this.state.doc && this.state.doc.placeOfSupply && cs) return this.state.doc.placeOfSupply !== cs;
     return !!(p && cs && p.stateCode && p.stateCode !== '00' && p.stateCode !== cs);
   }
-  /** one row, worked out as the old grid (and the server): Basic → Dis → Freight → Insurance → Taxable → GST */
-  calc(r, inter) {
+  /** the book works insurance in Rs a unit (old OTHERSETTING InsuranceCalOnUnitBase — YARN PURCHASE A/C NEW) */
+  insUnit(bookId) {
+    const b = (((this.state && this.state.lk) || {}).books || []).find((x) => String(x.id) === String(bookId ?? (this.state ? this.state.f.bookId : '')));
+    return !!(b && (b.settings || []).includes('InsuranceCalOnUnitBase'));
+  }
+  /** a saved line's freight (f) / insurance (i): kept as the rate (Rs a unit, or a % — base is the weight or amount ÷ 100)
+   *  unless the amount saved does not come from it — then as the amount typed */
+  byOf(w, base, per, amt) {
+    const q = Number(base) || 0, a = Number(amt) || 0;
+    // the rate to 4 places (the old grid kept amount ÷ weight unrounded: 1.80000080434831)
+    const p = Math.round((Number(per) || 0) * 10000) / 10000;
+    const s = (v) => (v ? String(v) : '');
+    const by = a && Math.abs(r2(q * p) - a) > 0.005 ? 'amt' : 'per';
+    return w === 'f' ? { freightPct: s(p), freightAmt: s(a), fBy: by } : { insurancePct: s(p), insAmt: s(a), iBy: by };
+  }
+  /** one row, worked out as the old grid (and the server): Basic → Dis → Freight → Insurance → Taxable → GST.
+   *  Freight(%) is Rs a unit (amount = weight × per), or the amount typed (per = amount ÷ weight); insurance the same when
+   *  the book works it a unit, else a % of the amount after discount */
+  calc(r, inter, insUnit) {
     const n = (v) => Number(String(v ?? '').replace(/,/g, '')) || 0;
     const qty = n(r.qty), rate = n(r.rate);
     const basic = r2(qty * rate);
     const disc = r2(basic * n(r.discPct) / 100); const after = basic - disc;
-    const freight = r2(after * n(r.freightPct) / 100); const ins = r2(after * n(r.insurancePct) / 100);
+    const freight = r.fBy === 'amt' ? r2(n(r.freightAmt)) : r2(qty * n(r.freightPct));
+    const ins = r.iBy === 'amt' ? r2(n(r.insAmt)) : insUnit ? r2(qty * n(r.insurancePct)) : r2(after * n(r.insurancePct) / 100);
     const taxable = r2(after + freight + ins); const g = n(r.gstRate);
     const igst = inter ? r2(taxable * g / 100) : 0; const cgst = inter ? 0 : r2(taxable * g / 200);
-    return { basic, disc, freight, ins, taxable, igst, cgst, sgst: cgst, amount: r2(taxable + igst + 2 * cgst), g };
+    const fPer = r.fBy === 'amt' ? (qty ? Math.round(freight / qty * 10000) / 10000 : 0) : n(r.freightPct);
+    const iPer = r.iBy === 'amt' ? (insUnit ? (qty ? Math.round(ins / qty * 10000) / 10000 : 0) : (after ? Math.round(ins / after * 1000000) / 10000 : 0)) : n(r.insurancePct);
+    return { basic, disc, freight, ins, taxable, igst, cgst, sgst: cgst, amount: r2(taxable + igst + 2 * cgst), g, fPer, iPer };
   }
 
   /* ---------------------------------------------------------------- the pending lists */
@@ -662,7 +697,7 @@ class Component extends DCLogic {
       if (!pur && g) rate = Math.round(rate * 100 / (100 + g) * 1000) / 1000;
       return { ...this.blankRow(), itemId: r.itemId, itemCode: s(r.itemCode || it.code), itemName: s(r.itemName), brand: s(r.brand), grade: s(r.grade), hsn: s(r.hsn || it.hsn), unit: s(r.unit || it.unit),
         lotNo: s(r.lotNo), remark1: pur ? '' : s(r.remark1), pcs: pur ? '' : (Number(r.pcs) ? s(r.pcs) : ''), cops: pur ? '' : (Number(r.cops) ? s(r.cops) : ''), qty: s(r3(r.pendingQty)), rate: s(rate),
-        discPct: Number(r.discPct) ? s(r.discPct) : '', freightPct: Number(r.freightPct) ? s(r.freightPct) : '', gstRate: s(g), sourceLineId: r.lineId,
+        discPct: Number(r.discPct) ? s(r.discPct) : '', freightPct: Number(r.freightPct) ? s(r.freightPct) : '', fBy: 'per', gstRate: s(g), sourceLineId: r.lineId,
         orderNo: pur ? s(r.number) : s(r.orderNumber), orderRate: pur ? s(r.rate) : '', challanNo: pur ? '' : s(r.number), challanDate: pur ? '' : this.dmy(r.date),
         purchaseRef: pur ? '' : s(r.purchaseRef), purchaseInvNo: pur ? '' : s(r.purchaseInvNo), lrNo: pur ? '' : s(r.lrNo), boxType: s(r.boxType) };
     });
@@ -681,8 +716,9 @@ class Component extends DCLogic {
     const rows = this.state.rows.slice();
     const p = copyFrom != null ? rows[copyFrom] : null;
     // the next carton of the same order: item, brand, grade, lot, rate, GST and the order are carried down
+    const pc = p ? this.calc(p, false, this.insUnit()) : null;
     const nr = p ? { ...this.blankRow(), itemId: p.itemId, itemCode: p.itemCode, itemName: p.itemName, brand: p.brand, grade: p.grade, hsn: p.hsn, unit: p.unit, lotNo: p.lotNo, rate: p.rate,
-      discPct: p.discPct, freightPct: p.freightPct, insurancePct: p.insurancePct, gstRate: p.gstRate, boxType: p.boxType, sourceLineId: p.sourceLineId, orderNo: p.orderNo, orderRate: p.orderRate,
+      discPct: p.discPct, freightPct: pc.fPer ? String(pc.fPer) : '', insurancePct: pc.iPer ? String(pc.iPer) : '', gstRate: p.gstRate, boxType: p.boxType, sourceLineId: p.sourceLineId, orderNo: p.orderNo, orderRate: p.orderRate,
       challanDate: p.challanDate, lrNo: p.lrNo } : this.blankRow();
     rows.push(nr); this.setState({ rows, dirty: true });
     this.focusId('b-' + nr.key + (nr.itemId ? (this.isPur() ? '-lrNo' : '-remark1') : '-itemName'));
@@ -773,22 +809,59 @@ class Component extends DCLogic {
     const L = this.L(); const p = L.at.get(String(f.partyId)); const b = L.bookAt.get(Number(f.bookId));
     return p && p.tdsApplicable ? Number(p.tdsRate) || (b ? Number(b.tdsRate) || 0 : 0) : 0;
   }
+  /** an old validation rule (ValidationMst) / form setting (FormSettingMst) that is on for this form (SAL / PUR) */
+  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isPur() ? 'PUR' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isPur() ? 'PUR' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  /** "Please Enter Date Between …" when a date is outside the year, else '' */
+  outOfYear(iso, what) {
+    const api = this.api(); const fy = api && api.fy ? api.fy : null;
+    if (!iso || !fy || !fy.startDate || !fy.endDate || (iso >= fy.startDate.slice(0, 10) && iso <= fy.endDate.slice(0, 10))) return '';
+    const d = (x) => x.slice(0, 10).split('-').reverse().join('-');
+    return 'Please Enter ' + (what || '') + 'Date Between ' + d(fy.startDate) + ' TO ' + d(fy.endDate);
+  }
+  /** the checks of the old Save (BtnSave_Click), in its order and with its messages */
   body() {
-    const f = this.state.f; const pur = this.isPur();
+    const f = this.state.f; const pur = this.isPur(); const L = this.L(); const api = this.api();
     const n = (v) => (v === '' || v === null || v === undefined ? null : Number(String(v).replace(/,/g, '')));
     const id = (v) => (v ? Number(v) : null);
+    const admin = !!(api && api.user && api.user.role === 'ADMIN');
+    const insUnit = this.insUnit();
     if (!f.bookId) return this.fail('Please select Book');
-    if (!this.iso(f.date)) return this.fail((pur ? 'Rec. Date' : 'Bill Date') + ' must be dd-mm-yyyy');
+    const date = this.iso(f.date);
+    if (!date) return this.fail('Please Enter Proper Bill Date');
+    const oy = this.outOfYear(date); if (oy) return this.fail(oy);
+    if (!admin && date > this.iso(this.today())) return this.fail('Future Date Entry Not Allow');
     if (!f.partyId) return this.fail('Please Select Party');
-    if (pur && !String(f.invNo || '').trim()) return this.fail('Please Enter Inv No');
+    const party = L.at.get(String(f.partyId));
+    if (party && party.status === 'BLOCKED') return this.fail(pur ? 'You Can Not Create Bill For Block Party' : 'You Can Not Create Bill / Challan For Block Party');
+    if (pur) {
+      if (!String(f.invNo || '').trim()) return this.fail('Please Enter Inv No');
+      const inv = this.iso(f.invDate);
+      if (!inv) return this.fail('Please Enter Proper Party Invoice Date');
+      const oi = this.outOfYear(inv, 'Inv '); if (oi) return this.fail(oi);
+      if (inv > date) return this.fail('Invoice Date Gater Then Bill Date');
+    } else if (this.formSet(16) && party && !String(party.gstin || '').trim()) return this.fail('Please Add GST No. For Selected Party : ' + party.name);
+    if (f.isTcs === '1') {
+      if (!pur && party && !party.tcsApplicable) return this.fail('Invalid Tcs Party, Please First Tick In Party Master For Tcs Apply');
+      if (pur && this.tdsRateNow() > 0) return this.fail('TCS Can Not Be Apply While You Apply TDS In Bill.');
+    }
     const rows = this.state.rows.filter((r) => r.itemId || r.qty || r.rate);
     if (!rows.length) return this.fail('Please Select Item');
+    const what = pur ? 'Purchase' : 'Sale';
     for (const [i, r] of rows.entries()) {
-      if (!r.itemId) return this.fail('Row ' + (i + 1) + ': Please Select Item');
-      if (!(n(r.qty) > 0)) return this.fail('Row ' + (i + 1) + ': Please Enter Weight');
-      if (!(n(r.rate) > 0)) return this.fail('Row ' + (i + 1) + ': Rate Is Zero Please Enter Proper Rate.');
-      if (r.challanDate && !this.iso(r.challanDate)) return this.fail('Row ' + (i + 1) + ': Challan Date must be dd-mm-yyyy');
+      const at = 'Row ' + (i + 1) + ': ';
+      if (!r.itemId) return this.fail(at + 'Please Select Item');
+      if (!(n(r.qty) > 0)) return this.fail(at + 'Please Check Book Setting Or Enter Qty');
+      if (!(n(r.rate) > 0)) return this.fail(at + 'Rate Is Zero Please Enter Proper Rate.');
+      if (!String(r.brand || '').trim()) return this.fail(at + 'Invalid Brand In This ' + what + '., Please Enter Brand.');
+      if (!String(r.grade || '').trim()) return this.fail(at + 'Invalid Grade In This ' + what + '., Please Enter Grade.');
+      if (r.challanDate && !this.iso(r.challanDate)) return this.fail(at + 'Invalid Challan Date, Please Enter Challan Date.');
+      // rule 77: In Tradding In Gen Sal & Purchase Challan Date Req Compulsory
+      if (pur && this.rule(77) && !this.iso(r.challanDate)) return this.fail(at + 'Invalid Challan Date, Please Enter Challan Date.');
     }
+    const net = this.netNow(rows, insUnit);
+    if (net < 0) return this.fail('Net Amount Should Not Be Negative.');
+    if (!net && !admin) return this.fail(pur ? 'NetAmount Can Not  be Zero' : 'Please Amount Can Not be Zero');
     const auto = this.state.doc ? this.state.doc.number : this.state.nextNo;
     const due = this.dueIso();
     return {
@@ -800,12 +873,22 @@ class Component extends DCLogic {
       collectionPersonId: id(f.collectionPersonId), isTcs: f.isTcs === '1', addLess: n(f.addLess) || 0, remark: f.remark || null,
       tdsRate: pur ? this.tdsRateNow() : undefined,
       extra: pur ? undefined : { qtyNoHsn: f.qtyNoHsn ? '1' : '' },
-      lines: rows.map((r) => ({ itemId: r.itemId, brand: r.brand || null, grade: r.grade || null, hsn: r.hsn || null, unit: r.unit || undefined, lotNo: r.lotNo || null,
-        pcs: n(r.pcs) || 0, cops: n(r.cops) || 0, qty: n(r.qty), rate: n(r.rate), discPct: n(r.discPct) || 0, freightPct: n(r.freightPct) || 0, insurancePct: n(r.insurancePct) || 0,
+      lines: rows.map((r) => { const c = this.calc(r, false, insUnit); return { itemId: r.itemId, brand: r.brand || null, grade: r.grade || null, hsn: r.hsn || null, unit: r.unit || undefined, lotNo: r.lotNo || null,
+        pcs: n(r.pcs) || 0, cops: n(r.cops) || 0, qty: n(r.qty), rate: n(r.rate), discPct: n(r.discPct) || 0,
+        // Rs a unit and the amount it comes to (or the amount typed) — the server takes the amount as given
+        freightPct: c.fPer || 0, freightAmount: c.freight || 0, insurancePct: c.iPer || 0, insuranceAmount: c.ins || 0,
         gstRate: n(r.gstRate) ?? undefined, remark1: r.remark1 || null, challanNo: r.challanNo || null, challanDate: this.iso(r.challanDate), lrNo: r.lrNo || null,
         purchaseRef: r.purchaseRef || null, purchaseInvNo: r.purchaseInvNo || null, sourceLineId: r.sourceLineId || undefined,
-        extra: { ...(r.extra && typeof r.extra === 'object' ? Object.fromEntries(Object.entries(r.extra).filter(([, v]) => typeof v === 'string')) : {}), boxType: r.boxType || '', ...(pur ? { orderId: r.orderNo || '', orderRate: r.orderRate ? String(r.orderRate) : '' } : {}) } }))
+        extra: { ...(r.extra && typeof r.extra === 'object' ? Object.fromEntries(Object.entries(r.extra).filter(([, v]) => typeof v === 'string')) : {}), boxType: r.boxType || '', ...(pur ? { orderId: r.orderNo || '', orderRate: r.orderRate ? String(r.orderRate) : '' } : {}) } }; })
     };
+  }
+  /** the net amount the rows come to (as the totals below the grid) */
+  netNow(rows, insUnit) {
+    const f = this.state.f; const inter = this.interState(); const tcsOn = f.isTcs === '1';
+    const party = this.L().at.get(String(f.partyId)); const tcsRate = tcsOn ? (this.isPur() ? 0.1 : Number(party && party.tcsRate) || 0.1) : 0;
+    let t = 0;
+    for (const r of rows) { const c = this.calc(r, inter, insUnit); t += c.amount + (tcsOn ? r2((c.taxable + c.igst + c.cgst + c.sgst) * tcsRate / 100) : 0); }
+    return Math.round(r2(t + (Number(String(f.addLess || '').replace(/,/g, '')) || 0)));
   }
   dueIso() {
     const f = this.state.f; const d = this.iso(f.date); if (!d) return null;
@@ -816,6 +899,18 @@ class Component extends DCLogic {
     const api = this.api(); if (!api || this.state.busy) return;
     const body = this.body(); if (!body) return;
     const doc = this.state.doc; const k = this.k();
+    // old: a purchase bill of the same party, date, book and net amount already made → ask before making another
+    if (this.isPur() && !doc) {
+      try {
+        const net = this.netNow(this.state.rows.filter((r) => r.itemId || r.qty || r.rate), this.insUnit());
+        const r = await api.get('/vouchers/' + k.slug, { view: 'header', partyId: body.partyId, bookId: body.bookId, from: body.date, to: body.date, pageSize: 200, fields: 'number,refNo,netAmount,date,partyName' });
+        const same = (r.data || []).filter((x) => Math.round(Number(x.netAmount) || 0) === net);
+        if (same.length) {
+          const lines = same.map((x) => 'Bill No: ' + x.number + ',Invoice No: ' + (x.refNo || '') + ',Party Name: ' + (x.partyName || '') + ',Bill Date: ' + this.dmy(x.date)).join('\r\n');
+          if (!window.confirm(lines + '\r\n\r\nPurchase Bill Already Made For Selected Party In Selected Date, Do You Want To Make Other Bill?')) { this.setState({ note: 'Purchase Bill Already Made Validation', err: true }); return; }
+        }
+      } catch (e) {}
+    }
     this.setState({ busy: true, note: 'Saving…', err: false });
     try {
       const d = doc ? await api.put('/vouchers/' + k.slug + '/' + doc.id, body) : await api.post('/vouchers/' + k.slug, body);
@@ -855,7 +950,7 @@ class Component extends DCLogic {
   renderVals0() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const sfx = this.sfx(); const k = this.k(); const pur = this.isPur();
     const live = !!this.api() && !!st.lk; const lk = st.lk || {};
-    const L0 = this.lkx(live, lk); const L = { ...L0, delParties: this.delParties(L0) };
+    const L = this.lkx(live, lk);
     const f = st.f; const doc = st.doc; const isRec = !!doc;
     const inr = (x, d) => { const v = Number(x) || 0; const s = Math.abs(v).toFixed(d); let [i, fr] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + (fr ? '.' + fr : ''); };
     const party = L.at.get(String(f.partyId)); const dparty = L.at.get(String(f.deliveryPartyId));
@@ -867,9 +962,14 @@ class Component extends DCLogic {
     const tot = { qty: 0, pcs: 0, cops: 0, basic: 0, disc: 0, freight: 0, ins: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0, tcs: 0, amount: 0 };
     const bySlab = new Map();
     let lastEd = -1; defs.forEach((d, j) => { if (d[2] === 'e' || d[2] === 'n' || d[2] === 'd') lastEd = j; });
-    const keep = !!doc && !st.dirty;
+    const keep = !!doc && !st.dirty; const insUnit = this.insUnit();
     const grid = st.rows.map((r, i) => {
-      const c = keep && r.saved ? r.saved : this.calc(r, inter);
+      const cNow = this.calc(r, inter, insUnit);
+      const c = keep && r.saved ? r.saved : cNow;
+      // freight / insurance: the side not typed shows what it works out to (Rs a unit ↔ amount)
+      const shown = { freightPct: r.fBy === 'amt' ? (cNow.fPer ? String(cNow.fPer) : '') : r.freightPct, freightAmt: r.fBy === 'amt' ? r.freightAmt : cNow.freight ? cNow.freight.toFixed(2) : '',
+        insurancePct: r.iBy === 'amt' ? (cNow.iPer ? String(cNow.iPer) : '') : r.insurancePct, insAmt: r.iBy === 'amt' ? r.insAmt : cNow.ins ? cNow.ins.toFixed(2) : '' };
+      const byKey = { freightPct: { fBy: 'per' }, freightAmt: { fBy: 'amt' }, insurancePct: { iBy: 'per' }, insAmt: { iBy: 'amt' } };
       const tcs = keep && r.saved ? r.saved.tcs : tcsOn ? r2((c.taxable + c.igst + c.cgst + c.sgst) * tcsRate / 100) : 0;
       const num = (v) => Number(String(v ?? '').replace(/,/g, '')) || 0;
       tot.qty += num(r.qty); tot.pcs += num(r.pcs); tot.cops += num(r.cops);
@@ -883,9 +983,9 @@ class Component extends DCLogic {
         const [key, label, t, w] = d;
         const ed = t === 'e' || t === 'n' || t === 'd' || (t === 'item' && !r.sourceLineId);
         if (!ed) return { ed: false, ro: true, v: v[key] === null || v[key] === undefined ? '' : String(v[key]), cls: (t === 'c' && key !== 'orderNo' ? 'c r' : 'c') + (key === 'itemName' || key === 'amount' ? ' st' : '') };
-        return { ed: true, ro: false, id: 'b-' + r.key + '-' + key, l: label, v: r[key] ?? '', cls: 'cin' + (t === 'n' ? ' r' : ''), im: t === 'n' ? 'decimal' : 'text',
+        return { ed: true, ro: false, id: 'b-' + r.key + '-' + key, l: label, v: (key in shown ? shown[key] : r[key]) ?? '', cls: 'cin' + (t === 'n' ? ' r' : ''), im: t === 'n' ? 'decimal' : 'text',
           w: 'width: ' + (key === 'itemName' ? 190 : w || 90) + 'px', de: key === 'itemName' || (j === lastEd && i === st.rows.length - 1) ? 'keep' : '',
-          on: (e) => this.setRow(i, { [key]: e.target.value }), key: (e) => this.cellKey(e, i, key, j === lastEd),
+          on: (e) => this.setRow(i, { [key]: e.target.value, ...(byKey[key] || {}) }), key: (e) => this.cellKey(e, i, key, j === lastEd),
           blur: t === 'd' ? (e) => { const m = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?$/.exec(String(e.target.value || '').trim()); if (m) { const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : String(new Date().getFullYear()); const z = (x) => String(x).padStart(2, '0'); this.setRow(i, { [key]: z(m[1]) + '-' + z(m[2]) + '-' + y }); } } : () => {} };
       });
       return { n: i + 1, cells, del: () => this.delRow(i) };
@@ -896,7 +996,8 @@ class Component extends DCLogic {
       if (j === 1) return { v: 'Total', a: '' };
       if (key === 'qty') return { v: inr(tot.qty, 3), a: 'r' };
       if (key === 'pcs' || key === 'cops') return { v: inr(tot[key], 0), a: 'r' };
-      if (dec === 2 && key in tot) return { v: key === 'amount' ? inr(tot.amount + tot.tcs, 2) : inr(tot[key], 2), a: 'r' };
+      const tk = { freightAmt: 'freight', insAmt: 'ins' }[key] || key;
+      if (dec === 2 && tk in tot) return { v: key === 'amount' ? inr(tot.amount + tot.tcs, 2) : inr(tot[tk], 2), a: 'r' };
       return { v: '', a: '' };
     });
     const cols = defs.map((d) => ({ l: d[1], a: d[2] === 'n' || (d[2] === 'c' && d[4] !== undefined) ? 'r' : '' }));
@@ -977,11 +1078,22 @@ class Component extends DCLogic {
       opt: { books },
       pickParty: (r) => {
         if (!r) { this.setF({ partyId: '' }); return; }
-        const p = { partyId: String(r.id), tdsRate: null };
-        if (!this.state.f.deliveryPartyId || !this.state.rows.length) p.deliveryPartyId = String(r.id);
-        if (this.state.f.creditDays === '' && r.creditDays) p.creditDays = String(r.creditDays);
-        if (!this.state.f.brokerId && r.brokerId) p.brokerId = String(r.brokerId);
-        if (!pur && r.tcsApplicable) p.isTcs = '1';
+        // old SetPartyEditValues: a blocked party (BlockPartyMst) cannot be billed
+        if (r.status === 'BLOCKED') { this.fail(pur ? 'You Can Not Create Bill For Block Party' : 'You Can Not Create Bill / Challan For Block Party'); return; }
+        const s0 = (v) => (v === null || v === undefined ? '' : String(v));
+        const fromChallan = this.state.rows.some((x) => x.sourceLineId);
+        const p = { partyId: String(r.id), tdsRate: null, creditDays: s0(r.creditDays ?? 0) };
+        if (pur) {
+          // old UpdatePartyDetailsOnEnter: Cr. Days, Agent (when the party has one), Sales Person and Collection Person of the party
+          if (r.brokerId) p.brokerId = String(r.brokerId);
+          p.salesPersonId = s0(r.salesPersonId); p.collectionPersonId = s0(r.collectionPersonId);
+        } else {
+          // old LookUpEditParty_EditValueChanged (GetPartyDetails): Credit Days, Agent, Collection Person, Sales Person and —
+          // unless the rows came from a challan — Transpoter and Delivery Party of the party
+          p.brokerId = s0(r.brokerId); p.collectionPersonId = s0(r.collectionPersonId); p.salesPersonId = s0(r.salesPersonId);
+          if (!fromChallan) { p.deliveryPartyId = String(r.id); if (r.transporterId) p.transporterId = String(r.transporterId); }
+          p.isTcs = r.tcsApplicable ? '1' : '0';
+        }
         this.setF(p);
         // old: Enter on Party Name opens the pending list of a new bill
         if (!this.state.doc && !this.state.rows.some((x) => x.itemId)) setTimeout(() => this.openPick(), 60);
@@ -990,6 +1102,9 @@ class Component extends DCLogic {
       invKey: (e) => { if (e.key === 'Enter') this.checkInv(); }, invBlur: () => this.checkInv(),
       vehId: veh ? veh.id : null, pickVehicle: (r) => this.setF({ vehicleNo: r ? r.number : '' }),
       toggleHsn: (e) => this.setF({ qtyNoHsn: !!e.target.checked }),
+      // old DateEditInvDt_Leave: the party's invoice cannot be dated after the bill is received
+      setDate: (v) => { const m = this.outOfYear(this.iso(v)); if (m) { this.setState({ f: { ...this.state.f, date: this.today() }, note: m, err: true }); this.focusId('b-dt'); return; } this.setF({ date: v }); },
+      setInvDate: (v) => { const a = this.iso(v), b = this.iso(this.state.f.date); if (a && b && a > b) { this.setState({ f: { ...this.state.f, invDate: '' }, note: 'Invoice Date Gater Then Bill Date', err: true }); this.focusId('b-idt'); return; } this.setF({ invDate: v }); },
       note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveLabel: st.busy ? 'Saving…' : 'Save',
       save: () => this.save(), remove: () => this.remove(), cancel: () => this.cancel(), einvoice: () => this.einvoice(),
       print: () => { if (doc) try { window.open('/print/' + k.slug + '/' + doc.id, '_blank'); } catch (e) {} }

@@ -551,7 +551,7 @@ function makeRows(kind) {
       cn: [{ code: 'RD', name: 'Rate difference ₹ 1.70/kg on GU00688', hsn: '5402', remark: '3,600 kg', qty: 3600, rate: 1.7, disp: 0, frp: 0, gst: 5 }]
     }[kind];
     const calc = (o) => { if (kind === 'ds') { o.pschq = Math.max(0, Math.round(((o.ordq || 0) - (o.salq || 0) - (o.schq || 0)) * 1000) / 1000); o.amt = (o.schq || 0) * (o.rate || 0); return o; }
-      o.basic = o.qty * o.rate; o.dis = o.basic * (o.disp || 0) / 100; o.fr = o.basic * (o.frp || 0) / 100; o.tax = o.basic - o.dis + o.fr;
+      o.basic = o.qty * o.rate; o.dis = o.basic * (o.disp || 0) / 100; o.fr = Math.round(o.qty * (o.frp || 0) * 100) / 100; /* old Frieght(%): Rs a unit */ o.tax = o.basic - o.dis + o.fr;
       o.igp = inter ? o.gst : 0; o.ig = inter ? o.tax * o.gst / 100 : 0; o.cgp = inter ? 0 : o.gst / 2; o.sgp = o.cgp; o.cg = inter ? 0 : o.tax * o.gst / 200; o.sg = o.cg; o.tcp = o.tcp || 0; o.tc = o.tc || (o.tcp ? (o.tax + o.ig + o.cg + o.sg) * o.tcp / 100 : 0); o.csp = o.csp || 0; o.cs = o.tax * o.csp / 100; o.oth = o.oth || 0; o.amt = o.tax + o.ig + o.cg + o.sg + o.tc + o.cs + o.oth; return o; };
     const L = live ? st.lines.filter((l) => l.name || l.qty || l.code).map((l) => calc({ ...l, lot: l.lot, ordq: num(l.ordq), salq: num(l.salq), schq: num(l.qty), qty: num(l.qty), rate: num(l.rate), disp: num(l.disp), frp: num(l.frp), gst: num(l.gst), carton: num(l.carton), cops: num(l.cops), tcp: num(l.tcp), tc: num(l.tc), csp: num(l.csp), oth: num(l.oth), ort: l.ort === '' || l.ort == null ? '' : num(l.ort) }))
       : SAMPLE.filter(() => view).map((o0) => calc(Object.assign({}, o0)));

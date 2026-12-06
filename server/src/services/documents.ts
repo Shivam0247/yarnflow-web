@@ -335,11 +335,20 @@ export function tdsRateOfBook(extra: unknown) {
   if (x.tdsRate !== undefined && x.tdsRate !== null && x.tdsRate !== '') return Number(x.tdsRate) || 0;
   return ['1', 'true', 'True'].includes(String(x.Bok_IsTds ?? '')) ? 0.1 : 0;
 }
-async function bookTdsRate(ctx: Ctx, type: VoucherType, bookId?: number | null, existingId?: number) {
+/** the book a document is (to be) saved in: the one chosen, else the saved document's, else the default of the type */
+async function bookOf(ctx: Ctx, type: VoucherType, bookId?: number | null, existingId?: number) {
   let id = bookId ?? null;
   if (!id && existingId) id = (await ctx.db.select({ b: vouchers.bookId }).from(vouchers).where(eq(vouchers.id, existingId)))[0]?.b ?? null;
-  const book = id ? (await ctx.db.select().from(books).where(and(eq(books.id, id), usableBooks(ctx.companyId, ctx.mcId))))[0] : await defaultBook(ctx.db, ctx.companyId, type);
+  return id ? (await ctx.db.select().from(books).where(and(eq(books.id, id), usableBooks(ctx.companyId, ctx.mcId))))[0] : await defaultBook(ctx.db, ctx.companyId, type);
+}
+async function bookTdsRate(ctx: Ctx, type: VoucherType, bookId?: number | null, existingId?: number) {
+  const book = await bookOf(ctx, type, bookId, existingId);
   return book ? tdsRateOfBook(book.extra) : 0;
+}
+/** an old book setting of type OTHERSETTING (BookSubMst) that is on — e.g. InsuranceCalOnUnitBase */
+export function bookSetting(extra: unknown, name: string) {
+  const os = (extra as Record<string, unknown> | null)?.otherSettings;
+  return !!os && typeof os === 'object' && (os as Record<string, unknown>)[name] === true;
 }
 
 async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number, hadLines?: Set<number>): Promise<Prepared> {
@@ -536,7 +545,11 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
       const [o] = await ctx.db.select({ extra: vouchers.extra }).from(vouchers).where(eq(vouchers.id, existingId));
       inclTax = (o?.extra as Record<string, unknown> | null)?.rateInclTax === '1';
     }
-    const c = calcDocument(lines as never[], { interState, tax: def.tax, isTcs, tcsRate, tdsRate, addLess: input.addLess ?? 0, discounts: input.discounts, rateIncludesTax: !!inclTax });
+    // insurance in Rs a unit (old book setting InsuranceCalOnUnitBase — YARN PURCHASE A/C NEW: 0.05 a kg)
+    const insuranceOnUnit = lines.some((l) => Number((l as { insurancePct?: number }).insurancePct))
+      ? bookSetting((await bookOf(ctx, def.type, input.bookId, existingId))?.extra, 'InsuranceCalOnUnitBase')
+      : false;
+    const c = calcDocument(lines as never[], { interState, tax: def.tax, isTcs, tcsRate, tdsRate, addLess: input.addLess ?? 0, discounts: input.discounts, rateIncludesTax: !!inclTax, insuranceOnUnit });
     lines = c.lines as never;
     totals = c.totals as never;
   } else if (def.lines === 'journal') {

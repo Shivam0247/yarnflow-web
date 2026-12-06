@@ -148,6 +148,13 @@
       "when": 1796122000000,
       "tag": "0020_book_groups_and_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796208400000,
+      "tag": "0021_book_other_settings",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,7 @@
 /**
  * Pure GST / amount calculation for item documents. No database access —
  * fully unit tested. Mirrors the columns on the entry screens:
- * Basic amt → Disc % / ₹ → Freight % / ₹ → Insurance → Taxable → GST → Amount.
+ * Basic amt → Disc % / ₹ → Freight (Rs a unit / ₹) → Insurance → Taxable → GST → Amount.
  */
 import { r2, r3, sum } from '../lib/money.js';
 
@@ -45,6 +45,8 @@ export interface HeaderInput {
   /** the rate already includes GST (old book setting Bok_SaleRateExReq / item group IG_IsIncludeTax):
    *  the line amount stays qty × rate and the tax is taken out of it */
   rateIncludesTax?: boolean;
+  /** insurance is Rs per unit (old book setting InsuranceCalOnUnitBase), not a % of the amount */
+  insuranceOnUnit?: boolean;
 }
 
 export interface Totals {
@@ -66,14 +68,19 @@ export interface Totals {
   netAmount: number;
 }
 
-export function calcLine(l: LineInput, h: Pick<HeaderInput, 'interState' | 'tax' | 'rateIncludesTax'>): LineCalc {
+export function calcLine(l: LineInput, h: Pick<HeaderInput, 'interState' | 'tax' | 'rateIncludesTax' | 'insuranceOnUnit'>): LineCalc {
   const qty = Number(l.qty) || 0;
   const rate = Number(l.rate) || 0;
   const basic = qty || rate ? r2(qty * rate) : r2(Number(l.amount) || 0);
   const disc = l.discPct ? r2((basic * l.discPct) / 100) : r2(Number(l.discAmount) || 0);
   const afterDisc = basic - disc;
-  const freight = l.freightPct ? r2((afterDisc * l.freightPct) / 100) : r2(Number(l.freightAmount) || 0);
-  const ins = l.insurancePct ? r2((afterDisc * l.insurancePct) / 100) : r2(Number(l.insuranceAmount) || 0);
+  // freight, as the old grids: Rs per unit (Frieght(%) is Rs a kg — FrieghtPer × weight), or the amount entered
+  // (the per-unit figure is then amount ÷ weight); the amount entered wins
+  const freight = Number(l.freightAmount) ? r2(Number(l.freightAmount)) : r2(qty * (Number(l.freightPct) || 0));
+  // insurance: the amount entered, else Rs per unit when the book says so (old InsuranceCalOnUnitBase), else a % of the amount
+  const ins = Number(l.insuranceAmount)
+    ? r2(Number(l.insuranceAmount))
+    : h.insuranceOnUnit ? r2(qty * (Number(l.insurancePct) || 0)) : r2((afterDisc * (Number(l.insurancePct) || 0)) / 100);
   const g = h.tax ? Number(l.gstRate) || 0 : 0;
   let taxable = r2(afterDisc + freight + ins);
   let cgst = 0, sgst = 0, igst = 0;

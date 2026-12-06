@@ -273,7 +273,10 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         // the book's cost center (old Bok_CostCenter, the old code of a cost center): an order in this book is made in it
         costCenterCode: String(x.Bok_CostCenter ?? '').split(',').map((t) => t.trim()).find((t) => t && t !== '0') ?? null,
         // old Bok_VatFlg: off, the order form shows no tax summary / net VAT / excise and the tax columns only once the party is known
-        taxFlag: x.Bok_VatFlg === undefined ? true : on(x.Bok_VatFlg) };
+        taxFlag: x.Bok_VatFlg === undefined ? true : on(x.Bok_VatFlg),
+        // the old book settings of type OTHERSETTING that are on (BookSubMst Bok_RptName): InsuranceCalOnUnitBase,
+        // TranspoterFillFromPur, PtyGroupLimitChecking, …
+        settings: Object.keys(x.otherSettings && typeof x.otherSettings === 'object' ? (x.otherSettings as Record<string, unknown>) : {}).filter((k) => (x.otherSettings as Record<string, unknown>)[k] === true) };
     });
   }
 
@@ -311,8 +314,14 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const rules: Record<string, number[]> = {};
     for (const [k, v] of Object.entries(vr)) if (v && v.on) for (const f of v.forms ?? []) (rules[f] ??= []).push(Number(k));
     for (const f of Object.keys(rules)) rules[f].sort((a, b) => a - b);
+    // the old form settings that are on, by form (old FormSettingMst; e.g. formSettings.SAL = [16, 66 …])
+    const fsr = ((await db.execute<{ r: Record<string, { on?: boolean; forms?: string[] }> | null }>(sql`
+      select extra->'formSettings' as r from companies where id = ${c}`)).rows[0]?.r) ?? {};
+    const formSettings: Record<string, number[]> = {};
+    for (const [k, v] of Object.entries(fsr)) if (v && v.on) for (const f of v.forms ?? []) (formSettings[f] ??= []).push(Number(k));
+    for (const f of Object.keys(formSettings)) formSettings[f].sort((a, b) => a - b);
     const itemGroups = (await db.execute<{ id: number; name: string }>(sql`select id, name from item_groups where company_id = ${c} order by name`)).rows.map((r) => ({ id: Number(r.id), name: r.name }));
-    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules };
+    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings };
   }
 
   /* ---------------------------------------------------------- vouchers */
