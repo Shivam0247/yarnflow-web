@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import BookSwitch from '@/components/BookSwitch/BookSwitch';
 import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
@@ -28,10 +29,27 @@ class Component extends DCLogic {
     return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
   }
   api() { return typeof window !== 'undefined' ? window.YF_API : null; }
+  /** the book the register shows: with more than one book of this type the most used one at first, and a Book switch */
+  async bookQuery(slug) {
+    const api = this.api(); if (!api) return {};
+    if (this._bkId === undefined) {
+      try {
+        const books = await api.get('/vouchers/' + slug + '/book-usage');
+        this._bkId = books.length > 1 ? String(books[0].id) : '';
+        this.setState({ bk: { books, id: this._bkId } });
+      } catch (e) { this._bkId = ''; }
+    }
+    return this._bkId ? { bookId: this._bkId } : {};
+  }
+  bkVals() {
+    const bk = this.state.bk;
+    return { show: !!(bk && bk.books.length > 1), books: bk ? bk.books : [], id: bk ? bk.id : '',
+      pick: (id) => { this._bkId = String(id || ''); this.setState({ bk: { ...this.state.bk, id: this._bkId } }); this.load(); } };
+  }
   async load() {
     const api = this.api(); if (!api || !api.session) return;
     try {
-      const [reg, stock] = await Promise.all([api.register('/vouchers/purchase-orders', ['id','lineId','number','date','status','creditDays','partyName','agentName','brokerName','refNo','approvalNote','itemName','brand','lotNo','grade','rate','qty','doneQty','doneCount'], { view: 'lines' }), api.get('/reports/stock')]);
+      const [reg, stock] = await Promise.all([api.register('/vouchers/purchase-orders', ['id','lineId','number','date','status','creditDays','partyName','agentName','brokerName','refNo','approvalNote','itemName','brand','lotNo','grade','rate','qty','doneQty','doneCount'], { view: 'lines', ...(await this.bookQuery('purchase-orders')) }), api.get('/reports/stock')]);
       const stk = {}; stock.rows.forEach((r) => { stk[r.itemName] = (stk[r.itemName] || 0) + r.qty; });
       this.setState({ live: reg.data, liveStock: stk, err: null });
       // keep the order the user was on; otherwise open on the newest one so the bills panel is never empty
@@ -250,7 +268,7 @@ class Component extends DCLogic {
       countLabel: vis.length + ' of ' + (td ? td[2] : 0) + ' orders',
       markBack: () => { try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'PurchaseOrderList' + sfx + '.dc.html', label: 'Purchase order register' })); } catch (err) {} },
       openFocus: () => { try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'PurchaseOrderList' + sfx + '.dc.html', label: 'Purchase order register' })); } catch (err) {} if (fr) { try { window.localStorage.setItem('yf-view-po', JSON.stringify({ t: Date.now(), id: fr.id, no: fr.no, dt: fr.dt, p: fr.p, g: fr.g || fr.ag || '', it: fr.it, br: fr.br, lot: fr.lot, gr: fr.gr, rate: fr.rate, oq: fr.oq, dq: (fr.dq ?? fr.rq ?? 0), stL: ({ Pending: 'Pending receipt', Hold: 'On hold', Clear: 'Clear', Cancelled: 'Cancelled' })[fr.st] || fr.st })); } catch (err) {} } },
-      newHref: 'PurchaseOrderEntry' + sfx + '.dc.html', billHref: 'PurchaseBill' + sfx + '.dc.html', recHref: 'PurchaseOrderView' + sfx + '.dc.html'
+      bk: this.bkVals(), newHref: 'PurchaseOrderEntry' + sfx + '.dc.html', billHref: 'PurchaseBill' + sfx + '.dc.html', recHref: 'PurchaseOrderView' + sfx + '.dc.html'
     };
   }
 }
@@ -279,6 +297,12 @@ class PurchaseOrderListView extends Component {
                 Register
               </span>
             </div>
+            {v.bk?.show ? (
+              <>
+                <BookSwitch books={v.bk?.books} value={v.bk?.id} onPick={v.bk?.pick} />
+              </>
+            ) : null}
+            {' '}
             <button className="btn" type="button">
               Mill-wise pending
             </button>

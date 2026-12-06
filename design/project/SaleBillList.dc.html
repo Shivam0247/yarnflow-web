@@ -260,6 +260,7 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 <div class="main {{bootCls}}" style="height: auto">
 <header class="hdr">
 <div class="bc"><span class="m">Sale bills</span><span class="m">/</span><span>Register</span></div>
+<sc-if value="{{bk.show}}" hint-placeholder-val="{{false}}"><dc-import name="BookSwitch" theme="{{theme}}" books="{{bk.books}}" value="{{bk.id}}" on-pick="{{bk.pick}}"></dc-import></sc-if>
 <button class="btn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>Print</button>
 <button class="btn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Excel</button>
 <a class="btn" href="EwayBills{{sfxE}}.dc.html">E-way bills <span class="tag t-orange" style="margin-left: 2px">{{ewbPend}} pending</span></a>
@@ -312,9 +313,26 @@ class Component extends DCLogic {
     return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
   }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  /** the book the register shows: with more than one book of this type the most used one at first, and a Book switch */
+  async bookQuery(slug) {
+    const api = this.api(); if (!api) return {};
+    if (this._bkId === undefined) {
+      try {
+        const books = await api.get('/vouchers/' + slug + '/book-usage');
+        this._bkId = books.length > 1 ? String(books[0].id) : '';
+        this.setState({ bk: { books, id: this._bkId } });
+      } catch (e) { this._bkId = ''; }
+    }
+    return this._bkId ? { bookId: this._bkId } : {};
+  }
+  bkVals() {
+    const bk = this.state.bk;
+    return { show: !!(bk && bk.books.length > 1), books: bk ? bk.books : [], id: bk ? bk.id : '',
+      pick: (id) => { this._bkId = String(id || ''); this.setState({ bk: { ...this.state.bk, id: this._bkId } }); this.load(); } };
+  }
   async load() {
     const api = this.api(); if (!api) return;
-    try { const r = await api.register('/vouchers/sale-bills', ['id','status','number','date','refNo','dueDate','partyName','partyGroupName','orderNumbers','itemNames','brands','lots','grades','totalQty','taxableAmount','netAmount','pending','hasIrn','ewbNo','ewbStatus','ewbValidTill','vehicleNo']); this.setState({ live: r.data }); } catch (e) { this.setState({ toast: api.message(e) }); }
+    try { const r = await api.register('/vouchers/sale-bills', ['id','status','number','date','refNo','dueDate','partyName','partyGroupName','orderNumbers','itemNames','brands','lots','grades','totalQty','taxableAmount','netAmount','pending','hasIrn','ewbNo','ewbStatus','ewbValidTill','vehicleNo'], await this.bookQuery('sale-bills')); this.setState({ live: r.data }); } catch (e) { this.setState({ toast: api.message(e) }); }
   }
   async genLive(ids) {
     const api = this.api(); if (!api || !ids.length) return;
@@ -440,7 +458,7 @@ class Component extends DCLogic {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       countLabel: vis.length + ' of ' + (T.find((t) => t[0] === tab) || [0, 0, 0])[2] + ' bills',
       ewbPend: LIVE ? D.filter(needE).length : 4,
-      billHref: 'Dispatch' + sfx + '.dc.html', newHref: 'SaleBillSelect' + sfx + '.dc.html'
+      billHref: 'Dispatch' + sfx + '.dc.html', bk: this.bkVals(), newHref: 'SaleBillSelect' + sfx + '.dc.html'
     };
   }
 }

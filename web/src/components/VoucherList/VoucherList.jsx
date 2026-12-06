@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import BookSwitch from '@/components/BookSwitch/BookSwitch';
 import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
@@ -29,6 +30,23 @@ class Component extends DCLogic {
   }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   slug() { return { ds: 'dispatch-schedules', gs: 'general-sales', sr: 'sale-returns', gp: 'general-purchases', pr: 'purchase-returns', dn: 'debit-notes', cn: 'credit-notes', jv: 'journals', rc: 'receipts', py: 'payments', rr: 'receipt-returns' }[this.props.kind || 'ds']; }
+  /** the book the register shows: with more than one book of this type the most used one at first, and a Book switch */
+  async bookQuery(slug) {
+    const api = this.api(); if (!api) return {};
+    if (this._bkId === undefined) {
+      try {
+        const books = await api.get('/vouchers/' + slug + '/book-usage');
+        this._bkId = books.length > 1 ? String(books[0].id) : '';
+        this.setState({ bk: { books, id: this._bkId } });
+      } catch (e) { this._bkId = ''; }
+    }
+    return this._bkId ? { bookId: this._bkId } : {};
+  }
+  bkVals() {
+    const bk = this.state.bk;
+    return { show: !!(bk && bk.books.length > 1), books: bk ? bk.books : [], id: bk ? bk.id : '',
+      pick: (id) => { this._bkId = String(id || ''); this.setState({ bk: { ...this.state.bk, id: this._bkId } }); this.load(); } };
+  }
   async load() {
     const api = this.api(); if (!api) return;
     try { const kind = this.props.kind || 'ds';
@@ -42,7 +60,7 @@ class Component extends DCLogic {
         pr: ['id', 'number', 'date', 'status', 'refNo', 'partyName', 'partyGstin', 'itemNames', 'totalPcs', 'totalQty', 'netAmount', 'sourceNumber', 'sourceDate', 'transporterName', 'extra.debitNoteNo', 'extra.adjusted']
       };
       const fields = F[{ gp: 'gs', py: 'rc', rr: 'rc', cn: 'dn', jv: 'dn' }[kind] || kind] || F.pr;
-      const r = await api.register('/vouchers/' + this.slug(), fields, kind === 'ds' ? { view: 'lines' } : {}); this.setState({ live: r.data }); }
+      const r = await api.register('/vouchers/' + this.slug(), fields, { ...(kind === 'ds' ? { view: 'lines' } : {}), ...(await this.bookQuery(this.slug())) }); this.setState({ live: r.data }); }
     catch (e) { this.setState({ toast: api.message(e) }); }
   }
   async liveBulk(ids, l, fn) {
@@ -272,7 +290,7 @@ function makeRows(kind) {
     const counts = {}; D.forEach((r) => { const k2 = tabOf(r); counts[k2] = (counts[k2] || 0) + 1; });
     return {
       theme, kind, k: K, cf, rows, foot, span: String(COLS.length + 1), aiPage: { ds: 'so', gs: 'disp', sr: 'disp', gp: 'pb', pr: 'pb', dn: 'led', cn: 'led', jv: 'led', rc: 'pay', py: 'pay', rr: 'pay' }[kind],
-      newHref: K.entry + sfx + '.dc.html', newClick: () => { try { if (kind === 'py' || kind === 'rr') window.localStorage.setItem('yf-pay-kind', kind === 'py' ? 'p' : 'rr'); } catch (e) {} }, newLabel: { ds: 'New schedule', gs: 'New bill', sr: 'New return', gp: 'New bill', pr: 'New return', dn: 'New debit note', cn: 'New credit note', jv: 'New journal voucher', rc: 'New receipt', py: 'New payment', rr: 'New receipt return' }[kind],
+      bk: this.bkVals(), newHref: K.entry + sfx + '.dc.html', newClick: () => { try { if (kind === 'py' || kind === 'rr') window.localStorage.setItem('yf-pay-kind', kind === 'py' ? 'p' : 'rr'); } catch (e) {} }, newLabel: { ds: 'New schedule', gs: 'New bill', sr: 'New return', gp: 'New bill', pr: 'New return', dn: 'New debit note', cn: 'New credit note', jv: 'New journal voucher', rc: 'New receipt', py: 'New payment', rr: 'New receipt return' }[kind],
       tabs: TABS.map(([k2, l, c]) => ({ l, n: inr(k2 === 'All' ? D.length : (counts[k2] || 0), 0), c: '--c: ' + c, cls: k2 === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k2, loaded: 22, sel: [], selAll: false, excl: [] }) })),
       allOn, hasSel: selRows.length > 0, selCount: SA ? inr(selRows.length, 0) + ' (all)' : selRows.length, selNote: note,
       toggleAll: () => this.setState(allOn || SA ? { selAll: false, excl: [], sel: [] } : { selAll: true, excl: [], sel: [] }),
@@ -318,6 +336,12 @@ class VoucherListView extends Component {
                 {v.k?.reg}
               </span>
             </div>
+            {v.bk?.show ? (
+              <>
+                <BookSwitch books={v.bk?.books} value={v.bk?.id} onPick={v.bk?.pick} />
+              </>
+            ) : null}
+            {' '}
             <button className="btn" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M6 9V2h12v7" />

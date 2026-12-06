@@ -15,7 +15,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .rnav .nb:hover:not(:disabled){background:var(--s3);color:var(--t1)}
 .rnav .nb:disabled{opacity:.35;cursor:default}
 .rnav .np{min-width:64px;padding:0 6px;text-align:center;font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums;white-space:nowrap}
-.hk{font:inherit;font-size:11px;padding:0 5px;border:1px solid var(--bd2);border-radius:4px;color:var(--t3);margin-left:2px}
+
 .bc{display:flex;align-items:center;gap:8px;font-size:16px;flex:1 1 auto;min-width:0;white-space:nowrap}
 .bc .m{color:var(--t3)}
 .bc a.m{cursor:pointer;border-radius:6px;padding:3px 6px;margin:0 -2px 0 -6px}

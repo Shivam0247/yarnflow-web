@@ -1,0 +1,5 @@
+/* BookSwitch styles — identical to the design. Injected only while this screen is mounted. */
+.bsw{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 4px 0 10px;border-radius:8px;background:var(--s2);color:var(--t3);font-size:12px;max-width:100%;min-width:0}
+.bsw select{height:28px;border:0;border-radius:6px;background:transparent;color:var(--t1);font:inherit;font-size:13px;font-weight:500;padding:0 4px;cursor:pointer;max-width:340px;min-width:0;text-overflow:ellipsis}
+.bsw select:focus{outline:2px solid rgba(59,130,246,.5)}
+.bsw select option{background:var(--bg);color:var(--t1)}

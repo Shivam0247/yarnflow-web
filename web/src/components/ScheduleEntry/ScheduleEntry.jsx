@@ -6,7 +6,6 @@ import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
-import ShowRecord from '@/components/ShowRecord/ShowRecord';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './ScheduleEntry.css?raw';
@@ -81,49 +80,19 @@ class Component extends DCLogic {
     try { const d = await api.get('/vouchers/dispatch-schedules/' + rec.id); this.fill(d); this.navList().then(() => this.setState({ navT: Date.now() })).catch(() => {}); } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
   /** the old Dispatch Schedule Show Record List (FrmPendingPurOrder, DisSchChallan_ShowList) */
-  srSpec() {
-    const T = (k, l, w, o) => ({ k, l, w, ...(o || {}) });
-    const ST = { CANCELLED: 'Cancel', REJECTED: 'Cancel', LOCKED: 'Lock', PENDING_APPROVAL: 'Hold', DRAFT: 'Hold', COMPLETED: 'Clear' };
-    return { slug: 'dispatch-schedules', vt: 'DISPATCH_SCHEDULE', view: 'yf-view-ds', viewPage: 'DispatchScheduleView', lines: true,
-      fields: ['lineNo', 'partyName', 'deliveryPartyName', 'millName', 'itemName', 'brand', 'grade', 'lotNo', 'pcs', 'qty', 'rate', 'purchaseRef', 'purchaseInvNo', 'lineLrNo', 'deliveryAddress', 'lineStatus'],
-      status: (o) => ST[o.status] || (o.lineStatus === 'CLOSED' ? 'Clear' : 'Pending'),
-      map: (o) => { o.appr = o.status === 'PENDING_APPROVAL' ? 'No' : 'Yes'; },
-      cols: [T('number', 'Schedule No', 136), T('date', 'Schedule Date', 100, { f: 'date' }), T('partyName', 'Party Name', 210), T('deliveryPartyName', 'Delivery Party', 190), T('millName', 'Supplier Name', 190),
-        T('itemName', 'Item Name', 150), T('brand', 'Brand', 100), T('grade', 'Grade', 80), T('lotNo', 'Lot No', 100), T('pcs', 'Tot Cartton', 90, { a: 'r', f: 'int' }), T('qty', 'Tot Qty', 124, { a: 'r', f: 'qty' }),
-        T('rate', 'Rate', 72, { a: 'r', f: 'rate' }), T('purchaseRef', 'Pur Ch No', 100), T('purchaseInvNo', 'Pur Inv No', 100), T('st', 'Sch Staus', 86, { st: 1 }), T('appr', 'Is Schedule Approve?', 130),
-        T('lineLrNo', 'L.R. No', 100), T('deliveryAddress', 'Delivery Address', 260)],
-      tots: ['pcs', 'qty'], title: 'Dispatch Schedule Show Record List', noun: 'schedule', nouns: 'schedules' };
-  }
-  /* ------------------------------ Show Record and |< < > >|: the records of the book chosen on the screen (old bar) */
-  srBooks(lk0) { const lk = lk0 || this.state.lk; const S = this.srSpec(); return lk ? (lk.books || []).filter((b) => b.voucherType === S.vt).map((b) => ({ id: b.id, name: b.name, isDefault: b.isDefault })) : []; }
+  /** the register (Show Records) */
+  regPage() { return 'DispatchScheduleList' + this.sfx() + '.dc.html'; }
+  /** where |< < > >| looks and opens */
+  navSpec() { return { slug: 'dispatch-schedules', view: 'yf-view-ds', viewPage: 'DispatchScheduleView' }; }
+
+  /* ------------------------------------- |< < > >| through the records of the book chosen on the screen (old bar) */
   openId(id, no) {
-    const S = this.srSpec();
+    const S = this.navSpec();
     try { window.localStorage.setItem(S.view, JSON.stringify({ t: Date.now(), id, no })); } catch (e) {}
     if (this.isView()) { this._raw = null; this._rd && this._rd(); } else this.go(S.viewPage + this.sfx() + '.dc.html');
   }
-  async showRec(which) {
-    const api = this.api(); const S = this.srSpec(); const f = this.state.f;
-    // the screen may still be loading its lists: the book is then the default one, as the screen will show
-    const lk = this.state.lk || (api ? await api.lookups().catch(() => null) : null);
-    const books = this.srBooks(lk); const def = books.find((b) => b.isDefault) || books[0];
-    const bookId = which === undefined ? String(f.bookId || (def ? def.id : '')) : String(which || '');
-    const bname = new Map(books.map((b) => [String(b.id), b.name]));
-    const fy = api && api.fy ? api.fy : {};
-    const keep = this.state.sr || {};
-    this.setState({ sr: { book: bname.get(bookId) || '', bookId, rows: keep.bookId === bookId ? keep.rows || [] : [], loading: true, err: '', min: String(fy.startDate || '').slice(0, 10), max: String(fy.endDate || '').slice(0, 10) } });
-    if (!api) { this.setState({ sr: { ...this.state.sr, loading: false } }); return; }
-    try {
-      const q = { bookId: bookId || undefined, pageSize: 100000, format: 'columns', fields: S.fields.concat(['id', 'number', 'date', 'status', 'bookId']).join(',') };
-      if (S.lines) q.view = 'lines';
-      const r = await api.get('/vouchers/' + S.slug, q);
-      if (!this.state.sr || this.state.sr.bookId !== bookId) return;
-      const rows = (r.rows || []).map((a) => { const o = {}; r.cols.forEach((c, i) => { o[c] = a[i]; }); o.date = String(o.date || '').slice(0, 10); o.bookName = bname.get(String(o.bookId)) || ''; o.st = S.status(o); if (S.map) S.map(o); return o; });
-      rows.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : String(x.number).localeCompare(String(y.number), 'en', { numeric: true }) || x.id - y.id || (x.lineNo || 0) - (y.lineNo || 0)));
-      this.setState({ sr: { ...this.state.sr, rows, loading: false } });
-    } catch (e) { if (this.state.sr) this.setState({ sr: { ...this.state.sr, loading: false, err: api.message(e) } }); }
-  }
   async navList() {
-    const api = this.api(); const S = this.srSpec(); const bookId = String(this.state.f.bookId || '');
+    const api = this.api(); const S = this.navSpec(); const bookId = String(this.state.f.bookId || '');
     if (!api) return [];
     if (this._nav && this._nav.bookId === bookId && Date.now() - this._nav.t < 60000) return this._nav.list;
     const r = await api.get('/vouchers/' + S.slug, { view: 'nav', bookId: bookId || undefined, pageSize: 100000 });
@@ -141,33 +110,23 @@ class Component extends DCLogic {
       this.openId(list[i].id, list[i].number);
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
-  /** Alt+H, Ctrl+Home / PgUp / PgDn / End; true when the key was taken */
+  /** Alt+H (the register, as Show Records), Ctrl+Home / PgUp / PgDn / End; true when the key was taken */
   srKey(e) {
-    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.showRec(); return true; }
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !this.state.sr) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.go(this.regPage()); return true; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       const to = { Home: 'first', PageUp: 'prev', PageDown: 'next', End: 'last' }[e.key];
       if (to) { e.preventDefault(); this.navGo(to); return true; }
     }
     return false;
   }
   srVals() {
-    const st = this.state; const S = this.srSpec(); const f = st.f;
+    const st = this.state; const f = st.f;
     const nv = this._nav && this._nav.bookId === String(f.bookId || '') ? this._nav.list : null;
     const at = nv && st.doc ? nv.findIndex((x) => x.id === st.doc.id) : -1;
-    const nav = { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last'), off: !this.api(),
-      pos: at >= 0 ? (at + 1).toLocaleString('en-IN') + ' / ' + nv.length.toLocaleString('en-IN') : st.doc ? '' : 'New' };
-    const r = st.sr;
-    let sr = { open: false };
-    if (r) {
-      const cs = this._srCols || (this._srCols = S.cols);
-      const cols = r.bookId ? cs : this._srColsAll || (this._srColsAll = (() => { const c = cs.slice(); const k = c.findIndex((x) => x.k === 'number'); c.splice(k + 1, 0, { k: 'bookName', l: 'Book', w: 160 }); return c; })());
-      sr = { open: true, rows: r.rows, cols, tots: S.tots, title: S.title, book: r.book, books: st.lk ? (this._srBk && this._srBk.lk === st.lk ? this._srBk.v : (this._srBk = { lk: st.lk, v: this.srBooks() }).v) : [],
-        bookId: r.bookId, onBook: (id) => this.showRec(id), tabs: S.tabs, tab: S.tab, undated: S.undated, noun: S.noun, nouns: S.nouns, rowNoun: S.lines ? 'lines' : S.nouns, min: r.min, max: r.max, loading: r.loading, err: r.err,
-        onOpen: (row) => { this.setState({ sr: null }); this.openId(row.id, row.number); },
-        onClose: () => this.setState({ sr: null }) };
-    }
-    return { nav, sr, showRec: () => this.showRec() };
+    return { nav: { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last'), off: !this.api(),
+      pos: at >= 0 ? (at + 1).toLocaleString('en-IN') + ' / ' + nv.length.toLocaleString('en-IN') : st.doc ? '' : 'New' } };
   }
+
 
   dmy(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : ''; }
   fill(d) {
@@ -547,12 +506,9 @@ class ScheduleEntryView extends Component {
                 </svg>
               </button>
             </div>
-            <button className="btn gh" type="button" onClick={v.showRec} data-enter="skip" title="The records of this book (Alt+H)">
-              {"Show Records "}
-              <kbd className="hk">
-                Alt+H
-              </kbd>
-            </button>
+            <DcLink className="btn gh" href={v.regHref} data-enter="skip" title="The register (Alt+H)">
+              Show Records
+            </DcLink>
           </header>
           <div className="body">
             <section className="ohd" aria-label="Schedule details">
@@ -1120,12 +1076,6 @@ class ScheduleEntryView extends Component {
                 </div>
               </div>
             </div>
-          </>
-        ) : null}
-        {' '}
-        {v.sr?.open ? (
-          <>
-            <ShowRecord rows={v.sr?.rows} cols={v.sr?.cols} tots={v.sr?.tots} countKey="number" title={v.sr?.title} book={v.sr?.book} books={v.sr?.books} bookId={v.sr?.bookId} onBook={v.sr?.onBook} tabs={v.sr?.tabs} tab={v.sr?.tab} undated={v.sr?.undated} noun={v.sr?.noun} nouns={v.sr?.nouns} rowNoun={v.sr?.rowNoun} min={v.sr?.min} max={v.sr?.max} loading={v.sr?.loading} err={v.sr?.err} onOpen={v.sr?.onOpen} onClose={v.sr?.onClose} />
           </>
         ) : null}
       </div>

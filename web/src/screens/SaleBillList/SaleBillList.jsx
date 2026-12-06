@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import BookSwitch from '@/components/BookSwitch/BookSwitch';
 import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
@@ -28,9 +29,26 @@ class Component extends DCLogic {
     return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
   }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  /** the book the register shows: with more than one book of this type the most used one at first, and a Book switch */
+  async bookQuery(slug) {
+    const api = this.api(); if (!api) return {};
+    if (this._bkId === undefined) {
+      try {
+        const books = await api.get('/vouchers/' + slug + '/book-usage');
+        this._bkId = books.length > 1 ? String(books[0].id) : '';
+        this.setState({ bk: { books, id: this._bkId } });
+      } catch (e) { this._bkId = ''; }
+    }
+    return this._bkId ? { bookId: this._bkId } : {};
+  }
+  bkVals() {
+    const bk = this.state.bk;
+    return { show: !!(bk && bk.books.length > 1), books: bk ? bk.books : [], id: bk ? bk.id : '',
+      pick: (id) => { this._bkId = String(id || ''); this.setState({ bk: { ...this.state.bk, id: this._bkId } }); this.load(); } };
+  }
   async load() {
     const api = this.api(); if (!api) return;
-    try { const r = await api.register('/vouchers/sale-bills', ['id','status','number','date','refNo','dueDate','partyName','partyGroupName','orderNumbers','itemNames','brands','lots','grades','totalQty','taxableAmount','netAmount','pending','hasIrn','ewbNo','ewbStatus','ewbValidTill','vehicleNo']); this.setState({ live: r.data }); } catch (e) { this.setState({ toast: api.message(e) }); }
+    try { const r = await api.register('/vouchers/sale-bills', ['id','status','number','date','refNo','dueDate','partyName','partyGroupName','orderNumbers','itemNames','brands','lots','grades','totalQty','taxableAmount','netAmount','pending','hasIrn','ewbNo','ewbStatus','ewbValidTill','vehicleNo'], await this.bookQuery('sale-bills')); this.setState({ live: r.data }); } catch (e) { this.setState({ toast: api.message(e) }); }
   }
   async genLive(ids) {
     const api = this.api(); if (!api || !ids.length) return;
@@ -156,7 +174,7 @@ class Component extends DCLogic {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       countLabel: vis.length + ' of ' + (T.find((t) => t[0] === tab) || [0, 0, 0])[2] + ' bills',
       ewbPend: LIVE ? D.filter(needE).length : 4,
-      billHref: 'Dispatch' + sfx + '.dc.html', newHref: 'SaleBillSelect' + sfx + '.dc.html'
+      billHref: 'Dispatch' + sfx + '.dc.html', bk: this.bkVals(), newHref: 'SaleBillSelect' + sfx + '.dc.html'
     };
   }
 }
@@ -185,6 +203,12 @@ class SaleBillListView extends Component {
                 Register
               </span>
             </div>
+            {v.bk?.show ? (
+              <>
+                <BookSwitch books={v.bk?.books} value={v.bk?.id} onPick={v.bk?.pick} />
+              </>
+            ) : null}
+            {' '}
             <button className="btn" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 9V2h12v7" />

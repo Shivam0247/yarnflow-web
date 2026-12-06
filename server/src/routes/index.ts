@@ -13,7 +13,7 @@ import * as admin from '../services/admin.js';
 import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
 import * as docs from '../services/documents.js';
-import { usableBooks } from '../services/setup.js';
+import { SHARED_BOOK_TYPES, usableBooks } from '../services/setup.js';
 import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
 import { printData } from '../services/print.js';
@@ -325,6 +325,22 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       select id, number from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = ${def.type}
         and upper(number) = upper(${no}) ${Number(q(req).bookId) ? sql`and book_id = ${Number(q(req).bookId)}` : sql``} order by id limit 1`);
     return { doc: r.rows[0] ? { id: Number(r.rows[0].id), number: String(r.rows[0].number) } : null };
+  }));
+  /** the books a register of this type can show, the most used first: how many entries each has this year (a register
+   *  with more than one book shows a book switch, on the most used book at first) */
+  app.get('/api/vouchers/:slug/book-usage', read(async (ctx, req) => {
+    const def = typeOf(req);
+    const r = await ctx.db.execute<{ id: number; name: string; n: string }>(sql`
+      with used as (
+        select book_id, count(*) as n from vouchers
+         where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = ${def.type} group by book_id)
+      select b.id, b.name, coalesce(u.n, 0) as n
+        from books b left join used u on u.book_id = b.id
+       where b.voucher_type = ${def.type} and b.is_active
+         and (b.company_id = ${ctx.companyId} or (b.voucher_type in (${sql.join(SHARED_BOOK_TYPES.map((t) => sql`${t}`), sql`, `)})
+              and b.company_id in (select id from companies where id = ${ctx.mcId} or master_company_id = ${ctx.mcId})))
+       order by coalesce(u.n, 0) desc, b.name`);
+    return r.rows.map((x) => ({ id: Number(x.id), name: x.name, n: Number(x.n) }));
   }));
   /** the party's last rate for an item in this document type up to a date (old order form PartyWiseLastItemRate: a new
    *  line of a sales order starts at the rate of the party's last order of that item) */

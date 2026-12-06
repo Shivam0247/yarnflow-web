@@ -4,6 +4,7 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import BookSwitch from '@/components/BookSwitch/BookSwitch';
 import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
@@ -28,10 +29,27 @@ class Component extends DCLogic {
     return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
   }
   api() { return typeof window !== 'undefined' ? window.YF_API : null; }
+  /** the book the register shows: with more than one book of this type the most used one at first, and a Book switch */
+  async bookQuery(slug) {
+    const api = this.api(); if (!api) return {};
+    if (this._bkId === undefined) {
+      try {
+        const books = await api.get('/vouchers/' + slug + '/book-usage');
+        this._bkId = books.length > 1 ? String(books[0].id) : '';
+        this.setState({ bk: { books, id: this._bkId } });
+      } catch (e) { this._bkId = ''; }
+    }
+    return this._bkId ? { bookId: this._bkId } : {};
+  }
+  bkVals() {
+    const bk = this.state.bk;
+    return { show: !!(bk && bk.books.length > 1), books: bk ? bk.books : [], id: bk ? bk.id : '',
+      pick: (id) => { this._bkId = String(id || ''); this.setState({ bk: { ...this.state.bk, id: this._bkId } }); this.load(); } };
+  }
   async load() {
     const api = this.api(); if (!api || !api.session) return;
     try {
-      const [reg, stock] = await Promise.all([api.register('/vouchers/sales-orders', ['id','lineId','number','date','status','creditDays','partyName','partyGroupName','brokerName','itemName','brand','lotNo','grade','rate','qty','doneQty','doneCount'], { view: 'lines' }), api.get('/reports/stock')]);
+      const [reg, stock] = await Promise.all([api.register('/vouchers/sales-orders', ['id','lineId','number','date','status','creditDays','partyName','partyGroupName','brokerName','itemName','brand','lotNo','grade','rate','qty','doneQty','doneCount'], { view: 'lines', ...(await this.bookQuery('sales-orders')) }), api.get('/reports/stock')]);
       const stk = {}; stock.rows.forEach((r) => { stk[r.itemName] = (stk[r.itemName] || 0) + r.qty; });
       this.setState({ live: reg.data, liveStock: stk, err: null });
       // keep the order the user was on; otherwise open on the newest one so the bills panel is never empty
@@ -265,7 +283,7 @@ class Component extends DCLogic {
       countLabel: vis.length + ' of ' + (tabDefs.find((t) => t[0] === tab) || [0, 0, 0])[2] + ' orders',
       markBack: () => { try { if (fr) window.localStorage.setItem('yf-new-from', JSON.stringify({ type: 'so', id: fr.id, no: fr.no })); } catch (err) {} try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'SalesOrderList' + sfx + '.dc.html', label: 'Sales order register' })); } catch (err) {} },
       openFocus: () => { try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'SalesOrderList' + sfx + '.dc.html', label: 'Sales order register' })); } catch (err) {} if (fr) { try { window.localStorage.setItem('yf-view-so', JSON.stringify({ t: Date.now(), id: fr.id, no: fr.no, dt: fr.dt, p: fr.p, g: fr.g || fr.ag || '', it: fr.it, br: fr.br, lot: fr.lot, gr: fr.gr, rate: fr.rate, oq: fr.oq, dq: (fr.dq ?? fr.rq ?? 0), stL: SN[fr.st] || fr.st })); } catch (err) {} } },
-      newHref: 'SalesOrderEntry' + sfx + '.dc.html', dispHref: 'Dispatch' + sfx + '.dc.html', recHref: 'SalesOrderView' + sfx + '.dc.html'
+      bk: this.bkVals(), newHref: 'SalesOrderEntry' + sfx + '.dc.html', dispHref: 'Dispatch' + sfx + '.dc.html', recHref: 'SalesOrderView' + sfx + '.dc.html'
     };
   }
 }
@@ -294,6 +312,11 @@ class SalesOrderListView extends Component {
                 Register
               </span>
             </div>
+            {v.bk?.show ? (
+              <>
+                <BookSwitch books={v.bk?.books} value={v.bk?.id} onPick={v.bk?.pick} />
+              </>
+            ) : null}
             <div className="seg" role="group" aria-label="View">
               <button type="button" className={v.vw?.order} onClick={v.setView?.order}>
                 Order-wise
