@@ -734,7 +734,8 @@ export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 
   const res = await ctx.db.execute(sql`
     select v.id, v.number, v.date, v.due_date as "dueDate", v.net_amount as net, v.tds_amount as tds, v.type,
       v.total_qty as qty, v.credit_days as "creditDays", br.name as "brokerName", bk.name as "bookName", cp.name as "collectionPersonName",
-      v.extra->>'avgRate' as "avgRate", (select l.brand from voucher_lines l where l.voucher_id = v.id order by l.line_no limit 1) as brand
+      v.extra->>'avgRate' as "avgRate", (select l.brand from voucher_lines l where l.voucher_id = v.id order by l.line_no limit 1) as brand,
+      v.discount_amount as disc, v.freight_amount as freight
     from vouchers v join accounts p on p.id = v.party_id
       left join persons br on br.id = coalesce(v.broker_id, p.broker_id) left join books bk on bk.id = v.book_id
       left join persons cp on cp.id = coalesce(v.collection_person_id, p.collection_person_id)
@@ -742,12 +743,37 @@ export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 
     order by v.date, v.id`);
   const rows = res.rows.map((r: Record<string, unknown>) => ({ id: Number(r.id), number: r.number as string, date: r.date as string, dueDate: r.dueDate as string | null, net: Number(r.net), tds: Number(r.tds), type: r.type as string,
     qty: Number(r.qty) || 0, creditDays: Number(r.creditDays) || 0, brokerName: (r.brokerName as string) ?? null, bookName: (r.bookName as string) ?? null,
-    collectionPersonName: (r.collectionPersonName as string) ?? null, avgRate: r.avgRate ? Number(r.avgRate) : null, brand: (r.brand as string) ?? null }));
+    collectionPersonName: (r.collectionPersonName as string) ?? null, avgRate: r.avgRate ? Number(r.avgRate) : null, brand: (r.brand as string) ?? null,
+    disc: Number(r.disc) || 0, freight: Number(r.freight) || 0 }));
   const pend = await billPending(ctx, rows.map((r) => r.id), excludeVoucherId);
   const all = rows.map((r) => ({ ...r, pending: pend.get(r.id) ?? 0, settled: r2(r.net - (pend.get(r.id) ?? 0)) }));
   // for a returned cheque: the bills that have something settled on them, latest first
   if (opts.settled) return all.filter((r) => r.settled > 0.005).reverse().slice(0, 500);
   return all.filter((r) => r.pending > 0.005);
+}
+
+/** old Search Bill No (FindPartyFromBillNo): the party of an open bill by its number — a sale bill for a receipt
+ *  (SaleBillRecAmt), a purchase bill for a payment (PurchaseBillPayAmt) */
+export async function findBillParty(ctx: Ctx, number: string, side: 'receivable' | 'payable') {
+  const no = number.trim(); if (!no) return null;
+  const res = await ctx.db.execute(sql`
+    select v.id, v.number, v.party_id as "partyId" from vouchers v
+    where v.company_id = ${ctx.companyId} and upper(v.number) = upper(${no}) and ${sql.raw(BILL_SQL[side])} and v.status <> 'CANCELLED' and v.party_id is not null
+    order by v.date desc, v.id desc limit 1`);
+  const r = res.rows[0] as Record<string, unknown> | undefined;
+  return r ? { id: Number(r.id), number: r.number as string, partyId: Number(r.partyId) } : null;
+}
+
+/** old UpdateCheueNo (form setting 27): the next cheque no of a bank — the highest of its last 50 cheques + 1, same width */
+export async function nextChequeNo(ctx: Ctx, bankAccountId: number) {
+  const res = await ctx.db.execute(sql`
+    select instrument_no as no from vouchers
+    where company_id = ${ctx.companyId} and type = 'PAYMENT' and bank_account_id = ${bankAccountId} and mode = 'CHEQUE' and instrument_no ~ '^[0-9]+$'
+    order by date desc, id desc limit 50`);
+  const nos = res.rows.map((r) => String((r as { no: string }).no));
+  if (!nos.length) return { chequeNo: '' };
+  const top = nos.reduce((a, b) => (BigInt(b) > BigInt(a) ? b : a));
+  return { chequeNo: String(BigInt(top) + 1n).padStart(top.length, '0') };
 }
 
 /* ----------------------------------------------------------- posting */
@@ -1141,7 +1167,7 @@ export async function getDoc(ctx: Ctx, def: TypeDef, id: number) {
   const broker = v.brokerId ? (await ctx.db.select({ name: persons.name }).from(persons).where(eq(persons.id, v.brokerId)))[0] : undefined;
   const party = v.partyId ? (await db.select().from(accounts).where(eq(accounts.id, v.partyId)))[0] : null;
   const allocations = await db
-    .select({ billId: billAllocations.billId, amount: billAllocations.amount, number: vouchers.number, date: vouchers.date, net: vouchers.netAmount })
+    .select({ billId: billAllocations.billId, amount: billAllocations.amount, number: vouchers.number, date: vouchers.date, net: vouchers.netAmount, type: vouchers.type })
     .from(billAllocations)
     .innerJoin(vouchers, eq(vouchers.id, billAllocations.billId))
     .where(eq(billAllocations.voucherId, id));

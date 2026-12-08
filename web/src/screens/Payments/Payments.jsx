@@ -4,138 +4,425 @@
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
+import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
-import Share from '@/components/Share/Share';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
 import CSS from './Payments.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
+/**
+ * Bank / cash receipt and payment — the old software's FrmBankMst (BankCash layout of BANK RECEIPT THE SURAT PEOPLES
+ * CO OP BANK LTD.), field for field:
+ *   tool bar  Option (Bank Master · Narration Master · Party Master) · Show Record · |< < [Search Voucher No] > >| · Voucher Print
+ *   row 1     Bank Account (Cash Account) · Balance · Mode · Coll Id (bank receipt only)
+ *   row 2     Voucher No · Date (Day :<weekday>) · Slip No. · Search Bill No · Daily CC Limit
+ *   grid      Party Name · Bank Name (bank receipt / return) · Cheque No (not cash) · Amount (Σ) · Bill No · Remark
+ *   Remark, then Save (F2) · Delete · Cancel · Close (Esc); docked Party Details / Adjust Bill Details, Show Vouchers.
+ * Keys as old: Enter walks Bank Account → Date → Slip No. → Search Bill No → the grid; Enter on Bill No opens the Bill
+ * Adjustment (old FrmBillAdjustment: tick bills, Adj Amount, "Adjust Remaining Amount As On Account?"); Date: + / − a
+ * day, T today; Search Bill No + Enter finds the open bill's party (old FindPartyFromBillNo); Alt+H Show Record;
+ * Ctrl+Home / PgUp / PgDn / End through the book. The bank account decides the book (its receipt / payment book).
+ * Each grid row is saved as its own voucher (the old software too saved a RecMst per row under one voucher no).
+ */
+const SLUG = { r: 'receipts', p: 'payments', rr: 'receipt-returns', c: 'contras' };
+const VT = { r: 'RECEIPT', p: 'PAYMENT', rr: 'RECEIPT_RETURN', c: 'CONTRA' };
+const MODES = ['CASH', 'CHEQUE', 'IMPS', 'NEFT', 'OFFLINE', 'RTGS', 'TRANSFER']; // old DescriptionMst CHEQUEMODE
+const MODE_ENUM = { CASH: 'CASH', CHEQUE: 'CHEQUE', NEFT: 'NEFT', RTGS: 'RTGS', UPI: 'UPI' };
+// old Bill Adjustment layouts (BillAdjustment/BANKREC/P0103 and BillAdjustment/BANKPAY/P010721), in their order
+const BA_COLS = {
+  r: [['no', 'Bill No'], ['dt', 'Date'], ['net', 'Net Amt', 'r'], ['paid', 'Paid Amt', 'r'], ['rem', 'Remain Amt', 'r'], ['qty', 'Qty', 'r'], ['brk', 'Broker'], ['intp', 'Int (%)', 'r'], ['diff', 'Difference', 'r'],
+    ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['tdisc', 'Tot. Discount', 'r'], ['brand', 'Brand'], ['cp', 'Collection Person'], ['tfr', 'Tot. Frieght', 'r'], ['avg', 'Avg Rate', 'r'],
+    ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'], ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']],
+  p: [['no', 'Bill No'], ['dt', 'Date'], ['net', 'Net Amt', 'r'], ['paid', 'Paid Amt', 'r'], ['rem', 'Remain Amt', 'r'], ['qty', 'Qty', 'r'], ['brk', 'Broker'], ['intp', 'Int (%)', 'r'], ['diff', 'Difference', 'r'],
+    ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'],
+    ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']]
+};
+const TITLES = { r: 'Bank Reciept Voucher', p: 'Bank Payment Voucher', rr: 'Bank Reciept Return Voucher', c: 'Contra Voucher', cr: 'Cash Reciept Voucher', cp: 'Cash Payment Voucher' };
+const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
+let KEYSEQ = 1;
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { kind: 'r', f: {}, adj: {}, off: {}, note: '', err: false, busy: false }; }
-  /* live data layer: present in the app, absent on the design canvas (sample data is used there) */
+  constructor(p) {
+    super(p);
+    this.state = { kind: 'r', f: this.blank(), rows: [this.blankRow()], cur: 0, note: '', err: false, busy: false, edit: null, ba: null, menu: false, dock: 'p', show: false, sv: null, svq: '' };
+  }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
+  go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
-  slug(k) { return { r: 'receipts', p: 'payments', rr: 'receipt-returns', c: 'contras', j: 'journals' }[k || this.state.kind]; }
-  /** bills shown for a party: open bills, or for a returned cheque the bills that have something settled */
-  billsFor(k, id, exclude) { const q = { side: k === 'p' ? 'payable' : 'receivable' }; if (exclude) q.exclude = exclude; if (k === 'rr') q.settled = '1'; return this.api().get('/accounts/' + id + '/open-bills', q); }
+  dmy(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : ''; }
+  iso(d) { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
+  n(v) { return Number(String(v ?? '').replace(/[₹,\s]/g, '')) || 0; }
+  inr(v, d = 2) { const x = Number(v) || 0; const s = Math.abs(x).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (x < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); }
+  // old CleareText: today, Mode CHEQUE (cash: CASH), everything else empty
+  blank() { return { bankAccountId: '', bookId: '', modeName: 'CHEQUE', collId: '', date: this.today(), slipNo: '', searchBill: '', remark: '' }; }
+  blankRow() { return { key: KEYSEQ++, partyId: '', bankName: '', chequeNo: '', amount: '', billNo: '', allocs: null, narr: '', chqDate: '' }; }
+  fail(m) { this.setState({ note: m, err: true }); return null; }
+  focusId(id) { setTimeout(() => { const el = document.getElementById(id); if (el) { el.focus(); try { el.select && el.select(); } catch (e) {} } }, 30); }
+
   componentDidMount() {
     const api = this.api(); if (!api) return;
-    let k = 'r'; let ed = null; try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); k = want; } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = ed.k || k; } } catch (e) {}
-    this.setState({ kind: k, f: { date: this.today(), mode: 'NEFT' } }); this.init(k).then(() => { if (ed && ed.id) this.openDoc(k, ed.id); });
+    let k = 'r'; let ed = null;
+    try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SLUG[want]) k = want; } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
+    this.setState({ kind: k });
+    this.onKeys = (e) => this.globalKey(e);
+    try { window.addEventListener('keydown', this.onKeys); } catch (e) {}
+    this.init(k).then(() => { if (ed && ed.id) this.openDoc(k, ed.id); });
   }
+  componentWillUnmount() { try { window.removeEventListener('keydown', this.onKeys); } catch (e) {} }
   async init(k) {
     const api = this.api(); if (!api) return;
     try {
-      const lk = await api.lookups(); const bank = lk.banks[0];
-      this.setState({ lk, f: { ...this.state.f, bankAccountId: this.state.f.bankAccountId || (bank ? String(bank.id) : '') } });
-      await this.number(k);
+      const lk = await api.lookups();
+      this.setState({ lk });
+      const bank = this.defaultBank(lk, k);
+      await this.setBank(bank ? String(bank.id) : '', k, true);
       let pre = null; try { pre = JSON.parse(window.localStorage.getItem('yf-pay-party') || 'null'); if (pre) window.localStorage.removeItem('yf-pay-party'); } catch (e) {}
-      if (pre && pre.id) this.pickParty(String(pre.id));
+      if (pre && pre.id) { this.setRow(0, { partyId: String(pre.id) }); this.partyChosen(0, String(pre.id)); }
+      setTimeout(() => this.focusId('p-bank'), 200);
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
-  async number(k, bookId) { const api = this.api(); if (!api) return; try { const nx = await api.get('/vouchers/' + this.slug(k) + '/next-number', bookId ? { bookId } : undefined); this.setState({ nextNo: nx.number, f: { ...this.state.f, bookId: String(nx.bookId) } }); } catch (e) {} }
-  setBook(id) {
-    // like the old form: the book decides the numbering; a bank book also brings its bank account
-    const lk = this.state.lk || {}; const b = (lk.books || []).find((x) => String(x.id) === String(id));
-    const bank = b && (lk.banks || []).find((a) => a.id === b.accountId);
-    this.setState({ f: { ...this.state.f, bookId: String(id), bankAccountId: bank ? String(bank.id) : this.state.f.bankAccountId } });
-    if (!this.state.edit) this.number(this.state.kind, Number(id));
+  /** the books of this kind with their bank account (old FillBankAccountList by Ftype) */
+  booksOf(lk, k) { return (lk.books || []).filter((b) => b.voucherType === VT[k]); }
+  /** the bank account first shown: the one of the type's most used book (old LookUpEditBankAc.ItemIndex = 0) */
+  defaultBank(lk, k) {
+    const bs = this.booksOf(lk, k).filter((b) => b.bankAccountId);
+    const def = bs.find((b) => b.isDefault) || bs[0];
+    const acc = (lk.banks || []);
+    return def ? acc.find((a) => a.id === def.bankAccountId) || null : acc[0] || null;
   }
-  /** open a saved receipt / payment for editing */
+  /** choosing the bank account chooses its book (BookMst Bok_BankAccount) and the voucher no */
+  async setBank(id, k = this.state.kind, quiet) {
+    const api = this.api(); const lk = this.state.lk || {};
+    const bks = this.booksOf(lk, k).filter((b) => id && String(b.bankAccountId) === String(id));
+    let book = bks[0] || null;
+    if (bks.length > 1 && api) { try { const u = await api.get('/vouchers/' + SLUG[k] + '/book-usage'); const top = (u || []).find((x) => bks.some((b) => b.id === x.id)); if (top) book = bks.find((b) => b.id === top.id); } catch (e) {} }
+    if (!book) { const any = this.booksOf(lk, k); book = any.find((b) => b.isDefault) || any[0] || null; }
+    const acc = (lk.banks || []).find((a) => String(a.id) === String(id));
+    const cash = acc && acc.kind === 'CASH';
+    const f = { ...this.state.f, bankAccountId: id ? String(id) : '', bookId: book ? String(book.id) : '' };
+    if (!this.state.edit) f.modeName = cash ? 'CASH' : f.modeName === 'CASH' ? 'CHEQUE' : f.modeName || 'CHEQUE';
+    this.setState({ f, note: quiet ? this.state.note : '', err: false, sv: null });
+    if (!this.state.edit) this.number(k, book ? book.id : null);
+    if (this.state.show) this.loadShow();
+  }
+  async number(k, bookId) {
+    const api = this.api(); if (!api) return;
+    this.setState({ nextNo: '' });
+    try { const nx = await api.get('/vouchers/' + SLUG[k] + '/next-number', bookId ? { bookId } : undefined); if (this.state.kind === k) this.setState({ nextNo: nx.number }); }
+    catch (e) { if (this.state.kind === k) this.setState({ nextNo: '', note: api.message(e), err: true }); }
+  }
+  isCash() { const lk = this.state.lk || {}; const a = (lk.banks || []).find((x) => String(x.id) === String(this.state.f.bankAccountId)); return !!(a && a.kind === 'CASH'); }
+
+  /* ------------------------------------------------------------------------------------ rows */
+  setRow(i, patch) { const rows = this.state.rows.slice(); rows[i] = { ...rows[i], ...patch }; this.setState({ rows, note: this.state.err ? '' : this.state.note, err: false }); }
+  addRow() { const rows = this.state.rows.concat([this.blankRow()]); this.setState({ rows, cur: rows.length - 1 }); this.focusId('pr-' + rows[rows.length - 1].key + '-p'); }
+  delRow(i) {
+    const r = this.state.rows[i];
+    if ((r.partyId || r.amount) && !window.confirm('Are You Sure Want To Delete Selected Item?')) return;
+    let rows = this.state.rows.filter((_, j) => j !== i); if (!rows.length) rows = [this.blankRow()];
+    this.setState({ rows, cur: Math.min(this.state.cur, rows.length - 1) });
+  }
+  /** a party chosen on a row: its bank (old GetSelectedPartyBank — the party master's bank), and for a cheque payment the next cheque */
+  async partyChosen(i, id) {
+    const api = this.api(); const lk = this.state.lk || {}; const k = this.state.kind;
+    const a = (lk.ledgers || []).find((x) => String(x.id) === String(id));
+    const r = this.state.rows[i];
+    const patch = { partyId: String(id), allocs: r.partyId === String(id) ? r.allocs : null, billNo: r.partyId === String(id) ? r.billNo : '' };
+    if (a && !r.bankName && (k === 'r' || k === 'rr') && a.bankName) patch.bankName = a.bankName;
+    this.setRow(i, patch);
+    this.setState({ cur: i });
+    if (k === 'p' && this.state.f.modeName === 'CHEQUE' && !r.chequeNo && api && this.state.f.bankAccountId) this.nextCheque(i);
+  }
+  /** old UpdateCheueNo (form setting 27 on bank payment): the bank's last cheque no + 1 */
+  async nextCheque(i) {
+    const api = this.api(); if (!api) return;
+    try { const r = await api.get('/vouchers/payments/next-cheque', { bankAccountId: this.state.f.bankAccountId }); if (r.chequeNo && !this.state.rows[i].chequeNo) this.setRow(i, { chequeNo: r.chequeNo }); } catch (e) {}
+  }
+  /** old GridViewAccount_FocusedColumnChanged: a cheque no already used by the party (receipt) / from the bank (payment) */
+  async chequeCheck(i) {
+    const api = this.api(); const r = this.state.rows[i]; const k = this.state.kind;
+    if (!api || !r || !String(r.chequeNo || '').trim() || (k !== 'r' && k !== 'p') || this.state.edit) return;
+    try {
+      const q = { view: 'header', pageSize: 5, q: String(r.chequeNo).trim(), fields: 'number,instrumentNo,partyId,bankAccountId' };
+      const res = await api.get('/vouchers/' + SLUG[k], q);
+      const same = (res.data || []).filter((x) => String(x.instrumentNo || '').trim() === String(r.chequeNo).trim() && (k === 'r' ? String(x.partyId) === String(r.partyId) : String(x.bankAccountId) === String(this.state.f.bankAccountId)));
+      if (!same.length) return;
+      if (k === 'r') { if (!window.confirm('Cheque No Already Exists\n\nDuplicate Cheque. Continue?')) { this.setRow(i, { chequeNo: '' }); this.focusId('pr-' + r.key + '-c'); } }
+      else { this.fail('Cheque No Already Exists'); this.focusId('pr-' + r.key + '-c'); }
+    } catch (e) {}
+  }
+
+  /* -------------------------------------------------------------- Bill Adjustment (old FrmBillAdjustment) */
+  async openAdj(i) {
+    const api = this.api(); const r = this.state.rows[i]; const k = this.state.kind;
+    if (!api || !r) return;
+    if (k === 'c') return;
+    if (!r.partyId) { this.fail('Please Select Party'); this.focusId('pr-' + r.key + '-p'); return; }
+    if (!(this.n(r.amount) > 0)) { this.fail('Please Enter Amount'); this.focusId('pr-' + r.key + '-a'); return; }
+    this.setState({ ba: { i, bills: null, sel: {}, q: this.state.f.searchBill || '', hi: 0, auto: true }, note: '', err: false });
+    try {
+      const qy = { side: k === 'p' ? 'payable' : 'receivable' }; if (this.state.edit) qy.exclude = this.state.edit.id; if (k === 'rr') qy.settled = '1';
+      let bills = await api.get('/accounts/' + r.partyId + '/open-bills', qy);
+      const sel = {};
+      const have = new Set(bills.map((b) => b.id));
+      (r.allocs || []).forEach((a) => { sel[a.billId] = String(a.amount); if (!have.has(a.billId)) bills = bills.concat([{ id: a.billId, number: a.number, date: a.date, net: a.net || a.amount, pending: a.amount, settled: a.amount, qty: 0 }]); });
+      const st = this.state.ba; if (!st || st.i !== i) return;
+      this.setState({ ba: { ...st, bills, sel } });
+      setTimeout(() => this.focusId('ba-q'), 60);
+    } catch (e) { this.setState({ ba: null, note: api.message(e), err: true }); }
+  }
+  baRows() {
+    const ba = this.state.ba; if (!ba || !ba.bills) return [];
+    const q = String(ba.q || '').trim().toLowerCase();
+    if (!q) return ba.bills;
+    return ba.bills.filter((b) => [b.number, this.dmy(b.date), b.bookName, b.brokerName, b.brand].join(' ').toLowerCase().includes(q));
+  }
+  baTotals() {
+    const ba = this.state.ba; const r = this.state.rows[ba.i]; const amt = this.n(r && r.amount);
+    const tot = Object.values(ba.sel).reduce((a, v) => a + this.n(v), 0);
+    return { amt, tot: r2(tot), rem: r2(amt - tot) };
+  }
+  /** tick / untick a bill: ticked, it takes what is left to adjust (at most its remaining amount), as the old check box */
+  baToggle(b) {
+    const ba = this.state.ba; if (!ba) return;
+    if (b.locked) { window.alert('Bill Is Locked, You Can Not Select It.'); return; }
+    const sel = { ...ba.sel };
+    if (sel[b.id] !== undefined) delete sel[b.id];
+    else {
+      const t = this.baTotals(); const cap = this.state.kind === 'rr' ? b.settled : b.pending;
+      const a = Math.min(cap, Math.max(0, t.rem));
+      if (!(a > 0.004)) { this.setState({ note: 'Nothing left to adjust', err: false }); return; }
+      sel[b.id] = a.toFixed(2);
+    }
+    this.setState({ ba: { ...ba, sel } });
+  }
+  baOk() {
+    const ba = this.state.ba; if (!ba || !ba.bills) return;
+    const k = this.state.kind; const t = this.baTotals();
+    if (t.tot > t.amt + 0.005) { window.alert('Adjusted amount is more than the amount of the row.'); return; }
+    if (Math.abs(t.rem) > 0.005 && t.tot > 0.005) {
+      if (!window.confirm('Are You Sure Want To Adjust Remaining Amount As On Account?')) { window.alert('First You Need To Adjust Remain Amount.'); return; }
+    }
+    const allocs = ba.bills.filter((b) => this.n(ba.sel[b.id]) > 0).map((b) => ({ billId: b.id, amount: r2(this.n(ba.sel[b.id])), number: b.number, date: b.date, net: b.net, type: b.type }));
+    const r = this.state.rows[ba.i];
+    this.setRow(ba.i, { allocs, billNo: allocs.map((a) => a.number).join(',') });
+    this.setState({ ba: null, dock: allocs.length ? 'a' : this.state.dock });
+    // old: after the adjustment the Remark column
+    this.focusId('pr-' + r.key + '-r');
+  }
+  baKey(e) {
+    const ba = this.state.ba; if (!ba) return;
+    const list = this.baRows();
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.setState({ ba: null }); const r = this.state.rows[ba.i]; if (r) this.focusId('pr-' + r.key + '-n'); return; }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.baOk(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const hi = Math.max(0, Math.min(Math.min(list.length, 400) - 1, ba.hi + (e.key === 'ArrowDown' ? 1 : -1))); this.setState({ ba: { ...ba, hi } }); return; }
+    // Enter in the search box (or Ctrl + Space anywhere) ticks / unticks the bill in focus, as the old check box column
+    if ((e.key === 'Enter' && e.target.id === 'ba-q') || (e.key === ' ' && e.ctrlKey)) { e.preventDefault(); if (list[ba.hi]) this.baToggle(list[ba.hi]); return; }
+    // Enter on an Adj Amount goes back to the list
+    if (e.key === 'Enter') { e.preventDefault(); this.focusId('ba-q'); }
+  }
+
+  /* ------------------------------------------------------------------------- open / new / delete */
   async openDoc(k, id) {
     const api = this.api(); if (!api) return;
     try {
-      const d = await api.get('/vouchers/' + this.slug(k) + '/' + id);
-      const dmy = (x) => (x ? String(x).slice(0, 10).split('-').reverse().join('-') : '');
-      const x = d.extra || {}; const s = (v) => (v === null || v === undefined ? '' : String(v));
-      const [bills, sm] = d.partyId && (k === 'r' || k === 'p' || k === 'rr') ? await Promise.all([this.billsFor(k, d.partyId, d.id), api.get('/accounts/' + d.partyId + '/summary')]) : [[], null];
-      const adj = {}; (d.allocations || []).filter((a) => a.billId !== d.id).forEach((a) => { adj[a.billId] = (Number(adj[a.billId] || 0) + Math.abs(Number(a.amount))).toFixed(2); });
-      // a bill already fully settled by this receipt is not "open" any more without it: keep it in the list
-      const have = new Set((bills || []).map((b) => b.id));
-      const extraB = (d.allocations || []).filter((a) => a.billId !== d.id && !have.has(a.billId)).map((a) => ({ id: a.billId, number: a.number, date: a.date, net: a.net || Number(a.amount), pending: Math.abs(Number(a.amount)), settled: Math.abs(Number(a.amount)) }));
-      this.setState({ kind: k, edit: d, nextNo: d.number, bills: (bills || []).concat(extraB), sm, adj, off: {}, note: 'Editing ' + d.number, err: false,
-        f: { bookId: s(d.bookId), partyId: s(d.partyId), amount: s(Math.abs(Number(d.amount || d.netAmount) || 0)), date: dmy(d.date), mode: d.mode || 'NEFT', bankAccountId: s(d.bankAccountId), instrumentNo: s(d.instrumentNo), instrumentDate: dmy(d.instrumentDate),
-          narration: s(d.narration).trim(), slipNo: s(x.slipNo), partyBank: s(x.partyBank), collectionPersonId: s(d.collectionPersonId) } });
+      const d = await api.get('/vouchers/' + SLUG[k] + '/' + id);
+      this.fill(k, d);
+      this.navList(k).then(() => this.setState({ navT: Date.now() })).catch(() => {});
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
-  newDoc() { const k = this.state.kind; this.setState({ edit: null, adj: {}, off: {}, bills: [], sm: null, note: '', err: false, f: { date: this.today(), mode: 'NEFT', bankAccountId: this.state.f.bankAccountId } }); this.number(k); }
+  fill(k, d) {
+    const x = d.extra || {}; const s = (v) => (v === null || v === undefined ? '' : String(v));
+    const lk = this.state.lk || {};
+    let partyId = s(d.partyId); let bank = s(d.bankAccountId); let amount = Math.abs(Number(d.amount || d.netAmount) || 0);
+    if (k === 'c') { const ls = d.lines || []; const dr = ls.find((l) => Number(l.debit) > 0); const cr = ls.find((l) => Number(l.credit) > 0); partyId = s(dr && dr.accountId); bank = s(cr && cr.accountId); amount = Number(dr && dr.debit) || amount; }
+    const allocs = (d.allocations || []).filter((a) => a.billId !== d.id).map((a) => ({ billId: a.billId, amount: r2(Math.abs(Number(a.amount))), number: a.number, date: a.date, net: a.net, type: a.type }));
+    const narrRow = (lk.narrationList || []).find((n) => String(n.code) === s(x.lineRemark));
+    const modeName = s(x.modeName) || (d.mode === 'OTHER' ? 'TRANSFER' : s(d.mode)) || 'CHEQUE';
+    const row = { ...this.blankRow(), partyId, bankName: s(x.partyBank), chequeNo: s(d.instrumentNo), amount: amount ? amount.toFixed(2) : '', billNo: s(x.billNo) || allocs.map((a) => a.number).join(','), allocs, narr: narrRow ? narrRow.code : s(x.lineRemark), chqDate: this.dmy(d.instrumentDate) };
+    this.setState({ kind: k, edit: d, nextNo: d.number, rows: [row], cur: 0, ba: null, note: '', err: false,
+      f: { ...this.blank(), bankAccountId: bank, bookId: s(d.bookId), modeName: MODES.includes(modeName.toUpperCase()) ? modeName.toUpperCase() : 'CHEQUE', collId: s(x.collId), date: this.dmy(d.date), slipNo: s(x.slipNo), remark: s(d.remark || d.narration).trim() } });
+  }
+  newDoc(keepNote) {
+    const k = this.state.kind; const f = this.state.f;
+    this.setState({ edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: keepNote ? this.state.note : '', err: keepNote ? this.state.err : false,
+      f: { ...this.blank(), bankAccountId: f.bankAccountId, bookId: f.bookId, modeName: this.isCash() ? 'CASH' : f.modeName === 'CASH' ? 'CHEQUE' : f.modeName, date: f.date } });
+    this.number(k, f.bookId ? Number(f.bookId) : null);
+  }
+  setKind(k) {
+    if (k === this.state.kind) return;
+    this.setState({ kind: k, edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null });
+    this._nav = null;
+    const lk = this.state.lk; if (!lk) return;
+    const bank = this.defaultBank(lk, k);
+    setTimeout(() => this.setBank(bank ? String(bank.id) : '', k, true), 0);
+  }
   async remove() {
     const api = this.api(); const d = this.state.edit; if (!api || !d) return;
-    if (!window.confirm('Delete ' + d.number + '? The bills it settled become pending again.')) return;
+    if (!window.confirm('Are You Sure Want To Delete Voucher No. ' + d.number + '?')) return;
     this.setState({ busy: true });
-    try { await api.del('/vouchers/' + this.slug() + '/' + d.id); api.invalidate(); this.newDoc(); this.setState({ busy: false, note: '✓ Deleted ' + d.number }); }
+    try { await api.del('/vouchers/' + SLUG[this.state.kind] + '/' + d.id); api.invalidate(); this._nav = null; this.newDoc(); this.setState({ busy: false, note: 'Voucher Deleted Successfully. No. :- ' + d.number, err: false }); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
-  setKind(k) { if (k === this.state.kind) return; this.setState({ edit: null, kind: k, adj: {}, off: {}, bills: [], sm: null, note: '', err: false, f: { date: this.state.f.date || this.today(), mode: this.state.f.mode || 'NEFT', bankAccountId: (this.state.lk && this.state.lk.banks[0]) ? String(this.state.lk.banks[0].id) : '' } }); this.number(k); }
-  /** lists and columns for the dropdowns, built once per lookups and voucher kind (not on every keystroke) */
-  lkx(lk, k, ord) {
-    const c = this._lkx;
-    if (c && c.lk === lk && c.k === k) return c.v;
-    const api = this.api();
-    const v = {
-      // party list as the old software's BankCash / PartyList layout
-      partyCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
-      accCols: [{ k: 'name', l: 'Account', w: 300 }, { k: 'code', l: 'Code', w: 100 }, { k: 'groupName', l: 'Group', w: 220 }, { k: 'balance', l: 'Balance', w: 130, a: 'r', f: 'bal' }],
-      personCols: [{ k: 'name', l: 'Name', w: 240 }, { k: 'code', l: 'Code', w: 96 }, { k: 'phone', l: 'Phone', w: 130 }, { k: 'city', l: 'City', w: 120 }],
-      parties: k === 'r' || k === 'rr' ? ord('CUSTOMER') : k === 'p' ? ord('SUPPLIER') : k === 'c' ? lk.banks : lk.ledgers,
-      banks: k === 'j' ? lk.ledgers : lk.banks,
-      collectors: lk.collectionPersons || [],
-      byId: new Map((lk.ledgers || []).map((a) => [String(a.id), a]))
-    };
-    this._lkx = { lk, k, v };
-    return v;
-  }
 
-  async pickParty(id) {
-    const api = this.api(); const k = this.state.kind;
-    this.setState({ f: { ...this.state.f, partyId: id }, adj: {}, off: {}, bills: [], sm: null, note: '', err: false });
-    if (!api || !id || k === 'c' || k === 'j') return;
-    try {
-      const [bills, sm] = await Promise.all([this.billsFor(k, id), api.get('/accounts/' + id + '/summary')]);
-      this.setState({ bills, sm });
-    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  /* --------------------------------------------------------------------------------- save */
+  /** the old Save (BtnSave_Click): its checks, in its order and with its messages */
+  checks() {
+    const st = this.state; const f = st.f; const k = st.kind; const api = this.api(); const lk = st.lk || {};
+    if (!f.bankAccountId) return this.fail('Please Select Bank');
+    const date = this.iso(f.date);
+    if (!date) return this.fail('Please Enter date');
+    const fy = api && api.fy;
+    if (fy && fy.startDate && fy.endDate && (date < fy.startDate.slice(0, 10) || date > fy.endDate.slice(0, 10))) {
+      this.focusId('p-dt'); return this.fail('Please Enter Date Between ' + this.dmy(fy.startDate) + 'TO' + this.dmy(fy.endDate));
+    }
+    const rows = st.rows.filter((r) => r.partyId || this.n(r.amount));
+    if (!rows.length) return this.fail('Please Insert Amount');
+    for (const r of rows) {
+      const p = (lk.ledgers || []).find((a) => String(a.id) === String(r.partyId));
+      if (!r.partyId) { this.focusId('pr-' + r.key + '-p'); return this.fail(k === 'c' ? 'Please Select Account' : 'Please Select Party'); }
+      if (!(this.n(r.amount) > 0)) { this.focusId('pr-' + r.key + '-a'); return this.fail(r.amount === '' ? 'Please Insert Amount' : 'Please Enter Amount.'); }
+      // validation rule 90: In Bank Recv Bank Name Compulsory
+      if ((k === 'r' || k === 'rr') && !this.isCash() && this.rule(k === 'r' ? 'BANKREC' : 'BANKRECRTN', 90) && !String(r.bankName || '').trim()) { this.focusId('pr-' + r.key + '-b'); return this.fail('Please Select Bank Account Of ' + (p ? p.name : '')); }
+      if (k === 'c' && String(r.partyId) === String(f.bankAccountId)) return this.fail('Debit and credit accounts must be different');
+      if (p && p.status === 'BLOCKED' && k !== 'c') return this.fail('This Party is Block.\nPlease Un-Block this party for transaction.');
+      const adj = (r.allocs || []).reduce((a, x) => a + x.amount, 0);
+      if (adj > this.n(r.amount) + 0.005) return this.fail('Adjusted more than the amount for ' + (p ? p.name : 'the party'));
+    }
+    return rows;
   }
-  auto(amount) {
-    const bills = this.state.bills || []; let left = amount; const adj = {};
-    bills.forEach((b) => { const p = this.state.kind === 'rr' ? b.settled : b.pending; const a = Math.min(p, Math.max(0, left)); if (a > 0.004) { adj[b.id] = a.toFixed(2); left -= a; } });
-    this.setState({ adj, off: {} });
+  rule(form, n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[form] : null; return !!(r && r.includes(n)); }
+  bodyOf(r, i) {
+    const st = this.state; const f = st.f; const k = st.kind; const d = st.edit; const n = this.n(r.amount);
+    const mn = String(f.modeName || '').toUpperCase(); const mode = MODE_ENUM[mn] || 'OTHER';
+    const narr = (this.state.lk.narrationList || []).find((x) => String(x.code) === String(r.narr));
+    if (k === 'c') {
+      const desc = narr ? narr.name : null;
+      return { bookId: f.bookId ? Number(f.bookId) : undefined, date: this.iso(f.date), narration: f.remark || null, remark: f.remark || null, mode, instrumentNo: r.chequeNo || null,
+        lines: [{ accountId: Number(r.partyId), debit: n, description: desc }, { accountId: Number(f.bankAccountId), credit: n, description: desc }], extra: { slipNo: f.slipNo || '', modeName: mn, lineRemark: String(r.narr || '') } };
+    }
+    return {
+      bookId: f.bookId ? Number(f.bookId) : undefined, date: this.iso(f.date), partyId: Number(r.partyId), bankAccountId: Number(f.bankAccountId), mode,
+      instrumentNo: String(r.chequeNo || '').trim() || null, instrumentDate: this.iso(r.chqDate) || (d && d.instrumentDate ? String(d.instrumentDate).slice(0, 10) : null),
+      ...(d && d.collectionPersonId ? { collectionPersonId: d.collectionPersonId } : {}),
+      amount: n, remark: f.remark || null, narration: d ? d.narration || null : null,
+      allocations: (r.allocs || []).map((a) => ({ billId: a.billId, amount: a.amount })),
+      extra: { slipNo: String(f.slipNo || '').trim(), partyBank: String(r.bankName || '').trim(), billNo: String(r.billNo || ''), lineRemark: String(r.narr || ''), modeName: mn, collId: String(f.collId || '').trim() }
+    };
   }
   async save() {
     const api = this.api(); if (!api) { this.setState({ note: 'Saved (design preview)' }); return; }
-    const st = this.state, f = st.f, k = st.kind;
-    const n = (v) => Number(String(v ?? '').replace(/[₹,\s]/g, '')) || 0;
-    const iso = (d) => { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; };
-    const amt = n(f.amount);
-    if (!f.partyId) return this.setState({ note: k === 'c' ? 'Choose where the money goes' : k === 'j' ? 'Choose the debit account' : 'Choose the party', err: true });
-    if (!(amt > 0)) return this.setState({ note: 'Enter the amount', err: true });
-    if (!iso(f.date)) return this.setState({ note: 'Date must be dd-mm-yyyy', err: true });
-    let body;
-    if (k === 'c' || k === 'j') {
-      if (!f.bankAccountId) return this.setState({ note: k === 'c' ? 'Choose where the money comes from' : 'Choose the credit account', err: true });
-      if (f.bankAccountId === f.partyId) return this.setState({ note: 'Debit and credit accounts must be different', err: true });
-      body = { date: iso(f.date), narration: f.narration || null, mode: k === 'c' ? f.mode : undefined, instrumentNo: f.instrumentNo || null, lines: [{ accountId: Number(f.partyId), debit: amt, description: f.narration || null }, { accountId: Number(f.bankAccountId), credit: amt, description: f.narration || null }] };
-    } else {
-      if (!f.bankAccountId) return this.setState({ note: 'Choose the bank / cash account', err: true });
-      const allocations = (st.bills || []).filter((b) => !st.off[b.id] && n(st.adj[b.id]) > 0).map((b) => ({ billId: b.id, amount: n(st.adj[b.id]) }));
-      if (allocations.reduce((a, x) => a + x.amount, 0) > amt + 0.005) return this.setState({ note: 'Adjusted more than the amount', err: true });
-      const ex = { slipNo: String(f.slipNo || '').trim(), partyBank: String(f.partyBank || '').trim() };
-      body = { bookId: f.bookId ? Number(f.bookId) : undefined, date: iso(f.date), partyId: Number(f.partyId), bankAccountId: Number(f.bankAccountId), mode: f.mode || 'NEFT', instrumentNo: f.instrumentNo || null, instrumentDate: iso(f.instrumentDate), collectionPersonId: f.collectionPersonId ? Number(f.collectionPersonId) : null, amount: amt, narration: f.narration || null, allocations, extra: ex };
-    }
-    this.setState({ busy: true, note: 'Saving…', err: false });
+    if (this.state.busy) return;
+    const rows = this.checks(); if (!rows) return;
+    const k = this.state.kind; const d = this.state.edit;
+    this.setState({ busy: true, note: 'Saveing Data.....', err: false });
     try {
-      if (st.edit) {
-        const d = await api.put('/vouchers/' + this.slug() + '/' + st.edit.id, body); api.invalidate();
-        this.setState({ busy: false, last: d }); await this.openDoc(k, d.id); this.setState({ note: '✓ Updated ' + d.number + ' · ₹ ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 }), err: false });
+      if (d) {
+        const out = await api.put('/vouchers/' + SLUG[k] + '/' + d.id, this.bodyOf(rows[0], 0)); api.invalidate(); this._nav = null;
+        this.setState({ busy: false });
+        await this.openDoc(k, out.id);
+        this.setState({ note: 'Voucher Save Successfully With No. :- ' + out.number, err: false });
         return;
       }
-      const d = await api.post('/vouchers/' + this.slug(), body); api.invalidate();
-      this.setState({ busy: false, note: '✓ Saved ' + d.number + ' · ₹ ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 }), err: false, last: d, f: { date: f.date, mode: f.mode, bankAccountId: f.bankAccountId }, adj: {}, off: {}, bills: [], sm: null });
-      this.number(k, f.bookId ? Number(f.bookId) : undefined);
+      const nos = [];
+      for (const [i, r] of rows.entries()) { const out = await api.post('/vouchers/' + SLUG[k], this.bodyOf(r, i)); nos.push(out.number); }
+      api.invalidate(); this._nav = null;
+      this.setState({ busy: false, note: 'Voucher Save Successfully With No. :- ' + nos.join(', '), err: false, last: nos });
+      this.newDoc(true);
+      // old FocusedAfterSave: the next entry starts at the date
+      this.focusId('p-dt');
     } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
 
-  /* in the app nothing is shown until the real lists have loaded (the design's sample content never appears) */
+  /* ---------------------------------------------------- |< < > >|, search voucher no, Show Vouchers */
+  async navList(k = this.state.kind) {
+    const api = this.api(); const bookId = String(this.state.f.bookId || '');
+    if (!api) return [];
+    if (this._nav && this._nav.bookId === bookId && this._nav.k === k && Date.now() - this._nav.t < 60000) return this._nav.list;
+    const r = await api.get('/vouchers/' + SLUG[k], { view: 'nav', bookId: bookId || undefined, pageSize: 100000 });
+    const list = (r.data || []).map((x) => ({ id: x.id, number: x.number, date: String(x.date).slice(0, 10) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.number).localeCompare(String(b.number), 'en', { numeric: true }) || a.id - b.id));
+    this._nav = { k, bookId, t: Date.now(), list };
+    return list;
+  }
+  async navGo(to) {
+    const api = this.api(); if (!api) return;
+    try {
+      const list = await this.navList(); if (!list.length) return;
+      const d = this.state.edit; const cur = d ? list.findIndex((x) => x.id === d.id) : -1;
+      const i = to === 'first' ? 0 : to === 'last' ? list.length - 1 : to === 'prev' ? (cur < 0 ? list.length - 1 : cur - 1) : cur < 0 ? -1 : cur + 1;
+      if (i < 0 || i >= list.length) { this.setState({ note: to === 'next' ? 'This is the last one of the book' : 'This is the first one of the book', err: false }); return; }
+      this.openDoc(this.state.kind, list[i].id);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  async findVoucher(no) {
+    const api = this.api(); const q = String(no || '').trim(); if (!api || !q) return;
+    try {
+      const list = await this.navList();
+      const hit = list.find((x) => String(x.number).toUpperCase() === q.toUpperCase()) || list.find((x) => String(x.number).toUpperCase().replace(/\D/g, '') === q.replace(/\D/g, '') && /^\d+$/.test(q) === false) || list.find((x) => String(x.number).replace(/^\D+/, '').split('/')[0] === q);
+      if (!hit) { this.fail('Voucher No Not Found.'); return; }
+      this.setState({ svq: '' }); this.openDoc(this.state.kind, hit.id);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  async loadShow() {
+    const api = this.api(); if (!api) return;
+    const sv = this.state.sv || { from: this.state.f.date || this.today(), to: this.state.f.date || this.today() };
+    this.setState({ sv: { ...sv, rows: null } });
+    try {
+      const r = await api.get('/vouchers/' + SLUG[this.state.kind], { view: 'header', bookId: this.state.f.bookId || undefined, from: this.iso(sv.from), to: this.iso(sv.to), pageSize: 1000, fields: 'number,date,partyName,netAmount,amount' });
+      this.setState({ sv: { ...sv, rows: r.data || [] } });
+    } catch (e) { this.setState({ sv: { ...sv, rows: [] }, note: api.message(e), err: true }); }
+  }
+  /** old Search Bill No (form setting 99): Enter finds the open bill's party and puts it on the first row */
+  async searchBill() {
+    const api = this.api(); const no = String(this.state.f.searchBill || '').trim(); const k = this.state.kind;
+    if (!api) return;
+    if (!no) { const r = this.state.rows[0]; this.focusId('pr-' + r.key + '-p'); return; }
+    try {
+      const hit = await api.get('/bills/find', { number: no, side: k === 'p' ? 'payable' : 'receivable' });
+      const rows = this.state.rows.slice(); rows[0] = { ...rows[0], partyId: String(hit.partyId), allocs: null, billNo: '' };
+      this.setState({ rows, cur: 0, note: '', err: false });
+      this.partyChosen(0, String(hit.partyId));
+      this.focusId('pr-' + rows[0].key + (this.showBank() ? '-b' : this.isCash() ? '-a' : '-c'));
+    } catch (e) { this.fail('Bill No Not Found.'); }
+  }
+  showBank() { const k = this.state.kind; return (k === 'r' || k === 'rr') && !this.isCash(); }
+
+  /** F2 save, Esc close, Alt+H Show Record, Ctrl+Home / PgUp / PgDn / End */
+  globalKey(e) {
+    if (this.state.ba) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) this.baKey(e); return; }
+    if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (document.querySelector('.lkp')) return;
+      if (this.state.menu) { this.setState({ menu: false }); return; }
+      e.preventDefault(); this.go(this.regPage()); return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.go(this.regPage()); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) { const to = { Home: 'first', PageUp: 'prev', PageDown: 'next', End: 'last' }[e.key]; if (to) { e.preventDefault(); this.navGo(to); } }
+  }
+  regPage() { const k = this.state.kind; return (k === 'p' ? 'PaymentRegister' : k === 'rr' ? 'ReceiptReturnRegister' : 'ReceiptRegister') + this.sfx() + '.dc.html'; }
+
+  /* ------------------------------------------------------------------- lists (built once per lookups) */
+  lkx(lk, k) {
+    const c = this._lkx; if (c && c.lk === lk && c.k === k) return c.v;
+    const api = this.api();
+    const books = (lk.books || []).filter((b) => b.voucherType === VT[k] && b.bankAccountId);
+    const withBook = new Set(books.map((b) => b.bankAccountId));
+    const banks = (lk.banks || []).filter((a) => withBook.size ? withBook.has(a.id) || (k === 'c' && (a.kind === 'BANK' || a.kind === 'CASH')) : true);
+    // old CreateParty: every party (P_Type Party) but the bank account itself; contra: the bank / cash accounts
+    const parties = k === 'c' ? lk.banks || [] : (lk.ledgers || []).filter((a) => !['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(a.kind) && (!a.partyType || a.partyType === 'Party'));
+    const v = {
+      banks, parties,
+      bankCols: [{ k: 'name', l: 'Account Name', w: 330 }, { k: 'code', l: 'Code', w: 100 }, { k: 'balance', l: 'Balance', w: 140, a: 'r', f: 'bal' }],
+      partyCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
+      bankNames: (lk.bankNames || []).map((b) => ({ id: b.name, name: b.name, code: b.code })),
+      bankNameCols: [{ k: 'name', l: 'Bank Name', w: 320 }, { k: 'code', l: 'Code', w: 80 }],
+      narrations: (lk.narrationList || []).map((x) => ({ id: x.code, name: x.name, code: x.code })),
+      narrCols: [{ k: 'name', l: 'Narration', w: 360 }, { k: 'code', l: 'Code', w: 80 }]
+    };
+    this._lkx = { lk, k, v }; return v;
+  }
+
   renderVals() {
     const v = this.renderVals0();
     const st = this.state || {};
@@ -143,72 +430,118 @@ class Component extends DCLogic {
     return v;
   }
   renderVals0() {
-    const st = this.state; const k = st.kind; const r = k === 'r'; const theme = this.props.theme ?? 'dark';
-    const live = !!this.api() && !!st.lk; const lk = st.lk || {};
-    const inr = (n, d) => { const v = Number(n) || 0; const s = Math.abs(v).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); };
-    const n = (v) => Number(String(v ?? '').replace(/[₹,\s]/g, '')) || 0;
-    const dmy = (x) => (x ? String(x).slice(0, 10).split('-').reverse().join('-') : '');
-    const KN = { r: 'Receipt', p: 'Payment', rr: 'Receipt return', c: 'Contra', j: 'Journal' }[k];
-    const base = {
-      theme, rrc: k === 'rr' ? 'on' : '', setRR: () => (live ? this.setKind('rr') : this.setState({ kind: 'rr' })), rc: k === 'r' ? 'on' : '', py: k === 'p' ? 'on' : '', ct: k === 'c' ? 'on' : '', jv: k === 'j' ? 'on' : '',
-      setR: () => (live ? this.setKind('r') : this.setState({ kind: 'r' })), setP: () => (live ? this.setKind('p') : this.setState({ kind: 'p' })), setC: () => (live ? this.setKind('c') : this.setState({ kind: 'c' })), setJ: () => (live ? this.setKind('j') : this.setState({ kind: 'j' })),
-      kind: KN, kindLower: KN.toLowerCase(), note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save ' + KN.toLowerCase(), save: () => this.save(),
-      send: () => window.print(), isNarr: k === 'c' || k === 'j', hasBills: k === 'r' || k === 'p' || k === 'rr', pendL: k === 'rr' ? 'Settled' : 'Pending', adjT: k === 'rr' ? 'Bills to open again (cheque returned)' : 'Adjust against bills',
-      editing: !!st.edit, shareId: (k === 'r' || k === 'p') && (st.edit || st.last) ? String((st.edit || st.last).id) : '', newDoc: () => this.newDoc(), remove: () => this.remove(), tagL: st.edit ? 'Editing' : 'New', tagC: st.edit ? 'tag t-blue' : 'tag',
-      regHref: (k === 'p' ? 'PaymentRegister' : k === 'rr' ? 'ReceiptReturnRegister' : 'ReceiptRegister') + (theme === 'light' ? 'Light' : '') + '.dc.html', regL: k === 'p' ? 'Payment register' : k === 'rr' ? 'Receipt return register' : k === 'r' ? 'Receipt register' : 'Payments & Receipts'
-    };
-    if (st.edit) base.saveL = st.busy ? 'Saving…' : 'Update ' + KN.toLowerCase();
-    if (!live) {
-      const sample = [['SI-0598', '05-08-2026', '79 days', 'tag t-red', '1,48,250.00', '1,48,250.00', '1,48,250.00', true], ['SI-0640', '22-08-2026', '62 days', 'tag t-red', '1,62,000.00', '1,62,000.00', '51,750.00', true], ['SI-0721', '18-09-2026', '35 days', 'tag t-orange', '1,33,875.00', '31,400.00', '', false], ['SI-0790', '10-10-2026', '13 days', 'tag t-gray', '1,40,700.00', '1,40,700.00', '', false]];
-      const pfx = r ? 'SI' : 'PB';
-      return { ...base, docNo: { r: 'RC-26-27-0471', p: 'PY-26-27-0092', rr: 'SRRT0064/26-27', c: 'CT-26-27-0014', j: 'JV-26-27-0031' }[k], partyLabel: { r: 'Received from', p: 'Paid to', rr: 'Cheque returned by', c: 'Deposit into', j: 'Debit account' }[k], bankLabel: { r: 'Bank account', p: 'Bank account', rr: 'Bank account', c: 'Withdraw from', j: 'Credit account' }[k],
-        partyName: r ? 'Krishna Textiles' : 'Reliance Industries', partySub: r ? 'Sundry Debtors · Ring Road, Surat' : 'Sundry Creditors · Yarn mill, Silvassa', initial: r ? 'K' : 'R', p: pfx, drcr: r ? 'Dr' : 'Cr',
-        f: { partyId: '', amount: '₹ 2,00,000.00', date: '23-10-2026', mode: 'NEFT', bankAccountId: '', instrumentNo: 'HDFCR52026102318821', narration: '', instrumentDate: '23-10-2026', slipNo: '1898', collectionPersonId: '', partyBank: 'HDFC Bank' }, set: {},
-        opt: { books: [{ v: '', l: r ? 'BANK RECEIPT THE SURAT PEOPLES CO OP BANK' : 'BANK PAYMENT THE SURAT PEOPLES CO OP BANK' }], parties: [{ v: '', l: r ? 'Krishna Textiles' : 'Reliance Industries' }], banks: [{ v: '', l: 'HDFC Bank · Current ••4412' }, { v: 's', l: 'SBI · Current ••0918' }], collectors: [{ v: '', l: 'Prakash P.' }] },
-        bills: sample.map((b) => ({ no: b[0].replace('SI', pfx), dt: b[1], age: b[2], tc: b[3], amt: b[4], paid: '0.00', pend: b[5], qty: '1,004.020', brk: 'Direct', book: 'Yarn sales tax (Umiya)', brand: 'Durga', cp: 'Prakash P.', avg: '154.50', cr: '15', diff: '32', adj: b[6], on: b[7], tog: () => {}, set: () => {} })), noBills: false, allOn: true, togAll: () => {}, autoAdj: () => {},
-        sm: { amt: '₹ 2,00,000.00', l2: 'Adjusted', adj: '₹ 2,00,000.00', l3: 'On account', onAcc: '₹ 0.00', after: '₹ 2,82,350.00' },
-        ac: { out: '₹ 4,82,350.00', od: '₹ 3,10,250.00', odC: 'tag t-red', cr: '45 days', delay: '+21 days' },
-        recent: [{ a: '06-10-2026', b: '₹ 1,50,000 · Cheque', open: () => {} }, { a: '12-09-2026', b: '₹ 2,00,000 · NEFT', open: () => {} }, { a: '18-08-2026', b: '₹ 1,75,500 · RTGS', open: () => {} }], noRecent: false, footTag: 'WhatsApp receipt goes out automatically on save', openLedger: () => {} };
+    const st = this.state; const k = st.kind; const theme = this.props.theme ?? 'dark'; const sfx = this.sfx();
+    const live = !!this.api() && !!st.lk; const lk = st.lk || {}; const f = st.f;
+    const lkx = this.lkx(lk, k);
+    const cash = this.isCash();
+    const showBank = (k === 'r' || k === 'rr') && !cash, showChq = !cash, showBill = k !== 'c';
+    const tKey = cash && k === 'r' ? 'cr' : cash && k === 'p' ? 'cp' : k;
+    const bankAcc = (lk.banks || []).find((a) => String(a.id) === String(f.bankAccountId));
+    const bal = bankAcc ? Number(bankAcc.balance) || 0 : null;
+    const set = {}; ['collId', 'slipNo', 'searchBill', 'remark'].forEach((key) => { set[key] = (e) => this.setState({ f: { ...this.state.f, [key]: e.target.value } }); });
+    const dateIso = this.iso(f.date); let dayName = '';
+    if (dateIso) { const dt = new Date(dateIso + 'T00:00:00'); dayName = 'Day :' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dt.getDay()]; }
+    const ledger = (id) => (lk.ledgers || []).find((a) => String(a.id) === String(id));
+    const total = st.rows.reduce((a, r) => a + this.n(r.amount), 0);
+    const grid = st.rows.map((r, i) => {
+      const id = (s) => 'pr-' + r.key + '-' + s;
+      const narr = lkx.narrations.find((x) => String(x.id) === String(r.narr));
+      return { n: i + 1, cls: i === st.cur ? 'on' : '', focus: () => { if (this.state.cur !== i) this.setState({ cur: i }); },
+        idP: id('p'), idB: id('b'), idC: id('c'), idA: id('a'), idN: id('n'), idR: id('r'),
+        partyId: r.partyId, pickParty: (x) => { if (!x) { this.setRow(i, { partyId: '', allocs: null, billNo: '' }); return; } this.partyChosen(i, String(x.id)); },
+        bankNameId: r.bankName, bankName: r.bankName, pickBankName: (x) => this.setRow(i, { bankName: x ? x.name : '' }),
+        chequeNo: r.chequeNo, setChq: (e) => this.setRow(i, { chequeNo: e.target.value }), chqBlur: () => this.chequeCheck(i),
+        amount: r.amount, setAmt: (e) => { const v = e.target.value; const patch = { amount: v }; if (r.allocs && r.allocs.length && this.n(v) + 0.005 < r.allocs.reduce((a, x) => a + x.amount, 0)) { patch.allocs = null; patch.billNo = ''; } this.setRow(i, patch); },
+        amtKey: (e) => { if (e.key !== 'Enter' || e.shiftKey) return; e.preventDefault(); const v = this.n(e.target.value); if (!(v > 0)) { this.fail('Please Enter Amount'); return; } this.setRow(i, { amount: v.toFixed(2) }); this.focusId(showBill ? id('n') : id('r')); },
+        billNo: r.billNo, billKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.openAdj(i); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (r.allocs && r.allocs.length && window.confirm('Remove the bill adjustment of this row?')) this.setRow(i, { allocs: null, billNo: '' }); } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) e.preventDefault(); },
+        openAdj: () => this.openAdj(i),
+        narrId: r.narr, narrText: narr ? narr.name : r.narr, pickNarr: (x) => this.setRow(i, { narr: x ? String(x.id) : '' }),
+        del: () => this.delRow(i) };
+    });
+    // the row in focus: its party (Party Details) and its adjustment (Adjust Bill Details)
+    const cr = st.rows[Math.min(st.cur, st.rows.length - 1)] || {};
+    const P = ledger(cr.partyId);
+    const pdItems = P ? [['Party', P.name], ['Address', String(P.oAddress || P.address1 || '').replace(/\s+/g, ' ').trim()], ['Area', P.area], ['City', P.city], ['State', P.state], ['Mobile', P.oMobile || P.mobile], ['Group Name', P.groupName],
+      ['Broker', P.brokerName], ['Party Group', P.partyGroupName], ['Credit Days', P.creditDays != null ? String(P.creditDays) : ''], ['Credit Limit', Number(P.creditLimit) ? this.inr(P.creditLimit, 0) : ''], ['Email', P.email], ['GST No', P.gstin],
+      ['Balance', Number(P.balance) ? this.inr(Math.abs(P.balance), 2) + (P.balance > 0 ? ' DB' : ' CR') : '0.00']].filter((x) => x[1]).map(([kk, vv]) => ({ k: kk + ' :', v: String(vv) })) : [];
+    // the old Ftype of the bill (Reffrence Type)
+    const FT = { SALE_BILL: 'SAL', PURCHASE_BILL: 'PUR', DEBIT_NOTE: 'DBNT', INTEREST_DEBIT_NOTE: 'DBNT', CREDIT_NOTE: 'CRNT', GENERAL_PURCHASE: 'GENPUR', GENERAL_SALE: 'GENSAL', SALE_RETURN: 'SALRTN', PURCHASE_RETURN: 'PURRTN', JOURNAL: 'JOUNRAL', OPENING_BALANCE: 'OPENING' };
+    const adRows = (cr.allocs || []).map((a) => ({ t: FT[a.type] || a.type || '', no: a.number, dt: this.dmy(a.date), net: a.net ? this.inr(a.net, 2) : '', amt: this.inr(a.amount, 2), chq: cr.chequeNo || '', ref: st.edit ? st.edit.number : st.nextNo || '' }));
+    const dueLine = P && (k === 'r' || k === 'p') && P.creditDays ? 'Credit Days : ' + P.creditDays : '-';
+    // Bill Adjustment
+    let ba = { open: false };
+    if (st.ba) {
+      const B = st.ba; const t = B.bills ? this.baTotals() : { amt: 0, tot: 0, rem: 0 };
+      const list = this.baRows(); const today = new Date((this.iso(f.date) || '') + 'T00:00:00').getTime();
+      const cols = (BA_COLS[k === 'p' ? 'p' : 'r']);
+      const selected = (B.bills || []).filter((b) => this.n(B.sel[b.id]) > 0);
+      const prow = st.rows[B.i] || {}; const pp = ledger(prow.partyId);
+      ba = { open: true, sub: (pp ? pp.name : '') + ' · Amount ' + this.inr(t.amt, 2), q: B.q, onQ: (e) => this.setState({ ba: { ...this.state.ba, q: e.target.value, hi: 0 } }), key: (e) => this.baKey(e),
+        remL: k === 'rr' ? 'Return Amt' : k === 'p' ? 'Payment Amt' : 'Receive Amt', rem: this.inr(t.rem, 2), tot: this.inr(t.tot, 2), paid: this.inr(selected.reduce((a, b) => a + (b.net - b.pending), 0) + t.tot, 2),
+        auto: !!B.auto, togAuto: (e) => this.setState({ ba: { ...this.state.ba, auto: !!e.target.checked } }), selN: String(selected.length), selAmt: this.inr(selected.reduce((a, b) => a + (Number(b.net) || 0), 0), 2),
+        cols: [{ l: '..', a: '' }].concat(cols.map((c) => ({ l: c[1], a: c[2] || '' }))),
+        has: !!B.bills && list.length > 0, none: !B.bills || !list.length, msg: !B.bills ? 'Loading pending bills…' : B.q ? 'No bill matches "' + B.q + '"' : k === 'rr' ? 'No bills settled for this party' : 'No pending bills — the amount goes on account',
+        more: list.length > 400 ? 'Showing 400 of ' + list.length.toLocaleString('en-IN') + ' bills — type in the search box to find others' : '',
+        rows: list.slice(0, 400).map((b, j) => {
+          const on = this.n(B.sel[b.id]) > 0; const adj = B.sel[b.id];
+          const rem = k === 'rr' ? b.settled : b.pending; const paid = b.net - b.pending;
+          const dd = today ? Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5)) : '';
+          const val = { no: b.number, dt: this.dmy(b.date), net: this.inr(b.net, 2), paid: this.inr(paid, 2), rem: this.inr(rem, 2), qty: b.qty ? this.inr(b.qty, 3) : '', brk: b.brokerName || '', intp: '', diff: '',
+            book: b.bookName || '', cdp: '', cdr: '', tdisc: b.disc ? this.inr(b.disc, 2) : '', brand: b.brand || '', cp: b.collectionPersonName || '', tfr: b.freight ? this.inr(b.freight, 2) : '', avg: b.avgRate ? this.inr(b.avgRate, 2) : '',
+            al: '', cr: String(b.creditDays || 0), dd: String(dd), pdi: '', bi: '', gst: '', wg: '' };
+          return { no: b.number, on, cls: [b.locked ? 'lk' : '', on ? 'tk' : '', j === B.hi ? 'cur' : ''].join(' ').trim(),
+            pick: () => this.setState({ ba: { ...this.state.ba, hi: j } }), tog: () => this.baToggle(b),
+            cells: cols.map((c) => c[0] === 'adj'
+              ? { ed: true, ro: false, id: 'ba-a-' + b.id, v: adj ?? '', on: (e) => { const sel = { ...this.state.ba.sel }; const v = e.target.value; if (this.n(v) > 0) sel[b.id] = v; else delete sel[b.id]; this.setState({ ba: { ...this.state.ba, sel } }); }, stop: (e) => e.stopPropagation() }
+              : { ed: false, ro: true, v: val[c[0]], a: c[2] || '' }) };
+        }),
+        foot: [{ v: '' }].concat(cols.map((c) => ({ a: c[2] || '', v: c[0] === 'net' ? this.inr(list.reduce((a, b) => a + (Number(b.net) || 0), 0), 2) : c[0] === 'rem' ? this.inr(list.reduce((a, b) => a + (Number(k === 'rr' ? b.settled : b.pending) || 0), 0), 2) : c[0] === 'adj' ? this.inr(t.tot, 2) : c[0] === 'no' ? list.length + ' bills' : '' }))),
+        ok: () => this.baOk(), close: () => this.setState({ ba: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ ba: null }); } };
     }
-    const f = st.f;
-    const ord = (first) => { const notBank = lk.ledgers.filter((a) => a.kind !== 'BANK' && a.kind !== 'CASH'); return notBank.filter((a) => a.kind === first).concat(notBank.filter((a) => a.kind !== first)); };
-    const kindL = { CUSTOMER: 'Sundry Debtors', SUPPLIER: 'Sundry Creditors', BROKER: 'Broker', TRANSPORTER: 'Transporter', EXPENSE: 'Expense', INCOME: 'Income', BANK: 'Bank', CASH: 'Cash' };
-    const lkx = this.lkx(lk, k, ord);
-    const partyList = lkx.parties;
-    const P = lkx.byId.get(String(f.partyId));
-    const set = {}; ['amount', 'date', 'mode', 'bankAccountId', 'instrumentNo', 'narration', 'instrumentDate', 'slipNo', 'collectionPersonId', 'partyBank'].forEach((key) => { set[key] = (e) => this.setState({ f: { ...this.state.f, [key]: e.target.value }, note: this.state.err ? '' : this.state.note, err: false }); });
-    set.partyId = (e) => this.pickParty(e.target.value);
-    set.bookId = (e) => this.setBook(e.target.value);
-    const amt = n(f.amount);
-    set.amount = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, amount: v } }); if (Object.keys(this.state.adj).length === 0 && n(v) > 0) this.auto(n(v)); };
-    const today = Date.now();
-    const bills = (st.bills || []).map((b) => { const dd = b.dueDate || b.date; const age = Math.round((today - new Date(String(dd).slice(0, 10) + 'T00:00:00').getTime()) / 864e5); const on = !st.off[b.id] && n(st.adj[b.id]) > 0;
-      return { no: b.number, dt: dmy(b.date), age: age > 0 ? age + ' days' : 'Due ' + dmy(dd), tc: age > 60 ? 'tag t-red' : age > 30 ? 'tag t-orange' : 'tag t-gray', amt: inr(b.net, 2), paid: inr(b.net - b.pending, 2), pend: inr(k === 'rr' ? b.settled : b.pending, 2), qty: b.qty ? inr(b.qty, 3) : '—', brk: b.brokerName || '—', book: b.bookName || '—', brand: b.brand || '—', cp: b.collectionPersonName || '—',
-        avg: b.avgRate ? inr(b.avgRate, 2) : '—', cr: String(b.creditDays || 0), diff: String(Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5))), adj: st.off[b.id] ? '' : st.adj[b.id] ?? '', on,
-        tog: () => { if (on) this.setState({ off: { ...this.state.off, [b.id]: true } }); else { const used = (st.bills || []).reduce((a, x) => a + (x.id !== b.id && !st.off[x.id] ? n(st.adj[x.id]) : 0), 0); const cap = k === 'rr' ? b.settled : b.pending; const a = Math.min(cap, Math.max(0, amt - used)) || cap; this.setState({ off: { ...this.state.off, [b.id]: false }, adj: { ...this.state.adj, [b.id]: a.toFixed(2) } }); } },
-        set: (e) => this.setState({ adj: { ...this.state.adj, [b.id]: e.target.value }, off: { ...this.state.off, [b.id]: false } }) }; });
-    const adjT = (st.bills || []).reduce((a, b) => a + (st.off[b.id] ? 0 : n(st.adj[b.id])), 0);
-    const sm = st.sm;
-    const out = sm ? sm.outstanding : P ? Math.abs(P.balance) : 0;
-    const after = Math.max(0, out + (k === 'rr' ? amt : 0) - (k === 'r' || k === 'p' ? amt : 0));
-    const od = sm ? sm.overdue : 0;
-    const openB = sm ? sm.bills || [] : [];
-    const delay = openB.length ? Math.round(openB.reduce((a, b) => a + (b.overdueDays || 0), 0) / openB.length) : 0;
-    const typ = { r: 'RECEIPT', p: 'PAYMENT', rr: 'RECEIPT_RETURN' }[k];
-    const recent = sm ? sm.recent.filter((x) => x.type === typ && (!st.edit || x.id !== st.edit.id)).slice(0, 4).map((x) => ({ a: x.number, b: dmy(x.date) + ' · ₹ ' + inr(Math.abs(x.amount || x.netAmount), 0), open: () => this.openDoc(k, x.id) })) : [];
-    const name = P ? P.name : { r: 'Select party', p: 'Select party', c: 'Select account', j: 'Select account' }[k];
-    return { ...base, docNo: st.nextNo || '…', partyLabel: { r: 'Received from', p: 'Paid to', rr: 'Cheque returned by', c: 'Deposit into', j: 'Debit account' }[k], bankLabel: { r: 'Bank account', p: 'Bank account', rr: 'Bank account', c: 'Withdraw from', j: 'Credit account' }[k],
-      partyName: name, partySub: P ? (kindL[P.kind] || P.kind) + (P.city ? ' · ' + P.city : '') : '—', initial: P ? P.name.replace(/^(Shree|Shri|The)\s+/i, '').charAt(0) : '+', p: r ? 'GU' : 'PB', drcr: P && P.balance < 0 ? 'Cr' : 'Dr',
-      f: { ...f, partyId: f.partyId || '', amount: f.amount ?? '', instrumentNo: f.instrumentNo ?? '', narration: f.narration ?? '', instrumentDate: f.instrumentDate ?? '', slipNo: f.slipNo ?? '', collectionPersonId: f.collectionPersonId ?? '', partyBank: f.partyBank ?? '' }, set,
-      lkx, pickP: (r) => this.pickParty(r ? String(r.id) : ''), pickBank: (r) => this.setState({ f: { ...this.state.f, bankAccountId: r ? String(r.id) : '' } }), pickColl: (r) => this.setState({ f: { ...this.state.f, collectionPersonId: r ? String(r.id) : '' } }),
-      opt: { books: (lk.books || []).filter((b) => b.voucherType === typ).map((b) => ({ v: String(b.id), l: b.name })), parties: [], banks: [], collectors: [{ v: '', l: 'Select…' }].concat((lk.collectionPersons || []).map((a) => ({ v: String(a.id), l: a.name }))) },
-      bills, noBills: !!f.partyId && bills.length === 0, allOn: bills.length > 0 && bills.every((b) => b.on),
-      togAll: () => { if (bills.length && bills.every((b) => b.on)) { const off = {}; (st.bills || []).forEach((b) => { off[b.id] = true; }); this.setState({ off }); } else this.auto(amt || (st.bills || []).reduce((a, b) => a + b.pending, 0)); },
-      autoAdj: () => this.auto(amt),
-      sm: { amt: '₹ ' + inr(amt, 2), l2: k === 'c' || k === 'j' ? 'Debit' : 'Adjusted', adj: '₹ ' + inr(k === 'c' || k === 'j' ? amt : adjT, 2), l3: k === 'c' || k === 'j' ? 'Credit' : 'On account', onAcc: '₹ ' + inr(k === 'c' || k === 'j' ? amt : Math.max(0, amt - adjT), 2), after: '₹ ' + inr(k === 'c' || k === 'j' ? Math.abs(P ? P.balance : 0) : after, 2) },
-      ac: { out: '₹ ' + inr(out, 2), od: '₹ ' + inr(od, 2), odC: od > 0 ? 'tag t-red' : 'tag t-green', cr: P && P.creditDays != null ? P.creditDays + ' days' : '—', delay: openB.length ? (delay >= 0 ? '+' : '') + delay + ' days' : '—' },
-      recent, noRecent: recent.length === 0, footTag: st.last ? 'Last saved ' + st.last.number : 'Use Send voucher to print or share after saving',
-      openLedger: (e) => { try { if (P) window.localStorage.setItem('yf-ledger', JSON.stringify({ id: P.id, name: P.name })); } catch (er) {} }
+    // Show Vouchers
+    const SV = st.sv || { from: f.date, to: f.date, rows: null };
+    const svRows = (SV.rows || []).map((x) => ({ no: x.number, dt: this.dmy(x.date), party: x.partyName || '', amt: this.inr(Math.abs(Number(x.netAmount || x.amount) || 0), 2), cls: st.edit && st.edit.id === x.id ? 'cur' : '', open: () => this.openDoc(k, x.id) }));
+    const d = st.edit;
+    const ud = d ? (d.updatedAt || d.createdAt) : null;
+    return {
+      theme, seg: { r: k === 'r' ? 'on' : '', p: k === 'p' ? 'on' : '', rr: k === 'rr' ? 'on' : '', c: k === 'c' ? 'on' : '' },
+      setR: () => this.setKind('r'), setP: () => this.setKind('p'), setRR: () => this.setKind('rr'), setC: () => this.setKind('c'),
+      title: TITLES[tKey], tagL: d ? 'Edit' : 'New', tagC: d ? 'tag t-blue' : 'tag',
+      regHref: this.regPage(), regL: k === 'p' ? 'Payment register' : k === 'rr' ? 'Receipt return register' : k === 'c' ? 'Receipt register' : 'Receipt register',
+      menuOpen: !!st.menu, menuT: () => this.setState({ menu: !this.state.menu }),
+      hrefBank: 'MasterForm' + sfx + '.dc.html#bank-names', hrefNarr: 'MasterForm' + sfx + '.dc.html#narrations', hrefParty: 'AccountMaster' + sfx + '.dc.html',
+      nav: { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last') },
+      svq: st.svq, setSvq: (e) => this.setState({ svq: e.target.value }), svKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.findVoucher(e.target.value); } },
+      print: () => { if (d) try { window.open('/print/' + SLUG[k] + '/' + d.id, '_blank'); } catch (e) {} }, noPrint: !d,
+      udt: d && ud ? 'Saved ' + this.dmy(String(ud).slice(0, 10)) + ' ' + String(ud).slice(11, 16) : '',
+      showOpen: !!st.show, showT: () => { const on = !this.state.show; this.setState({ show: on }); if (on) setTimeout(() => this.loadShow(), 0); },
+      r1Cls: 'orow r1' + (k === 'r' && !cash ? '' : ' nc'), isRec: k === 'r' && !cash,
+      bankL: cash ? 'Cash Account' : k === 'c' ? 'Withdraw From' : 'Bank Account', lkx, f, set,
+      pickBank: (x) => this.setBank(x ? String(x.id) : ''),
+      balance: bal === null ? '' : this.inr(Math.abs(bal), 2) + (bal >= 0 ? ' DB' : ' CR'),
+      modes: MODES, setMode: (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, modeName: v } }); if (v !== 'CHEQUE' && !this.state.edit) { /* old: a mode other than CHEQUE clears the cheque no */ this.setState({ rows: this.state.rows.map((r) => ({ ...r, chequeNo: k === 'p' ? '' : r.chequeNo })) }); } else if (v === 'CHEQUE' && k === 'p' && !this.state.edit) this.state.rows.forEach((r, i) => { if (r.partyId && !r.chequeNo) this.nextCheque(i); }); },
+      docNo: st.nextNo || '', dayName,
+      setDate: (v) => {
+        const fy = this.api() && this.api().fy; const iso = this.iso(v);
+        if (iso && fy && fy.startDate && fy.endDate && (iso < fy.startDate.slice(0, 10) || iso > fy.endDate.slice(0, 10))) { this.setState({ f: { ...this.state.f, date: this.today() }, note: 'Please Enter Date Between ' + this.dmy(fy.startDate) + 'TO' + this.dmy(fy.endDate), err: true }); this.focusId('p-dt'); return; }
+        this.setState({ f: { ...this.state.f, date: v } });
+      },
+      searchKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.searchBill(); } },
+      ccLimit: '',
+      gridT: k === 'c' ? 'Deposit Into' : 'Account Details', gridHint: showBill ? 'Enter on Bill No adjusts the amount against bills · Enter on Remark goes to Remark below' : 'Enter on Remark goes to Remark below',
+      partyL: k === 'c' ? 'Account Name' : 'Party Name', showBank, showChq, showBill, grid, noop: () => {},
+      addRow: () => this.addRow(),
+      footCount: st.rows.filter((r) => r.partyId).length + ' row' + (st.rows.filter((r) => r.partyId).length === 1 ? '' : 's'), footAmt: this.inr(total, 2),
+      dueLine, rmkKey: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); const b = document.querySelector('[data-save="1"]'); if (b) b.focus(); } },
+      dk: { p: st.dock === 'p' ? 'on' : '', a: st.dock === 'a' ? 'on' : '' }, dockP: () => this.setState({ dock: this.state.dock === 'p' ? '' : 'p' }), dockA: () => this.setState({ dock: this.state.dock === 'a' ? '' : 'a' }),
+      dockOpenP: st.dock === 'p', dockOpenA: st.dock === 'a',
+      pd: { has: pdItems.length > 0, none: !pdItems.length, items: pdItems },
+      ad: { has: adRows.length > 0, none: !adRows.length, rows: adRows },
+      sv: { from: SV.from, to: SV.to, setFrom: (v) => { this.setState({ sv: { ...(this.state.sv || {}), from: v, to: (this.state.sv || {}).to || v } }); setTimeout(() => this.loadShow(), 0); }, setTo: (v) => { this.setState({ sv: { ...(this.state.sv || {}), to: v, from: (this.state.sv || {}).from || v } }); setTimeout(() => this.loadShow(), 0); },
+        has: svRows.length > 0, none: !svRows.length, rows: svRows, msg: SV.rows === null ? 'Loading…' : 'No vouchers in these dates' },
+      ba,
+      note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save', save: () => this.save(),
+      noDel: !d || !!st.busy, remove: () => this.remove(), cancel: () => this.newDoc()
     };
   }
 }
@@ -234,449 +567,689 @@ class PaymentsView extends Component {
                 /
               </span>
               <span>
-                {v.docNo}
+                {v.title}
               </span>
               <span className={v.tagC}>
                 {v.tagL}
               </span>
             </div>
-            <div className="seg" role="group" aria-label="Entry type">
-              <button type="button" className={v.rc} onClick={v.setR}>
-                Receipt
+            <div className="seg" role="group" aria-label="Voucher type">
+              <button type="button" className={v.seg?.r} onClick={v.setR} data-enter="skip">
+                Bank Receipt
               </button>
-              <button type="button" className={v.py} onClick={v.setP}>
-                Payment
+              <button type="button" className={v.seg?.p} onClick={v.setP} data-enter="skip">
+                Bank Payment
               </button>
-              <button type="button" className={v.rrc} onClick={v.setRR}>
-                Receipt return
+              <button type="button" className={v.seg?.rr} onClick={v.setRR} data-enter="skip">
+                Receipt Return
               </button>
-              <button type="button" className={v.ct} onClick={v.setC}>
+              <button type="button" className={v.seg?.c} onClick={v.setC} data-enter="skip">
                 Contra
               </button>
             </div>
-            {v.shareId ? (
-              <>
-                <Share vid={v.shareId} />
-              </>
-            ) : null}
-            {' '}
-            {v.editing ? (
-              <>
-                <button className="btn" type="button" onClick={v.newDoc}>
-                  New
-                </button>
-                <button className="btn" type="button" style={{"color":"#EF4444"}} onClick={v.remove} disabled={v.busy}>
-                  Delete
-                </button>
-              </>
-            ) : null}
-            {' '}
-            <button className="btn pr" type="button" onClick={v.save} disabled={v.busy} data-save="1">
-              {v.saveL}
-            </button>
           </header>
-          <div className="split">
-            <div className="lp">
-              <div className="pane">
-                <div className="ph2">
-                  <h2>
-                    {v.kind}{" details"}
-                  </h2>
-                  <span className={v.noteCls} style={{"fontSize":"13px","maxWidth":"420px","overflow":"hidden","textOverflow":"ellipsis","whiteSpace":"nowrap"}} role="status" title={v.note}>
-                    {v.note}
-                  </span>
-                </div>
-                <div className="fgrid">
-                  {v.hasBills ? (
+          <div className="tbar" role="toolbar" aria-label="Tools">
+            <div className="menu">
+              <button className="btn gh sm" type="button" onClick={v.menuT} data-enter="skip" aria-expanded={v.menuOpen}>
+                Option ▾
+              </button>
+              {' '}
+              {v.menuOpen ? (
+                <>
+                  <div className="pop" role="menu">
+                    <DcLink role="menuitem" href={v.hrefBank}>
+                      Bank Master
+                    </DcLink>
+                    <DcLink role="menuitem" href={v.hrefNarr}>
+                      Narration Master
+                    </DcLink>
+                    <DcLink role="menuitem" href={v.hrefParty}>
+                      Party Master
+                    </DcLink>
+                  </div>
+                </>
+              ) : null}
+            </div>
+            <DcLink className="btn gh sm" href={v.regHref} data-enter="skip" title="The register (Alt+H)">
+              Show Record
+            </DcLink>
+            <div className="rnav" role="group" aria-label="Vouchers of this book">
+              <button className="nb" type="button" onClick={v.nav?.first} title="First (Ctrl+Home)" aria-label="First" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 5v14M18 6l-7 6 7 6" />
+                </svg>
+              </button>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.prev} title="Previous (Ctrl+PgUp)" aria-label="Previous" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 6-6 6 6 6" />
+                </svg>
+              </button>
+              {' '}
+              <input className="sv" type="search" placeholder="Enter Voucher No Here...." aria-label="Search Voucher No" value={v.svq} onChange={v.setSvq} onKeyDown={v.svKey} data-enter="skip" autoComplete="off" />
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.next} title="Next (Ctrl+PgDn)" aria-label="Next" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
+              </button>
+              {' '}
+              <button className="nb" type="button" onClick={v.nav?.last} title="Last (Ctrl+End)" aria-label="Last" data-enter="skip">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 5v14M6 6l7 6-7 6" />
+                </svg>
+              </button>
+            </div>
+            <button className="btn gh sm" type="button" onClick={v.print} disabled={v.noPrint} data-enter="skip">
+              Voucher Print
+            </button>
+            {' '}
+            <span className="sp" />
+            {' '}
+            <span className="ut" title="Who saved it last">
+              {v.udt}
+            </span>
+            {' '}
+            <button className="btn gh sm" type="button" onClick={v.showT} data-enter="skip" aria-pressed={v.showOpen}>
+              Show Vouchers
+            </button>
+          </div>
+          <div className="body">
+            <div className="form">
+              <section className="ohd" aria-label="Voucher details">
+                <div className={v.r1Cls}>
+                  <div className="oc">
+                    <label htmlFor="p-bank">
+                      {v.bankL}
+                    </label>
+                    <div className="fw">
+                      <Lookup fid="p-bank" cls="fi" rows={v.lkx?.banks} cols={v.lkx?.bankCols} value={v.f?.bankAccountId} onPick={v.pickBank} ph={v.bankL} noun="account" />
+                    </div>
+                  </div>
+                  <div className="oc">
+                    <label htmlFor="p-bal">
+                      Balance
+                    </label>
+                    <input id="p-bal" className="fi r" type="text" value={v.balance} readOnly tabIndex="-1" />
+                  </div>
+                  <div className="oc">
+                    <label htmlFor="p-mode">
+                      Mode
+                    </label>
+                    <select id="p-mode" className="fi" value={v.f?.modeName} onChange={v.setMode}>
+                      {(v.modes || []).map((o, $index) => (
+                        <Fragment key={$index}>
+                          <option value={o}>
+                            {o}
+                          </option>
+                        </Fragment>
+                      ))}
+                    </select>
+                  </div>
+                  {v.isRec ? (
                     <>
-                      <div className="fld">
-                        <label htmlFor="p0">
-                          Book name
+                      <div className="oc">
+                        <label htmlFor="p-coll">
+                          Coll Id
                         </label>
-                        <select id="p0" className="inp" value={v.f?.bookId} onChange={v.set?.bookId}>
-                          {(v.opt?.books || []).map((o, $index) => (
-                            <Fragment key={$index}>
-                              <option value={o?.v}>
-                                {o?.l}
-                              </option>
-                            </Fragment>
-                          ))}
-                        </select>
+                        <input id="p-coll" className="fi" type="text" value={v.f?.collId} onChange={v.set?.collId} autoComplete="off" />
                       </div>
                     </>
                   ) : null}
-                  <div className="fld">
-                    <label htmlFor="p1">
-                      {v.partyLabel}{" "}
-                      <span style={{"color":"#EF4444"}}>
-                        *
-                      </span>
+                </div>
+                <div className="orow r2">
+                  <div className="oc">
+                    <label htmlFor="p-no">
+                      Voucher No
                     </label>
-                    <Lookup fid="p1" cls="inp" rows={v.lkx?.parties} cols={v.lkx?.partyCols} value={v.f?.partyId} onPick={v.pickP} ph="Type party name, code, group, GST…" noun="party" />
+                    <input id="p-no" className="fi" type="text" value={v.docNo} readOnly tabIndex="-1" />
                   </div>
-                  <div className="fld">
-                    <label htmlFor="p2">
-                      {"Amount "}
-                      <span style={{"color":"#EF4444"}}>
-                        *
-                      </span>
-                    </label>
-                    <input id="p2" className="inp" type="text" value={v.f?.amount} onChange={v.set?.amount} placeholder="₹ 0.00" />
-                  </div>
-                  <div className="fld">
-                    <label htmlFor="p3">
+                  <div className="oc">
+                    <label htmlFor="p-dt">
                       Date
                     </label>
-                    <input id="p3" className="inp" type="text" value={v.f?.date} onChange={v.set?.date} placeholder="dd-mm-yyyy" />
+                    <div className="fw dtw">
+                      <DateField fid="p-dt" cls="fi" value={v.f?.date} onChange={v.setDate} aria="Date" />
+                    </div>
+                    <span className="day">
+                      {v.dayName}
+                    </span>
                   </div>
-                  <div className="fld">
-                    <label htmlFor="p4">
-                      Mode
+                  <div className="oc">
+                    <label htmlFor="p-slip">
+                      Slip No.
                     </label>
-                    <select id="p4" className="inp" value={v.f?.mode} onChange={v.set?.mode}>
-                      <option value="NEFT">
-                        NEFT / RTGS
-                      </option>
-                      <option value="CHEQUE">
-                        Cheque
-                      </option>
-                      <option value="UPI">
-                        UPI
-                      </option>
-                      <option value="CASH">
-                        Cash
-                      </option>
-                    </select>
+                    <input id="p-slip" className="fi" type="text" value={v.f?.slipNo} onChange={v.set?.slipNo} autoComplete="off" />
                   </div>
-                  <div className="fld">
-                    <label htmlFor="p5">
-                      {v.bankLabel}
+                  <div className="oc">
+                    <label htmlFor="p-sb">
+                      Search Bill No
                     </label>
-                    <Lookup fid="p5" cls="inp" rows={v.lkx?.banks} cols={v.lkx?.accCols} value={v.f?.bankAccountId} onPick={v.pickBank} ph="Select account" noun="account" />
+                    <input id="p-sb" className="fi" type="text" value={v.f?.searchBill} onChange={v.set?.searchBill} onKeyDown={v.searchKey} autoComplete="off" />
                   </div>
-                  <div className="fld">
-                    <label htmlFor="p6">
-                      UTR / cheque no.
+                  <div className="oc">
+                    <label htmlFor="p-cc">
+                      Daily CC Limit
                     </label>
-                    <input id="p6" className="inp" type="text" value={v.f?.instrumentNo} onChange={v.set?.instrumentNo} placeholder="Reference" />
-                  </div>
-                  <div className="fld">
-                    <label htmlFor="p6d">
-                      Cheque / UTR date
-                    </label>
-                    <input id="p6d" className="inp" type="text" value={v.f?.instrumentDate} onChange={v.set?.instrumentDate} placeholder="dd-mm-yyyy" />
-                  </div>
-                  <div className="fld">
-                    <label htmlFor="p6s">
-                      Slip no.
-                    </label>
-                    <input id="p6s" className="inp" type="text" value={v.f?.slipNo} onChange={v.set?.slipNo} placeholder="Bank slip no." />
-                  </div>
-                  <div className="fld">
-                    <label htmlFor="p6c">
-                      Collection person
-                    </label>
-                    <Lookup fid="p6c" cls="inp" rows={v.lkx?.collectors} cols={v.lkx?.personCols} value={v.f?.collectionPersonId} onPick={v.pickColl} ph="Select person" noun="person" />
-                  </div>
-                  <div className="fld">
-                    <label htmlFor="p6b">
-                      Party bank
-                    </label>
-                    <input id="p6b" className="inp" type="text" value={v.f?.partyBank} onChange={v.set?.partyBank} placeholder="Party’s bank" />
+                    <input id="p-cc" className="fi r" type="text" value={v.ccLimit} readOnly tabIndex="-1" />
                   </div>
                 </div>
-                {v.hasBills ? (
-                  <>
-                    <div className="ph2" style={{"marginTop":"6px"}}>
-                      <h2 style={{"fontSize":"16px"}}>
-                        {v.adjT}
-                      </h2>
-                      <button className="btn" type="button" onClick={v.autoAdj}>
-                        Auto-adjust oldest first
-                      </button>
-                    </div>
-                    <div style={{"overflowX":"auto"}}>
-                      <table>
-                        <thead>
-                          <tr>
-                            <th style={{"width":"36px"}}>
-                              <input className="cb" type="checkbox" aria-label="Select all bills" checked={v.allOn} onChange={v.togAll} />
+              </section>
+              <section className="items" aria-label="Accounts">
+                <div className="cap">
+                  <b>
+                    {v.gridT}
+                  </b>
+                  <span>
+                    {v.gridHint}
+                  </span>
+                  <span style={{"flex":"1"}} />
+                  <button className="btn gh sm" type="button" onClick={v.addRow} data-enter="skip">
+                    + Add row
+                  </button>
+                </div>
+                <div className="tw">
+                  <table style={{"width":"100%"}} data-noresize="1">
+                    <thead>
+                      <tr>
+                        <th className="n">
+                          #
+                        </th>
+                        <th style={{"width":"27%","minWidth":"220px"}}>
+                          {v.partyL}
+                        </th>
+                        {v.showBank ? (
+                          <>
+                            <th style={{"width":"15%","minWidth":"140px"}}>
+                              Bank Name
                             </th>
-                            <th>
-                              Bill
+                          </>
+                        ) : null}
+                        {v.showChq ? (
+                          <>
+                            <th style={{"width":"11%","minWidth":"100px"}}>
+                              Cheque No
                             </th>
-                            <th>
-                              Date
+                          </>
+                        ) : null}
+                        <th className="r" style={{"width":"12%","minWidth":"110px"}}>
+                          Amount
+                        </th>
+                        {v.showBill ? (
+                          <>
+                            <th style={{"width":"18%","minWidth":"150px"}}>
+                              Bill No
                             </th>
-                            <th>
-                              Due
-                            </th>
-                            <th className="r">
-                              Bill amount
-                            </th>
-                            <th className="r">
-                              Paid
-                            </th>
-                            <th className="r">
-                              {v.pendL}
-                            </th>
-                            <th className="r">
-                              Qty kg
-                            </th>
-                            <th>
-                              Broker
-                            </th>
-                            <th>
-                              Book
-                            </th>
-                            <th>
-                              Brand
-                            </th>
-                            <th>
-                              Collection person
-                            </th>
-                            <th className="r">
-                              Avg rate
-                            </th>
-                            <th className="r">
-                              Cr. days
-                            </th>
-                            <th className="r">
-                              Diff. days
-                            </th>
-                            <th className="r">
-                              Adjust now
-                            </th>
+                          </>
+                        ) : null}
+                        <th style={{"width":"17%","minWidth":"150px"}}>
+                          Remark
+                        </th>
+                        <th style={{"width":"30px"}} />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(v.grid || []).map((g, $index) => (
+                        <Fragment key={$index}>
+                          <tr className={g?.cls} onFocus={g?.focus} onMouseDown={g?.focus}>
+                            <td className="n">
+                              {g?.n}
+                            </td>
+                            <td>
+                              <Lookup fid={g?.idP} cls="cin" rows={v.lkx?.parties} cols={v.lkx?.partyCols} value={g?.partyId} onPick={g?.pickParty} ph={v.partyL} noun="party" />
+                            </td>
+                            {v.showBank ? (
+                              <>
+                                <td>
+                                  <Lookup fid={g?.idB} cls="cin" rows={v.lkx?.bankNames} cols={v.lkx?.bankNameCols} value={g?.bankNameId} text={g?.bankName} onPick={g?.pickBankName} ph="Bank Name" noun="bank" />
+                                </td>
+                              </>
+                            ) : null}
+                            {v.showChq ? (
+                              <>
+                                <td>
+                                  <input id={g?.idC} className="cin" type="text" aria-label="Cheque No" value={g?.chequeNo} onChange={g?.setChq} onBlur={g?.chqBlur} autoComplete="off" />
+                                </td>
+                              </>
+                            ) : null}
+                            <td>
+                              <input id={g?.idA} className="cin r" type="text" inputMode="decimal" aria-label="Amount" value={g?.amount} onChange={g?.setAmt} onKeyDown={g?.amtKey} data-enter="keep" autoComplete="off" />
+                            </td>
+                            {v.showBill ? (
+                              <>
+                                <td>
+                                  <input id={g?.idN} className="cin bn" type="text" aria-label="Bill No — Enter to adjust bills" title="Enter: adjust against bills" value={g?.billNo} onChange={v.noop} onKeyDown={g?.billKey} onDoubleClick={g?.openAdj} data-enter="keep" autoComplete="off" placeholder="Enter to adjust" />
+                                </td>
+                              </>
+                            ) : null}
+                            <td>
+                              <Lookup fid={g?.idR} cls="cin" rows={v.lkx?.narrations} cols={v.lkx?.narrCols} value={g?.narrId} text={g?.narrText} onPick={g?.pickNarr} ph="Remark" noun="narration" />
+                            </td>
+                            <td>
+                              <button className="del" type="button" tabIndex="-1" onClick={g?.del} title="Delete this row" aria-label="Delete row">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                  <path d="M6 6l12 12M18 6L6 18" />
+                                </svg>
+                              </button>
+                            </td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {(v.bills || []).map((b, $index) => (
-                            <Fragment key={$index}>
-                              <tr>
-                                <td>
-                                  <input className="cb" type="checkbox" aria-label={b?.no} checked={b?.on} onChange={b?.tog} />
-                                </td>
-                                <td>
-                                  {b?.no}
-                                </td>
-                                <td className="t2">
-                                  {b?.dt}
-                                </td>
-                                <td>
-                                  <span className={b?.tc}>
-                                    {b?.age}
-                                  </span>
-                                </td>
-                                <td className="r">
-                                  {b?.amt}
-                                </td>
-                                <td className="r">
-                                  {b?.paid}
-                                </td>
-                                <td className="r">
-                                  {b?.pend}
-                                </td>
-                                <td className="r">
-                                  {b?.qty}
-                                </td>
-                                <td className="t2">
-                                  {b?.brk}
-                                </td>
-                                <td className="t2">
-                                  {b?.book}
-                                </td>
-                                <td className="t2">
-                                  {b?.brand}
-                                </td>
-                                <td className="t2">
-                                  {b?.cp}
-                                </td>
-                                <td className="r">
-                                  {b?.avg}
-                                </td>
-                                <td className="r">
-                                  {b?.cr}
-                                </td>
-                                <td className="r">
-                                  {b?.diff}
-                                </td>
-                                <td className="r">
-                                  <input className="cin" type="text" value={b?.adj} placeholder="0.00" aria-label={`Adjust on ${b?.no ?? ""}`} onChange={b?.set} />
-                                </td>
-                              </tr>
-                            </Fragment>
-                          ))}
-                          {v.noBills ? (
-                            <>
-                              <tr>
-                                <td colSpan="15" className="muted" style={{"textAlign":"center","padding":"20px"}}>
-                                  No pending bills — the amount goes on account
-                                </td>
-                              </tr>
-                            </>
-                          ) : null}
-                        </tbody>
-                      </table>
+                        </Fragment>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td />
+                        <td>
+                          {v.footCount}
+                        </td>
+                        {v.showBank ? (
+                          <>
+                            <td />
+                          </>
+                        ) : null}
+                        {v.showChq ? (
+                          <>
+                            <td />
+                          </>
+                        ) : null}
+                        <td className="r">
+                          {v.footAmt}
+                        </td>
+                        {v.showBill ? (
+                          <>
+                            <td />
+                          </>
+                        ) : null}
+                        <td />
+                        <td />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </section>
+              <div className="due" role="status">
+                {v.dueLine}
+              </div>
+              <div className="rmk">
+                <label htmlFor="p-rmk">
+                  Remark
+                </label>
+                <textarea id="p-rmk" className="fi" value={v.f?.remark} onChange={v.set?.remark} onKeyDown={v.rmkKey} />
+              </div>
+              <section className="dock" aria-label="Details">
+                <div className="dtabs" role="tablist">
+                  <button type="button" role="tab" className={v.dk?.p} onClick={v.dockP} data-enter="skip">
+                    Party Details
+                  </button>
+                  <button type="button" role="tab" className={v.dk?.a} onClick={v.dockA} data-enter="skip">
+                    Adjust Bill Details
+                  </button>
+                </div>
+                {v.dockOpenP ? (
+                  <>
+                    <div className="dbody">
+                      {v.pd?.has ? (
+                        <>
+                          <div className="pdet">
+                            {(v.pd?.items || []).map((x, $index) => (
+                              <Fragment key={$index}>
+                                <div title={x?.v}>
+                                  <b>
+                                    {x?.k}
+                                  </b>
+                                  {x?.v}
+                                </div>
+                              </Fragment>
+                            ))}
+                          </div>
+                        </>
+                      ) : null}
+                      {' '}
+                      {v.pd?.none ? (
+                        <>
+                          <div className="muted">
+                            Select a party to see its details
+                          </div>
+                        </>
+                      ) : null}
                     </div>
                   </>
                 ) : null}
                 {' '}
-                {v.isNarr ? (
+                {v.dockOpenA ? (
                   <>
-                    <div className="fld" style={{"marginTop":"14px"}}>
-                      <label htmlFor="p7">
-                        Narration
-                      </label>
-                      <input id="p7" className="inp" type="text" value={v.f?.narration} onChange={v.set?.narration} placeholder="What this entry is for" />
+                    <div className="dbody">
+                      {v.ad?.has ? (
+                        <>
+                          <table className="mini">
+                            <thead>
+                              <tr>
+                                <th>
+                                  Reffrence Type
+                                </th>
+                                <th>
+                                  Bill No.
+                                </th>
+                                <th>
+                                  Date
+                                </th>
+                                <th className="r">
+                                  Bill Amount
+                                </th>
+                                <th className="r">
+                                  Amount
+                                </th>
+                                <th>
+                                  Cheque No
+                                </th>
+                                <th>
+                                  Refference No
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(v.ad?.rows || []).map((x, $index) => (
+                                <Fragment key={$index}>
+                                  <tr>
+                                    <td>
+                                      {x?.t}
+                                    </td>
+                                    <td>
+                                      {x?.no}
+                                    </td>
+                                    <td>
+                                      {x?.dt}
+                                    </td>
+                                    <td className="r">
+                                      {x?.net}
+                                    </td>
+                                    <td className="r">
+                                      {x?.amt}
+                                    </td>
+                                    <td>
+                                      {x?.chq}
+                                    </td>
+                                    <td>
+                                      {x?.ref}
+                                    </td>
+                                  </tr>
+                                </Fragment>
+                              ))}
+                            </tbody>
+                          </table>
+                        </>
+                      ) : null}
+                      {' '}
+                      {v.ad?.none ? (
+                        <>
+                          <div className="muted">
+                            No bills adjusted on this row yet — Enter on Bill No
+                          </div>
+                        </>
+                      ) : null}
                     </div>
                   </>
                 ) : null}
-                <div className="sum">
-                  <div>
-                    <span className="muted">
-                      Amount
-                    </span>
-                    <b>
-                      {v.sm?.amt}
-                    </b>
-                  </div>
-                  <div>
-                    <span className="muted">
-                      {v.sm?.l2}
-                    </span>
-                    <b>
-                      {v.sm?.adj}
-                    </b>
-                  </div>
-                  <div>
-                    <span className="muted">
-                      {v.sm?.l3}
-                    </span>
-                    <b>
-                      {v.sm?.onAcc}
-                    </b>
-                  </div>
-                  <div>
-                    <span className="muted">
-                      Balance after this
-                    </span>
-                    <b>
-                      {v.sm?.after}
-                    </b>
-                  </div>
-                </div>
-              </div>
+              </section>
             </div>
-            <aside className="rp">
-              <div className="rid">
-                {v.docNo}
-              </div>
-              <div className="rhead">
-                <span className="big">
-                  {v.initial}
-                </span>
-                <div>
-                  <div style={{"fontSize":"20px","lineHeight":"28px","fontWeight":"500"}}>
-                    {v.partyName}
-                  </div>
-                  <div className="muted" style={{"fontSize":"13px"}}>
-                    {v.partySub}
-                  </div>
-                </div>
-              </div>
-              <div className="sec">
-                <div className="sech">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                  <span>
-                    Account
-                  </span>
-                  <DcLink href="Ledger.dc.html" className="muted" style={{"fontSize":"13px","fontWeight":"400"}} onClick={v.openLedger}>
-                    Open ledger →
-                  </DcLink>
-                </div>
-                <div className="kv">
-                  <span className="k">
-                    Outstanding
-                  </span>
-                  <span className="v">
-                    {v.ac?.out}{" "}{v.drcr}
-                  </span>
-                </div>
-                <div className="kv">
-                  <span className="k">
-                    Overdue
-                  </span>
-                  <span className="v">
-                    <span className={v.ac?.odC}>
-                      {v.ac?.od}
+            {v.showOpen ? (
+              <>
+                <aside className="rpanel" aria-label="Show Vouchers">
+                  <div className="rph">
+                    <b>
+                      Show Vouchers
+                    </b>
+                    <span className="muted" style={{"fontSize":"12px"}}>
+                      From Dt.
                     </span>
-                  </span>
-                </div>
-                <div className="kv">
-                  <span className="k">
-                    Credit days
-                  </span>
-                  <span className="v">
-                    {v.ac?.cr}
-                  </span>
-                </div>
-                <div className="kv">
-                  <span className="k">
-                    Avg. pay delay
-                  </span>
-                  <span className="v">
-                    {v.ac?.delay}
-                  </span>
-                </div>
-              </div>
-              <div className="sec" style={{"borderBottom":"0"}}>
-                <div className="sech">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                  <span>
-                    {"Recent "}{v.kindLower}s
-                  </span>
-                </div>
-                {(v.recent || []).map((x, $index) => (
-                  <Fragment key={$index}>
-                    <div className="kv" style={{"cursor":"pointer"}} title="Open to edit" onClick={x?.open}>
-                      <span className="k">
-                        {x?.a}
-                      </span>
-                      <span className="v">
-                        {x?.b}
-                      </span>
+                    <div className="fw">
+                      <DateField fid="sv-from" cls="fi" value={v.sv?.from} onChange={v.sv?.setFrom} aria="From Dt." />
                     </div>
-                  </Fragment>
-                ))}
-                {' '}
-                {v.noRecent ? (
-                  <>
-                    <div className="kv">
-                      <span className="k">
-                        Nothing yet
-                      </span>
-                      <span className="v">
-                        —
-                      </span>
+                    <span className="muted" style={{"fontSize":"12px"}}>
+                      To Dt.
+                    </span>
+                    <div className="fw">
+                      <DateField fid="sv-to" cls="fi" value={v.sv?.to} onChange={v.sv?.setTo} aria="To Dt." />
                     </div>
-                  </>
-                ) : null}
-                <div style={{"padding":"14px 20px 0"}}>
-                  <span className="tag t-green">
-                    {v.footTag}
-                  </span>
-                </div>
-              </div>
-            </aside>
+                  </div>
+                  <div className="rpl">
+                    {v.sv?.has ? (
+                      <>
+                        <table className="mini" style={{"width":"100%"}}>
+                          <thead>
+                            <tr>
+                              <th>
+                                Voucher No
+                              </th>
+                              <th>
+                                Date
+                              </th>
+                              <th>
+                                Account
+                              </th>
+                              <th className="r">
+                                Amount
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(v.sv?.rows || []).map((x, $index) => (
+                              <Fragment key={$index}>
+                                <tr className={x?.cls} onClick={x?.open} title="Open">
+                                  <td>
+                                    {x?.no}
+                                  </td>
+                                  <td>
+                                    {x?.dt}
+                                  </td>
+                                  <td style={{"maxWidth":"130px","overflow":"hidden","textOverflow":"ellipsis"}}>
+                                    {x?.party}
+                                  </td>
+                                  <td className="r">
+                                    {x?.amt}
+                                  </td>
+                                </tr>
+                              </Fragment>
+                            ))}
+                          </tbody>
+                        </table>
+                      </>
+                    ) : null}
+                    {v.sv?.none ? (
+                      <>
+                        <div className="pempty">
+                          {v.sv?.msg}
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                </aside>
+              </>
+            ) : null}
+          </div>
+          <div className="act">
+            <span className={`${v.noteCls ?? ""} note`} role="status" title={v.note}>
+              {v.note}
+            </span>
+            <div style={{"flex":"1"}} />
+            <button className="btn pr" type="button" onClick={v.save} disabled={v.busy} data-save="1">
+              {v.saveL}{" "}
+              <kbd>
+                F2
+              </kbd>
+            </button>
+            {' '}
+            <button className="btn no" type="button" onClick={v.remove} disabled={v.noDel} data-enter="skip">
+              Delete
+            </button>
+            {' '}
+            <button className="btn" type="button" onClick={v.cancel} data-enter="skip">
+              Cancel
+            </button>
+            {' '}
+            <DcLink className="btn gh" href={v.regHref} data-enter="skip">
+              {"Close "}
+              <kbd>
+                Esc
+              </kbd>
+            </DcLink>
           </div>
         </div>
         <div className="aiw">
           <Assistant page="pay" />
         </div>
+        {v.ba?.open ? (
+          <>
+            <div className="ov" onMouseDown={v.ba?.backdrop}>
+              <div className="dlg" role="dialog" aria-modal="true" aria-label="Bill Adjustment">
+                <div className="dh">
+                  <b>
+                    Bill Adjustment
+                  </b>
+                  <span>
+                    {v.ba?.sub}
+                  </span>
+                  <input id="ba-q" className="fi sq" type="search" placeholder="Search bill no, date, book, broker…" value={v.ba?.q} onChange={v.ba?.onQ} onKeyDown={v.ba?.key} autoComplete="off" />
+                </div>
+                <div className="dsum">
+                  <span className="rem">
+                    {v.ba?.remL}
+                    <b>
+                      {v.ba?.rem}
+                    </b>
+                  </span>
+                  <span>
+                    Tot Amt
+                    <b>
+                      {v.ba?.tot}
+                    </b>
+                  </span>
+                  <span>
+                    Paid Amt
+                    <b>
+                      {v.ba?.paid}
+                    </b>
+                  </span>
+                  {' '}
+                  <label className="chk">
+                    <input type="checkbox" checked={v.ba?.auto} onChange={v.ba?.togAuto} />
+                    {" Auto Adjust"}
+                  </label>
+                  {' '}
+                  {v.ba?.auto ? (
+                    <>
+                      <span>
+                        Selected Bill
+                        <b>
+                          {v.ba?.selN}
+                        </b>
+                      </span>
+                      <span>
+                        Selected Bill Tot Amt
+                        <b>
+                          {v.ba?.selAmt}
+                        </b>
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+                <div className="db">
+                  {v.ba?.has ? (
+                    <>
+                      <div className="tw lt">
+                        <table>
+                          <thead>
+                            <tr>
+                              {(v.ba?.cols || []).map((c, $index) => (
+                                <Fragment key={$index}>
+                                  <th className={c?.a}>
+                                    {c?.l}
+                                  </th>
+                                </Fragment>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(v.ba?.rows || []).map((r, $index) => (
+                              <Fragment key={$index}>
+                                <tr className={r?.cls} onClick={r?.pick}>
+                                  <td>
+                                    <input type="checkbox" checked={r?.on} onChange={r?.tog} aria-label={r?.no} tabIndex="-1" />
+                                  </td>
+                                  {(r?.cells || []).map((x, $index) => (
+                                    <Fragment key={$index}>
+                                      {x?.ed ? (
+                                        <>
+                                          <td className="r">
+                                            <input id={x?.id} className="cin r" type="text" inputMode="decimal" aria-label={`Adj Amount ${r?.no ?? ""}`} value={x?.v} onChange={x?.on} onKeyDown={v.ba?.key} onClick={x?.stop} autoComplete="off" />
+                                          </td>
+                                        </>
+                                      ) : null}
+                                      {x?.ro ? (
+                                        <>
+                                          <td className={x?.a}>
+                                            {x?.v}
+                                          </td>
+                                        </>
+                                      ) : null}
+                                    </Fragment>
+                                  ))}
+                                </tr>
+                              </Fragment>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr>
+                              {(v.ba?.foot || []).map((x, $index) => (
+                                <Fragment key={$index}>
+                                  <td className={x?.a}>
+                                    {x?.v}
+                                  </td>
+                                </Fragment>
+                              ))}
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    </>
+                  ) : null}
+                  {v.ba?.none ? (
+                    <>
+                      <div className="pempty">
+                        {v.ba?.msg}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+                <div className="df">
+                  {v.ba?.more ? (
+                    <>
+                      <span className="tag t-blue">
+                        {v.ba?.more}
+                      </span>
+                    </>
+                  ) : null}
+                  <span className="muted">
+                    ↑ ↓ move · Enter or click ticks a bill · type the Adj Amount · Ctrl + Enter OK · Esc close
+                  </span>
+                  <span style={{"flex":"1"}} />
+                  <button className="btn gh" type="button" onClick={v.ba?.close}>
+                    {"Close "}
+                    <kbd>
+                      Esc
+                    </kbd>
+                  </button>
+                  <button className="btn pr" type="button" onClick={v.ba?.ok}>
+                    {"OK "}
+                    <kbd>
+                      Ctrl+Enter
+                    </kbd>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : null}
       </div>
       </>
     );

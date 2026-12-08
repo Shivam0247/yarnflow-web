@@ -46,3 +46,15 @@ BEGIN
     FROM r
    WHERE r.fs IS NOT NULL AND c.master_company_id IS NULL;
 END $$;
+--> statement-breakpoint
+-- The old Bank Master (DescriptionMst Desc_type BANK — the party's bank on a bank receipt), kept as master values of
+-- kind BANKNAME with the old code, for each master company. Safe to run again.
+DO $$
+BEGIN
+  IF to_regclass('public.lookups') IS NULL THEN RETURN; END IF;
+  INSERT INTO master_values (company_id, kind, name, legacy_code)
+  SELECT c.id, 'BANKNAME', left(btrim(l.name), 240), l.code
+    FROM public.lookups l CROSS JOIN companies c
+   WHERE l.type = 'BANK' AND coalesce(btrim(l.name), '') <> '' AND c.master_company_id IS NULL
+  ON CONFLICT (company_id, kind, legacy_code) DO NOTHING;
+END $$;

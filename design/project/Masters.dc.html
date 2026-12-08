@@ -139,7 +139,8 @@ class Component extends DCLogic {
       ['Inventory Master', 'Godowns, lots and quality', [
         ['Go Down', M('godowns'), 'godowns'], ['Merge Master', M('merges'), 'merges'], ['Lot Master', M('lots'), 'lots'], ['Twist Master', M('twists'), 'twists'], ['Grade Master', M('grades'), 'grades'],
         ['Design Master', M('designs'), 'designs'], ['Item+Brand+Grade Wise Rate Master', M('item-rates'), 'item-rates']]],
-      ['Narration Master', 'Ready narrations for entries', [['Narration Master', M('narrations'), 'narrations']]]
+      ['Narration Master', 'Ready narrations for entries', [['Narration Master', M('narrations'), 'narrations']]],
+      ['Bank Master', 'Party banks for bank receipts', [['Bank Master', M('bank-names'), 'bank-names']]]
     ];
     const n = st.n; const q = st.q.trim().toLowerCase();
     let total = 0;

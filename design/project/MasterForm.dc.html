@@ -265,7 +265,9 @@ const SPECS = {
   'item-rates': { t: 'Item+Brand+Grade Wise Rate Master', slug: 'item-rates', composite: 1, f: [F('x:itemId', 'Item Name', { type: 'sel', src: 'items', num: 1, req: 1 }), F('x:brandId', 'Brand', { type: 'sel', src: 'brandList', num: 1 }),
       F('x:grade', 'Grade', { type: 'sel', src: 'gradeNames' }), F('x:rate', 'Rate', { type: 'num', req: 1 }), F('x:date', 'From Date', { type: 'date' })],
     cols: [['item', 'Item Name'], ['brand', 'Brand'], ['x:grade', 'Grade'], ['x:rate', 'Rate', 'r'], ['x:date', 'From Date', 'd']] },
-  narrations: { t: 'Narration Master', slug: 'narrations', f: [F('name', 'Narrattion', { req: 1, type: 'area', wide: 1 })], cols: [['legacyCode', 'Code'], ['name', 'Narration']] }
+  narrations: { t: 'Narration Master', slug: 'narrations', f: [F('name', 'Narrattion', { req: 1, type: 'area', wide: 1 })], cols: [['legacyCode', 'Code'], ['name', 'Narration']] },
+  // old Bank Master (DescriptionMst BANK): the party's bank on a bank receipt
+  'bank-names': { t: 'Bank Master', slug: 'bank-names', f: [F('name', 'Bank Name', { req: 1, wide: 1 })], cols: [['legacyCode', 'Code'], ['name', 'Bank Name']] }
 };
 const VT = ['SALES_ORDER', 'PURCHASE_ORDER', 'DISPATCH_SCHEDULE', 'SALE_BILL', 'PURCHASE_BILL', 'SALE_RETURN', 'PURCHASE_RETURN', 'GENERAL_SALE', 'GENERAL_PURCHASE', 'RECEIPT', 'PAYMENT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE', 'STOCK_TRANSFER', 'OPENING_STOCK'];
 const lab = (s) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');

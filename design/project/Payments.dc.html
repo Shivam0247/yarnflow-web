@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>YarnFlow · Receipt RC-26-27-0471</title>
+<title>YarnFlow · Bank Reciept Voucher</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -12,74 +12,159 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
-.dark{--bg:#141414;--sb:#1B1B1B;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+.dark{--bg:#141414;--sb:#1B1B1B;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;--pop:#1B1B1B;color-scheme:dark}
 .light{--bg:#F4F3F0;--sb:#ECEBE7;--s1:#EEEDE9;--s2:#E7E6E1;--s3:#DEDCD6;--bd:#E1DFD9;--bd2:#D2CFC8;--t1:#1C1B19;--t2:#4A4844;--t3:#625F59;--ib:#1C1B19;--it:#FFFFFF;--pop:#FAF9F7;color-scheme:light}
-.app{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--bg);color:var(--t1)}
+.app{display:flex;height:100vh;overflow:hidden;background:var(--bg);color:var(--t1)}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
-.sbw{flex:1 1 236px;max-width:100%;background:var(--sb);border-right:1px solid var(--bd)}
-.main{flex:999 1 600px;min-width:0;display:flex;flex-direction:column}
-.hdr{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
-.bc{display:flex;align-items:center;gap:8px;font-size:17px;flex:1 1 auto;min-width:0;white-space:nowrap}
-.bc .m{color:var(--t3)}
-.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:8px;border:0;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;background:var(--s2);color:var(--t1)}
-.btn:hover{background:var(--s3)}
-.btn.pr{background:var(--ib);color:var(--it)}
-.muted{color:var(--t3)}.t2{color:var(--t2)}
-.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
-.t-red{background:rgba(239,68,68,.15);color:#F87171}.t-orange{background:rgba(249,115,22,.15);color:#FB923C}.t-gray{background:var(--s2);color:var(--t2)}.t-green{background:rgba(34,197,94,.14);color:#4ADE80}
-.light .t-red{color:#B91C1C}.light .t-orange{color:#C2410C}.light .t-green{color:#15803D}
-.seg{display:inline-flex;background:var(--s1);border-radius:8px;padding:3px;gap:2px}
-.seg button{border:0;background:transparent;padding:5px 12px;border-radius:6px;color:var(--t3);cursor:pointer}
-.seg button.on{background:var(--s3);color:var(--t1)}
-.split{display:flex;flex-wrap:wrap;flex:1}
-.lp{flex:999 1 520px;min-width:0;display:flex;flex-direction:column}
-.rp{flex:1 1 360px;min-width:0;border-left:1px solid var(--bd)}
-.rid{padding:0 20px;font-size:17px;font-weight:600;border-bottom:1px solid var(--bd);min-height:56px;display:flex;align-items:center}
-.rhead{display:flex;gap:16px;align-items:center;padding:20px;border-bottom:1px solid var(--bd)}
-.big{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:500;background:var(--s2);color:var(--t2);flex:none}
-.sec{border-bottom:1px solid var(--bd);padding:4px 0 10px}
-.sech{display:flex;align-items:center;gap:8px;padding:12px 20px 6px;font-weight:600;font-size:15px}
-.sech span{flex:1}
-.kv{display:flex;align-items:center;gap:12px;padding:0 20px;min-height:38px}
-.kv .k{width:128px;flex:none;color:var(--t3);white-space:nowrap}
-.kv .v{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
-.pane{padding:22px 24px;display:flex;flex-direction:column;gap:18px;flex:1}
-.ph2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ph2 h2{margin:0;font-size:19px;font-weight:600;flex:1}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
-.fld{display:flex;flex-direction:column;gap:8px;min-width:0}.fld label{color:var(--t3)}
-.inp{height:34px;border-radius:8px;border:1px solid transparent;background:var(--s2);padding:0 10px;font-size:14px;color:var(--t1);width:100%}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
-thead th{background:var(--s1);color:var(--t3);font-weight:400;text-align:left;padding:9px 10px;white-space:nowrap}
-thead th:first-child{border-radius:8px 0 0 8px}thead th:last-child{border-radius:0 8px 8px 0}
-td{padding:0 10px;height:50px;border-bottom:1px solid var(--bd);white-space:nowrap}
-.r{text-align:right;font-variant-numeric:tabular-nums}
-.cb{width:16px;height:16px;margin:0;accent-color:#8F8F8F;vertical-align:middle}
-.cin{height:32px;border-radius:7px;border:1px solid var(--bd2);background:var(--bg);padding:0 8px;font-size:14px;width:120px;text-align:right;color:var(--t1)}
-.sum{display:flex;flex-wrap:wrap;gap:24px;padding:14px 16px;border-radius:12px;background:var(--s1)}
-.sum div{display:flex;flex-direction:column;gap:2px}
-.sum b{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}
-
-.aiw{flex:none;position:sticky;top:0;height:100vh;align-self:flex-start;z-index:20}
-.fit .aiw{position:relative;height:100%}
-@media (max-width:760px){.aiw{display:none}}
-
-/* gen17: one table size across the app */
-table{font-size:13.5px;line-height:18px}
-thead th{font-size:13px;padding-top:7px;padding-bottom:7px;height:34px}
-tbody tr>td{height:36px!important;padding-top:3px;padding-bottom:3px}
-tbody td .sub{font-size:11.5px;line-height:14px}
-tfoot td{height:38px}
-table .tag{height:20px;font-size:11.5px;padding:0 7px}
-table .btn.sm{height:26px;padding:0 9px;font-size:12.5px}
-table .cin,table .inp{height:28px;font-size:13.5px}
-
-/* gen27: collapsible sidebar */
-.sbw{transition:flex-basis .18s ease,width .18s ease}
+.sbw{flex:0 0 236px;height:100%;overflow-y:auto;background:var(--sb);border-right:1px solid var(--bd);transition:flex-basis .18s ease,width .18s ease}
 .sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
-.main.booting{position:relative;min-height:70vh}
-.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:var(--boot-top,0);bottom:0;background:var(--bg);z-index:20;display:flex;justify-content:center;padding-top:84px;color:var(--t3,#8F8F8F);font-size:14px}
-.main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
+.main{flex:1 1 auto;min-width:0;height:100%;display:flex;flex-direction:column}
+.hdr{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 18px;border-bottom:1px solid var(--bd);flex-wrap:wrap;flex:none}
+.bc{display:flex;align-items:center;gap:8px;font-size:16px;flex:1 1 auto;min-width:0;white-space:nowrap;flex-wrap:wrap}
+.bc .m{color:var(--t3)}
+.bc a.m{cursor:pointer;border-radius:6px;padding:3px 6px;margin:0 -2px 0 -6px}
+.bc a.m:hover{color:var(--t1);background:var(--s2)}
+.btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:8px;border:0;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;background:var(--s2);color:var(--t1)}
+.btn:hover{background:var(--s3)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.pr{background:var(--ib);color:var(--it)}
+.btn.gh{background:transparent}.btn.gh:hover{background:var(--s2)}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn.no{background:rgba(239,68,68,.14);color:#F87171}.light .btn.no{color:#B91C1C}
+.btn kbd{font:inherit;font-size:11px;opacity:.65}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--s2);color:var(--t2)}
+.t-red{background:rgba(239,68,68,.15);color:#F87171}.t-green{background:rgba(34,197,94,.14);color:#4ADE80}.t-blue{background:rgba(59,130,246,.15);color:#60A5FA}
+.light .t-red{color:#B91C1C}.light .t-green{color:#15803D}.light .t-blue{color:#1D4ED8}
+.muted{color:var(--t3)}
+.seg{display:inline-flex;background:var(--s1);border-radius:8px;padding:2px;gap:2px}
+.seg button{border:0;background:transparent;padding:4px 11px;border-radius:6px;color:var(--t3);cursor:pointer;font-size:13px}
+.seg button.on{background:var(--s3);color:var(--t1)}
+
+/* the old tool bar: Option · Show Record · |< < [Search Voucher No] > >| · Voucher Print */
+.tbar{flex:none;display:flex;align-items:center;gap:6px;padding:6px 18px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.menu{position:relative}
+.menu .pop{position:absolute;top:34px;left:0;z-index:40;background:var(--pop);border:1px solid var(--bd2);border-radius:10px;padding:4px;min-width:200px;box-shadow:0 12px 30px rgba(0,0,0,.3);display:flex;flex-direction:column}
+.light .menu .pop{box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.menu .pop a{padding:7px 10px;border-radius:6px;font-size:13px}
+.menu .pop a:hover{background:var(--s2)}
+.rnav{display:inline-flex;align-items:center;gap:2px;background:var(--s1);border-radius:8px;padding:2px}
+.rnav .nb{width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--t2);display:grid;place-items:center;cursor:pointer;padding:0}
+.rnav .nb:hover:not(:disabled){background:var(--s3);color:var(--t1)}
+.rnav .nb:disabled{opacity:.35;cursor:default}
+.rnav .sv{height:28px;width:200px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);padding:0 8px;font-size:12.5px;color:var(--t1)}
+.rnav .sv:focus{outline:0;border-color:#3B82F6}
+.tbar .sp{flex:1}
+.tbar .ut{font-size:12px;color:var(--t3);white-space:nowrap}
+
+.body{flex:1 1 auto;min-height:0;display:flex}
+.form{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:auto;container-type:inline-size}
+@container (max-width:1180px){.ohd .orow{grid-template-columns:repeat(3,minmax(0,1fr))!important}.ohd .orow>.oc:first-child>label{width:auto}}
+@container (max-width:860px){.ohd .orow{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+#p-mode{min-width:112px}#p-no{min-width:140px}#p-bal{min-width:150px}
+
+/* header: the old form's two rows, each field where the old layout put it */
+.ohd{padding:10px 18px 8px;display:flex;flex-direction:column;gap:7px;flex:none}
+.orow{display:grid;gap:6px 14px;align-items:center}
+.r1{grid-template-columns:minmax(min-content,510fr) minmax(min-content,183fr) minmax(min-content,119fr) minmax(min-content,140fr)}
+.r1.nc{grid-template-columns:minmax(min-content,510fr) minmax(min-content,183fr) minmax(min-content,180fr)}
+.r2{grid-template-columns:minmax(min-content,437fr) minmax(min-content,273fr) minmax(min-content,296fr) minmax(min-content,306fr) minmax(min-content,160fr)}
+.oc{display:flex;align-items:center;gap:8px;min-width:0}
+.oc>label,.oc>.ol{flex:none;font-size:12.5px;color:var(--t3);white-space:nowrap}
+.orow>.oc:first-child>label{width:92px}
+.oc>.fw{flex:1;min-width:120px}
+.oc>.fw.dtw{min-width:132px;max-width:150px}
+.fi{height:30px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);padding:0 9px;font-size:13.5px;color:var(--t1);width:100%;min-width:0}
+.dark .fi{background:var(--s1)}
+.fi:hover{border-color:var(--bd2)}
+.fi:focus{outline:0;border-color:#3B82F6;box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+.fi[readonly]{background:transparent;color:var(--t2);border-style:dashed}
+.fi::placeholder{color:var(--t3)}
+select.fi{cursor:pointer;padding-right:4px}
+.fi.r{text-align:right;font-variant-numeric:tabular-nums}
+.day{font-size:12.5px;color:var(--t2);white-space:nowrap}
+@media (max-width:1100px){.orow{grid-template-columns:repeat(2,minmax(0,1fr))!important}.orow>.oc:first-child>label{width:auto}}
+@media (max-width:700px){.orow{grid-template-columns:1fr!important}}
+
+/* the account grid (GridControlAccount) */
+.items{flex:1 1 auto;min-height:200px;display:flex;flex-direction:column;padding:4px 18px 6px}
+.cap{font-size:12.5px;color:var(--t3);padding:0 2px 6px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.cap b{font-weight:600;color:var(--t1);font-size:13px}
+.tw{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:separate;border-spacing:0;font-size:13px;line-height:18px}
+.tw table{width:100%;table-layout:auto}
+thead th{position:sticky;top:0;z-index:1;background:var(--s1);color:var(--t3);font-weight:500;text-align:left;padding:7px 8px;white-space:nowrap;border-bottom:1px solid var(--bd);font-size:12.5px;height:32px}
+td{padding:2px 4px;height:36px;border-bottom:1px solid var(--bd);white-space:nowrap}
+tbody tr.on>td{background:color-mix(in srgb,#3B82F6 7%,transparent)}
+tfoot td{position:sticky;bottom:0;background:var(--s1);font-weight:600;border-bottom:0;border-top:1px solid var(--bd);height:32px;padding:2px 10px}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+th.r{text-align:right}
+td.n{color:var(--t3);text-align:right;padding-right:8px;width:30px}
+.cin{height:28px;border-radius:6px;border:1px solid transparent;background:transparent;padding:0 6px;font-size:13px;color:var(--t1);min-width:0;width:100%}
+.cin:hover{border-color:var(--bd)}
+.cin:focus{outline:0;border-color:#3B82F6;background:var(--bg)}
+.cin::placeholder{color:var(--t3)}
+.cin.r{text-align:right;font-variant-numeric:tabular-nums}
+.cin.bn{cursor:pointer;color:var(--t2)}
+.del{width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:var(--t3);cursor:pointer;display:grid;place-items:center}
+.del:hover{background:rgba(239,68,68,.14);color:#F87171}
+.due{flex:none;padding:0 20px;font-size:12.5px;color:var(--t2);min-height:18px}
+.rmk{flex:none;padding:4px 18px 8px;display:flex;gap:10px;align-items:flex-start}
+.rmk label{font-size:12.5px;color:var(--t3);width:92px;flex:none;padding-top:6px}
+textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-height:18px}
+
+/* docked panels: Party Details (bottom), Adjust Bill Details (bottom), Show Vouchers (right) */
+.dock{flex:none;border-top:1px solid var(--bd);display:flex;flex-direction:column}
+.dtabs{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--bd);background:var(--s1)}
+.dtabs button{border:0;background:transparent;padding:6px 10px;font-size:12.5px;color:var(--t3);cursor:pointer;border-bottom:2px solid transparent}
+.dtabs button.on{color:var(--t1);border-bottom-color:var(--t1)}
+.dbody{padding:8px 18px 10px;max-height:150px;overflow:auto;font-size:12.5px}
+.pdet{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:3px 18px}
+.pdet div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--t2)}
+.pdet b{font-weight:500;color:var(--t3);margin-right:4px}
+.mini td{height:26px;padding:1px 8px;font-size:12.5px}
+.mini th{position:static;height:26px;padding:3px 8px}
+.rpanel{flex:0 0 340px;border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0}
+.rph{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.rph b{font-size:13.5px;font-weight:600;margin-right:auto}
+.rph .fw{width:118px}
+.rpl{flex:1;overflow:auto}
+.rpl tr{cursor:pointer}
+.rpl tbody tr:hover td{background:var(--s1)}
+.rpl tr.cur td{background:color-mix(in srgb,#3B82F6 14%,transparent)}
+.pempty{padding:22px;text-align:center;color:var(--t3);font-size:13px}
+
+.act{flex:none;display:flex;align-items:center;gap:8px;padding:8px 18px;border-top:1px solid var(--bd);flex-wrap:wrap;background:var(--bg)}
+.note{font-size:13px;max-width:640px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Bill Adjustment (old FrmBillAdjustment) */
+.ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.38);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 16px}
+.dlg{background:var(--pop);border:1px solid var(--bd2);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;width:min(1480px,100%);max-height:88vh;min-width:0}
+.light .dlg{box-shadow:0 24px 60px rgba(0,0,0,.16)}
+.dh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.dh b{font-weight:600;font-size:14.5px}
+.dh span{font-size:12.5px;color:var(--t3)}
+.dh .sq{margin-left:auto;width:min(300px,40vw);height:30px}
+.dsum{display:flex;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--bd);flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--t3)}
+.dsum b{font-size:13.5px;font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums;margin-left:5px}
+.dsum .rem b{color:#F59E0B}
+.chk{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--t2);cursor:pointer}
+.chk input{width:15px;height:15px;accent-color:#3B82F6}
+.db{padding:10px 14px;overflow:auto;min-height:0}
+.lt{max-height:56vh}
+.lt td{height:30px;padding:1px 8px}
+.lt tbody tr{cursor:pointer}
+.lt tbody tr.cur td{box-shadow:inset 0 1px 0 #3B82F6,inset 0 -1px 0 #3B82F6}
+.lt tbody tr.tk td{background:color-mix(in srgb,#3B82F6 16%,transparent)}
+.lt tbody tr.lk td{background:rgba(205,92,92,.22)}
+.lt .cin{height:24px;width:110px}
+.df{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--bd);flex-wrap:wrap}
+
+.aiw{flex:none;position:relative;height:100%;z-index:20}
+@media (max-width:760px){.app{height:auto;overflow:visible;flex-wrap:wrap}.sbw{flex:1 1 100%;height:auto}.main{height:auto}.aiw{display:none}.rpanel{display:none}}
+.main.booting{position:relative}
+.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:52px;bottom:0;background:var(--bg);z-index:30;display:flex;justify-content:center;padding-top:84px;color:var(--t3);font-size:14px}
+.main.booting::before{content:'';position:absolute;top:92px;left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:31}
 @keyframes yfspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.main.booting::before{animation-duration:2.4s}}
 </style>
@@ -88,197 +173,536 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 <div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="pay" hint-size="236px,960px"></dc-import></div>
 <div class="main {{bootCls}}">
 <header class="hdr">
-<div class="bc"><a class="m" href="{{regHref}}">{{regL}}</a><span class="m">/</span><span>{{docNo}}</span><span class="{{tagC}}">{{tagL}}</span></div>
-<div class="seg" role="group" aria-label="Entry type"><button type="button" class="{{rc}}" onClick="{{setR}}">Receipt</button><button type="button" class="{{py}}" onClick="{{setP}}">Payment</button><button type="button" class="{{rrc}}" onClick="{{setRR}}">Receipt return</button><button type="button" class="{{ct}}" onClick="{{setC}}">Contra</button></div>
-<sc-if value="{{shareId}}"><dc-import name="Share" vid="{{shareId}}" hint-size="80px,34px"></dc-import></sc-if>
-<sc-if value="{{editing}}" hint-placeholder-val="{{false}}"><button class="btn" type="button" onClick="{{newDoc}}">New</button><button class="btn" type="button" style="color: #EF4444" onClick="{{remove}}" disabled="{{busy}}">Delete</button></sc-if>
-<button class="btn pr" type="button" onClick="{{save}}" disabled="{{busy}}" data-save="1">{{saveL}}</button>
+<div class="bc"><a class="m" href="{{regHref}}">{{regL}}</a><span class="m">/</span><span>{{title}}</span><span class="{{tagC}}">{{tagL}}</span></div>
+<div class="seg" role="group" aria-label="Voucher type"><button type="button" class="{{seg.r}}" onClick="{{setR}}" data-enter="skip">Bank Receipt</button><button type="button" class="{{seg.p}}" onClick="{{setP}}" data-enter="skip">Bank Payment</button><button type="button" class="{{seg.rr}}" onClick="{{setRR}}" data-enter="skip">Receipt Return</button><button type="button" class="{{seg.c}}" onClick="{{setC}}" data-enter="skip">Contra</button></div>
 </header>
-<div class="split">
-<div class="lp">
-<div class="pane">
-<div class="ph2"><h2>{{kind}} details</h2><span class="{{noteCls}}" style="font-size: 13px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap" role="status" title="{{note}}">{{note}}</span></div>
-<div class="fgrid">
-<sc-if value="{{hasBills}}" hint-placeholder-val="{{true}}"><div class="fld"><label for="p0">Book name</label><select id="p0" class="inp" value="{{f.bookId}}" onChange="{{set.bookId}}"><sc-for list="{{opt.books}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div></sc-if>
-<div class="fld"><label for="p1">{{partyLabel}} <span style="color: #EF4444">*</span></label><dc-import name="Lookup" fid="p1" cls="inp" rows="{{lkx.parties}}" cols="{{lkx.partyCols}}" value="{{f.partyId}}" on-pick="{{pickP}}" ph="Type party name, code, group, GST…" noun="party"></dc-import></div>
-<div class="fld"><label for="p2">Amount <span style="color: #EF4444">*</span></label><input id="p2" class="inp" type="text" value="{{f.amount}}" onChange="{{set.amount}}" placeholder="₹ 0.00"></div>
-<div class="fld"><label for="p3">Date</label><input id="p3" class="inp" type="text" value="{{f.date}}" onChange="{{set.date}}" placeholder="dd-mm-yyyy"></div>
-<div class="fld"><label for="p4">Mode</label><select id="p4" class="inp" value="{{f.mode}}" onChange="{{set.mode}}"><option value="NEFT">NEFT / RTGS</option><option value="CHEQUE">Cheque</option><option value="UPI">UPI</option><option value="CASH">Cash</option></select></div>
-<div class="fld"><label for="p5">{{bankLabel}}</label><dc-import name="Lookup" fid="p5" cls="inp" rows="{{lkx.banks}}" cols="{{lkx.accCols}}" value="{{f.bankAccountId}}" on-pick="{{pickBank}}" ph="Select account" noun="account"></dc-import></div>
-<div class="fld"><label for="p6">UTR / cheque no.</label><input id="p6" class="inp" type="text" value="{{f.instrumentNo}}" onChange="{{set.instrumentNo}}" placeholder="Reference"></div>
-<div class="fld"><label for="p6d">Cheque / UTR date</label><input id="p6d" class="inp" type="text" value="{{f.instrumentDate}}" onChange="{{set.instrumentDate}}" placeholder="dd-mm-yyyy"></div>
-<div class="fld"><label for="p6s">Slip no.</label><input id="p6s" class="inp" type="text" value="{{f.slipNo}}" onChange="{{set.slipNo}}" placeholder="Bank slip no."></div>
-<div class="fld"><label for="p6c">Collection person</label><dc-import name="Lookup" fid="p6c" cls="inp" rows="{{lkx.collectors}}" cols="{{lkx.personCols}}" value="{{f.collectionPersonId}}" on-pick="{{pickColl}}" ph="Select person" noun="person"></dc-import></div>
-<div class="fld"><label for="p6b">Party bank</label><input id="p6b" class="inp" type="text" value="{{f.partyBank}}" onChange="{{set.partyBank}}" placeholder="Party’s bank"></div>
+
+<div class="tbar" role="toolbar" aria-label="Tools">
+<div class="menu"><button class="btn gh sm" type="button" onClick="{{menuT}}" data-enter="skip" aria-expanded="{{menuOpen}}">Option ▾</button>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{false}}"><div class="pop" role="menu"><a role="menuitem" href="{{hrefBank}}">Bank Master</a><a role="menuitem" href="{{hrefNarr}}">Narration Master</a><a role="menuitem" href="{{hrefParty}}">Party Master</a></div></sc-if></div>
+<a class="btn gh sm" href="{{regHref}}" data-enter="skip" title="The register (Alt+H)">Show Record</a>
+<div class="rnav" role="group" aria-label="Vouchers of this book">
+<button class="nb" type="button" onClick="{{nav.first}}" title="First (Ctrl+Home)" aria-label="First" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-7 6 7 6"/></svg></button>
+<button class="nb" type="button" onClick="{{nav.prev}}" title="Previous (Ctrl+PgUp)" aria-label="Previous" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+<input class="sv" type="search" placeholder="Enter Voucher No Here...." aria-label="Search Voucher No" value="{{svq}}" onChange="{{setSvq}}" onKeyDown="{{svKey}}" data-enter="skip" autocomplete="off">
+<button class="nb" type="button" onClick="{{nav.next}}" title="Next (Ctrl+PgDn)" aria-label="Next" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+<button class="nb" type="button" onClick="{{nav.last}}" title="Last (Ctrl+End)" aria-label="Last" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M6 6l7 6-7 6"/></svg></button>
+</div>
+<button class="btn gh sm" type="button" onClick="{{print}}" disabled="{{noPrint}}" data-enter="skip">Voucher Print</button>
+<span class="sp"></span>
+<span class="ut" title="Who saved it last">{{udt}}</span>
+<button class="btn gh sm" type="button" onClick="{{showT}}" data-enter="skip" aria-pressed="{{showOpen}}">Show Vouchers</button>
 </div>
 
-<sc-if value="{{hasBills}}" hint-placeholder-val="{{true}}">
-<div class="ph2" style="margin-top: 6px"><h2 style="font-size: 16px">{{adjT}}</h2><button class="btn" type="button" onClick="{{autoAdj}}">Auto-adjust oldest first</button></div>
-<div style="overflow-x: auto"><table>
-<thead><tr><th style="width: 36px"><input class="cb" type="checkbox" aria-label="Select all bills" checked="{{allOn}}" onChange="{{togAll}}"></th><th>Bill</th><th>Date</th><th>Due</th><th class="r">Bill amount</th><th class="r">Paid</th><th class="r">{{pendL}}</th><th class="r">Qty kg</th><th>Broker</th><th>Book</th><th>Brand</th><th>Collection person</th><th class="r">Avg rate</th><th class="r">Cr. days</th><th class="r">Diff. days</th><th class="r">Adjust now</th></tr></thead>
+<div class="body">
+<div class="form">
+<section class="ohd" aria-label="Voucher details">
+<div class="{{r1Cls}}">
+<div class="oc"><label for="p-bank">{{bankL}}</label><div class="fw"><dc-import name="Lookup" fid="p-bank" cls="fi" rows="{{lkx.banks}}" cols="{{lkx.bankCols}}" value="{{f.bankAccountId}}" on-pick="{{pickBank}}" ph="{{bankL}}" noun="account"></dc-import></div></div>
+<div class="oc"><label for="p-bal">Balance</label><input id="p-bal" class="fi r" type="text" value="{{balance}}" readonly tabindex="-1"></div>
+<div class="oc"><label for="p-mode">Mode</label><select id="p-mode" class="fi" value="{{f.modeName}}" onChange="{{setMode}}"><sc-for list="{{modes}}" as="o" hint-placeholder-count="7"><option value="{{o}}">{{o}}</option></sc-for></select></div>
+<sc-if value="{{isRec}}" hint-placeholder-val="{{true}}"><div class="oc"><label for="p-coll">Coll Id</label><input id="p-coll" class="fi" type="text" value="{{f.collId}}" onChange="{{set.collId}}" autocomplete="off"></div></sc-if>
+</div>
+<div class="orow r2">
+<div class="oc"><label for="p-no">Voucher No</label><input id="p-no" class="fi" type="text" value="{{docNo}}" readonly tabindex="-1"></div>
+<div class="oc"><label for="p-dt">Date</label><div class="fw dtw"><dc-import name="DateField" fid="p-dt" cls="fi" value="{{f.date}}" on-change="{{setDate}}" aria="Date"></dc-import></div><span class="day">{{dayName}}</span></div>
+<div class="oc"><label for="p-slip">Slip No.</label><input id="p-slip" class="fi" type="text" value="{{f.slipNo}}" onChange="{{set.slipNo}}" autocomplete="off"></div>
+<div class="oc"><label for="p-sb">Search Bill No</label><input id="p-sb" class="fi" type="text" value="{{f.searchBill}}" onChange="{{set.searchBill}}" onKeyDown="{{searchKey}}" autocomplete="off"></div>
+<div class="oc"><label for="p-cc">Daily CC Limit</label><input id="p-cc" class="fi r" type="text" value="{{ccLimit}}" readonly tabindex="-1"></div>
+</div>
+</section>
+
+<section class="items" aria-label="Accounts">
+<div class="cap"><b>{{gridT}}</b><span>{{gridHint}}</span><span style="flex: 1"></span><button class="btn gh sm" type="button" onClick="{{addRow}}" data-enter="skip">+ Add row</button></div>
+<div class="tw">
+<table style="width: 100%" data-noresize="1">
+<thead><tr><th class="n">#</th><th style="width: 27%; min-width: 220px">{{partyL}}</th><sc-if value="{{showBank}}" hint-placeholder-val="{{true}}"><th style="width: 15%; min-width: 140px">Bank Name</th></sc-if><sc-if value="{{showChq}}" hint-placeholder-val="{{true}}"><th style="width: 11%; min-width: 100px">Cheque No</th></sc-if><th class="r" style="width: 12%; min-width: 110px">Amount</th><sc-if value="{{showBill}}" hint-placeholder-val="{{true}}"><th style="width: 18%; min-width: 150px">Bill No</th></sc-if><th style="width: 17%; min-width: 150px">Remark</th><th style="width: 30px"></th></tr></thead>
 <tbody>
-<sc-for list="{{bills}}" as="b" hint-placeholder-count="4"><tr><td><input class="cb" type="checkbox" aria-label="{{b.no}}" checked="{{b.on}}" onChange="{{b.tog}}"></td><td>{{b.no}}</td><td class="t2">{{b.dt}}</td><td><span class="{{b.tc}}">{{b.age}}</span></td><td class="r">{{b.amt}}</td><td class="r">{{b.paid}}</td><td class="r">{{b.pend}}</td><td class="r">{{b.qty}}</td><td class="t2">{{b.brk}}</td><td class="t2">{{b.book}}</td><td class="t2">{{b.brand}}</td><td class="t2">{{b.cp}}</td><td class="r">{{b.avg}}</td><td class="r">{{b.cr}}</td><td class="r">{{b.diff}}</td><td class="r"><input class="cin" type="text" value="{{b.adj}}" placeholder="0.00" aria-label="Adjust on {{b.no}}" onChange="{{b.set}}"></td></tr></sc-for>
-<sc-if value="{{noBills}}" hint-placeholder-val="{{false}}"><tr><td colspan="15" class="muted" style="text-align: center; padding: 20px">No pending bills — the amount goes on account</td></tr></sc-if>
-</tbody></table></div>
-</sc-if>
-<sc-if value="{{isNarr}}" hint-placeholder-val="{{false}}"><div class="fld" style="margin-top: 14px"><label for="p7">Narration</label><input id="p7" class="inp" type="text" value="{{f.narration}}" onChange="{{set.narration}}" placeholder="What this entry is for"></div></sc-if>
-<div class="sum">
-<div><span class="muted">Amount</span><b>{{sm.amt}}</b></div>
-<div><span class="muted">{{sm.l2}}</span><b>{{sm.adj}}</b></div>
-<div><span class="muted">{{sm.l3}}</span><b>{{sm.onAcc}}</b></div>
-<div><span class="muted">Balance after this</span><b>{{sm.after}}</b></div>
+<sc-for list="{{grid}}" as="g" hint-placeholder-count="2">
+<tr class="{{g.cls}}" onFocus="{{g.focus}}" onMouseDown="{{g.focus}}">
+<td class="n">{{g.n}}</td>
+<td><dc-import name="Lookup" fid="{{g.idP}}" cls="cin" rows="{{lkx.parties}}" cols="{{lkx.partyCols}}" value="{{g.partyId}}" on-pick="{{g.pickParty}}" ph="{{partyL}}" noun="party"></dc-import></td>
+<sc-if value="{{showBank}}" hint-placeholder-val="{{true}}"><td><dc-import name="Lookup" fid="{{g.idB}}" cls="cin" rows="{{lkx.bankNames}}" cols="{{lkx.bankNameCols}}" value="{{g.bankNameId}}" text="{{g.bankName}}" on-pick="{{g.pickBankName}}" ph="Bank Name" noun="bank"></dc-import></td></sc-if>
+<sc-if value="{{showChq}}" hint-placeholder-val="{{true}}"><td><input id="{{g.idC}}" class="cin" type="text" aria-label="Cheque No" value="{{g.chequeNo}}" onChange="{{g.setChq}}" onBlur="{{g.chqBlur}}" autocomplete="off"></td></sc-if>
+<td><input id="{{g.idA}}" class="cin r" type="text" inputmode="decimal" aria-label="Amount" value="{{g.amount}}" onChange="{{g.setAmt}}" onKeyDown="{{g.amtKey}}" data-enter="keep" autocomplete="off"></td>
+<sc-if value="{{showBill}}" hint-placeholder-val="{{true}}"><td><input id="{{g.idN}}" class="cin bn" type="text" aria-label="Bill No — Enter to adjust bills" title="Enter: adjust against bills" value="{{g.billNo}}" onChange="{{noop}}" onKeyDown="{{g.billKey}}" onDoubleClick="{{g.openAdj}}" data-enter="keep" autocomplete="off" placeholder="Enter to adjust"></td></sc-if>
+<td><dc-import name="Lookup" fid="{{g.idR}}" cls="cin" rows="{{lkx.narrations}}" cols="{{lkx.narrCols}}" value="{{g.narrId}}" text="{{g.narrText}}" on-pick="{{g.pickNarr}}" ph="Remark" noun="narration"></dc-import></td>
+<td><button class="del" type="button" tabindex="-1" onClick="{{g.del}}" title="Delete this row" aria-label="Delete row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></td>
+</tr>
+</sc-for>
+</tbody>
+<tfoot><tr><td></td><td>{{footCount}}</td><sc-if value="{{showBank}}" hint-placeholder-val="{{true}}"><td></td></sc-if><sc-if value="{{showChq}}" hint-placeholder-val="{{true}}"><td></td></sc-if><td class="r">{{footAmt}}</td><sc-if value="{{showBill}}" hint-placeholder-val="{{true}}"><td></td></sc-if><td></td><td></td></tr></tfoot>
+</table>
 </div>
-</div>
+</section>
+<div class="due" role="status">{{dueLine}}</div>
+<div class="rmk"><label for="p-rmk">Remark</label><textarea id="p-rmk" class="fi" value="{{f.remark}}" onChange="{{set.remark}}" onKeyDown="{{rmkKey}}"></textarea></div>
+
+<section class="dock" aria-label="Details">
+<div class="dtabs" role="tablist"><button type="button" role="tab" class="{{dk.p}}" onClick="{{dockP}}" data-enter="skip">Party Details</button><button type="button" role="tab" class="{{dk.a}}" onClick="{{dockA}}" data-enter="skip">Adjust Bill Details</button></div>
+<sc-if value="{{dockOpenP}}" hint-placeholder-val="{{true}}"><div class="dbody">
+<sc-if value="{{pd.has}}" hint-placeholder-val="{{true}}"><div class="pdet"><sc-for list="{{pd.items}}" as="x" hint-placeholder-count="10"><div title="{{x.v}}"><b>{{x.k}}</b>{{x.v}}</div></sc-for></div></sc-if>
+<sc-if value="{{pd.none}}" hint-placeholder-val="{{false}}"><div class="muted">Select a party to see its details</div></sc-if>
+</div></sc-if>
+<sc-if value="{{dockOpenA}}" hint-placeholder-val="{{false}}"><div class="dbody">
+<sc-if value="{{ad.has}}" hint-placeholder-val="{{true}}"><table class="mini"><thead><tr><th>Reffrence Type</th><th>Bill No.</th><th>Date</th><th class="r">Bill Amount</th><th class="r">Amount</th><th>Cheque No</th><th>Refference No</th></tr></thead><tbody><sc-for list="{{ad.rows}}" as="x" hint-placeholder-count="3"><tr><td>{{x.t}}</td><td>{{x.no}}</td><td>{{x.dt}}</td><td class="r">{{x.net}}</td><td class="r">{{x.amt}}</td><td>{{x.chq}}</td><td>{{x.ref}}</td></tr></sc-for></tbody></table></sc-if>
+<sc-if value="{{ad.none}}" hint-placeholder-val="{{false}}"><div class="muted">No bills adjusted on this row yet — Enter on Bill No</div></sc-if>
+</div></sc-if>
+</section>
 </div>
 
-<aside class="rp">
-<div class="rid">{{docNo}}</div>
-<div class="rhead"><span class="big">{{initial}}</span><div><div style="font-size: 20px; line-height: 28px; font-weight: 500">{{partyName}}</div><div class="muted" style="font-size: 13px">{{partySub}}</div></div></div>
-<div class="sec">
-<div class="sech"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Account</span><a href="Ledger.dc.html" class="muted" style="font-size: 13px; font-weight: 400" onClick="{{openLedger}}">Open ledger →</a></div>
-<div class="kv"><span class="k">Outstanding</span><span class="v">{{ac.out}} {{drcr}}</span></div>
-<div class="kv"><span class="k">Overdue</span><span class="v"><span class="{{ac.odC}}">{{ac.od}}</span></span></div>
-<div class="kv"><span class="k">Credit days</span><span class="v">{{ac.cr}}</span></div>
-<div class="kv"><span class="k">Avg. pay delay</span><span class="v">{{ac.delay}}</span></div>
-</div>
-<div class="sec" style="border-bottom: 0">
-<div class="sech"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Recent {{kindLower}}s</span></div>
-<sc-for list="{{recent}}" as="x" hint-placeholder-count="3"><div class="kv" style="cursor: pointer" title="Open to edit" onClick="{{x.open}}"><span class="k">{{x.a}}</span><span class="v">{{x.b}}</span></div></sc-for>
-<sc-if value="{{noRecent}}" hint-placeholder-val="{{false}}"><div class="kv"><span class="k">Nothing yet</span><span class="v">—</span></div></sc-if>
-<div style="padding: 14px 20px 0"><span class="tag t-green">{{footTag}}</span></div>
-</div>
+<sc-if value="{{showOpen}}" hint-placeholder-val="{{false}}">
+<aside class="rpanel" aria-label="Show Vouchers">
+<div class="rph"><b>Show Vouchers</b><span class="muted" style="font-size: 12px">From Dt.</span><div class="fw"><dc-import name="DateField" fid="sv-from" cls="fi" value="{{sv.from}}" on-change="{{sv.setFrom}}" aria="From Dt."></dc-import></div><span class="muted" style="font-size: 12px">To Dt.</span><div class="fw"><dc-import name="DateField" fid="sv-to" cls="fi" value="{{sv.to}}" on-change="{{sv.setTo}}" aria="To Dt."></dc-import></div></div>
+<div class="rpl"><sc-if value="{{sv.has}}" hint-placeholder-val="{{true}}"><table class="mini" style="width: 100%"><thead><tr><th>Voucher No</th><th>Date</th><th>Account</th><th class="r">Amount</th></tr></thead><tbody><sc-for list="{{sv.rows}}" as="x" hint-placeholder-count="6"><tr class="{{x.cls}}" onClick="{{x.open}}" title="Open"><td>{{x.no}}</td><td>{{x.dt}}</td><td style="max-width: 130px; overflow: hidden; text-overflow: ellipsis">{{x.party}}</td><td class="r">{{x.amt}}</td></tr></sc-for></tbody></table></sc-if><sc-if value="{{sv.none}}" hint-placeholder-val="{{false}}"><div class="pempty">{{sv.msg}}</div></sc-if></div>
 </aside>
+</sc-if>
+</div>
+
+<div class="act">
+<span class="{{noteCls}} note" role="status" title="{{note}}">{{note}}</span>
+<div style="flex: 1"></div>
+<button class="btn pr" type="button" onClick="{{save}}" disabled="{{busy}}" data-save="1">{{saveL}} <kbd>F2</kbd></button>
+<button class="btn no" type="button" onClick="{{remove}}" disabled="{{noDel}}" data-enter="skip">Delete</button>
+<button class="btn" type="button" onClick="{{cancel}}" data-enter="skip">Cancel</button>
+<a class="btn gh" href="{{regHref}}" data-enter="skip">Close <kbd>Esc</kbd></a>
 </div>
 </div>
 <div class="aiw"><dc-import name="Assistant" theme="{{theme}}" page="pay" hint-size="52px,960px"></dc-import></div>
+
+<sc-if value="{{ba.open}}" hint-placeholder-val="{{false}}">
+<div class="ov" onMouseDown="{{ba.backdrop}}">
+<div class="dlg" role="dialog" aria-modal="true" aria-label="Bill Adjustment">
+<div class="dh"><b>Bill Adjustment</b><span>{{ba.sub}}</span><input id="ba-q" class="fi sq" type="search" placeholder="Search bill no, date, book, broker…" value="{{ba.q}}" onChange="{{ba.onQ}}" onKeyDown="{{ba.key}}" autocomplete="off"></div>
+<div class="dsum">
+<span class="rem">{{ba.remL}}<b>{{ba.rem}}</b></span><span>Tot Amt<b>{{ba.tot}}</b></span><span>Paid Amt<b>{{ba.paid}}</b></span>
+<label class="chk"><input type="checkbox" checked="{{ba.auto}}" onChange="{{ba.togAuto}}"> Auto Adjust</label>
+<sc-if value="{{ba.auto}}" hint-placeholder-val="{{true}}"><span>Selected Bill<b>{{ba.selN}}</b></span><span>Selected Bill Tot Amt<b>{{ba.selAmt}}</b></span></sc-if>
+</div>
+<div class="db"><sc-if value="{{ba.has}}" hint-placeholder-val="{{true}}"><div class="tw lt"><table>
+<thead><tr><sc-for list="{{ba.cols}}" as="c" hint-placeholder-count="14"><th class="{{c.a}}">{{c.l}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{ba.rows}}" as="r" hint-placeholder-count="6"><tr class="{{r.cls}}" onClick="{{r.pick}}"><td><input type="checkbox" checked="{{r.on}}" onChange="{{r.tog}}" aria-label="{{r.no}}" tabindex="-1"></td><sc-for list="{{r.cells}}" as="x" hint-placeholder-count="14"><sc-if value="{{x.ed}}" hint-placeholder-val="{{false}}"><td class="r"><input id="{{x.id}}" class="cin r" type="text" inputmode="decimal" aria-label="Adj Amount {{r.no}}" value="{{x.v}}" onChange="{{x.on}}" onKeyDown="{{ba.key}}" onClick="{{x.stop}}" autocomplete="off"></td></sc-if><sc-if value="{{x.ro}}" hint-placeholder-val="{{true}}"><td class="{{x.a}}">{{x.v}}</td></sc-if></sc-for></tr></sc-for></tbody>
+<tfoot><tr><sc-for list="{{ba.foot}}" as="x" hint-placeholder-count="14"><td class="{{x.a}}">{{x.v}}</td></sc-for></tr></tfoot>
+</table></div></sc-if><sc-if value="{{ba.none}}" hint-placeholder-val="{{false}}"><div class="pempty">{{ba.msg}}</div></sc-if></div>
+<div class="df"><sc-if value="{{ba.more}}" hint-placeholder-val="{{false}}"><span class="tag t-blue">{{ba.more}}</span></sc-if><span class="muted">↑ ↓ move · Enter or click ticks a bill · type the Adj Amount · Ctrl + Enter OK · Esc close</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{ba.close}}">Close <kbd>Esc</kbd></button><button class="btn pr" type="button" onClick="{{ba.ok}}">OK <kbd>Ctrl+Enter</kbd></button></div>
+</div>
+</div>
+</sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"$preview":{"width":1440,"height":1000}}'>
+/**
+ * Bank / cash receipt and payment — the old software's FrmBankMst (BankCash layout of BANK RECEIPT THE SURAT PEOPLES
+ * CO OP BANK LTD.), field for field:
+ *   tool bar  Option (Bank Master · Narration Master · Party Master) · Show Record · |< < [Search Voucher No] > >| · Voucher Print
+ *   row 1     Bank Account (Cash Account) · Balance · Mode · Coll Id (bank receipt only)
+ *   row 2     Voucher No · Date (Day :<weekday>) · Slip No. · Search Bill No · Daily CC Limit
+ *   grid      Party Name · Bank Name (bank receipt / return) · Cheque No (not cash) · Amount (Σ) · Bill No · Remark
+ *   Remark, then Save (F2) · Delete · Cancel · Close (Esc); docked Party Details / Adjust Bill Details, Show Vouchers.
+ * Keys as old: Enter walks Bank Account → Date → Slip No. → Search Bill No → the grid; Enter on Bill No opens the Bill
+ * Adjustment (old FrmBillAdjustment: tick bills, Adj Amount, "Adjust Remaining Amount As On Account?"); Date: + / − a
+ * day, T today; Search Bill No + Enter finds the open bill's party (old FindPartyFromBillNo); Alt+H Show Record;
+ * Ctrl+Home / PgUp / PgDn / End through the book. The bank account decides the book (its receipt / payment book).
+ * Each grid row is saved as its own voucher (the old software too saved a RecMst per row under one voucher no).
+ */
+const SLUG = { r: 'receipts', p: 'payments', rr: 'receipt-returns', c: 'contras' };
+const VT = { r: 'RECEIPT', p: 'PAYMENT', rr: 'RECEIPT_RETURN', c: 'CONTRA' };
+const MODES = ['CASH', 'CHEQUE', 'IMPS', 'NEFT', 'OFFLINE', 'RTGS', 'TRANSFER']; // old DescriptionMst CHEQUEMODE
+const MODE_ENUM = { CASH: 'CASH', CHEQUE: 'CHEQUE', NEFT: 'NEFT', RTGS: 'RTGS', UPI: 'UPI' };
+// old Bill Adjustment layouts (BillAdjustment/BANKREC/P0103 and BillAdjustment/BANKPAY/P010721), in their order
+const BA_COLS = {
+  r: [['no', 'Bill No'], ['dt', 'Date'], ['net', 'Net Amt', 'r'], ['paid', 'Paid Amt', 'r'], ['rem', 'Remain Amt', 'r'], ['qty', 'Qty', 'r'], ['brk', 'Broker'], ['intp', 'Int (%)', 'r'], ['diff', 'Difference', 'r'],
+    ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['tdisc', 'Tot. Discount', 'r'], ['brand', 'Brand'], ['cp', 'Collection Person'], ['tfr', 'Tot. Frieght', 'r'], ['avg', 'Avg Rate', 'r'],
+    ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'], ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']],
+  p: [['no', 'Bill No'], ['dt', 'Date'], ['net', 'Net Amt', 'r'], ['paid', 'Paid Amt', 'r'], ['rem', 'Remain Amt', 'r'], ['qty', 'Qty', 'r'], ['brk', 'Broker'], ['intp', 'Int (%)', 'r'], ['diff', 'Difference', 'r'],
+    ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'],
+    ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']]
+};
+const TITLES = { r: 'Bank Reciept Voucher', p: 'Bank Payment Voucher', rr: 'Bank Reciept Return Voucher', c: 'Contra Voucher', cr: 'Cash Reciept Voucher', cp: 'Cash Payment Voucher' };
+const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
+let KEYSEQ = 1;
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { kind: 'r', f: {}, adj: {}, off: {}, note: '', err: false, busy: false }; }
-  /* live data layer: present in the app, absent on the design canvas (sample data is used there) */
+  constructor(p) {
+    super(p);
+    this.state = { kind: 'r', f: this.blank(), rows: [this.blankRow()], cur: 0, note: '', err: false, busy: false, edit: null, ba: null, menu: false, dock: 'p', show: false, sv: null, svq: '' };
+  }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
+  go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
-  slug(k) { return { r: 'receipts', p: 'payments', rr: 'receipt-returns', c: 'contras', j: 'journals' }[k || this.state.kind]; }
-  /** bills shown for a party: open bills, or for a returned cheque the bills that have something settled */
-  billsFor(k, id, exclude) { const q = { side: k === 'p' ? 'payable' : 'receivable' }; if (exclude) q.exclude = exclude; if (k === 'rr') q.settled = '1'; return this.api().get('/accounts/' + id + '/open-bills', q); }
+  dmy(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : ''; }
+  iso(d) { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
+  n(v) { return Number(String(v ?? '').replace(/[₹,\s]/g, '')) || 0; }
+  inr(v, d = 2) { const x = Number(v) || 0; const s = Math.abs(x).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (x < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); }
+  // old CleareText: today, Mode CHEQUE (cash: CASH), everything else empty
+  blank() { return { bankAccountId: '', bookId: '', modeName: 'CHEQUE', collId: '', date: this.today(), slipNo: '', searchBill: '', remark: '' }; }
+  blankRow() { return { key: KEYSEQ++, partyId: '', bankName: '', chequeNo: '', amount: '', billNo: '', allocs: null, narr: '', chqDate: '' }; }
+  fail(m) { this.setState({ note: m, err: true }); return null; }
+  focusId(id) { setTimeout(() => { const el = document.getElementById(id); if (el) { el.focus(); try { el.select && el.select(); } catch (e) {} } }, 30); }
+
   componentDidMount() {
     const api = this.api(); if (!api) return;
-    let k = 'r'; let ed = null; try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); k = want; } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = ed.k || k; } } catch (e) {}
-    this.setState({ kind: k, f: { date: this.today(), mode: 'NEFT' } }); this.init(k).then(() => { if (ed && ed.id) this.openDoc(k, ed.id); });
+    let k = 'r'; let ed = null;
+    try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SLUG[want]) k = want; } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
+    this.setState({ kind: k });
+    this.onKeys = (e) => this.globalKey(e);
+    try { window.addEventListener('keydown', this.onKeys); } catch (e) {}
+    this.init(k).then(() => { if (ed && ed.id) this.openDoc(k, ed.id); });
   }
+  componentWillUnmount() { try { window.removeEventListener('keydown', this.onKeys); } catch (e) {} }
   async init(k) {
     const api = this.api(); if (!api) return;
     try {
-      const lk = await api.lookups(); const bank = lk.banks[0];
-      this.setState({ lk, f: { ...this.state.f, bankAccountId: this.state.f.bankAccountId || (bank ? String(bank.id) : '') } });
-      await this.number(k);
+      const lk = await api.lookups();
+      this.setState({ lk });
+      const bank = this.defaultBank(lk, k);
+      await this.setBank(bank ? String(bank.id) : '', k, true);
       let pre = null; try { pre = JSON.parse(window.localStorage.getItem('yf-pay-party') || 'null'); if (pre) window.localStorage.removeItem('yf-pay-party'); } catch (e) {}
-      if (pre && pre.id) this.pickParty(String(pre.id));
+      if (pre && pre.id) { this.setRow(0, { partyId: String(pre.id) }); this.partyChosen(0, String(pre.id)); }
+      setTimeout(() => this.focusId('p-bank'), 200);
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
-  async number(k, bookId) { const api = this.api(); if (!api) return; try { const nx = await api.get('/vouchers/' + this.slug(k) + '/next-number', bookId ? { bookId } : undefined); this.setState({ nextNo: nx.number, f: { ...this.state.f, bookId: String(nx.bookId) } }); } catch (e) {} }
-  setBook(id) {
-    // like the old form: the book decides the numbering; a bank book also brings its bank account
-    const lk = this.state.lk || {}; const b = (lk.books || []).find((x) => String(x.id) === String(id));
-    const bank = b && (lk.banks || []).find((a) => a.id === b.accountId);
-    this.setState({ f: { ...this.state.f, bookId: String(id), bankAccountId: bank ? String(bank.id) : this.state.f.bankAccountId } });
-    if (!this.state.edit) this.number(this.state.kind, Number(id));
+  /** the books of this kind with their bank account (old FillBankAccountList by Ftype) */
+  booksOf(lk, k) { return (lk.books || []).filter((b) => b.voucherType === VT[k]); }
+  /** the bank account first shown: the one of the type's most used book (old LookUpEditBankAc.ItemIndex = 0) */
+  defaultBank(lk, k) {
+    const bs = this.booksOf(lk, k).filter((b) => b.bankAccountId);
+    const def = bs.find((b) => b.isDefault) || bs[0];
+    const acc = (lk.banks || []);
+    return def ? acc.find((a) => a.id === def.bankAccountId) || null : acc[0] || null;
   }
-  /** open a saved receipt / payment for editing */
+  /** choosing the bank account chooses its book (BookMst Bok_BankAccount) and the voucher no */
+  async setBank(id, k = this.state.kind, quiet) {
+    const api = this.api(); const lk = this.state.lk || {};
+    const bks = this.booksOf(lk, k).filter((b) => id && String(b.bankAccountId) === String(id));
+    let book = bks[0] || null;
+    if (bks.length > 1 && api) { try { const u = await api.get('/vouchers/' + SLUG[k] + '/book-usage'); const top = (u || []).find((x) => bks.some((b) => b.id === x.id)); if (top) book = bks.find((b) => b.id === top.id); } catch (e) {} }
+    if (!book) { const any = this.booksOf(lk, k); book = any.find((b) => b.isDefault) || any[0] || null; }
+    const acc = (lk.banks || []).find((a) => String(a.id) === String(id));
+    const cash = acc && acc.kind === 'CASH';
+    const f = { ...this.state.f, bankAccountId: id ? String(id) : '', bookId: book ? String(book.id) : '' };
+    if (!this.state.edit) f.modeName = cash ? 'CASH' : f.modeName === 'CASH' ? 'CHEQUE' : f.modeName || 'CHEQUE';
+    this.setState({ f, note: quiet ? this.state.note : '', err: false, sv: null });
+    if (!this.state.edit) this.number(k, book ? book.id : null);
+    if (this.state.show) this.loadShow();
+  }
+  async number(k, bookId) {
+    const api = this.api(); if (!api) return;
+    this.setState({ nextNo: '' });
+    try { const nx = await api.get('/vouchers/' + SLUG[k] + '/next-number', bookId ? { bookId } : undefined); if (this.state.kind === k) this.setState({ nextNo: nx.number }); }
+    catch (e) { if (this.state.kind === k) this.setState({ nextNo: '', note: api.message(e), err: true }); }
+  }
+  isCash() { const lk = this.state.lk || {}; const a = (lk.banks || []).find((x) => String(x.id) === String(this.state.f.bankAccountId)); return !!(a && a.kind === 'CASH'); }
+
+  /* ------------------------------------------------------------------------------------ rows */
+  setRow(i, patch) { const rows = this.state.rows.slice(); rows[i] = { ...rows[i], ...patch }; this.setState({ rows, note: this.state.err ? '' : this.state.note, err: false }); }
+  addRow() { const rows = this.state.rows.concat([this.blankRow()]); this.setState({ rows, cur: rows.length - 1 }); this.focusId('pr-' + rows[rows.length - 1].key + '-p'); }
+  delRow(i) {
+    const r = this.state.rows[i];
+    if ((r.partyId || r.amount) && !window.confirm('Are You Sure Want To Delete Selected Item?')) return;
+    let rows = this.state.rows.filter((_, j) => j !== i); if (!rows.length) rows = [this.blankRow()];
+    this.setState({ rows, cur: Math.min(this.state.cur, rows.length - 1) });
+  }
+  /** a party chosen on a row: its bank (old GetSelectedPartyBank — the party master's bank), and for a cheque payment the next cheque */
+  async partyChosen(i, id) {
+    const api = this.api(); const lk = this.state.lk || {}; const k = this.state.kind;
+    const a = (lk.ledgers || []).find((x) => String(x.id) === String(id));
+    const r = this.state.rows[i];
+    const patch = { partyId: String(id), allocs: r.partyId === String(id) ? r.allocs : null, billNo: r.partyId === String(id) ? r.billNo : '' };
+    if (a && !r.bankName && (k === 'r' || k === 'rr') && a.bankName) patch.bankName = a.bankName;
+    this.setRow(i, patch);
+    this.setState({ cur: i });
+    if (k === 'p' && this.state.f.modeName === 'CHEQUE' && !r.chequeNo && api && this.state.f.bankAccountId) this.nextCheque(i);
+  }
+  /** old UpdateCheueNo (form setting 27 on bank payment): the bank's last cheque no + 1 */
+  async nextCheque(i) {
+    const api = this.api(); if (!api) return;
+    try { const r = await api.get('/vouchers/payments/next-cheque', { bankAccountId: this.state.f.bankAccountId }); if (r.chequeNo && !this.state.rows[i].chequeNo) this.setRow(i, { chequeNo: r.chequeNo }); } catch (e) {}
+  }
+  /** old GridViewAccount_FocusedColumnChanged: a cheque no already used by the party (receipt) / from the bank (payment) */
+  async chequeCheck(i) {
+    const api = this.api(); const r = this.state.rows[i]; const k = this.state.kind;
+    if (!api || !r || !String(r.chequeNo || '').trim() || (k !== 'r' && k !== 'p') || this.state.edit) return;
+    try {
+      const q = { view: 'header', pageSize: 5, q: String(r.chequeNo).trim(), fields: 'number,instrumentNo,partyId,bankAccountId' };
+      const res = await api.get('/vouchers/' + SLUG[k], q);
+      const same = (res.data || []).filter((x) => String(x.instrumentNo || '').trim() === String(r.chequeNo).trim() && (k === 'r' ? String(x.partyId) === String(r.partyId) : String(x.bankAccountId) === String(this.state.f.bankAccountId)));
+      if (!same.length) return;
+      if (k === 'r') { if (!window.confirm('Cheque No Already Exists\n\nDuplicate Cheque. Continue?')) { this.setRow(i, { chequeNo: '' }); this.focusId('pr-' + r.key + '-c'); } }
+      else { this.fail('Cheque No Already Exists'); this.focusId('pr-' + r.key + '-c'); }
+    } catch (e) {}
+  }
+
+  /* -------------------------------------------------------------- Bill Adjustment (old FrmBillAdjustment) */
+  async openAdj(i) {
+    const api = this.api(); const r = this.state.rows[i]; const k = this.state.kind;
+    if (!api || !r) return;
+    if (k === 'c') return;
+    if (!r.partyId) { this.fail('Please Select Party'); this.focusId('pr-' + r.key + '-p'); return; }
+    if (!(this.n(r.amount) > 0)) { this.fail('Please Enter Amount'); this.focusId('pr-' + r.key + '-a'); return; }
+    this.setState({ ba: { i, bills: null, sel: {}, q: this.state.f.searchBill || '', hi: 0, auto: true }, note: '', err: false });
+    try {
+      const qy = { side: k === 'p' ? 'payable' : 'receivable' }; if (this.state.edit) qy.exclude = this.state.edit.id; if (k === 'rr') qy.settled = '1';
+      let bills = await api.get('/accounts/' + r.partyId + '/open-bills', qy);
+      const sel = {};
+      const have = new Set(bills.map((b) => b.id));
+      (r.allocs || []).forEach((a) => { sel[a.billId] = String(a.amount); if (!have.has(a.billId)) bills = bills.concat([{ id: a.billId, number: a.number, date: a.date, net: a.net || a.amount, pending: a.amount, settled: a.amount, qty: 0 }]); });
+      const st = this.state.ba; if (!st || st.i !== i) return;
+      this.setState({ ba: { ...st, bills, sel } });
+      setTimeout(() => this.focusId('ba-q'), 60);
+    } catch (e) { this.setState({ ba: null, note: api.message(e), err: true }); }
+  }
+  baRows() {
+    const ba = this.state.ba; if (!ba || !ba.bills) return [];
+    const q = String(ba.q || '').trim().toLowerCase();
+    if (!q) return ba.bills;
+    return ba.bills.filter((b) => [b.number, this.dmy(b.date), b.bookName, b.brokerName, b.brand].join(' ').toLowerCase().includes(q));
+  }
+  baTotals() {
+    const ba = this.state.ba; const r = this.state.rows[ba.i]; const amt = this.n(r && r.amount);
+    const tot = Object.values(ba.sel).reduce((a, v) => a + this.n(v), 0);
+    return { amt, tot: r2(tot), rem: r2(amt - tot) };
+  }
+  /** tick / untick a bill: ticked, it takes what is left to adjust (at most its remaining amount), as the old check box */
+  baToggle(b) {
+    const ba = this.state.ba; if (!ba) return;
+    if (b.locked) { window.alert('Bill Is Locked, You Can Not Select It.'); return; }
+    const sel = { ...ba.sel };
+    if (sel[b.id] !== undefined) delete sel[b.id];
+    else {
+      const t = this.baTotals(); const cap = this.state.kind === 'rr' ? b.settled : b.pending;
+      const a = Math.min(cap, Math.max(0, t.rem));
+      if (!(a > 0.004)) { this.setState({ note: 'Nothing left to adjust', err: false }); return; }
+      sel[b.id] = a.toFixed(2);
+    }
+    this.setState({ ba: { ...ba, sel } });
+  }
+  baOk() {
+    const ba = this.state.ba; if (!ba || !ba.bills) return;
+    const k = this.state.kind; const t = this.baTotals();
+    if (t.tot > t.amt + 0.005) { window.alert('Adjusted amount is more than the amount of the row.'); return; }
+    if (Math.abs(t.rem) > 0.005 && t.tot > 0.005) {
+      if (!window.confirm('Are You Sure Want To Adjust Remaining Amount As On Account?')) { window.alert('First You Need To Adjust Remain Amount.'); return; }
+    }
+    const allocs = ba.bills.filter((b) => this.n(ba.sel[b.id]) > 0).map((b) => ({ billId: b.id, amount: r2(this.n(ba.sel[b.id])), number: b.number, date: b.date, net: b.net, type: b.type }));
+    const r = this.state.rows[ba.i];
+    this.setRow(ba.i, { allocs, billNo: allocs.map((a) => a.number).join(',') });
+    this.setState({ ba: null, dock: allocs.length ? 'a' : this.state.dock });
+    // old: after the adjustment the Remark column
+    this.focusId('pr-' + r.key + '-r');
+  }
+  baKey(e) {
+    const ba = this.state.ba; if (!ba) return;
+    const list = this.baRows();
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.setState({ ba: null }); const r = this.state.rows[ba.i]; if (r) this.focusId('pr-' + r.key + '-n'); return; }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.baOk(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const hi = Math.max(0, Math.min(Math.min(list.length, 400) - 1, ba.hi + (e.key === 'ArrowDown' ? 1 : -1))); this.setState({ ba: { ...ba, hi } }); return; }
+    // Enter in the search box (or Ctrl + Space anywhere) ticks / unticks the bill in focus, as the old check box column
+    if ((e.key === 'Enter' && e.target.id === 'ba-q') || (e.key === ' ' && e.ctrlKey)) { e.preventDefault(); if (list[ba.hi]) this.baToggle(list[ba.hi]); return; }
+    // Enter on an Adj Amount goes back to the list
+    if (e.key === 'Enter') { e.preventDefault(); this.focusId('ba-q'); }
+  }
+
+  /* ------------------------------------------------------------------------- open / new / delete */
   async openDoc(k, id) {
     const api = this.api(); if (!api) return;
     try {
-      const d = await api.get('/vouchers/' + this.slug(k) + '/' + id);
-      const dmy = (x) => (x ? String(x).slice(0, 10).split('-').reverse().join('-') : '');
-      const x = d.extra || {}; const s = (v) => (v === null || v === undefined ? '' : String(v));
-      const [bills, sm] = d.partyId && (k === 'r' || k === 'p' || k === 'rr') ? await Promise.all([this.billsFor(k, d.partyId, d.id), api.get('/accounts/' + d.partyId + '/summary')]) : [[], null];
-      const adj = {}; (d.allocations || []).filter((a) => a.billId !== d.id).forEach((a) => { adj[a.billId] = (Number(adj[a.billId] || 0) + Math.abs(Number(a.amount))).toFixed(2); });
-      // a bill already fully settled by this receipt is not "open" any more without it: keep it in the list
-      const have = new Set((bills || []).map((b) => b.id));
-      const extraB = (d.allocations || []).filter((a) => a.billId !== d.id && !have.has(a.billId)).map((a) => ({ id: a.billId, number: a.number, date: a.date, net: a.net || Number(a.amount), pending: Math.abs(Number(a.amount)), settled: Math.abs(Number(a.amount)) }));
-      this.setState({ kind: k, edit: d, nextNo: d.number, bills: (bills || []).concat(extraB), sm, adj, off: {}, note: 'Editing ' + d.number, err: false,
-        f: { bookId: s(d.bookId), partyId: s(d.partyId), amount: s(Math.abs(Number(d.amount || d.netAmount) || 0)), date: dmy(d.date), mode: d.mode || 'NEFT', bankAccountId: s(d.bankAccountId), instrumentNo: s(d.instrumentNo), instrumentDate: dmy(d.instrumentDate),
-          narration: s(d.narration).trim(), slipNo: s(x.slipNo), partyBank: s(x.partyBank), collectionPersonId: s(d.collectionPersonId) } });
+      const d = await api.get('/vouchers/' + SLUG[k] + '/' + id);
+      this.fill(k, d);
+      this.navList(k).then(() => this.setState({ navT: Date.now() })).catch(() => {});
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
-  newDoc() { const k = this.state.kind; this.setState({ edit: null, adj: {}, off: {}, bills: [], sm: null, note: '', err: false, f: { date: this.today(), mode: 'NEFT', bankAccountId: this.state.f.bankAccountId } }); this.number(k); }
+  fill(k, d) {
+    const x = d.extra || {}; const s = (v) => (v === null || v === undefined ? '' : String(v));
+    const lk = this.state.lk || {};
+    let partyId = s(d.partyId); let bank = s(d.bankAccountId); let amount = Math.abs(Number(d.amount || d.netAmount) || 0);
+    if (k === 'c') { const ls = d.lines || []; const dr = ls.find((l) => Number(l.debit) > 0); const cr = ls.find((l) => Number(l.credit) > 0); partyId = s(dr && dr.accountId); bank = s(cr && cr.accountId); amount = Number(dr && dr.debit) || amount; }
+    const allocs = (d.allocations || []).filter((a) => a.billId !== d.id).map((a) => ({ billId: a.billId, amount: r2(Math.abs(Number(a.amount))), number: a.number, date: a.date, net: a.net, type: a.type }));
+    const narrRow = (lk.narrationList || []).find((n) => String(n.code) === s(x.lineRemark));
+    const modeName = s(x.modeName) || (d.mode === 'OTHER' ? 'TRANSFER' : s(d.mode)) || 'CHEQUE';
+    const row = { ...this.blankRow(), partyId, bankName: s(x.partyBank), chequeNo: s(d.instrumentNo), amount: amount ? amount.toFixed(2) : '', billNo: s(x.billNo) || allocs.map((a) => a.number).join(','), allocs, narr: narrRow ? narrRow.code : s(x.lineRemark), chqDate: this.dmy(d.instrumentDate) };
+    this.setState({ kind: k, edit: d, nextNo: d.number, rows: [row], cur: 0, ba: null, note: '', err: false,
+      f: { ...this.blank(), bankAccountId: bank, bookId: s(d.bookId), modeName: MODES.includes(modeName.toUpperCase()) ? modeName.toUpperCase() : 'CHEQUE', collId: s(x.collId), date: this.dmy(d.date), slipNo: s(x.slipNo), remark: s(d.remark || d.narration).trim() } });
+  }
+  newDoc(keepNote) {
+    const k = this.state.kind; const f = this.state.f;
+    this.setState({ edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: keepNote ? this.state.note : '', err: keepNote ? this.state.err : false,
+      f: { ...this.blank(), bankAccountId: f.bankAccountId, bookId: f.bookId, modeName: this.isCash() ? 'CASH' : f.modeName === 'CASH' ? 'CHEQUE' : f.modeName, date: f.date } });
+    this.number(k, f.bookId ? Number(f.bookId) : null);
+  }
+  setKind(k) {
+    if (k === this.state.kind) return;
+    this.setState({ kind: k, edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null });
+    this._nav = null;
+    const lk = this.state.lk; if (!lk) return;
+    const bank = this.defaultBank(lk, k);
+    setTimeout(() => this.setBank(bank ? String(bank.id) : '', k, true), 0);
+  }
   async remove() {
     const api = this.api(); const d = this.state.edit; if (!api || !d) return;
-    if (!window.confirm('Delete ' + d.number + '? The bills it settled become pending again.')) return;
+    if (!window.confirm('Are You Sure Want To Delete Voucher No. ' + d.number + '?')) return;
     this.setState({ busy: true });
-    try { await api.del('/vouchers/' + this.slug() + '/' + d.id); api.invalidate(); this.newDoc(); this.setState({ busy: false, note: '✓ Deleted ' + d.number }); }
+    try { await api.del('/vouchers/' + SLUG[this.state.kind] + '/' + d.id); api.invalidate(); this._nav = null; this.newDoc(); this.setState({ busy: false, note: 'Voucher Deleted Successfully. No. :- ' + d.number, err: false }); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
-  setKind(k) { if (k === this.state.kind) return; this.setState({ edit: null, kind: k, adj: {}, off: {}, bills: [], sm: null, note: '', err: false, f: { date: this.state.f.date || this.today(), mode: this.state.f.mode || 'NEFT', bankAccountId: (this.state.lk && this.state.lk.banks[0]) ? String(this.state.lk.banks[0].id) : '' } }); this.number(k); }
-  /** lists and columns for the dropdowns, built once per lookups and voucher kind (not on every keystroke) */
-  lkx(lk, k, ord) {
-    const c = this._lkx;
-    if (c && c.lk === lk && c.k === k) return c.v;
-    const api = this.api();
-    const v = {
-      // party list as the old software's BankCash / PartyList layout
-      partyCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
-      accCols: [{ k: 'name', l: 'Account', w: 300 }, { k: 'code', l: 'Code', w: 100 }, { k: 'groupName', l: 'Group', w: 220 }, { k: 'balance', l: 'Balance', w: 130, a: 'r', f: 'bal' }],
-      personCols: [{ k: 'name', l: 'Name', w: 240 }, { k: 'code', l: 'Code', w: 96 }, { k: 'phone', l: 'Phone', w: 130 }, { k: 'city', l: 'City', w: 120 }],
-      parties: k === 'r' || k === 'rr' ? ord('CUSTOMER') : k === 'p' ? ord('SUPPLIER') : k === 'c' ? lk.banks : lk.ledgers,
-      banks: k === 'j' ? lk.ledgers : lk.banks,
-      collectors: lk.collectionPersons || [],
-      byId: new Map((lk.ledgers || []).map((a) => [String(a.id), a]))
-    };
-    this._lkx = { lk, k, v };
-    return v;
-  }
 
-  async pickParty(id) {
-    const api = this.api(); const k = this.state.kind;
-    this.setState({ f: { ...this.state.f, partyId: id }, adj: {}, off: {}, bills: [], sm: null, note: '', err: false });
-    if (!api || !id || k === 'c' || k === 'j') return;
-    try {
-      const [bills, sm] = await Promise.all([this.billsFor(k, id), api.get('/accounts/' + id + '/summary')]);
-      this.setState({ bills, sm });
-    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  /* --------------------------------------------------------------------------------- save */
+  /** the old Save (BtnSave_Click): its checks, in its order and with its messages */
+  checks() {
+    const st = this.state; const f = st.f; const k = st.kind; const api = this.api(); const lk = st.lk || {};
+    if (!f.bankAccountId) return this.fail('Please Select Bank');
+    const date = this.iso(f.date);
+    if (!date) return this.fail('Please Enter date');
+    const fy = api && api.fy;
+    if (fy && fy.startDate && fy.endDate && (date < fy.startDate.slice(0, 10) || date > fy.endDate.slice(0, 10))) {
+      this.focusId('p-dt'); return this.fail('Please Enter Date Between ' + this.dmy(fy.startDate) + 'TO' + this.dmy(fy.endDate));
+    }
+    const rows = st.rows.filter((r) => r.partyId || this.n(r.amount));
+    if (!rows.length) return this.fail('Please Insert Amount');
+    for (const r of rows) {
+      const p = (lk.ledgers || []).find((a) => String(a.id) === String(r.partyId));
+      if (!r.partyId) { this.focusId('pr-' + r.key + '-p'); return this.fail(k === 'c' ? 'Please Select Account' : 'Please Select Party'); }
+      if (!(this.n(r.amount) > 0)) { this.focusId('pr-' + r.key + '-a'); return this.fail(r.amount === '' ? 'Please Insert Amount' : 'Please Enter Amount.'); }
+      // validation rule 90: In Bank Recv Bank Name Compulsory
+      if ((k === 'r' || k === 'rr') && !this.isCash() && this.rule(k === 'r' ? 'BANKREC' : 'BANKRECRTN', 90) && !String(r.bankName || '').trim()) { this.focusId('pr-' + r.key + '-b'); return this.fail('Please Select Bank Account Of ' + (p ? p.name : '')); }
+      if (k === 'c' && String(r.partyId) === String(f.bankAccountId)) return this.fail('Debit and credit accounts must be different');
+      if (p && p.status === 'BLOCKED' && k !== 'c') return this.fail('This Party is Block.\nPlease Un-Block this party for transaction.');
+      const adj = (r.allocs || []).reduce((a, x) => a + x.amount, 0);
+      if (adj > this.n(r.amount) + 0.005) return this.fail('Adjusted more than the amount for ' + (p ? p.name : 'the party'));
+    }
+    return rows;
   }
-  auto(amount) {
-    const bills = this.state.bills || []; let left = amount; const adj = {};
-    bills.forEach((b) => { const p = this.state.kind === 'rr' ? b.settled : b.pending; const a = Math.min(p, Math.max(0, left)); if (a > 0.004) { adj[b.id] = a.toFixed(2); left -= a; } });
-    this.setState({ adj, off: {} });
+  rule(form, n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[form] : null; return !!(r && r.includes(n)); }
+  bodyOf(r, i) {
+    const st = this.state; const f = st.f; const k = st.kind; const d = st.edit; const n = this.n(r.amount);
+    const mn = String(f.modeName || '').toUpperCase(); const mode = MODE_ENUM[mn] || 'OTHER';
+    const narr = (this.state.lk.narrationList || []).find((x) => String(x.code) === String(r.narr));
+    if (k === 'c') {
+      const desc = narr ? narr.name : null;
+      return { bookId: f.bookId ? Number(f.bookId) : undefined, date: this.iso(f.date), narration: f.remark || null, remark: f.remark || null, mode, instrumentNo: r.chequeNo || null,
+        lines: [{ accountId: Number(r.partyId), debit: n, description: desc }, { accountId: Number(f.bankAccountId), credit: n, description: desc }], extra: { slipNo: f.slipNo || '', modeName: mn, lineRemark: String(r.narr || '') } };
+    }
+    return {
+      bookId: f.bookId ? Number(f.bookId) : undefined, date: this.iso(f.date), partyId: Number(r.partyId), bankAccountId: Number(f.bankAccountId), mode,
+      instrumentNo: String(r.chequeNo || '').trim() || null, instrumentDate: this.iso(r.chqDate) || (d && d.instrumentDate ? String(d.instrumentDate).slice(0, 10) : null),
+      ...(d && d.collectionPersonId ? { collectionPersonId: d.collectionPersonId } : {}),
+      amount: n, remark: f.remark || null, narration: d ? d.narration || null : null,
+      allocations: (r.allocs || []).map((a) => ({ billId: a.billId, amount: a.amount })),
+      extra: { slipNo: String(f.slipNo || '').trim(), partyBank: String(r.bankName || '').trim(), billNo: String(r.billNo || ''), lineRemark: String(r.narr || ''), modeName: mn, collId: String(f.collId || '').trim() }
+    };
   }
   async save() {
     const api = this.api(); if (!api) { this.setState({ note: 'Saved (design preview)' }); return; }
-    const st = this.state, f = st.f, k = st.kind;
-    const n = (v) => Number(String(v ?? '').replace(/[₹,\s]/g, '')) || 0;
-    const iso = (d) => { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; };
-    const amt = n(f.amount);
-    if (!f.partyId) return this.setState({ note: k === 'c' ? 'Choose where the money goes' : k === 'j' ? 'Choose the debit account' : 'Choose the party', err: true });
-    if (!(amt > 0)) return this.setState({ note: 'Enter the amount', err: true });
-    if (!iso(f.date)) return this.setState({ note: 'Date must be dd-mm-yyyy', err: true });
-    let body;
-    if (k === 'c' || k === 'j') {
-      if (!f.bankAccountId) return this.setState({ note: k === 'c' ? 'Choose where the money comes from' : 'Choose the credit account', err: true });
-      if (f.bankAccountId === f.partyId) return this.setState({ note: 'Debit and credit accounts must be different', err: true });
-      body = { date: iso(f.date), narration: f.narration || null, mode: k === 'c' ? f.mode : undefined, instrumentNo: f.instrumentNo || null, lines: [{ accountId: Number(f.partyId), debit: amt, description: f.narration || null }, { accountId: Number(f.bankAccountId), credit: amt, description: f.narration || null }] };
-    } else {
-      if (!f.bankAccountId) return this.setState({ note: 'Choose the bank / cash account', err: true });
-      const allocations = (st.bills || []).filter((b) => !st.off[b.id] && n(st.adj[b.id]) > 0).map((b) => ({ billId: b.id, amount: n(st.adj[b.id]) }));
-      if (allocations.reduce((a, x) => a + x.amount, 0) > amt + 0.005) return this.setState({ note: 'Adjusted more than the amount', err: true });
-      const ex = { slipNo: String(f.slipNo || '').trim(), partyBank: String(f.partyBank || '').trim() };
-      body = { bookId: f.bookId ? Number(f.bookId) : undefined, date: iso(f.date), partyId: Number(f.partyId), bankAccountId: Number(f.bankAccountId), mode: f.mode || 'NEFT', instrumentNo: f.instrumentNo || null, instrumentDate: iso(f.instrumentDate), collectionPersonId: f.collectionPersonId ? Number(f.collectionPersonId) : null, amount: amt, narration: f.narration || null, allocations, extra: ex };
-    }
-    this.setState({ busy: true, note: 'Saving…', err: false });
+    if (this.state.busy) return;
+    const rows = this.checks(); if (!rows) return;
+    const k = this.state.kind; const d = this.state.edit;
+    this.setState({ busy: true, note: 'Saveing Data.....', err: false });
     try {
-      if (st.edit) {
-        const d = await api.put('/vouchers/' + this.slug() + '/' + st.edit.id, body); api.invalidate();
-        this.setState({ busy: false, last: d }); await this.openDoc(k, d.id); this.setState({ note: '✓ Updated ' + d.number + ' · ₹ ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 }), err: false });
+      if (d) {
+        const out = await api.put('/vouchers/' + SLUG[k] + '/' + d.id, this.bodyOf(rows[0], 0)); api.invalidate(); this._nav = null;
+        this.setState({ busy: false });
+        await this.openDoc(k, out.id);
+        this.setState({ note: 'Voucher Save Successfully With No. :- ' + out.number, err: false });
         return;
       }
-      const d = await api.post('/vouchers/' + this.slug(), body); api.invalidate();
-      this.setState({ busy: false, note: '✓ Saved ' + d.number + ' · ₹ ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 }), err: false, last: d, f: { date: f.date, mode: f.mode, bankAccountId: f.bankAccountId }, adj: {}, off: {}, bills: [], sm: null });
-      this.number(k, f.bookId ? Number(f.bookId) : undefined);
+      const nos = [];
+      for (const [i, r] of rows.entries()) { const out = await api.post('/vouchers/' + SLUG[k], this.bodyOf(r, i)); nos.push(out.number); }
+      api.invalidate(); this._nav = null;
+      this.setState({ busy: false, note: 'Voucher Save Successfully With No. :- ' + nos.join(', '), err: false, last: nos });
+      this.newDoc(true);
+      // old FocusedAfterSave: the next entry starts at the date
+      this.focusId('p-dt');
     } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
 
-  /* in the app nothing is shown until the real lists have loaded (the design's sample content never appears) */
+  /* ---------------------------------------------------- |< < > >|, search voucher no, Show Vouchers */
+  async navList(k = this.state.kind) {
+    const api = this.api(); const bookId = String(this.state.f.bookId || '');
+    if (!api) return [];
+    if (this._nav && this._nav.bookId === bookId && this._nav.k === k && Date.now() - this._nav.t < 60000) return this._nav.list;
+    const r = await api.get('/vouchers/' + SLUG[k], { view: 'nav', bookId: bookId || undefined, pageSize: 100000 });
+    const list = (r.data || []).map((x) => ({ id: x.id, number: x.number, date: String(x.date).slice(0, 10) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.number).localeCompare(String(b.number), 'en', { numeric: true }) || a.id - b.id));
+    this._nav = { k, bookId, t: Date.now(), list };
+    return list;
+  }
+  async navGo(to) {
+    const api = this.api(); if (!api) return;
+    try {
+      const list = await this.navList(); if (!list.length) return;
+      const d = this.state.edit; const cur = d ? list.findIndex((x) => x.id === d.id) : -1;
+      const i = to === 'first' ? 0 : to === 'last' ? list.length - 1 : to === 'prev' ? (cur < 0 ? list.length - 1 : cur - 1) : cur < 0 ? -1 : cur + 1;
+      if (i < 0 || i >= list.length) { this.setState({ note: to === 'next' ? 'This is the last one of the book' : 'This is the first one of the book', err: false }); return; }
+      this.openDoc(this.state.kind, list[i].id);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  async findVoucher(no) {
+    const api = this.api(); const q = String(no || '').trim(); if (!api || !q) return;
+    try {
+      const list = await this.navList();
+      const hit = list.find((x) => String(x.number).toUpperCase() === q.toUpperCase()) || list.find((x) => String(x.number).toUpperCase().replace(/\D/g, '') === q.replace(/\D/g, '') && /^\d+$/.test(q) === false) || list.find((x) => String(x.number).replace(/^\D+/, '').split('/')[0] === q);
+      if (!hit) { this.fail('Voucher No Not Found.'); return; }
+      this.setState({ svq: '' }); this.openDoc(this.state.kind, hit.id);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  async loadShow() {
+    const api = this.api(); if (!api) return;
+    const sv = this.state.sv || { from: this.state.f.date || this.today(), to: this.state.f.date || this.today() };
+    this.setState({ sv: { ...sv, rows: null } });
+    try {
+      const r = await api.get('/vouchers/' + SLUG[this.state.kind], { view: 'header', bookId: this.state.f.bookId || undefined, from: this.iso(sv.from), to: this.iso(sv.to), pageSize: 1000, fields: 'number,date,partyName,netAmount,amount' });
+      this.setState({ sv: { ...sv, rows: r.data || [] } });
+    } catch (e) { this.setState({ sv: { ...sv, rows: [] }, note: api.message(e), err: true }); }
+  }
+  /** old Search Bill No (form setting 99): Enter finds the open bill's party and puts it on the first row */
+  async searchBill() {
+    const api = this.api(); const no = String(this.state.f.searchBill || '').trim(); const k = this.state.kind;
+    if (!api) return;
+    if (!no) { const r = this.state.rows[0]; this.focusId('pr-' + r.key + '-p'); return; }
+    try {
+      const hit = await api.get('/bills/find', { number: no, side: k === 'p' ? 'payable' : 'receivable' });
+      const rows = this.state.rows.slice(); rows[0] = { ...rows[0], partyId: String(hit.partyId), allocs: null, billNo: '' };
+      this.setState({ rows, cur: 0, note: '', err: false });
+      this.partyChosen(0, String(hit.partyId));
+      this.focusId('pr-' + rows[0].key + (this.showBank() ? '-b' : this.isCash() ? '-a' : '-c'));
+    } catch (e) { this.fail('Bill No Not Found.'); }
+  }
+  showBank() { const k = this.state.kind; return (k === 'r' || k === 'rr') && !this.isCash(); }
+
+  /** F2 save, Esc close, Alt+H Show Record, Ctrl+Home / PgUp / PgDn / End */
+  globalKey(e) {
+    if (this.state.ba) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) this.baKey(e); return; }
+    if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (document.querySelector('.lkp')) return;
+      if (this.state.menu) { this.setState({ menu: false }); return; }
+      e.preventDefault(); this.go(this.regPage()); return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.go(this.regPage()); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) { const to = { Home: 'first', PageUp: 'prev', PageDown: 'next', End: 'last' }[e.key]; if (to) { e.preventDefault(); this.navGo(to); } }
+  }
+  regPage() { const k = this.state.kind; return (k === 'p' ? 'PaymentRegister' : k === 'rr' ? 'ReceiptReturnRegister' : 'ReceiptRegister') + this.sfx() + '.dc.html'; }
+
+  /* ------------------------------------------------------------------- lists (built once per lookups) */
+  lkx(lk, k) {
+    const c = this._lkx; if (c && c.lk === lk && c.k === k) return c.v;
+    const api = this.api();
+    const books = (lk.books || []).filter((b) => b.voucherType === VT[k] && b.bankAccountId);
+    const withBook = new Set(books.map((b) => b.bankAccountId));
+    const banks = (lk.banks || []).filter((a) => withBook.size ? withBook.has(a.id) || (k === 'c' && (a.kind === 'BANK' || a.kind === 'CASH')) : true);
+    // old CreateParty: every party (P_Type Party) but the bank account itself; contra: the bank / cash accounts
+    const parties = k === 'c' ? lk.banks || [] : (lk.ledgers || []).filter((a) => !['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(a.kind) && (!a.partyType || a.partyType === 'Party'));
+    const v = {
+      banks, parties,
+      bankCols: [{ k: 'name', l: 'Account Name', w: 330 }, { k: 'code', l: 'Code', w: 100 }, { k: 'balance', l: 'Balance', w: 140, a: 'r', f: 'bal' }],
+      partyCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
+      bankNames: (lk.bankNames || []).map((b) => ({ id: b.name, name: b.name, code: b.code })),
+      bankNameCols: [{ k: 'name', l: 'Bank Name', w: 320 }, { k: 'code', l: 'Code', w: 80 }],
+      narrations: (lk.narrationList || []).map((x) => ({ id: x.code, name: x.name, code: x.code })),
+      narrCols: [{ k: 'name', l: 'Narration', w: 360 }, { k: 'code', l: 'Code', w: 80 }]
+    };
+    this._lkx = { lk, k, v }; return v;
+  }
+
   renderVals() {
     const v = this.renderVals0();
     const st = this.state || {};
@@ -286,72 +710,118 @@ class Component extends DCLogic {
     return v;
   }
   renderVals0() {
-    const st = this.state; const k = st.kind; const r = k === 'r'; const theme = this.props.theme ?? 'dark';
-    const live = !!this.api() && !!st.lk; const lk = st.lk || {};
-    const inr = (n, d) => { const v = Number(n) || 0; const s = Math.abs(v).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); };
-    const n = (v) => Number(String(v ?? '').replace(/[₹,\s]/g, '')) || 0;
-    const dmy = (x) => (x ? String(x).slice(0, 10).split('-').reverse().join('-') : '');
-    const KN = { r: 'Receipt', p: 'Payment', rr: 'Receipt return', c: 'Contra', j: 'Journal' }[k];
-    const base = {
-      theme, rrc: k === 'rr' ? 'on' : '', setRR: () => (live ? this.setKind('rr') : this.setState({ kind: 'rr' })), rc: k === 'r' ? 'on' : '', py: k === 'p' ? 'on' : '', ct: k === 'c' ? 'on' : '', jv: k === 'j' ? 'on' : '',
-      setR: () => (live ? this.setKind('r') : this.setState({ kind: 'r' })), setP: () => (live ? this.setKind('p') : this.setState({ kind: 'p' })), setC: () => (live ? this.setKind('c') : this.setState({ kind: 'c' })), setJ: () => (live ? this.setKind('j') : this.setState({ kind: 'j' })),
-      kind: KN, kindLower: KN.toLowerCase(), note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save ' + KN.toLowerCase(), save: () => this.save(),
-      send: () => window.print(), isNarr: k === 'c' || k === 'j', hasBills: k === 'r' || k === 'p' || k === 'rr', pendL: k === 'rr' ? 'Settled' : 'Pending', adjT: k === 'rr' ? 'Bills to open again (cheque returned)' : 'Adjust against bills',
-      editing: !!st.edit, shareId: (k === 'r' || k === 'p') && (st.edit || st.last) ? String((st.edit || st.last).id) : '', newDoc: () => this.newDoc(), remove: () => this.remove(), tagL: st.edit ? 'Editing' : 'New', tagC: st.edit ? 'tag t-blue' : 'tag',
-      regHref: (k === 'p' ? 'PaymentRegister' : k === 'rr' ? 'ReceiptReturnRegister' : 'ReceiptRegister') + (theme === 'light' ? 'Light' : '') + '.dc.html', regL: k === 'p' ? 'Payment register' : k === 'rr' ? 'Receipt return register' : k === 'r' ? 'Receipt register' : 'Payments & Receipts'
-    };
-    if (st.edit) base.saveL = st.busy ? 'Saving…' : 'Update ' + KN.toLowerCase();
-    if (!live) {
-      const sample = [['SI-0598', '05-08-2026', '79 days', 'tag t-red', '1,48,250.00', '1,48,250.00', '1,48,250.00', true], ['SI-0640', '22-08-2026', '62 days', 'tag t-red', '1,62,000.00', '1,62,000.00', '51,750.00', true], ['SI-0721', '18-09-2026', '35 days', 'tag t-orange', '1,33,875.00', '31,400.00', '', false], ['SI-0790', '10-10-2026', '13 days', 'tag t-gray', '1,40,700.00', '1,40,700.00', '', false]];
-      const pfx = r ? 'SI' : 'PB';
-      return { ...base, docNo: { r: 'RC-26-27-0471', p: 'PY-26-27-0092', rr: 'SRRT0064/26-27', c: 'CT-26-27-0014', j: 'JV-26-27-0031' }[k], partyLabel: { r: 'Received from', p: 'Paid to', rr: 'Cheque returned by', c: 'Deposit into', j: 'Debit account' }[k], bankLabel: { r: 'Bank account', p: 'Bank account', rr: 'Bank account', c: 'Withdraw from', j: 'Credit account' }[k],
-        partyName: r ? 'Krishna Textiles' : 'Reliance Industries', partySub: r ? 'Sundry Debtors · Ring Road, Surat' : 'Sundry Creditors · Yarn mill, Silvassa', initial: r ? 'K' : 'R', p: pfx, drcr: r ? 'Dr' : 'Cr',
-        f: { partyId: '', amount: '₹ 2,00,000.00', date: '23-10-2026', mode: 'NEFT', bankAccountId: '', instrumentNo: 'HDFCR52026102318821', narration: '', instrumentDate: '23-10-2026', slipNo: '1898', collectionPersonId: '', partyBank: 'HDFC Bank' }, set: {},
-        opt: { books: [{ v: '', l: r ? 'BANK RECEIPT THE SURAT PEOPLES CO OP BANK' : 'BANK PAYMENT THE SURAT PEOPLES CO OP BANK' }], parties: [{ v: '', l: r ? 'Krishna Textiles' : 'Reliance Industries' }], banks: [{ v: '', l: 'HDFC Bank · Current ••4412' }, { v: 's', l: 'SBI · Current ••0918' }], collectors: [{ v: '', l: 'Prakash P.' }] },
-        bills: sample.map((b) => ({ no: b[0].replace('SI', pfx), dt: b[1], age: b[2], tc: b[3], amt: b[4], paid: '0.00', pend: b[5], qty: '1,004.020', brk: 'Direct', book: 'Yarn sales tax (Umiya)', brand: 'Durga', cp: 'Prakash P.', avg: '154.50', cr: '15', diff: '32', adj: b[6], on: b[7], tog: () => {}, set: () => {} })), noBills: false, allOn: true, togAll: () => {}, autoAdj: () => {},
-        sm: { amt: '₹ 2,00,000.00', l2: 'Adjusted', adj: '₹ 2,00,000.00', l3: 'On account', onAcc: '₹ 0.00', after: '₹ 2,82,350.00' },
-        ac: { out: '₹ 4,82,350.00', od: '₹ 3,10,250.00', odC: 'tag t-red', cr: '45 days', delay: '+21 days' },
-        recent: [{ a: '06-10-2026', b: '₹ 1,50,000 · Cheque', open: () => {} }, { a: '12-09-2026', b: '₹ 2,00,000 · NEFT', open: () => {} }, { a: '18-08-2026', b: '₹ 1,75,500 · RTGS', open: () => {} }], noRecent: false, footTag: 'WhatsApp receipt goes out automatically on save', openLedger: () => {} };
+    const st = this.state; const k = st.kind; const theme = this.props.theme ?? 'dark'; const sfx = this.sfx();
+    const live = !!this.api() && !!st.lk; const lk = st.lk || {}; const f = st.f;
+    const lkx = this.lkx(lk, k);
+    const cash = this.isCash();
+    const showBank = (k === 'r' || k === 'rr') && !cash, showChq = !cash, showBill = k !== 'c';
+    const tKey = cash && k === 'r' ? 'cr' : cash && k === 'p' ? 'cp' : k;
+    const bankAcc = (lk.banks || []).find((a) => String(a.id) === String(f.bankAccountId));
+    const bal = bankAcc ? Number(bankAcc.balance) || 0 : null;
+    const set = {}; ['collId', 'slipNo', 'searchBill', 'remark'].forEach((key) => { set[key] = (e) => this.setState({ f: { ...this.state.f, [key]: e.target.value } }); });
+    const dateIso = this.iso(f.date); let dayName = '';
+    if (dateIso) { const dt = new Date(dateIso + 'T00:00:00'); dayName = 'Day :' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dt.getDay()]; }
+    const ledger = (id) => (lk.ledgers || []).find((a) => String(a.id) === String(id));
+    const total = st.rows.reduce((a, r) => a + this.n(r.amount), 0);
+    const grid = st.rows.map((r, i) => {
+      const id = (s) => 'pr-' + r.key + '-' + s;
+      const narr = lkx.narrations.find((x) => String(x.id) === String(r.narr));
+      return { n: i + 1, cls: i === st.cur ? 'on' : '', focus: () => { if (this.state.cur !== i) this.setState({ cur: i }); },
+        idP: id('p'), idB: id('b'), idC: id('c'), idA: id('a'), idN: id('n'), idR: id('r'),
+        partyId: r.partyId, pickParty: (x) => { if (!x) { this.setRow(i, { partyId: '', allocs: null, billNo: '' }); return; } this.partyChosen(i, String(x.id)); },
+        bankNameId: r.bankName, bankName: r.bankName, pickBankName: (x) => this.setRow(i, { bankName: x ? x.name : '' }),
+        chequeNo: r.chequeNo, setChq: (e) => this.setRow(i, { chequeNo: e.target.value }), chqBlur: () => this.chequeCheck(i),
+        amount: r.amount, setAmt: (e) => { const v = e.target.value; const patch = { amount: v }; if (r.allocs && r.allocs.length && this.n(v) + 0.005 < r.allocs.reduce((a, x) => a + x.amount, 0)) { patch.allocs = null; patch.billNo = ''; } this.setRow(i, patch); },
+        amtKey: (e) => { if (e.key !== 'Enter' || e.shiftKey) return; e.preventDefault(); const v = this.n(e.target.value); if (!(v > 0)) { this.fail('Please Enter Amount'); return; } this.setRow(i, { amount: v.toFixed(2) }); this.focusId(showBill ? id('n') : id('r')); },
+        billNo: r.billNo, billKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.openAdj(i); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (r.allocs && r.allocs.length && window.confirm('Remove the bill adjustment of this row?')) this.setRow(i, { allocs: null, billNo: '' }); } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) e.preventDefault(); },
+        openAdj: () => this.openAdj(i),
+        narrId: r.narr, narrText: narr ? narr.name : r.narr, pickNarr: (x) => this.setRow(i, { narr: x ? String(x.id) : '' }),
+        del: () => this.delRow(i) };
+    });
+    // the row in focus: its party (Party Details) and its adjustment (Adjust Bill Details)
+    const cr = st.rows[Math.min(st.cur, st.rows.length - 1)] || {};
+    const P = ledger(cr.partyId);
+    const pdItems = P ? [['Party', P.name], ['Address', String(P.oAddress || P.address1 || '').replace(/\s+/g, ' ').trim()], ['Area', P.area], ['City', P.city], ['State', P.state], ['Mobile', P.oMobile || P.mobile], ['Group Name', P.groupName],
+      ['Broker', P.brokerName], ['Party Group', P.partyGroupName], ['Credit Days', P.creditDays != null ? String(P.creditDays) : ''], ['Credit Limit', Number(P.creditLimit) ? this.inr(P.creditLimit, 0) : ''], ['Email', P.email], ['GST No', P.gstin],
+      ['Balance', Number(P.balance) ? this.inr(Math.abs(P.balance), 2) + (P.balance > 0 ? ' DB' : ' CR') : '0.00']].filter((x) => x[1]).map(([kk, vv]) => ({ k: kk + ' :', v: String(vv) })) : [];
+    // the old Ftype of the bill (Reffrence Type)
+    const FT = { SALE_BILL: 'SAL', PURCHASE_BILL: 'PUR', DEBIT_NOTE: 'DBNT', INTEREST_DEBIT_NOTE: 'DBNT', CREDIT_NOTE: 'CRNT', GENERAL_PURCHASE: 'GENPUR', GENERAL_SALE: 'GENSAL', SALE_RETURN: 'SALRTN', PURCHASE_RETURN: 'PURRTN', JOURNAL: 'JOUNRAL', OPENING_BALANCE: 'OPENING' };
+    const adRows = (cr.allocs || []).map((a) => ({ t: FT[a.type] || a.type || '', no: a.number, dt: this.dmy(a.date), net: a.net ? this.inr(a.net, 2) : '', amt: this.inr(a.amount, 2), chq: cr.chequeNo || '', ref: st.edit ? st.edit.number : st.nextNo || '' }));
+    const dueLine = P && (k === 'r' || k === 'p') && P.creditDays ? 'Credit Days : ' + P.creditDays : '-';
+    // Bill Adjustment
+    let ba = { open: false };
+    if (st.ba) {
+      const B = st.ba; const t = B.bills ? this.baTotals() : { amt: 0, tot: 0, rem: 0 };
+      const list = this.baRows(); const today = new Date((this.iso(f.date) || '') + 'T00:00:00').getTime();
+      const cols = (BA_COLS[k === 'p' ? 'p' : 'r']);
+      const selected = (B.bills || []).filter((b) => this.n(B.sel[b.id]) > 0);
+      const prow = st.rows[B.i] || {}; const pp = ledger(prow.partyId);
+      ba = { open: true, sub: (pp ? pp.name : '') + ' · Amount ' + this.inr(t.amt, 2), q: B.q, onQ: (e) => this.setState({ ba: { ...this.state.ba, q: e.target.value, hi: 0 } }), key: (e) => this.baKey(e),
+        remL: k === 'rr' ? 'Return Amt' : k === 'p' ? 'Payment Amt' : 'Receive Amt', rem: this.inr(t.rem, 2), tot: this.inr(t.tot, 2), paid: this.inr(selected.reduce((a, b) => a + (b.net - b.pending), 0) + t.tot, 2),
+        auto: !!B.auto, togAuto: (e) => this.setState({ ba: { ...this.state.ba, auto: !!e.target.checked } }), selN: String(selected.length), selAmt: this.inr(selected.reduce((a, b) => a + (Number(b.net) || 0), 0), 2),
+        cols: [{ l: '..', a: '' }].concat(cols.map((c) => ({ l: c[1], a: c[2] || '' }))),
+        has: !!B.bills && list.length > 0, none: !B.bills || !list.length, msg: !B.bills ? 'Loading pending bills…' : B.q ? 'No bill matches "' + B.q + '"' : k === 'rr' ? 'No bills settled for this party' : 'No pending bills — the amount goes on account',
+        more: list.length > 400 ? 'Showing 400 of ' + list.length.toLocaleString('en-IN') + ' bills — type in the search box to find others' : '',
+        rows: list.slice(0, 400).map((b, j) => {
+          const on = this.n(B.sel[b.id]) > 0; const adj = B.sel[b.id];
+          const rem = k === 'rr' ? b.settled : b.pending; const paid = b.net - b.pending;
+          const dd = today ? Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5)) : '';
+          const val = { no: b.number, dt: this.dmy(b.date), net: this.inr(b.net, 2), paid: this.inr(paid, 2), rem: this.inr(rem, 2), qty: b.qty ? this.inr(b.qty, 3) : '', brk: b.brokerName || '', intp: '', diff: '',
+            book: b.bookName || '', cdp: '', cdr: '', tdisc: b.disc ? this.inr(b.disc, 2) : '', brand: b.brand || '', cp: b.collectionPersonName || '', tfr: b.freight ? this.inr(b.freight, 2) : '', avg: b.avgRate ? this.inr(b.avgRate, 2) : '',
+            al: '', cr: String(b.creditDays || 0), dd: String(dd), pdi: '', bi: '', gst: '', wg: '' };
+          return { no: b.number, on, cls: [b.locked ? 'lk' : '', on ? 'tk' : '', j === B.hi ? 'cur' : ''].join(' ').trim(),
+            pick: () => this.setState({ ba: { ...this.state.ba, hi: j } }), tog: () => this.baToggle(b),
+            cells: cols.map((c) => c[0] === 'adj'
+              ? { ed: true, ro: false, id: 'ba-a-' + b.id, v: adj ?? '', on: (e) => { const sel = { ...this.state.ba.sel }; const v = e.target.value; if (this.n(v) > 0) sel[b.id] = v; else delete sel[b.id]; this.setState({ ba: { ...this.state.ba, sel } }); }, stop: (e) => e.stopPropagation() }
+              : { ed: false, ro: true, v: val[c[0]], a: c[2] || '' }) };
+        }),
+        foot: [{ v: '' }].concat(cols.map((c) => ({ a: c[2] || '', v: c[0] === 'net' ? this.inr(list.reduce((a, b) => a + (Number(b.net) || 0), 0), 2) : c[0] === 'rem' ? this.inr(list.reduce((a, b) => a + (Number(k === 'rr' ? b.settled : b.pending) || 0), 0), 2) : c[0] === 'adj' ? this.inr(t.tot, 2) : c[0] === 'no' ? list.length + ' bills' : '' }))),
+        ok: () => this.baOk(), close: () => this.setState({ ba: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ ba: null }); } };
     }
-    const f = st.f;
-    const ord = (first) => { const notBank = lk.ledgers.filter((a) => a.kind !== 'BANK' && a.kind !== 'CASH'); return notBank.filter((a) => a.kind === first).concat(notBank.filter((a) => a.kind !== first)); };
-    const kindL = { CUSTOMER: 'Sundry Debtors', SUPPLIER: 'Sundry Creditors', BROKER: 'Broker', TRANSPORTER: 'Transporter', EXPENSE: 'Expense', INCOME: 'Income', BANK: 'Bank', CASH: 'Cash' };
-    const lkx = this.lkx(lk, k, ord);
-    const partyList = lkx.parties;
-    const P = lkx.byId.get(String(f.partyId));
-    const set = {}; ['amount', 'date', 'mode', 'bankAccountId', 'instrumentNo', 'narration', 'instrumentDate', 'slipNo', 'collectionPersonId', 'partyBank'].forEach((key) => { set[key] = (e) => this.setState({ f: { ...this.state.f, [key]: e.target.value }, note: this.state.err ? '' : this.state.note, err: false }); });
-    set.partyId = (e) => this.pickParty(e.target.value);
-    set.bookId = (e) => this.setBook(e.target.value);
-    const amt = n(f.amount);
-    set.amount = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, amount: v } }); if (Object.keys(this.state.adj).length === 0 && n(v) > 0) this.auto(n(v)); };
-    const today = Date.now();
-    const bills = (st.bills || []).map((b) => { const dd = b.dueDate || b.date; const age = Math.round((today - new Date(String(dd).slice(0, 10) + 'T00:00:00').getTime()) / 864e5); const on = !st.off[b.id] && n(st.adj[b.id]) > 0;
-      return { no: b.number, dt: dmy(b.date), age: age > 0 ? age + ' days' : 'Due ' + dmy(dd), tc: age > 60 ? 'tag t-red' : age > 30 ? 'tag t-orange' : 'tag t-gray', amt: inr(b.net, 2), paid: inr(b.net - b.pending, 2), pend: inr(k === 'rr' ? b.settled : b.pending, 2), qty: b.qty ? inr(b.qty, 3) : '—', brk: b.brokerName || '—', book: b.bookName || '—', brand: b.brand || '—', cp: b.collectionPersonName || '—',
-        avg: b.avgRate ? inr(b.avgRate, 2) : '—', cr: String(b.creditDays || 0), diff: String(Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5))), adj: st.off[b.id] ? '' : st.adj[b.id] ?? '', on,
-        tog: () => { if (on) this.setState({ off: { ...this.state.off, [b.id]: true } }); else { const used = (st.bills || []).reduce((a, x) => a + (x.id !== b.id && !st.off[x.id] ? n(st.adj[x.id]) : 0), 0); const cap = k === 'rr' ? b.settled : b.pending; const a = Math.min(cap, Math.max(0, amt - used)) || cap; this.setState({ off: { ...this.state.off, [b.id]: false }, adj: { ...this.state.adj, [b.id]: a.toFixed(2) } }); } },
-        set: (e) => this.setState({ adj: { ...this.state.adj, [b.id]: e.target.value }, off: { ...this.state.off, [b.id]: false } }) }; });
-    const adjT = (st.bills || []).reduce((a, b) => a + (st.off[b.id] ? 0 : n(st.adj[b.id])), 0);
-    const sm = st.sm;
-    const out = sm ? sm.outstanding : P ? Math.abs(P.balance) : 0;
-    const after = Math.max(0, out + (k === 'rr' ? amt : 0) - (k === 'r' || k === 'p' ? amt : 0));
-    const od = sm ? sm.overdue : 0;
-    const openB = sm ? sm.bills || [] : [];
-    const delay = openB.length ? Math.round(openB.reduce((a, b) => a + (b.overdueDays || 0), 0) / openB.length) : 0;
-    const typ = { r: 'RECEIPT', p: 'PAYMENT', rr: 'RECEIPT_RETURN' }[k];
-    const recent = sm ? sm.recent.filter((x) => x.type === typ && (!st.edit || x.id !== st.edit.id)).slice(0, 4).map((x) => ({ a: x.number, b: dmy(x.date) + ' · ₹ ' + inr(Math.abs(x.amount || x.netAmount), 0), open: () => this.openDoc(k, x.id) })) : [];
-    const name = P ? P.name : { r: 'Select party', p: 'Select party', c: 'Select account', j: 'Select account' }[k];
-    return { ...base, docNo: st.nextNo || '…', partyLabel: { r: 'Received from', p: 'Paid to', rr: 'Cheque returned by', c: 'Deposit into', j: 'Debit account' }[k], bankLabel: { r: 'Bank account', p: 'Bank account', rr: 'Bank account', c: 'Withdraw from', j: 'Credit account' }[k],
-      partyName: name, partySub: P ? (kindL[P.kind] || P.kind) + (P.city ? ' · ' + P.city : '') : '—', initial: P ? P.name.replace(/^(Shree|Shri|The)\s+/i, '').charAt(0) : '+', p: r ? 'GU' : 'PB', drcr: P && P.balance < 0 ? 'Cr' : 'Dr',
-      f: { ...f, partyId: f.partyId || '', amount: f.amount ?? '', instrumentNo: f.instrumentNo ?? '', narration: f.narration ?? '', instrumentDate: f.instrumentDate ?? '', slipNo: f.slipNo ?? '', collectionPersonId: f.collectionPersonId ?? '', partyBank: f.partyBank ?? '' }, set,
-      lkx, pickP: (r) => this.pickParty(r ? String(r.id) : ''), pickBank: (r) => this.setState({ f: { ...this.state.f, bankAccountId: r ? String(r.id) : '' } }), pickColl: (r) => this.setState({ f: { ...this.state.f, collectionPersonId: r ? String(r.id) : '' } }),
-      opt: { books: (lk.books || []).filter((b) => b.voucherType === typ).map((b) => ({ v: String(b.id), l: b.name })), parties: [], banks: [], collectors: [{ v: '', l: 'Select…' }].concat((lk.collectionPersons || []).map((a) => ({ v: String(a.id), l: a.name }))) },
-      bills, noBills: !!f.partyId && bills.length === 0, allOn: bills.length > 0 && bills.every((b) => b.on),
-      togAll: () => { if (bills.length && bills.every((b) => b.on)) { const off = {}; (st.bills || []).forEach((b) => { off[b.id] = true; }); this.setState({ off }); } else this.auto(amt || (st.bills || []).reduce((a, b) => a + b.pending, 0)); },
-      autoAdj: () => this.auto(amt),
-      sm: { amt: '₹ ' + inr(amt, 2), l2: k === 'c' || k === 'j' ? 'Debit' : 'Adjusted', adj: '₹ ' + inr(k === 'c' || k === 'j' ? amt : adjT, 2), l3: k === 'c' || k === 'j' ? 'Credit' : 'On account', onAcc: '₹ ' + inr(k === 'c' || k === 'j' ? amt : Math.max(0, amt - adjT), 2), after: '₹ ' + inr(k === 'c' || k === 'j' ? Math.abs(P ? P.balance : 0) : after, 2) },
-      ac: { out: '₹ ' + inr(out, 2), od: '₹ ' + inr(od, 2), odC: od > 0 ? 'tag t-red' : 'tag t-green', cr: P && P.creditDays != null ? P.creditDays + ' days' : '—', delay: openB.length ? (delay >= 0 ? '+' : '') + delay + ' days' : '—' },
-      recent, noRecent: recent.length === 0, footTag: st.last ? 'Last saved ' + st.last.number : 'Use Send voucher to print or share after saving',
-      openLedger: (e) => { try { if (P) window.localStorage.setItem('yf-ledger', JSON.stringify({ id: P.id, name: P.name })); } catch (er) {} }
+    // Show Vouchers
+    const SV = st.sv || { from: f.date, to: f.date, rows: null };
+    const svRows = (SV.rows || []).map((x) => ({ no: x.number, dt: this.dmy(x.date), party: x.partyName || '', amt: this.inr(Math.abs(Number(x.netAmount || x.amount) || 0), 2), cls: st.edit && st.edit.id === x.id ? 'cur' : '', open: () => this.openDoc(k, x.id) }));
+    const d = st.edit;
+    const ud = d ? (d.updatedAt || d.createdAt) : null;
+    return {
+      theme, seg: { r: k === 'r' ? 'on' : '', p: k === 'p' ? 'on' : '', rr: k === 'rr' ? 'on' : '', c: k === 'c' ? 'on' : '' },
+      setR: () => this.setKind('r'), setP: () => this.setKind('p'), setRR: () => this.setKind('rr'), setC: () => this.setKind('c'),
+      title: TITLES[tKey], tagL: d ? 'Edit' : 'New', tagC: d ? 'tag t-blue' : 'tag',
+      regHref: this.regPage(), regL: k === 'p' ? 'Payment register' : k === 'rr' ? 'Receipt return register' : k === 'c' ? 'Receipt register' : 'Receipt register',
+      menuOpen: !!st.menu, menuT: () => this.setState({ menu: !this.state.menu }),
+      hrefBank: 'MasterForm' + sfx + '.dc.html#bank-names', hrefNarr: 'MasterForm' + sfx + '.dc.html#narrations', hrefParty: 'AccountMaster' + sfx + '.dc.html',
+      nav: { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last') },
+      svq: st.svq, setSvq: (e) => this.setState({ svq: e.target.value }), svKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.findVoucher(e.target.value); } },
+      print: () => { if (d) try { window.open('/print/' + SLUG[k] + '/' + d.id, '_blank'); } catch (e) {} }, noPrint: !d,
+      udt: d && ud ? 'Saved ' + this.dmy(String(ud).slice(0, 10)) + ' ' + String(ud).slice(11, 16) : '',
+      showOpen: !!st.show, showT: () => { const on = !this.state.show; this.setState({ show: on }); if (on) setTimeout(() => this.loadShow(), 0); },
+      r1Cls: 'orow r1' + (k === 'r' && !cash ? '' : ' nc'), isRec: k === 'r' && !cash,
+      bankL: cash ? 'Cash Account' : k === 'c' ? 'Withdraw From' : 'Bank Account', lkx, f, set,
+      pickBank: (x) => this.setBank(x ? String(x.id) : ''),
+      balance: bal === null ? '' : this.inr(Math.abs(bal), 2) + (bal >= 0 ? ' DB' : ' CR'),
+      modes: MODES, setMode: (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, modeName: v } }); if (v !== 'CHEQUE' && !this.state.edit) { /* old: a mode other than CHEQUE clears the cheque no */ this.setState({ rows: this.state.rows.map((r) => ({ ...r, chequeNo: k === 'p' ? '' : r.chequeNo })) }); } else if (v === 'CHEQUE' && k === 'p' && !this.state.edit) this.state.rows.forEach((r, i) => { if (r.partyId && !r.chequeNo) this.nextCheque(i); }); },
+      docNo: st.nextNo || '', dayName,
+      setDate: (v) => {
+        const fy = this.api() && this.api().fy; const iso = this.iso(v);
+        if (iso && fy && fy.startDate && fy.endDate && (iso < fy.startDate.slice(0, 10) || iso > fy.endDate.slice(0, 10))) { this.setState({ f: { ...this.state.f, date: this.today() }, note: 'Please Enter Date Between ' + this.dmy(fy.startDate) + 'TO' + this.dmy(fy.endDate), err: true }); this.focusId('p-dt'); return; }
+        this.setState({ f: { ...this.state.f, date: v } });
+      },
+      searchKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.searchBill(); } },
+      ccLimit: '',
+      gridT: k === 'c' ? 'Deposit Into' : 'Account Details', gridHint: showBill ? 'Enter on Bill No adjusts the amount against bills · Enter on Remark goes to Remark below' : 'Enter on Remark goes to Remark below',
+      partyL: k === 'c' ? 'Account Name' : 'Party Name', showBank, showChq, showBill, grid, noop: () => {},
+      addRow: () => this.addRow(),
+      footCount: st.rows.filter((r) => r.partyId).length + ' row' + (st.rows.filter((r) => r.partyId).length === 1 ? '' : 's'), footAmt: this.inr(total, 2),
+      dueLine, rmkKey: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); const b = document.querySelector('[data-save="1"]'); if (b) b.focus(); } },
+      dk: { p: st.dock === 'p' ? 'on' : '', a: st.dock === 'a' ? 'on' : '' }, dockP: () => this.setState({ dock: this.state.dock === 'p' ? '' : 'p' }), dockA: () => this.setState({ dock: this.state.dock === 'a' ? '' : 'a' }),
+      dockOpenP: st.dock === 'p', dockOpenA: st.dock === 'a',
+      pd: { has: pdItems.length > 0, none: !pdItems.length, items: pdItems },
+      ad: { has: adRows.length > 0, none: !adRows.length, rows: adRows },
+      sv: { from: SV.from, to: SV.to, setFrom: (v) => { this.setState({ sv: { ...(this.state.sv || {}), from: v, to: (this.state.sv || {}).to || v } }); setTimeout(() => this.loadShow(), 0); }, setTo: (v) => { this.setState({ sv: { ...(this.state.sv || {}), to: v, from: (this.state.sv || {}).from || v } }); setTimeout(() => this.loadShow(), 0); },
+        has: svRows.length > 0, none: !svRows.length, rows: svRows, msg: SV.rows === null ? 'Loading…' : 'No vouchers in these dates' },
+      ba,
+      note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save', save: () => this.save(),
+      noDel: !d || !!st.busy, remove: () => this.remove(), cancel: () => this.newDoc()
     };
   }
 }
