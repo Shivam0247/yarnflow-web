@@ -4,13 +4,13 @@
  *     delivery party, agent, sales person, supplier, credit days and the item line.
  *  2. Purchase Id → "Purchase Stock Pending List": pending purchase stock of that item, bought from the supplier's
  *     party group; the picked purchase line gives the lot, grade, challan, cartons and quantity.
- *  3. Save → the schedule, and with it the sale bill in the schedule book's sale book (old
- *     Bok_DispBaseSale_SlBkCode). The schedule rate includes GST: the bill rate is rate ÷ (1 + GST%), so the bill
+ *  3. Save → the schedule; and, only when the book says so (old Bok_DispBaseSale_AutoReq — off on every old
+ *     schedule book), with it the sale bill in the book's sale book (Bok_DispBaseSale_SlBkCode). The schedule rate includes GST: the bill rate is rate ÷ (1 + GST%), so the bill
  *     total is Sch. Qty × Rate. Changing the schedule makes its bill again under the same number; deleting it
  *     deletes the bill. A bill with an e-invoice or an e-way bill keeps its schedule as it is.
  */
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { books, items, vouchers, voucherLines } from '../db/schema.js';
+import { accounts, books, items, vouchers, voucherLines } from '../db/schema.js';
 import { conflict, unprocessable } from '../lib/errors.js';
 import { r3 } from '../lib/money.js';
 import type { Ctx } from './context.js';
@@ -159,11 +159,15 @@ export async function autoBillOf(ctx: Ctx, scheduleId: number): Promise<AutoBill
   return { id, number: v.number, irn: v.irn ?? null, ewbNo: v.ewbNo ?? null, shared: other.rows.length > 0 || r.rows.length > 1, v };
 }
 
-/** the sale book a schedule book bills in (old Bok_DispBaseSale_SlBkCode) */
+/** the sale book a schedule book bills in at save — only when the book says so (old Bok_DispBaseSale_AutoReq, with
+ *  the sale book Bok_DispBaseSale_SlBkCode). Otherwise, as the old DISPATCH SCHEDULE book, the schedule is saved alone
+ *  and its sale bill is made in Sale Bill: party → the pending challan list (Dispatch Schedule). */
 async function saleBookOf(ctx: Ctx, bookId: number | null) {
   if (!bookId) return null;
   const [b] = await ctx.db.select({ extra: books.extra }).from(books).where(eq(books.id, bookId));
-  const sb = Number((b?.extra as Row | null)?.autoSaleBookId) || 0;
+  const x = (b?.extra as Row | null) ?? {};
+  if (x.autoSaleBill !== true) return null;
+  const sb = Number(x.autoSaleBookId) || 0;
   if (!sb) return null;
   const [s] = await ctx.db.select({ id: books.id, isActive: books.isActive }).from(books).where(and(eq(books.id, sb), eq(books.voucherType, 'SALE_BILL')));
   return s && s.isActive ? s.id : null;
@@ -182,8 +186,15 @@ export async function releaseAutoBill(ctx: Ctx, scheduleId: number, scheduleNo: 
   await deleteDoc(ctx, TYPES.SALE_BILL, b.id);
   // what was written on the bill itself is kept for the bill made again
   const v = b.v;
-  return { number: v.number, bookId: v.bookId, lrNo: v.lrNo, lrDate: v.lrDate, driverName: v.driverName, parcels: v.parcels, remark: v.remark, refNo: v.refNo,
+  return { number: v.number, bookId: v.bookId, refDate: v.refDate, lrNo: v.lrNo, lrDate: v.lrDate, driverName: v.driverName, parcels: v.parcels, remark: v.remark, refNo: v.refNo,
     collectionPersonId: v.collectionPersonId, distanceKm: v.distanceKm, extra: v.extra };
+}
+
+/** the collection person the party is given to (old P_Collector) */
+async function partyCollector(ctx: Ctx, partyId: number | null) {
+  if (!partyId) return null;
+  const [a] = await ctx.db.select({ c: accounts.collectionPersonId }).from(accounts).where(eq(accounts.id, partyId));
+  return a?.c ?? null;
 }
 
 /** make (or make again) the sale bill of an approved schedule in its book's sale book */
@@ -206,7 +217,10 @@ export async function syncAutoBill(ctx: Ctx, scheduleId: number, keep?: Awaited<
     bookId, number: keep?.number ?? undefined, date: ds.date, partyId: ds.partyId, deliveryPartyId: ds.deliveryPartyId, brokerId: ds.brokerId, salesPersonId: ds.salesPersonId,
     millId: ds.millId, creditDays: ds.creditDays, transporterId: ds.transporterId, vehicleNo: ds.vehicleNo, deliveryAddress: ds.deliveryAddress, costCenterId: ds.costCenterId,
     lrNo: keep?.lrNo ?? ds.lrNo, lrDate: keep?.lrDate ?? ds.lrDate, driverName: keep?.driverName ?? undefined, parcels: keep?.parcels ?? undefined, remark: keep?.remark ?? undefined,
-    refNo: keep?.refNo ?? undefined, collectionPersonId: keep?.collectionPersonId ?? undefined, distanceKm: keep?.distanceKm ?? undefined,
+    // the order the schedule was made from is the bill's Order No / Order Dt (old Sal_SuppPONo / Sal_SuppPODate), and the
+    // party's collection person comes with the party (old GetPartyDetails)
+    refNo: keep?.refNo ?? ds.refNo ?? undefined, refDate: keep?.refDate ?? ds.refDate ?? undefined,
+    collectionPersonId: keep?.collectionPersonId ?? (await partyCollector(ctx, ds.partyId)) ?? undefined, distanceKm: keep?.distanceKm ?? undefined,
     extra: Object.fromEntries(Object.entries({ ...kx, scheduleNo: ds.number }).filter(([, v]) => typeof v === 'string' && v !== '').map(([k, v]) => [k, String(v).slice(0, 240)])),
     lines: lines.map((l) => {
       const g = l.itemId ? gstOf.get(l.itemId) ?? N(l.gstRate) : N(l.gstRate);

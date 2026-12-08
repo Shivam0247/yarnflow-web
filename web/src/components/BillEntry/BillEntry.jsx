@@ -40,7 +40,8 @@ const COLS = {
     ['pcs', 'Cartoon', 'n', 64, 0], ['cops', 'Cops', 'n', 64, 0], ['qty', 'Weight', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56],
     ['disc', 'Dis(Rs.)', 'c', 0, 2], ['freightPct', 'Freight(%)', 'n', 66], ['freightAmt', 'Freight(Rs)', 'n', 76, 2], ['insurancePct', 'Insurance Per', 'n', 66], ['insAmt', 'Insurance Amt', 'n', 76, 2],
     ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'], ['igst', 'IGST.(Rs)', 'c', 0, 2], ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'],
-    ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2], ['boxType', 'Box/Pallet', 'e', 90], ['amount', 'Amount', 'c', 0, 2]
+    ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2], ['boxType', 'Box/Pallet', 'e', 90], ['godownId', 'Godown', 'g', 110], ['bomId', 'B.O.M. Id', 'c'],
+    ['amount', 'Amount', 'c', 0, 2]
   ],
   purchase: [
     ['itemCode', 'Item Code'], ['itemName', 'Item Name', 'item'], ['brand', 'Brand', 'e', 124], ['grade', 'Grade', 'e', 70], ['hsn', 'HSN Code'], ['unit', 'Unit'], ['lrNo', 'L.R. No.', 'e', 110],
@@ -90,8 +91,11 @@ class Component extends DCLogic {
   isView() { return this.props.mode === 'view'; }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
   // old CleareText: a new bill starts today; a purchase bill's Inv. Dt. is today too
-  blank() { return { bookId: '', number: '', date: this.today(), isTcs: '0', partyId: '', deliveryPartyId: '', brokerId: '', salesPersonId: '', creditDays: '', doNo: '', invNo: '', invDate: this.isPur() ? this.today() : '', millId: '', transporterId: '', lrNo: '', lrDate: '', vehicleNo: '', driverName: '', ewbNo: '', collectionPersonId: '', addLess: '', remark: '', qtyNoHsn: false, tdsRate: null }; }
-  blankRow() { return { key: KEYSEQ++, itemId: null, itemCode: '', itemName: '', brand: '', grade: '', hsn: '', unit: '', lrNo: '', remark1: '', challanNo: '', challanDate: '', lotNo: '', pcs: '', cops: '', qty: '', rate: '', discPct: '', freightPct: '', freightAmt: '', fBy: 'per', insurancePct: '', insAmt: '', iBy: 'per', gstRate: '', boxType: '', sourceLineId: null, orderNo: '', orderRate: '', purchaseRef: '', purchaseInvNo: '', extra: null }; }
+  blank() { return { bookId: '', number: '', date: this.today(), isTcs: '0', partyId: '', deliveryPartyId: '', brokerId: '', salesPersonId: '', creditDays: '', doNo: '', invNo: '', invDate: this.isPur() ? this.today() : '', millId: '', transporterId: '', lrNo: '', lrDate: '', vehicleNo: '', driverName: '', ewbNo: '', collectionPersonId: '', addLess: '', remark: '', qtyNoHsn: false, tdsRate: null,
+    // the rest of the old sale Other Details
+    tranDocNo: '', tranDocDate: '', driverLicense: '', orderNo: '', orderDate: '', adjBillNo: '', adjBillDate: '', parcels: '', poNo: '', godownCompanyId: '', haste: '', parcelNo: '',
+    policyId: '', currency: '' }; }
+  blankRow() { return { key: KEYSEQ++, godownId: '', bomId: '', itemId: null, itemCode: '', itemName: '', brand: '', grade: '', hsn: '', unit: '', lrNo: '', remark1: '', challanNo: '', challanDate: '', lotNo: '', pcs: '', cops: '', qty: '', rate: '', discPct: '', freightPct: '', freightAmt: '', fBy: 'per', insurancePct: '', insAmt: '', iBy: 'per', gstRate: '', boxType: '', sourceLineId: null, orderNo: '', orderRate: '', purchaseRef: '', purchaseInvNo: '', extra: null }; }
 
   componentDidMount() {
     try { const b = JSON.parse(window.localStorage.getItem('yf-back') || 'null'); if (b && b.href) this.setState({ back: b }); } catch (e) {}
@@ -185,7 +189,7 @@ class Component extends DCLogic {
       const lx = l.extra || {};
       return { ...this.blankRow(), itemId: l.itemId || null, itemCode: s(l.itemCode), itemName: s(l.itemName || l.description), brand: s(l.brand), grade: s(l.grade), hsn: s(l.hsn), unit: s(l.unit),
         lrNo: s(l.lrNo), remark1: s(l.remark1), challanNo: s(l.challanNo), challanDate: this.dmy(l.challanDate), lotNo: s(l.lotNo), pcs: nz(l.pcs), cops: nz(l.cops), qty: s(l.qty), rate: s(l.rate),
-        discPct: nz(l.discPct), gstRate: s(l.gstRate), boxType: s(lx.boxType),
+        discPct: nz(l.discPct), gstRate: s(l.gstRate), boxType: s(lx.boxType), godownId: s(l.godownId), bomId: s(lx.bomId),
         // freight / insurance as saved: Rs a unit, or the amount typed (the old grid kept both: amount ÷ weight)
         ...this.byOf('f', l.qty, l.freightPct, l.freightAmount),
         ...this.byOf('i', this.insUnit(d.bookId) ? l.qty : ((Number(l.basicAmount) || 0) - (Number(l.discAmount) || 0)) / 100, l.insurancePct, l.insuranceAmount),
@@ -203,7 +207,10 @@ class Component extends DCLogic {
       f: { bookId: s(d.bookId), number: s(d.number), date: this.dmy(d.date), isTcs: d.isTcs || Number(d.tcsAmount) ? '1' : '0', partyId: s(d.partyId), deliveryPartyId: s(d.deliveryPartyId),
         brokerId: s(d.brokerId), salesPersonId: s(d.salesPersonId), creditDays: s(d.creditDays), doNo: s(d.doNo), invNo: s(d.refNo), invDate: this.dmy(d.refDate), millId: s(d.millId),
         transporterId: s(d.transporterId), lrNo: s(d.lrNo), lrDate: this.dmy(d.lrDate), vehicleNo: s(d.vehicleNo), driverName: s(d.driverName), ewbNo: s(d.ewbNo),
-        collectionPersonId: s(d.collectionPersonId), addLess: Number(d.addLess) ? s(d.addLess) : '', remark: s(d.remark), qtyNoHsn: x.qtyNoHsn === '1', tdsRate: d.tdsRate != null ? Number(d.tdsRate) : null }
+        collectionPersonId: s(d.collectionPersonId), addLess: Number(d.addLess) ? s(d.addLess) : '', remark: s(d.remark), qtyNoHsn: x.qtyNoHsn === '1', tdsRate: d.tdsRate != null ? Number(d.tdsRate) : null,
+        tranDocNo: s(x.tranDocNo), tranDocDate: s(x.tranDocDate), driverLicense: s(x.driverLicense), orderNo: this.isPur() ? '' : s(d.refNo), orderDate: this.isPur() ? '' : this.dmy(d.refDate),
+        adjBillNo: s(x.adjBillNo), adjBillDate: s(x.adjBillDate), parcels: Number(d.parcels) ? s(d.parcels) : '', poNo: s(x.poNo), godownCompanyId: s(x.godownCompanyId), haste: s(x.haste),
+        parcelNo: s(x.parcelNo), policyId: s(x.policyId), currency: s(d.currency) }
     });
   }
 
@@ -238,7 +245,11 @@ class Component extends DCLogic {
       brokers: live ? lk.brokers || [] : [],
       // old: BrokerMst Brk_Type SALEPERSON, not blocked
       salesPersons: live ? (lk.salesPersons || []).filter((p) => p.role === 'SALES_PERSON' && !p.isBlocked) : [],
-      collectors: live ? lk.collectionPersons || [] : [], transporters: live ? lk.transporters || [] : [], vehicles: live ? (lk.vehicles || []).filter((x) => x.number) : [],
+      collectors: live ? lk.collectionPersons || [] : [],
+      // old Godown (BrokerMst GODOWN), Policy No (DescriptionMst SalPolicy), Currency; the line Godown (GodownMst)
+      godownPersons: live ? lk.godownPersons || [] : [], policies: live ? lk.salePolicies || [] : [], currencies: live ? lk.currencies || [] : [],
+      lineGodowns: live ? lk.godowns || [] : [], nameCols: [{ k: 'name', l: 'Name', w: 260 }, { k: 'code', l: 'Code', w: 100 }],
+      transporters: live ? lk.transporters || [] : [], vehicles: live ? (lk.vehicles || []).filter((x) => x.number) : [],
       // old FillItemList: the book's item groups (all items when the book names none)
       items: live ? (lk.items || []).filter((i) => i.isActive !== false && (!bk || !bk.itemGroups || !bk.itemGroups.length || bk.itemGroups.includes(i.groupId))) : []
     };
@@ -361,7 +372,18 @@ class Component extends DCLogic {
       if (f.partyId && String(f.partyId) !== String(first.partyId) && this.state.rows.length) { this.fail('Please Select Challan Of Same Party'); return; }
     }
     const fresh = !this.state.rows.some((r) => r.itemId);
+    const partyChanged = !pur && String(f.partyId || '') !== String(first.partyId || '');
     if (!pur) f.partyId = s(first.partyId);
+    // the party set by the challan brings its own details, as choosing it in Party Name (old GetPartyDetails): its
+    // collection person always; credit days, agent and sales person when the challan has none
+    if (partyChanged) {
+      const pp = L.at.get(String(first.partyId)) || {};
+      const s0 = (v) => (v === null || v === undefined || v === 0 ? '' : String(v));
+      f.collectionPersonId = s0(pp.collectionPersonId);
+      if (!first.brokerId) f.brokerId = s0(pp.brokerId);
+      if (!first.salesPersonId) f.salesPersonId = s0(pp.salesPersonId);
+      if (first.creditDays === null || first.creditDays === undefined) f.creditDays = s0(pp.creditDays);
+    }
     if (fresh || !f.deliveryPartyId) f.deliveryPartyId = s(first.deliveryPartyId || first.partyId);
     if (first.brokerId && (fresh || !f.brokerId)) f.brokerId = s(first.brokerId);
     if (first.salesPersonId && (fresh || !f.salesPersonId)) f.salesPersonId = s(first.salesPersonId);
@@ -372,6 +394,8 @@ class Component extends DCLogic {
       if (first.vehicleNo) f.vehicleNo = s(first.vehicleNo);
       if (first.vLrNo) f.lrNo = s(first.vLrNo);
       if (first.lrDate) f.lrDate = this.dmy(first.lrDate);
+      // the order the schedule was made from: Order No / Order Dt (old Sal_SuppPONo / Sal_SuppPODate)
+      if (first.refNo && (fresh || !f.orderNo)) { f.orderNo = s(first.refNo); f.orderDate = this.dmy(first.refDate); }
       const p = L.at.get(String(first.partyId)); if (p && p.tcsApplicable) f.isTcs = '1';
     }
     const made = list.map((r) => {
@@ -384,7 +408,7 @@ class Component extends DCLogic {
         lotNo: s(r.lotNo), remark1: pur ? '' : s(r.remark1), pcs: pur ? '' : (Number(r.pcs) ? s(r.pcs) : ''), cops: pur ? '' : (Number(r.cops) ? s(r.cops) : ''), qty: s(r3(r.pendingQty)), rate: s(rate),
         discPct: Number(r.discPct) ? s(r.discPct) : '', freightPct: Number(r.freightPct) ? s(r.freightPct) : '', fBy: 'per', gstRate: s(g), sourceLineId: r.lineId,
         orderNo: pur ? s(r.number) : s(r.orderNumber), orderRate: pur ? s(r.rate) : '', challanNo: pur ? '' : s(r.number), challanDate: pur ? '' : this.dmy(r.date),
-        purchaseRef: pur ? '' : s(r.purchaseRef), purchaseInvNo: pur ? '' : s(r.purchaseInvNo), lrNo: pur ? '' : s(r.lrNo), boxType: s(r.boxType) };
+        purchaseRef: pur ? '' : s(r.purchaseRef), purchaseInvNo: pur ? '' : s(r.purchaseInvNo), lrNo: pur ? '' : s(r.lrNo), boxType: s(r.boxType), godownId: s(r.godownId) };
     });
     const rows = this.state.rows.filter((r) => r.itemId).concat(made);
     this.setState({ f, rows, pl: null, dirty: true, note: made.length + (made.length === 1 ? ' line' : ' lines') + ' added from the ' + this.k().pick, err: false });
@@ -553,17 +577,21 @@ class Component extends DCLogic {
       bookId: id(f.bookId), number: f.number && f.number !== auto ? f.number.trim() : undefined, date: this.iso(f.date),
       partyId: id(f.partyId), deliveryPartyId: id(f.deliveryPartyId), brokerId: id(f.brokerId), salesPersonId: id(f.salesPersonId),
       creditDays: n(f.creditDays) ?? 0, dueDate: due, millId: pur ? undefined : id(f.millId), doNo: pur ? f.doNo || null : undefined,
-      refNo: pur ? f.invNo.trim() : undefined, refDate: pur ? this.iso(f.invDate) || this.iso(f.date) : undefined,
+      // sale: Order No / Order Dt (old Sal_SuppPONo / Sal_SuppPODate); purchase: the supplier's invoice
+      refNo: pur ? f.invNo.trim() : f.orderNo.trim() || null, refDate: pur ? this.iso(f.invDate) || this.iso(f.date) : this.iso(f.orderDate),
       transporterId: id(f.transporterId), lrNo: f.lrNo || null, lrDate: this.iso(f.lrDate), vehicleNo: f.vehicleNo || null, driverName: f.driverName || null, ewbNo: f.ewbNo || null,
       collectionPersonId: id(f.collectionPersonId), isTcs: f.isTcs === '1', addLess: n(f.addLess) || 0, remark: f.remark || null,
       tdsRate: pur ? this.tdsRateNow() : undefined,
-      extra: pur ? undefined : { qtyNoHsn: f.qtyNoHsn ? '1' : '' },
+      parcels: pur ? undefined : n(f.parcels) ?? null, currency: pur || !f.currency ? undefined : f.currency,
+      extra: pur ? undefined : { qtyNoHsn: f.qtyNoHsn ? '1' : '', tranDocNo: f.tranDocNo.trim(), tranDocDate: this.iso(f.tranDocDate) ? f.tranDocDate : '', driverLicense: f.driverLicense.trim(),
+        adjBillNo: f.adjBillNo.trim(), adjBillDate: this.iso(f.adjBillDate) ? f.adjBillDate : '', poNo: f.poNo.trim(), godownCompanyId: f.godownCompanyId || '', haste: f.haste.trim(),
+        parcelNo: f.parcelNo.trim(), policyId: f.policyId || '' },
       lines: rows.map((r) => { const c = this.calc(r, false, insUnit); return { itemId: r.itemId, brand: r.brand || null, grade: r.grade || null, hsn: r.hsn || null, unit: r.unit || undefined, lotNo: r.lotNo || null,
         pcs: n(r.pcs) || 0, cops: n(r.cops) || 0, qty: n(r.qty), rate: n(r.rate), discPct: n(r.discPct) || 0,
         // Rs a unit and the amount it comes to (or the amount typed) — the server takes the amount as given
         freightPct: c.fPer || 0, freightAmount: c.freight || 0, insurancePct: c.iPer || 0, insuranceAmount: c.ins || 0,
         gstRate: n(r.gstRate) ?? undefined, remark1: r.remark1 || null, challanNo: r.challanNo || null, challanDate: this.iso(r.challanDate), lrNo: r.lrNo || null,
-        purchaseRef: r.purchaseRef || null, purchaseInvNo: r.purchaseInvNo || null, sourceLineId: r.sourceLineId || undefined,
+        purchaseRef: r.purchaseRef || null, purchaseInvNo: r.purchaseInvNo || null, sourceLineId: r.sourceLineId || undefined, godownId: id(r.godownId),
         extra: { ...(r.extra && typeof r.extra === 'object' ? Object.fromEntries(Object.entries(r.extra).filter(([, v]) => typeof v === 'string')) : {}), boxType: r.boxType || '', ...(pur ? { orderId: r.orderNo || '', orderRate: r.orderRate ? String(r.orderRate) : '' } : {}) } }; })
     };
   }
@@ -667,8 +695,11 @@ class Component extends DCLogic {
       const cells = defs.map((d, j) => {
         const [key, label, t, w] = d;
         const ed = t === 'e' || t === 'n' || t === 'd' || (t === 'item' && !r.sourceLineId);
-        if (!ed) return { ed: false, ro: true, v: v[key] === null || v[key] === undefined ? '' : String(v[key]), cls: (t === 'c' && key !== 'orderNo' ? 'c r' : 'c') + (key === 'itemName' || key === 'amount' ? ' st' : '') };
-        return { ed: true, ro: false, id: 'b-' + r.key + '-' + key, l: label, v: (key in shown ? shown[key] : r[key]) ?? '', cls: 'cin' + (t === 'n' ? ' r' : ''), im: t === 'n' ? 'decimal' : 'text',
+        // the line Godown (old Gdown, GodownMst): a list
+        if (t === 'g') return { ed: false, ro: false, sel: true, id: 'b-' + r.key + '-' + key, l: label, v: r[key] ? String(r[key]) : '', w: 'width: ' + w + 'px',
+          opts: [{ v: '', t: '' }].concat(L.lineGodowns.map((g) => ({ v: String(g.id), t: g.name }))), on: (e) => this.setRow(i, { [key]: e.target.value }), key: (e) => this.cellKey(e, i, key, j === lastEd) };
+        if (!ed) return { ed: false, ro: true, sel: false, v: v[key] === null || v[key] === undefined ? '' : String(v[key]), cls: (t === 'c' && key !== 'orderNo' ? 'c r' : 'c') + (key === 'itemName' || key === 'amount' ? ' st' : '') };
+        return { ed: true, ro: false, sel: false, id: 'b-' + r.key + '-' + key, l: label, v: (key in shown ? shown[key] : r[key]) ?? '', cls: 'cin' + (t === 'n' ? ' r' : ''), im: t === 'n' ? 'decimal' : 'text',
           w: 'width: ' + (key === 'itemName' ? 190 : w || 90) + 'px', de: key === 'itemName' || (j === lastEd && i === st.rows.length - 1) ? 'keep' : '',
           on: (e) => this.setRow(i, { [key]: e.target.value, ...(byKey[key] || {}) }), key: (e) => this.cellKey(e, i, key, j === lastEd),
           blur: t === 'd' ? (e) => { const m = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?$/.exec(String(e.target.value || '').trim()); if (m) { const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : String(new Date().getFullYear()); const z = (x) => String(x).padStart(2, '0'); this.setRow(i, { [key]: z(m[1]) + '-' + z(m[2]) + '-' + y }); } } : () => {} };
@@ -739,7 +770,7 @@ class Component extends DCLogic {
     }
 
     const set = {}; Object.keys(this.blank()).forEach((x) => { set[x] = (e) => this.setF({ [x]: e && e.target ? e.target.value : e }); });
-    const pickTo = {}; ['brokerId', 'salesPersonId', 'millId', 'transporterId', 'deliveryPartyId', 'collectionPersonId'].forEach((x) => { pickTo[x] = (r) => this.setF({ [x]: r ? String(r.id) : '' }); });
+    const pickTo = {}; ['brokerId', 'salesPersonId', 'millId', 'transporterId', 'deliveryPartyId', 'collectionPersonId', 'godownCompanyId', 'policyId'].forEach((x) => { pickTo[x] = (r) => this.setF({ [x]: r ? String(r.id) : '' }); });
     const veh = f.vehicleNo ? L.vehBy.get(String(f.vehicleNo).trim().toUpperCase()) : null;
     const STL = { POSTED: 'Saved', DRAFT: 'Draft', CANCELLED: 'Cancelled', LOCKED: 'Locked', PENDING_APPROVAL: 'Waiting for approval' };
     const stL = doc ? STL[doc.status] || doc.status : 'New';
@@ -1168,6 +1199,21 @@ class BillEntryView extends Component {
                                   </td>
                                 </>
                               ) : null}
+                              {x?.sel ? (
+                                <>
+                                  <td>
+                                    <select id={x?.id} className="cin" aria-label={x?.l} value={x?.v} onChange={x?.on} onKeyDown={x?.key} style={sx(x?.w)}>
+                                      {(x?.opts || []).map((o, $index) => (
+                                        <Fragment key={$index}>
+                                          <option value={o?.v}>
+                                            {o?.t}
+                                          </option>
+                                        </Fragment>
+                                      ))}
+                                    </select>
+                                  </td>
+                                </>
+                              ) : null}
                             </Fragment>
                           ))}
                           <td>
@@ -1242,62 +1288,126 @@ class BillEntryView extends Component {
                 </h4>
                 <table>
                   <tbody>
-                    <tr>
-                      <td className="k">
-                        Transpoter
-                      </td>
-                      <td>
-                        <Lookup fid="b-tr" cls="cin" rows={v.lkx?.transporters} cols={v.lkx?.transCols} value={v.f?.transporterId} onPick={v.pickTo?.transporterId} ph="Transporter" noun="transporter" />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="k">
-                        L.R. No
-                      </td>
-                      <td>
-                        <input className="cin" type="text" aria-label="L.R. No" value={v.f?.lrNo} onChange={v.set?.lrNo} />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="k">
-                        L.R. Dt
-                      </td>
-                      <td>
-                        <DateField fid="b-lrd" cls="cin" value={v.f?.lrDate} onChange={v.set?.lrDate} aria="L.R. Dt" />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="k">
-                        Vehical No
-                      </td>
-                      <td>
-                        <Lookup fid="b-vh" cls="cin" rows={v.lkx?.vehicles} cols={v.lkx?.vehCols} lk="number" value={v.vehId} text={v.f?.vehicleNo} onPick={v.pickVehicle} ph="Vehical No" noun="vehicle" />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="k">
-                        Driver Name
-                      </td>
-                      <td>
-                        <input className="cin" type="text" aria-label="Driver Name" value={v.f?.driverName} onChange={v.set?.driverName} />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="k">
-                        Eway Bill No
-                      </td>
-                      <td>
-                        <input className="cin" type="text" aria-label="Eway Bill No" value={v.f?.ewbNo} onChange={v.set?.ewbNo} />
-                      </td>
-                    </tr>
                     {v.isSale ? (
                       <>
+                        <tr>
+                          <td className="k">
+                            Transpoter
+                          </td>
+                          <td>
+                            <Lookup fid="b-tr" cls="cin" rows={v.lkx?.transporters} cols={v.lkx?.transCols} value={v.f?.transporterId} onPick={v.pickTo?.transporterId} ph="Transporter" noun="transporter" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Tran Doc No.
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Tran Doc No." value={v.f?.tranDocNo} onChange={v.set?.tranDocNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Tran Doc Dt.
+                          </td>
+                          <td>
+                            <DateField fid="b-tdd" cls="cin" value={v.f?.tranDocDate} onChange={v.set?.tranDocDate} aria="Tran Doc Dt." />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            L.R. No
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="L.R. No" value={v.f?.lrNo} onChange={v.set?.lrNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            L.R. Dt
+                          </td>
+                          <td>
+                            <DateField fid="b-lrd" cls="cin" value={v.f?.lrDate} onChange={v.set?.lrDate} aria="L.R. Dt" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Driver Name
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Driver Name" value={v.f?.driverName} onChange={v.set?.driverName} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Driver License
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Driver License" value={v.f?.driverLicense} onChange={v.set?.driverLicense} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Order No
+                          </td>
+                          <td>
+                            <input id="b-ono" className="cin" type="text" aria-label="Order No" value={v.f?.orderNo} onChange={v.set?.orderNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Order Dt
+                          </td>
+                          <td>
+                            <DateField fid="b-odt" cls="cin" value={v.f?.orderDate} onChange={v.set?.orderDate} aria="Order Dt" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Eway Bill No
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Eway Bill No" value={v.f?.ewbNo} onChange={v.set?.ewbNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Vehical No
+                          </td>
+                          <td>
+                            <Lookup fid="b-vh" cls="cin" rows={v.lkx?.vehicles} cols={v.lkx?.vehCols} lk="number" value={v.vehId} text={v.f?.vehicleNo} onPick={v.pickVehicle} ph="Vehical No" noun="vehicle" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Adj Bill No
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Adj Bill No" value={v.f?.adjBillNo} onChange={v.set?.adjBillNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Adj Bill Dt
+                          </td>
+                          <td>
+                            <DateField fid="b-abd" cls="cin" value={v.f?.adjBillDate} onChange={v.set?.adjBillDate} aria="Adj Bill Dt" />
+                          </td>
+                        </tr>
                         <tr>
                           <td className="k">
                             Supplier No
                           </td>
                           <td>
                             <Lookup fid="b-ml" cls="cin" rows={v.lkx?.suppliers} cols={v.lkx?.millCols} value={v.f?.millId} onPick={v.pickTo?.millId} ph="Supplier" noun="supplier" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Collection Person
+                          </td>
+                          <td>
+                            <Lookup fid="b-cp" cls="cin" rows={v.lkx?.collectors} cols={v.lkx?.personCols} value={v.f?.collectionPersonId} onPick={v.pickTo?.collectionPersonId} ph="Collection person" noun="collection person" />
                           </td>
                         </tr>
                         <tr>
@@ -1316,16 +1426,133 @@ class BillEntryView extends Component {
                             {v.einv?.ack}
                           </td>
                         </tr>
+                        <tr>
+                          <td className="k">
+                            No of Parcel
+                          </td>
+                          <td>
+                            <input className="cin r" type="text" inputMode="numeric" aria-label="No of Parcel" value={v.f?.parcels} onChange={v.set?.parcels} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            P.O. No
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="P.O. No" value={v.f?.poNo} onChange={v.set?.poNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Godown
+                          </td>
+                          <td>
+                            <Lookup fid="b-gd" cls="cin" rows={v.lkx?.godownPersons} cols={v.lkx?.nameCols} value={v.f?.godownCompanyId} onPick={v.pickTo?.godownCompanyId} ph="Godown" noun="godown" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Haste
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Haste" value={v.f?.haste} onChange={v.set?.haste} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Parcel No
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Parcel No" value={v.f?.parcelNo} onChange={v.set?.parcelNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Policy No
+                          </td>
+                          <td>
+                            <Lookup fid="b-pol" cls="cin" rows={v.lkx?.policies} cols={v.lkx?.nameCols} value={v.f?.policyId} onPick={v.pickTo?.policyId} ph="Policy No" noun="policy" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Currency
+                          </td>
+                          <td>
+                            <select className="cin" aria-label="Currency" value={v.f?.currency} onChange={v.set?.currency}>
+                              <option value="" />
+                              {(v.lkx?.currencies || []).map((c, $index) => (
+                                <Fragment key={$index}>
+                                  <option value={c?.code}>
+                                    {c?.code}
+                                  </option>
+                                </Fragment>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
                       </>
                     ) : null}
-                    <tr>
-                      <td className="k">
-                        Collection Person
-                      </td>
-                      <td>
-                        <Lookup fid="b-cp" cls="cin" rows={v.lkx?.collectors} cols={v.lkx?.personCols} value={v.f?.collectionPersonId} onPick={v.pickTo?.collectionPersonId} ph="Collection person" noun="collection person" />
-                      </td>
-                    </tr>
+                    {v.isPur ? (
+                      <>
+                        <tr>
+                          <td className="k">
+                            Transpoter
+                          </td>
+                          <td>
+                            <Lookup fid="b-tr" cls="cin" rows={v.lkx?.transporters} cols={v.lkx?.transCols} value={v.f?.transporterId} onPick={v.pickTo?.transporterId} ph="Transporter" noun="transporter" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            L.R. No
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="L.R. No" value={v.f?.lrNo} onChange={v.set?.lrNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            L.R. Dt
+                          </td>
+                          <td>
+                            <DateField fid="b-lrd" cls="cin" value={v.f?.lrDate} onChange={v.set?.lrDate} aria="L.R. Dt" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Vehical No
+                          </td>
+                          <td>
+                            <Lookup fid="b-vh" cls="cin" rows={v.lkx?.vehicles} cols={v.lkx?.vehCols} lk="number" value={v.vehId} text={v.f?.vehicleNo} onPick={v.pickVehicle} ph="Vehical No" noun="vehicle" />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Driver Name
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Driver Name" value={v.f?.driverName} onChange={v.set?.driverName} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Eway Bill No
+                          </td>
+                          <td>
+                            <input className="cin" type="text" aria-label="Eway Bill No" value={v.f?.ewbNo} onChange={v.set?.ewbNo} />
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="k">
+                            Collection Person
+                          </td>
+                          <td>
+                            <Lookup fid="b-cp" cls="cin" rows={v.lkx?.collectors} cols={v.lkx?.personCols} value={v.f?.collectionPersonId} onPick={v.pickTo?.collectionPersonId} ph="Collection person" noun="collection person" />
+                          </td>
+                        </tr>
+                      </>
+                    ) : null}
                   </tbody>
                 </table>
               </div>

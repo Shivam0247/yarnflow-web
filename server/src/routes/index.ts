@@ -119,7 +119,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       (select count(*) from godowns where company_id = ${m}) as godowns,
       (select count(*) from lots where company_id = ${m}) as lots`);
     const kinds = await ctx.db.execute<{ kind: string; n: string }>(sql`select kind, count(*) as n from master_values where company_id = ${m} group by kind`);
-    const K: Record<string, string> = { AREA: 'areas', CITY: 'cities', STATE: 'states', COUNTRY: 'countries', GRADE: 'grades', TWIST: 'twists', DESIGN: 'designs', IMAINGRP: 'item-main-groups', UNIT: 'units', NARRATION: 'narrations', BANKNAME: 'bank-names', TDS: 'tds', TAXSLAB: 'tax-slabs', BRANCH: 'branches', MERGE: 'merges', ITEM_RATE: 'item-rates' };
+    const K: Record<string, string> = { AREA: 'areas', CITY: 'cities', STATE: 'states', COUNTRY: 'countries', GRADE: 'grades', TWIST: 'twists', DESIGN: 'designs', IMAINGRP: 'item-main-groups', UNIT: 'units', NARRATION: 'narrations', BANKNAME: 'bank-names', CURRENCY: 'currencies', SALPOLICY: 'sale-policies', TDS: 'tds', TAXSLAB: 'tax-slabs', BRANCH: 'branches', MERGE: 'merges', ITEM_RATE: 'item-rates' };
     const out: Record<string, number> = {};
     Object.entries(r.rows[0] ?? {}).forEach(([k, v]) => { out[k.replace(/_/g, '-')] = Number(v) || 0; });
     Object.values(K).forEach((k) => { out[k] = 0; });
@@ -213,7 +213,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         items: itemRows(await db.select().from(items).where(and(eq(items.companyId, c), eq(items.isActive, true))).orderBy(asc(items.name))),
         brands: brandRows(await db.select().from(brands).where(eq(brands.companyId, c)).orderBy(asc(brands.name))),
         godowns: strip(await db.select().from(godowns).where(and(eq(godowns.companyId, c), eq(godowns.isActive, true))).orderBy(asc(godowns.name))),
-        persons: strip(await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['COLLECTOR', 'SALES_PERSON', 'BROKER']))).orderBy(asc(persons.name))),
+        persons: strip(await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['COLLECTOR', 'SALES_PERSON', 'BROKER', 'GODOWN_PERSON']))).orderBy(asc(persons.name))),
         partyGroups: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP'))).orderBy(asc(persons.name)),
         costCenters: strip(await db.select().from(costCenters).where(eq(costCenters.companyId, c)).orderBy(asc(costCenters.name))),
         books: await bookRowsOf(ctx),
@@ -235,6 +235,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       brands: brandRows(await db.select().from(brands).where(eq(brands.companyId, c)).orderBy(asc(brands.name))),
       godowns: await db.select().from(godowns).where(and(eq(godowns.companyId, c), eq(godowns.isActive, true))).orderBy(asc(godowns.name)),
       collectionPersons: await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['COLLECTOR', 'SALES_PERSON']))).orderBy(asc(persons.name)),
+      /** the old sale bill's Godown (BrokerMst of type GODOWN: the transport godown the goods go from) */
+      godownPersons: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'GODOWN_PERSON'))).orderBy(asc(persons.name)),
       salesPersons: await db.select().from(persons).where(and(eq(persons.companyId, c), inArray(persons.role, ['SALES_PERSON', 'COLLECTOR']))).orderBy(asc(persons.name)),
       brokers: await db.select().from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'BROKER'), eq(persons.isBlocked, false))).orderBy(asc(persons.name)),
       partyGroups: await db.select({ id: persons.id, name: persons.name, code: persons.code }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP'))).orderBy(asc(persons.name)),
@@ -278,7 +280,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
       // … and for a dispatch schedule book, the sale book its sale bills are made in (old Bok_DispBaseSale_SlBkCode)
       const on = (v: unknown) => ['1', 'true', 'True'].includes(String(v ?? ''));
       const ints = (v: unknown) => (Array.isArray(v) ? v.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
-      return { ...b, rateInclTax: on(x.Bok_SaleRateExReq), autoSaleBookId: Number(x.autoSaleBookId) || null, tdsRate: docs.tdsRateOfBook(x),
+      return { ...b, rateInclTax: on(x.Bok_SaleRateExReq), autoSaleBookId: x.autoSaleBill === true ? Number(x.autoSaleBookId) || null : null, tdsRate: docs.tdsRateOfBook(x),
         // the account groups / item groups whose parties / items this book's entries list (old BookSubMst ACCOUNTGP / ITEMGROUP; none = all)
         accountGroups: ints(x.accountGroups), itemGroups: ints(x.itemGroups),
         // the book's cost center (old Bok_CostCenter, the old code of a cost center): an order in this book is made in it
@@ -308,6 +310,10 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     // the old Narration Master with its codes (a bank entry's line Remark keeps the code) and Bank Master (party banks)
     const narrationList = of('NARRATION').map((r) => ({ id: Number(r.id), code: r.legacy_code ?? 'N' + r.id, name: r.name }));
     const bankNames = of('BANKNAME').map((r) => ({ id: Number(r.id), code: r.legacy_code ?? String(r.id), name: r.name }));
+    // the old sale bill's Other Details: Currency (DescriptionMst CURRENCY, shown by its short code, e.g. INR) and
+    // Policy No (DescriptionMst SalPolicy)
+    const currencies = of('CURRENCY').map((r) => ({ id: Number(r.id), code: (r.code || r.name).trim(), name: r.name }));
+    const salePolicies = of('SALPOLICY').map((r) => ({ id: Number(r.id), code: r.legacy_code ?? String(r.id), name: r.name }));
     const tdsSections = of('TDS').map((r) => ({ id: Number(r.id), code: r.code, name: r.name, rate: Number((r.extra ?? {}).Tds_Per ?? 0) || 0, type: String((r.extra ?? {}).Tds_Type ?? '0') }));
     // the old Lot No list: active lots that are not merged (LotMst Lot_IsActive = 1, Lot_FType <> MERGE), as columns + rows
     const lr = (await db.execute<Record<string, unknown>>(sql`
@@ -335,7 +341,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     for (const [k, v] of Object.entries(fsr)) if (v && v.on) for (const f of v.forms ?? []) (formSettings[f] ??= []).push(Number(k));
     for (const f of Object.keys(formSettings)) formSettings[f].sort((a, b) => a - b);
     const itemGroups = (await db.execute<{ id: number; name: string }>(sql`select id, name from item_groups where company_id = ${c} order by name`)).rows.map((r) => ({ id: Number(r.id), name: r.name }));
-    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, narrationList, bankNames };
+    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, narrationList, bankNames, currencies, salePolicies };
   }
 
   /* ---------------------------------------------------------- vouchers */

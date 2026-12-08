@@ -1457,7 +1457,7 @@ export async function pendingLines(ctx: Ctx, sourceType: VoucherType, forType: V
            l.pcs, l.cops, l.qty, l.rate, l.gst_rate as "gstRate", l.disc_pct as "discPct", l.freight_pct as "freightPct", l.godown_id as "godownId",
            l.order_line_id as "orderLineId",
            v.book_id as "bookId", v.delivery_party_id as "deliveryPartyId", v.broker_id as "brokerId", br.name as "brokerName", v.sales_person_id as "salesPersonId",
-           v.mill_id as "millId", ml.name as "millName", v.credit_days as "creditDays", v.remark, pg.name as "partyGroup", v.ref_no as "refNo",
+           v.mill_id as "millId", ml.name as "millName", v.credit_days as "creditDays", v.remark, pg.name as "partyGroup", v.ref_no as "refNo", v.ref_date as "refDate",
            l.remark1, l.challan_no as "challanNo", l.challan_date as "challanDate", l.purchase_ref as "purchaseRef", l.purchase_inv_no as "purchaseInvNo",
            l.lr_no as "lrNo", l.extra->>'boxType' as "boxType", v.lr_no as "vLrNo", v.lr_date as "lrDate",
            coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id

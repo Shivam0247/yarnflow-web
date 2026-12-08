@@ -14,7 +14,7 @@ beforeAll(async () => {
   const lk = await w.api.ok(w.api.get('/lookups'));
   const dsBook = lk.books.find((b: any) => b.voucherType === 'DISPATCH_SCHEDULE' && b.isDefault);
   const sbBook = lk.books.find((b: any) => b.voucherType === 'SALE_BILL' && b.isDefault);
-  await w.db.execute(sql`update books set extra = coalesce(extra, '{}'::jsonb) || jsonb_build_object('autoSaleBookId', ${sbBook.id}::int) where id = ${dsBook.id}`);
+  await w.db.execute(sql`update books set extra = coalesce(extra, '{}'::jsonb) || jsonb_build_object('autoSaleBookId', ${sbBook.id}::int, 'autoSaleBill', true) where id = ${dsBook.id}`);
 });
 afterAll(async () => (await getApp()).close());
 

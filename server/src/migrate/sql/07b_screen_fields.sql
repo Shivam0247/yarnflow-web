@@ -58,8 +58,34 @@ CREATE TEMP TABLE sm AS
 SELECT r.id, to_jsonb(t) AS j FROM pg_temp.refs('voucher', 'SalesMst') r JOIN legacy_umiya20."SalesMst" t ON t._row = r.rw WHERE r.db = 'UMIYA20'
 UNION ALL
 SELECT r.id, to_jsonb(t) FROM pg_temp.refs('voucher', 'SalesMst') r JOIN legacy_umiya24."SalesMst" t ON t._row = r.rw WHERE r.db = 'UMIYA24';
+-- the old Currency and Insurance Policy lists (DescriptionMst CURRENCY / SalPolicy) as master values
+INSERT INTO public.master_values (company_id, kind, code, name, legacy_code)
+SELECT c.id, CASE WHEN l.type = 'CURRENCY' THEN 'CURRENCY' ELSE 'SALPOLICY' END,
+       CASE WHEN l.type = 'CURRENCY' THEN CASE WHEN l.name ILIKE '%rupee%' THEN 'INR' WHEN l.name ILIKE '%dollar%' THEN 'USD' WHEN l.name ILIKE '%euro%' THEN 'EUR' ELSE left(upper(l.name), 3) END END,
+       left(btrim(l.name), 240), l.code
+  FROM public.lookups l CROSS JOIN public.companies c
+ WHERE l.type IN ('CURRENCY', 'SalPolicy') AND coalesce(btrim(l.name), '') <> '' AND c.master_company_id IS NULL
+ON CONFLICT (company_id, kind, legacy_code) DO NOTHING;
+CREATE TEMP TABLE gdp AS SELECT code, id FROM public.persons WHERE company_id = 1 AND role = 'GODOWN_PERSON';
+CREATE TEMP TABLE pol AS SELECT legacy_code AS code, id FROM public.master_values WHERE company_id = 1 AND kind = 'SALPOLICY';
 UPDATE public.vouchers v SET
-  extra = (coalesce(v.extra, '{}'::jsonb) - ARRAY['partyGroup','supplier','avgRate','netVat','gstTranType','cashCustomer','godownCompany']) || pg_temp.jx(
+  mill_id = coalesce(v.mill_id, (SELECT id FROM acc WHERE code = sm.j->>'Sal_Supplier')),
+  parcels = coalesce(v.parcels, mig.int(sm.j->>'Sal_NoParcel')),
+  currency = coalesce((SELECT CASE WHEN name ILIKE '%rupee%' THEN 'INR' WHEN name ILIKE '%dollar%' THEN 'USD' WHEN name ILIKE '%euro%' THEN 'EUR' ELSE left(upper(name), 3) END
+                       FROM public.lookups WHERE type = 'CURRENCY' AND code = sm.j->>'Sal_CurrencyCode'), v.currency),
+  extra = (coalesce(v.extra, '{}'::jsonb) - ARRAY['partyGroup','supplier','avgRate','netVat','gstTranType','cashCustomer','godownCompany',
+             'godownCompanyId','tranDocNo','tranDocDate','driverLicense','adjBillNo','adjBillDate','poNo','haste','parcelNo','policyId']) || pg_temp.jx(
+    -- the rest of the old Other Details (FrmPlySaleBill VGridControl1)
+    'godownCompanyId', (SELECT id::text FROM gdp WHERE code = sm.j->>'Sal_Godown'),
+    'tranDocNo', mig.s(sm.j->>'Sal_TranDocNo'),
+    'tranDocDate', to_char(mig.d(sm.j->>'Sal_TranDocDate'), 'DD-MM-YYYY'),
+    'driverLicense', mig.s(sm.j->>'Sal_DriverLicenseNo'),
+    'adjBillNo', mig.s(sm.j->>'Sal_AdjBillNo'),
+    'adjBillDate', to_char(mig.d(sm.j->>'Sal_AdjBillDt'), 'DD-MM-YYYY'),
+    'poNo', mig.s(sm.j->>'Sal_PONo'),
+    'haste', mig.s(sm.j->>'Sal_Haste'),
+    'parcelNo', mig.s(sm.j->>'Sal_ParceLNo'),
+    'policyId', (SELECT id::text FROM pol WHERE code = sm.j->>'Sal_InsPolicyCode'),
     'partyGroup', (SELECT name FROM per WHERE code = sm.j->>'Sal_Mistry'),
     'supplier', (SELECT name FROM acc WHERE code = sm.j->>'Sal_Supplier'),
     'avgRate', mig.s(sm.j->>'Sal_AvgRate'),

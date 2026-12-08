@@ -373,11 +373,12 @@ class Component extends DCLogic {
     const api = this.api(); if (!api || this.state.busy) return;
     const body = this.body(); if (!body) return;
     const doc = this.state.doc;
-    this.setState({ busy: true, note: 'Saving Dispatch Challan And Sale Bill…', err: false });
+    this.setState({ busy: true, note: 'Saving…', err: false });
     try {
       const d = doc ? await api.put('/vouchers/dispatch-schedules/' + doc.id, body) : await api.post('/vouchers/dispatch-schedules', body);
       api.invalidate();
-      const bill = d.autoBill ? ' · Sale bill ' + d.autoBill.number : d.status === 'PENDING_APPROVAL' ? ' · waiting for approval, the sale bill is made when it is approved' : '';
+      // the sale bill is made in Sale Bill (party → pending challans), unless the book makes it with the schedule
+      const bill = d.autoBill ? ' · Sale bill ' + d.autoBill.number : d.status === 'PENDING_APPROVAL' ? ' · waiting for approval' : '';
       const msg = (doc ? '✓ Schedule updated: ' : '✓ Scheduler Save Successfully With Schedule No. :- ') + d.number + bill;
       if (doc) { this.fill(d); this.setState({ busy: false, note: msg, err: false }); return; }
       // as the old form: the next schedule starts at once, in the same book
@@ -391,7 +392,7 @@ class Component extends DCLogic {
     const api = this.api(); const doc = this.state.doc;
     if (!doc) { this.cancel(); return; }
     if (!api) return;
-    if (!window.confirm('Delete schedule ' + doc.number + '? The sale bill made with it is deleted too.')) return;
+    if (!window.confirm('Are You Sure Want To Delete Sale Entry ?')) return;
     this.setState({ busy: true });
     try { await api.del('/vouchers/dispatch-schedules/' + doc.id); api.invalidate(); this.go('DispatchScheduleList' + this.sfx() + '.dc.html'); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }

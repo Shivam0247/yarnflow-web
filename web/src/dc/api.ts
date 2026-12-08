@@ -114,7 +114,9 @@ function expandLookups(r: any) {
     ...accountLists(acc),
     collectionPersons: role('COLLECTOR', 'SALES_PERSON'),
     salesPersons: role('SALES_PERSON', 'COLLECTOR'),
-    brokers: role('BROKER').filter((p) => !p.isBlocked)
+    brokers: role('BROKER').filter((p) => !p.isBlocked),
+    // the old sale bill's Godown list (BrokerMst type GODOWN)
+    godownPersons: role('GODOWN_PERSON').map((p) => ({ id: p.id, name: p.name, code: p.code }))
   };
 }
 

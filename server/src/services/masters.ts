@@ -195,11 +195,13 @@ export const valueSchema = z.object({ code: optS(40), name: s(240).min(1, 'Name 
 /** which kind of master_values row each slug is */
 export const VALUE_KINDS: Record<string, string> = {
   areas: 'AREA', cities: 'CITY', states: 'STATE', countries: 'COUNTRY', grades: 'GRADE', twists: 'TWIST', designs: 'DESIGN', 'item-main-groups': 'IMAINGRP',
-  units: 'UNIT', narrations: 'NARRATION', 'bank-names': 'BANKNAME', tds: 'TDS', 'tax-slabs': 'TAXSLAB', branches: 'BRANCH', merges: 'MERGE', 'item-rates': 'ITEM_RATE'
+  units: 'UNIT', narrations: 'NARRATION', 'bank-names': 'BANKNAME', tds: 'TDS', 'tax-slabs': 'TAXSLAB', branches: 'BRANCH', merges: 'MERGE', 'item-rates': 'ITEM_RATE',
+  currencies: 'CURRENCY', 'sale-policies': 'SALPOLICY'
 };
 const VALUE_LABELS: Record<string, string> = {
   areas: 'Area', cities: 'City', states: 'State', countries: 'Country', grades: 'Grade', twists: 'Twist', designs: 'Design', 'item-main-groups': 'Item main group',
-  units: 'Unit', narrations: 'Narration', 'bank-names': 'Bank', tds: 'TDS / TCS', 'tax-slabs': 'Tax slab', branches: 'Branch', merges: 'Merge', 'item-rates': 'Item + brand + grade rate'
+  units: 'Unit', narrations: 'Narration', 'bank-names': 'Bank', tds: 'TDS / TCS', 'tax-slabs': 'Tax slab', branches: 'Branch', merges: 'Merge', 'item-rates': 'Item + brand + grade rate',
+  currencies: 'Currency', 'sale-policies': 'Insurance policy'
 };
 export const bookSchema = z.object({
   voucherType: z.enum(['SALES_ORDER', 'PURCHASE_ORDER', 'DISPATCH_SCHEDULE', 'SALE_BILL', 'PURCHASE_BILL', 'SALE_RETURN', 'PURCHASE_RETURN', 'GENERAL_SALE', 'GENERAL_PURCHASE', 'RECEIPT', 'PAYMENT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE', 'STOCK_TRANSFER', 'OPENING_STOCK']),
