@@ -35,6 +35,17 @@ const KINDS = {
 // the old Order Type list (QuotationMst.Sal_OrderType is the position); the last two exist in older orders only
 const ORDER_TYPES = ['Yarn', 'Beam', 'Spool', 'Pcs', 'Taka', 'Bag', 'Saree', 'Job'];
 const DISC0 = [['', '', ''], ['', '', ''], ['', '', '']];
+/** where Enter goes, as the old FrmOrderGst (book focus settings at their default 'None', the saved layout's visible
+ *  items): Cost Center → Book → Bill No → Date → Party → Delivery Party → Supplier → Sales Person → Ref Ord No → Credit
+ *  Days → Exp. Delivery Days → Exp. Delivery Date → the grid's Item Name; Broker → Brokerage → Rs (%) → Ref Ord No; after
+ *  the grid Transportation → Order Type → Remark → Save; Amt.(Add To Net Vat) → Add/Less → Amount.(+)(-) → Net Amount →
+ *  Remark. */
+const GRID_ITEM = '=.items tbody tr:first-child [id$="-item"]';
+const ENTER_MAP = JSON.stringify({
+  'o-cc': 'o-bk', 'o-bk': 'o-no', 'o-ob': 'o-dt', 'o-om': 'o-pr', 'o-dt': 'o-pt', 'o-pt': 'o-dp|o-sp|o-sm', 'o-dp': 'o-sp|o-sm', 'o-sp': 'o-sm', 'o-sm': 'o-ref',
+  'o-br': 'o-bkg', 'o-bkg': 'o-bpc', 'o-bpc': 'o-ref', 'o-pg': 'o-ref', 'o-ref': 'o-cd', 'o-cd': 'o-edd|o-edt', 'o-edd': 'o-edt', 'o-edt': GRID_ITEM, 'o-ps': GRID_ITEM,
+  'o-tr': 'o-ot|o-va|o-al2', 'o-ot': 'o-rm', 'o-va': 'o-al2', 'o-al2': 'o-al', 'o-al': 'o-net', 'o-net': 'o-rm', 'o-rm': '@save'
+});
 class Component extends DCLogic {
   constructor(p) {
     super(p);
@@ -348,6 +359,11 @@ class Component extends DCLogic {
       if (this.state.gp) { e.preventDefault(); this.closeGrade(); return; }
       if (this.state.pd) { e.preventDefault(); this.setState({ pd: null }); return; }
       if (this.state.tm) { e.preventDefault(); this.setState({ tm: null }); return; }
+      // old FrmMain_KeyDown: the second Esc closes the form (EscCount)
+      if (document.querySelector('.lkp, .dfp')) return;
+      e.preventDefault();
+      this.escN = (this.escN || 0) + 1;
+      if (this.escN >= 2) { this.escN = 0; this.go(this.K().listPage + this.sfx() + '.dc.html'); }
     }
   }
   /** old DateEditBillDt_Leave: a date outside the year is refused ("Please Enter Date Between …") and goes back to today;
@@ -541,9 +557,9 @@ class Component extends DCLogic {
       const doc = isRec ? await api.put('/vouchers/' + K.slug + '/' + this.state.doc.id, body) : await api.post('/vouchers/' + K.slug, body);
       api.invalidate();
       const msg = (isRec ? '✓ Updated ' : '✓ Saved ') + doc.number + (doc.status === 'PENDING_APPROVAL' ? ' — waiting for approval' : '');
-      if (isRec) { this.fill(doc); this.setState({ busy: false, note: msg, err: false }); return; }
-      try { window.localStorage.setItem(K.view, JSON.stringify({ t: Date.now(), id: doc.id, no: doc.number })); window.localStorage.setItem('yf-flash', msg); } catch (e) {}
-      this.go(K.viewPage + this.sfx() + '.dc.html');
+      // as the old form: "Save Successfully With No. :-", then CleareText → a new number → Bill No (after a change too)
+      this.setState({ busy: false });
+      this.fresh('✓ Save Successfully With No. :- ' + doc.number + (doc.status === 'PENDING_APPROVAL' ? ' — waiting for approval' : ''), 'o-no');
     } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
   async remove() {
@@ -552,15 +568,42 @@ class Component extends DCLogic {
     if (!api) return;
     if (!window.confirm('Delete ' + doc.number + '?')) return;
     this.setState({ busy: true });
-    try { await api.del('/vouchers/' + K.slug + '/' + doc.id); api.invalidate(); this.go(K.listPage + this.sfx() + '.dc.html'); }
+    try { await api.del('/vouchers/' + K.slug + '/' + doc.id); api.invalidate(); this.setState({ busy: false }); this.fresh('No. :-' + doc.number + ' Is Deleted Successfully', 'o-no'); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+  /** old GridControl1_ProcessGridKey: Enter on Amount of the last row asks for a new row (its Item Name); else
+   *  Transportation (SetFocuseAfterGridControl) */
+  amtKey(e, i) {
+    if (e.key !== 'Enter' || e.shiftKey) return;
+    const ls = this.state.lines; const blank = (l) => !l.itemName && !l.qty;
+    let last = ls.length - 1; while (last > 0 && blank(ls[last])) last--;
+    if (i !== last) return;
+    e.preventDefault(); e.stopPropagation();
+    if (window.confirm('Do You Want To Add New Row?')) {
+      if (!blank(ls[ls.length - 1])) this.setState({ lines: ls.concat([this.blankLine()]) }, () => this.focusId('ol-' + (i + 1) + '-item'));
+      else this.focusId('ol-' + (i + 1) + '-item');
+    } else this.focusId(document.getElementById('o-tr') ? 'o-tr' : 'o-rm');
+  }
+  /** a new order in the same book (old CleareText + GenerateBillId), with a note */
+  fresh(note, focus) {
+    const K = this.K(); const f = this.state.f; const doc = this.state.doc;
+    if (this.isView()) {
+      try { if (note) window.localStorage.setItem('yf-flash', note); } catch (e) {}
+      this.go(K.entryPage + this.sfx() + '.dc.html');
+      return;
+    }
+    const bookId = doc ? String(doc.bookId) : f.bookId;
+    this.setState({ doc: null, f: { ...this.blank(), bookId, costCenterId: f.costCenterId, rateInclTax: f.rateInclTax }, lines: [this.blankLine()], disc: DISC0.map((d) => d.slice()), terms: {}, note: note || '', err: false, cur: -1 });
+    this.peekNumber(bookId);
+    this.focusId(focus || 'o-no');
   }
   /** Cancel: a new order is cleared; an opened order goes back to what was saved */
   cancel() {
-    if (this.state.doc) { this.fill(this.state.doc); this.setState({ note: 'Changes cancelled', err: false }); return; }
+    // old BtnCancle: CleareText → a new number, today → Cost Center (Book when there is none)
+    if (this.state.doc) { this.fresh('', document.getElementById('o-cc') ? 'o-cc' : 'o-bk'); return; }
     const f = this.state.f;
     this.setState({ f: { ...this.blank(), bookId: f.bookId, costCenterId: f.costCenterId, rateInclTax: f.rateInclTax }, lines: [this.blankLine()], disc: DISC0.map((d) => d.slice()), terms: {}, note: 'Cleared', err: false, cur: -1 });
-    this.focusId('o-pt');
+    this.focusId(document.getElementById('o-cc') ? 'o-cc' : 'o-bk');
   }
 
   renderVals() {
@@ -632,7 +675,7 @@ class Component extends DCLogic {
       const st0 = !l.saved ? (blank ? '' : 'New') : l.lineStatus === 'CLOSED' ? 'Closed' : pq <= 0.0005 ? 'Clear' : (l.doneQty || 0) > 0 ? 'Partly done' : 'Pending';
       const have = l.itemId != null ? stk[l.itemId] : null;
       return { ...l, i, n: i + 1, on, rc: st.cur === i ? 'cur' : '',
-        idItem: 'ol-' + i + '-item', idQty: 'ol-' + i + '-qty', idRate: 'ol-' + i + '-rate',
+        idItem: 'ol-' + i + '-item', idQty: 'ol-' + i + '-qty', idRate: 'ol-' + i + '-rate', idAmt: 'ol-' + i + '-amt', amtKey: (e) => this.amtKey(e, i),
         brandId: brand ? brand.id : null, lotId: lot ? lot.id : null,
         lots: this.lotsFor(l.itemId, brand ? brand.id : null),
         pickItem: (r) => this.pickItem(i, r), pickBrand: (r) => this.pickBrand(i, r),
@@ -719,7 +762,7 @@ class Component extends DCLogic {
     const BK = st.back;
     return {
       cr,
-      theme, isSale: !pur, isPur: pur, inter, intra: !inter, incTax: inc, showI, showC, vat, ftCls: vat ? 'ft' : 'ft nv', tbCls: vat ? 'trow tb' : 'trow tb nv',
+      theme, enterMap: ENTER_MAP, isSale: !pur, isPur: pur, inter, intra: !inter, incTax: inc, showI, showC, vat, ftCls: vat ? 'ft' : 'ft nv', tbCls: vat ? 'trow tb' : 'trow tb nv',
       // old: the cost center is read-only on a sales order (GetBookList), the number read-only until F3 (TxtBillNo_KeyDown)
       ccRO: !pur, noRO: !st.noEdit, noTitle: 'F3 to type an order number, Enter to open it',
       nav: (() => {
@@ -756,7 +799,7 @@ class OrderEntryView extends Component {
     return (
       <>
         <style>{CSS}</style>
-      <div className={`app ${v.theme ?? ""}`} data-entry="1">
+      <div className={`app ${v.theme ?? ""}`} data-entry="1" data-enter-map={v.enterMap}>
         <div className="sbw">
           <Sidebar active={v.sideKey} />
         </div>
@@ -1219,13 +1262,13 @@ class OrderEntryView extends Component {
                               <td>
                                 <input className="cin r" type="text" inputMode="decimal" aria-label="Dis(%)" value={l?.discPct} onChange={l?.on?.discPct} style={{"width":"54px"}} />
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.disA}
                               </td>
                               <td>
                                 <input className="cin r" type="text" inputMode="decimal" aria-label="Freight (%)" value={l?.freightPct} onChange={l?.on?.freightPct} style={{"width":"54px"}} />
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.frA}
                               </td>
                               {v.showI ? (
@@ -1233,7 +1276,7 @@ class OrderEntryView extends Component {
                                   <td>
                                     <input className="cin r" type="text" inputMode="decimal" aria-label="IGST(%)" value={l?.igP} onChange={l?.on?.gstRate} style={{"width":"52px"}} />
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.igA}
                                   </td>
                                 </>
@@ -1243,13 +1286,13 @@ class OrderEntryView extends Component {
                                   <td>
                                     <input className="cin r" type="text" inputMode="decimal" aria-label="CGST(%)" value={l?.cgP} onChange={l?.on?.halfGst} style={{"width":"52px"}} />
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.cgA}
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.cgP}
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.sgA}
                                   </td>
                                 </>
@@ -1260,25 +1303,25 @@ class OrderEntryView extends Component {
                               <td>
                                 <input className="cin" type="text" aria-label="Remark 2" value={l?.remark2} onChange={l?.on?.remark2} style={{"width":"100px"}} />
                               </td>
-                              <td className="c">
+                              <td className="c" tabIndex="0" data-stop="1">
                                 {l?.hsn}
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.avgG}
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.avg}
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.ppcs}
                               </td>
-                              <td className="r">
+                              <td id={l?.idAmt} className="r" tabIndex="0" data-stop="1" onKeyDown={l?.amtKey}>
                                 {l?.amt}
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.pq}
                               </td>
-                              <td>
+                              <td tabIndex="0" data-stop="1">
                                 <span className={l?.stc}>
                                   {l?.st}
                                 </span>
@@ -1490,7 +1533,7 @@ class OrderEntryView extends Component {
                               <td>
                                 <input className="cin r" type="text" inputMode="decimal" aria-label="Freight (%)" value={l?.freightPct} onChange={l?.on?.freightPct} style={{"width":"54px"}} />
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.frA}
                               </td>
                               {v.showC ? (
@@ -1498,13 +1541,13 @@ class OrderEntryView extends Component {
                                   <td>
                                     <input className="cin r" type="text" inputMode="decimal" aria-label="CGST(%)" value={l?.cgP} onChange={l?.on?.halfGst} style={{"width":"52px"}} />
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.cgA}
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.cgP}
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.sgA}
                                   </td>
                                 </>
@@ -1514,7 +1557,7 @@ class OrderEntryView extends Component {
                                   <td>
                                     <input className="cin r" type="text" inputMode="decimal" aria-label="IGST(%)" value={l?.igP} onChange={l?.on?.gstRate} style={{"width":"52px"}} />
                                   </td>
-                                  <td className="r c">
+                                  <td className="r c" tabIndex="0" data-stop="1">
                                     {l?.igA}
                                   </td>
                                 </>
@@ -1525,22 +1568,22 @@ class OrderEntryView extends Component {
                               <td>
                                 <input className="cin" type="text" aria-label="Remark 2" value={l?.remark2} onChange={l?.on?.remark2} style={{"width":"100px"}} />
                               </td>
-                              <td className="c">
+                              <td className="c" tabIndex="0" data-stop="1">
                                 {l?.hsn}
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.stock}
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.ppcs}
                               </td>
-                              <td className="r c">
+                              <td className="r c" tabIndex="0" data-stop="1">
                                 {l?.pq}
                               </td>
-                              <td className="r">
+                              <td id={l?.idAmt} className="r" tabIndex="0" data-stop="1" onKeyDown={l?.amtKey}>
                                 {l?.amt}
                               </td>
-                              <td>
+                              <td tabIndex="0" data-stop="1">
                                 <span className={l?.stc}>
                                   {l?.st}
                                 </span>
@@ -1800,10 +1843,10 @@ class OrderEntryView extends Component {
                     <input id="o-al" className="fi r" type="text" inputMode="decimal" value={v.f?.addLess} onChange={v.set?.addLess} />
                   </div>
                   <div className="oc">
-                    <label>
+                    <label htmlFor="o-net">
                       Net Amount
                     </label>
-                    <span className="tv big">
+                    <span id="o-net" className="tv big" tabIndex="0" data-stop="1">
                       {v.am?.net}
                     </span>
                   </div>

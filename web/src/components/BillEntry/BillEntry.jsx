@@ -28,6 +28,20 @@ import CSS from './BillEntry.css?raw';
  *            lines picked make rows (rate less GST, as the bill the schedule makes) and fill the header.
  *  F2 saves, F3 opens the pending list again, Esc closes. After a new bill is saved the form is cleared for the next.
  */
+/** where Enter goes, as the old FrmPlySaleBill / FrmPlyPurchaseBill with the book focus settings at their default
+ *  ('None'). Sale: Book → Bill No (Enter: Pending Challan List → Bill Date) → Party → Delivery Party → Agent → Sales
+ *  Person → Credit Days → the grid's Item Name; after the grid Other Details, then Amount.(+)(-) → Net Amount → Remark
+ *  → Save. Purchase: Book → Entry No → Rec. Date → Party (Enter: pending list → Delivery Party) → Agent → D.O. No →
+ *  Inv No → Inv. Dt. → the grid's Item Name; Sales Person → Cr. Days → the grid; after the grid Other Details, then
+ *  Remark → Save; Amount.(+)(-) → Net Amount → Save. */
+// into the grid's Item Name; with no row yet a row is added and its item list opens (old {F4})
+const GRID_ITEM = '=.items tbody tr:first-child [id$="-itemName"]|!grid';
+const ENTER_MAP = {
+  sale: JSON.stringify({ 'b-bk': 'b-no', 'b-tcs': 'b-pt', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-sp', 'b-sp': 'b-cd', 'b-cd': GRID_ITEM,
+    'b-cur': 'b-al', 'b-al': 'b-net', 'b-net': 'b-rm2', 'b-rm2': '@save' }),
+  purchase: JSON.stringify({ 'b-bk': 'b-no', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-do', 'b-do': 'b-inv', 'b-inv': 'b-idt', 'b-idt': GRID_ITEM,
+    'b-sp': 'b-cd', 'b-cd': GRID_ITEM, 'b-cp': 'b-rm', 'b-rm': '@save', 'b-al': 'b-net', 'b-net': '@save' })
+};
 const K = {
   sale: { slug: 'sale-bills', vt: 'SALE_BILL', reg: 'SaleBillList', regLabel: 'Sale bill register', page: 'Dispatch', openKey: 'yf-open-sb', side: 'receivable', sideKey: 'disp', title: 'Sale Bill', pick: 'Pending Challan List', newT: 'New sale bill' },
   purchase: { slug: 'purchase-bills', vt: 'PURCHASE_BILL', reg: 'PurchaseBillList', regLabel: 'Purchase bill register', page: 'PurchaseBill', openKey: 'yf-open-pb', side: 'payable', sideKey: 'pb', title: 'Purchase Bill', pick: 'Pending Purchase Order List', newT: 'New purchase bill' }
@@ -101,6 +115,8 @@ class Component extends DCLogic {
     try { const b = JSON.parse(window.localStorage.getItem('yf-back') || 'null'); if (b && b.href) this.setState({ back: b }); } catch (e) {}
     try { const fl = window.localStorage.getItem('yf-flash'); if (fl) { window.localStorage.removeItem('yf-flash'); this.setState({ note: fl }); } } catch (e) {}
     this.onKeys = (e) => this.globalKey(e);
+    this.onEnterAct = (e) => { if (e.detail && e.detail.name === 'grid' && !this.state.rows.length) this.setState({ rows: [this.blankRow()] }, () => this.openItems(0)); };
+    try { document.addEventListener('yf-enter', this.onEnterAct); } catch (e) {}
     try { window.addEventListener('keydown', this.onKeys); } catch (e) {}
     this.init();
     if (!this.isView()) { setTimeout(() => this.focusId(this.isPur() ? 'b-pt' : 'b-no'), 300); return; }
@@ -109,7 +125,7 @@ class Component extends DCLogic {
     try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
   }
   componentDidUpdate() { this.loadCredit(); }
-  componentWillUnmount() { clearInterval(this._iv); try { window.removeEventListener('keydown', this.onKeys); window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
+  componentWillUnmount() { clearInterval(this._iv); try { window.removeEventListener('keydown', this.onKeys); document.removeEventListener('yf-enter', this.onEnterAct); window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
 
   async init() {
     const api = this.api(); if (!api) return;
@@ -430,7 +446,8 @@ class Component extends DCLogic {
       discPct: p.discPct, freightPct: pc.fPer ? String(pc.fPer) : '', insurancePct: pc.iPer ? String(pc.iPer) : '', gstRate: p.gstRate, boxType: p.boxType, sourceLineId: p.sourceLineId, orderNo: p.orderNo, orderRate: p.orderRate,
       challanDate: p.challanDate, lrNo: p.lrNo } : this.blankRow();
     rows.push(nr); this.setState({ rows, dirty: true });
-    this.focusId('b-' + nr.key + (nr.itemId ? (this.isPur() ? '-lrNo' : '-remark1') : '-itemName'));
+    // old: after a new row the grid's Item Name (SetFocusedColumnAfterFormOpen('I_Name'))
+    this.focusId('b-' + nr.key + '-itemName');
   }
   delRow(i) { const rows = this.state.rows.slice(); rows.splice(i, 1); this.setState({ rows, dirty: true }); }
 
@@ -443,7 +460,9 @@ class Component extends DCLogic {
     if (e.key === 'Escape') {
       if (document.querySelector('.lkp, .dfp')) return; // an open dropdown / calendar closes first
       e.preventDefault();
-      if (!this.state.rows.length && !this.state.doc) this.go(this.backHref()); else this.cancel();
+      // old FrmMain_KeyDown: the second Esc closes the form (EscCount); the first only closes an open list
+      this.escN = (this.escN || 0) + 1;
+      if (this.escN >= 2) { this.escN = 0; this.go(this.backHref()); }
     }
   }
   backHref() { const b = this.state.back; return b ? b.href : this.k().reg + this.sfx() + '.dc.html'; }
@@ -457,7 +476,7 @@ class Component extends DCLogic {
     if (e.key === 'Enter' && last && i === this.state.rows.length - 1) {
       e.preventDefault(); e.stopPropagation();
       if (window.confirm('Do You Want To Add New Row?')) this.addRow(i);
-      else { const el = document.getElementById(this.isPur() ? 'b-rm' : 'b-al'); if (el) el.focus(); }
+      else this.focusId('b-tr'); // old: VGridControl1.FocusFirst — Other Details
     }
   }
 
@@ -629,7 +648,8 @@ class Component extends DCLogic {
       const d = doc ? await api.put('/vouchers/' + k.slug + '/' + doc.id, body) : await api.post('/vouchers/' + k.slug, body);
       api.invalidate();
       const tds = d.tdsAmount ? ' · TDS ₹ ' + Number(d.tdsAmount).toFixed(2) : '';
-      if (doc) { this.fill(d); this.setState({ busy: false, note: '✓ ' + k.title + ' updated: ' + d.number + tds, err: false }); return; }
+      // as the old form (CleareText → FocusedAfterSave): after a change too, a new bill starts in the same book
+      if (doc) { this.setState({ busy: false }); this.fresh('✓ Bill Save Successfully With Bill No. :- ' + d.number + tds, d.bookId); return; }
       // as the old form (FocusedAfterSave): the next bill starts at once, in the same book
       const f = this.state.f;
       this.setState({ busy: false, note: '✓ Bill Save Successfully With Bill No. :- ' + d.number + tds, err: false, f: { ...this.blank(), bookId: f.bookId, date: f.date }, rows: [] });
@@ -643,14 +663,28 @@ class Component extends DCLogic {
     if (!api) return;
     if (!window.confirm('Are You Sure Want To Delete ' + this.k().title + ' ' + doc.number + '?')) return;
     this.setState({ busy: true });
-    try { await api.del('/vouchers/' + this.k().slug + '/' + doc.id); api.invalidate(); this.go(this.k().reg + this.sfx() + '.dc.html'); }
+    try { await api.del('/vouchers/' + this.k().slug + '/' + doc.id); api.invalidate(); this.setState({ busy: false }); this.fresh('✓ Bill Deleted Successfully With Bill No. :- ' + doc.number, doc.bookId); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
-  cancel() {
-    if (this.state.doc) { this.fill(this.state.doc); this.setState({ note: 'Changes cancelled', err: false }); return; }
-    const f = this.state.f;
-    this.setState({ f: { ...this.blank(), bookId: f.bookId }, rows: [], note: 'Cleared', err: false });
+  /** a new bill in the same book (old CleareText), with a note; an open bill is left */
+  fresh(note, bookId) {
+    if (this.isView()) {
+      try { if (note) window.localStorage.setItem('yf-flash', note); } catch (e) {}
+      this.go(this.k().page + this.sfx() + '.dc.html');
+      return;
+    }
+    const keep = String(bookId || this.state.f.bookId || '');
+    this.setState({ doc: null, dirty: false, f: { ...this.blank(), bookId: keep }, rows: [], note: note || '', err: false });
+    this.peekNumber(keep);
     this.focusId(this.isPur() ? 'b-pt' : 'b-no');
+  }
+  cancel() {
+    // old BtnCancle: CleareText, then Book Name (FormSetting 89 off)
+    const f = this.state.f; const doc = this.state.doc;
+    if (doc && this.isView()) { this.fresh('', doc.bookId); return; }
+    this.setState({ doc: null, dirty: false, f: { ...this.blank(), bookId: doc ? String(doc.bookId) : f.bookId }, rows: [], note: 'Cleared', err: false });
+    if (doc) this.peekNumber(doc.bookId);
+    this.focusId('b-bk');
   }
   async einvoice() {
     const api = this.api(); const doc = this.state.doc; if (!api || !doc) return;
@@ -674,7 +708,9 @@ class Component extends DCLogic {
     const defs = COLS[pur ? 'purchase' : 'sale'];
     const tot = { qty: 0, pcs: 0, cops: 0, basic: 0, disc: 0, freight: 0, ins: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0, tcs: 0, amount: 0 };
     const bySlab = new Map();
-    let lastEd = -1; defs.forEach((d, j) => { if (d[2] === 'e' || d[2] === 'n' || d[2] === 'd') lastEd = j; });
+    // as the old grid (EnterMoveNextColumn): Enter walks every column but Item Id, read-only ones too; the last column
+    // of the last row asks for a new row
+    const lastEd = defs.length - 1;
     const keep = !!doc && !st.dirty; const insUnit = this.insUnit();
     const grid = st.rows.map((r, i) => {
       const cNow = this.calc(r, inter, insUnit);
@@ -698,7 +734,11 @@ class Component extends DCLogic {
         // the line Godown (old Gdown, GodownMst): a list
         if (t === 'g') return { ed: false, ro: false, sel: true, id: 'b-' + r.key + '-' + key, l: label, v: r[key] ? String(r[key]) : '', w: 'width: ' + w + 'px',
           opts: [{ v: '', t: '' }].concat(L.lineGodowns.map((g) => ({ v: String(g.id), t: g.name }))), on: (e) => this.setRow(i, { [key]: e.target.value }), key: (e) => this.cellKey(e, i, key, j === lastEd) };
-        if (!ed) return { ed: false, ro: true, sel: false, v: v[key] === null || v[key] === undefined ? '' : String(v[key]), cls: (t === 'c' && key !== 'orderNo' ? 'c r' : 'c') + (key === 'itemName' || key === 'amount' ? ' st' : '') };
+        if (!ed) {
+          const stop = key !== 'itemCode';
+          return { ed: false, ro: true, sel: false, v: v[key] === null || v[key] === undefined ? '' : String(v[key]), cls: (t === 'c' && key !== 'orderNo' ? 'c r' : 'c') + (key === 'itemName' || key === 'amount' ? ' st' : ''),
+            id: stop ? 'b-' + r.key + '-' + key : undefined, ti: stop ? 0 : undefined, stop: stop ? '1' : undefined, key: stop ? (e) => this.cellKey(e, i, key, j === lastEd) : undefined };
+        }
         return { ed: true, ro: false, sel: false, id: 'b-' + r.key + '-' + key, l: label, v: (key in shown ? shown[key] : r[key]) ?? '', cls: 'cin' + (t === 'n' ? ' r' : ''), im: t === 'n' ? 'decimal' : 'text',
           w: 'width: ' + (key === 'itemName' ? 190 : w || 90) + 'px', de: key === 'itemName' || (j === lastEd && i === st.rows.length - 1) ? 'keep' : '',
           on: (e) => this.setRow(i, { [key]: e.target.value, ...(byKey[key] || {}) }), key: (e) => this.cellKey(e, i, key, j === lastEd),
@@ -811,10 +851,12 @@ class Component extends DCLogic {
           p.isTcs = r.tcsApplicable ? '1' : '0';
         }
         this.setF(p);
-        // old: Enter on Party Name opens the pending list of a new bill
-        if (!this.state.doc && !this.state.rows.some((x) => x.itemId)) setTimeout(() => this.openPick(), 60);
+        // old: Enter on Party Name opens the pending order list of a new purchase bill (OpenChallanForm); a sale bill's
+        // Pending Challan List opens from Bill No (OpenChallanList), not here
+        if (pur && !this.state.doc && !this.state.rows.some((x) => x.itemId)) setTimeout(() => this.openPick(), 60);
       },
       noKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.billNoEnter(); } },
+      enterMap: ENTER_MAP[pur ? 'purchase' : 'sale'],
       invKey: (e) => { if (e.key === 'Enter') this.checkInv(); }, invBlur: () => this.checkInv(),
       vehId: veh ? veh.id : null, pickVehicle: (r) => this.setF({ vehicleNo: r ? r.number : '' }),
       toggleHsn: (e) => this.setF({ qtyNoHsn: !!e.target.checked }),
@@ -835,7 +877,7 @@ class BillEntryView extends Component {
     return (
       <>
         <style>{CSS}</style>
-      <div className={`app ${v.theme ?? ""}`} data-entry="1">
+      <div className={`app ${v.theme ?? ""}`} data-entry="1" data-enter-map={v.enterMap}>
         <div className="sbw">
           <Sidebar active={v.sideKey} />
         </div>
@@ -1194,7 +1236,7 @@ class BillEntryView extends Component {
                               ) : null}
                               {x?.ro ? (
                                 <>
-                                  <td className={x?.cls}>
+                                  <td id={x?.id} className={x?.cls} tabIndex={x?.ti} data-stop={x?.stop} onKeyDown={x?.key}>
                                     {x?.v}
                                   </td>
                                 </>
@@ -1479,7 +1521,7 @@ class BillEntryView extends Component {
                             Currency
                           </td>
                           <td>
-                            <select className="cin" aria-label="Currency" value={v.f?.currency} onChange={v.set?.currency}>
+                            <select id="b-cur" className="cin" aria-label="Currency" value={v.f?.currency} onChange={v.set?.currency}>
                               <option value="" />
                               {(v.lkx?.currencies || []).map((c, $index) => (
                                 <Fragment key={$index}>
@@ -1666,10 +1708,10 @@ class BillEntryView extends Component {
                     <input id="b-al" className="fi r" type="text" inputMode="decimal" value={v.f?.addLess} onChange={v.set?.addLess} />
                   </div>
                   <div className="oc">
-                    <label>
+                    <label htmlFor="b-net">
                       Net Amount
                     </label>
-                    <span className="tv big">
+                    <span id="b-net" className="tv big" tabIndex="0" data-stop="1">
                       {v.T?.net}
                     </span>
                   </div>

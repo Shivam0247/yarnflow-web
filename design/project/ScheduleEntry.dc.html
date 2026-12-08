@@ -195,7 +195,7 @@ td.r.strong{font-weight:600}
 .rnav .np{min-width:64px;padding:0 6px;text-align:center;font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums;white-space:nowrap}
 </style>
 </helmet>
-<div class="app {{theme}}" data-entry="1">
+<div class="app {{theme}}" data-entry="1" data-enter-map="{{enterMap}}">
 <div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="ds" hint-size="236px,1000px"></dc-import></div>
 <div class="main {{bootCls}}">
 <header class="hdr">
@@ -219,7 +219,7 @@ td.r.strong{font-weight:600}
 <div class="oc"><label for="s-od">Order Date</label><input id="s-od" class="fi dt" type="text" value="{{f.orderDate}}" readonly tabindex="-1"></div>
 </div>
 <div class="orow s2">
-<div class="oc"><label for="s-no">Sch. No</label><input id="s-no" class="fi" type="text" value="{{numberShown}}" onChange="{{setNumber}}"></div>
+<div class="oc"><label for="s-no">Sch. No</label><input id="s-no" class="fi" type="text" value="{{numberShown}}" onChange="{{setNumber}}" readonly="{{noRO}}" data-stop="1" onKeyDown="{{noKey}}" data-enter="{{noEnter}}" title="Enter → purchase list · F3 → type the number"></div>
 <div class="oc"><label for="s-dt">Sch. Date</label><div class="fw dtw"><dc-import name="DateField" fid="s-dt" cls="fi" value="{{f.date}}" on-change="{{set.date}}" aria="Sch. Date"></dc-import></div></div>
 <div class="oc"><label for="s-dp">Delivery Party</label><div class="fw"><dc-import name="Lookup" fid="s-dp" cls="fi" rows="{{lkx.delParties}}" cols="{{lkx.partyCols}}" value="{{f.deliveryPartyId}}" on-pick="{{pickTo.deliveryPartyId}}" ph="Delivery party" noun="party"></dc-import></div></div>
 <div class="oc chk"><label><input type="checkbox" checked="{{f.listAll}}" onChange="{{toggleAll}}" data-enter="skip"> List All</label></div>
@@ -250,27 +250,27 @@ td.r.strong{font-weight:600}
 <tbody>
 <tr>
 <td class="c">{{ln.itemCode}}</td>
-<td class="c strong">{{ln.itemName}}</td>
-<td class="c">{{ln.brand}}</td>
-<td class="c">{{ln.lotNo}}</td>
-<td class="c">{{ln.hsn}}</td>
+<td tabindex="0" data-stop="1" class="c strong">{{ln.itemName}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.brand}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.lotNo}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.hsn}}</td>
 <td><span class="gr" style="width: 168px"><input id="s-pid" class="cin" type="text" aria-label="Purchase Id" value="{{ln.purchaseRef}}" onChange="{{noop}}" placeholder="Enter → stock" onKeyDown="{{stockKey}}" onDoubleClick="{{openStock}}" data-enter="keep" autocomplete="off"><button class="gb" type="button" tabindex="-1" onClick="{{openStock}}" title="Purchase Stock Pending List (Enter)" aria-label="Purchase Stock Pending List"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button></span></td>
-<td class="c">{{ln.purchaseInvNo}}</td>
-<td class="c">{{ln.challanNo}}</td>
-<td class="c">{{ln.challanDate}}</td>
-<td class="c">{{ln.unit}}</td>
-<td class="c">{{ln.grade}}</td>
-<td class="r c">{{ln.ordQty}}</td>
-<td class="r c">{{ln.salQty}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.purchaseInvNo}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.challanNo}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.challanDate}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.unit}}</td>
+<td id="s-c-grade" tabindex="0" data-stop="1" class="c">{{ln.grade}}</td>
+<td tabindex="0" data-stop="1" class="r c">{{ln.ordQty}}</td>
+<td tabindex="0" data-stop="1" class="r c">{{ln.salQty}}</td>
 <td><input id="s-rate" class="cin r" type="text" inputmode="decimal" aria-label="Rate" value="{{ln.rate}}" onChange="{{lon.rate}}" style="width: 80px"></td>
 <td><input id="s-pcs" class="cin r" type="text" inputmode="numeric" aria-label="Cartton" value="{{ln.pcs}}" onChange="{{lon.pcs}}" style="width: 64px"></td>
 <td><input id="s-qty" class="cin r" type="text" inputmode="decimal" aria-label="Sch. Qty." value="{{ln.qty}}" onChange="{{lon.qty}}" style="width: 90px"></td>
-<td class="r c">{{ln.penSch}}</td>
-<td class="c">{{ln.lrNo}}</td>
+<td id="s-c-pen" tabindex="0" data-stop="1" class="r c">{{ln.penSch}}</td>
+<td tabindex="0" data-stop="1" class="c">{{ln.lrNo}}</td>
 <td><input class="cin" type="text" aria-label="Remark" value="{{ln.remark1}}" onChange="{{lon.remark1}}" style="width: 120px"></td>
 <td><select class="cin" aria-label="Box/Pallet" value="{{ln.boxType}}" onChange="{{lon.boxType}}" style="width: 96px"><option value=""></option><option value="CARTTON">CARTTON</option><option value="PALLET">PALLET</option></select></td>
 <td><input class="cin r" type="text" inputmode="numeric" aria-label="Cops" value="{{ln.cops}}" onChange="{{lon.cops}}" style="width: 60px"></td>
-<td class="r strong">{{ln.amt}}</td>
+<td tabindex="0" data-stop="1" class="r strong">{{ln.amt}}</td>
 </tr>
 </tbody>
 <tfoot><tr><td></td><td>Total</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">{{ln.ordQty}}</td><td class="r">{{ln.salQty}}</td><td></td><td class="r">{{ln.pcs}}</td><td class="r">{{ln.qtyT}}</td><td class="r">{{ln.penSch}}</td><td></td><td></td><td></td><td class="r">{{ln.cops}}</td><td class="r">{{ln.amt}}</td></tr></tfoot>
@@ -325,6 +325,15 @@ td.r.strong{font-weight:600}
  *     Sch. Qty, Lr No, Box/Pallet, the transporter and vehicle, and the rate of that grade on the order.
  *  3. Save (F2) saves the schedule and the sale bill made with it (in the book's sale book).
  */
+/** where Enter goes, as the old FrmDispatchSchedule (book focus settings at their default 'None'): Book → Order No;
+ *  Sch. Date → Party → Supplier → Delivery Party → Agent → the grid's Grade; Transporter → Delivery Party; Del Date →
+ *  Credit Days → Vehical No → Grade; Sales Person → Challan No → Challan Dt → Delivery Address → Remarks → Save; in the
+ *  grid each column in turn, and Pending Sch. Qty → Remarks. */
+const ENTER_MAP = JSON.stringify({
+  's-bk': 's-on', 's-od': 's-no', 's-dt': 's-pt', 's-pt': 's-sp', 's-sp': 's-dp', 's-tr': 's-dp', 's-dp': 's-ag', 's-ag': 's-c-grade',
+  's-dd': 's-cd', 's-cd': 's-vh', 's-vh': 's-c-grade', 's-sm': 's-ac', 's-ac': 's-acd', 's-acd': 's-da', 's-da': 's-rm', 's-rm': '@save',
+  's-c-pen': 's-rm'
+});
 const ORDER_COLS = [
   { k: 'partyGroup', l: 'Party Group' }, { k: 'orderNo', l: 'Order Id' }, { k: 'dt', l: 'Order Date' }, { k: 'partyName', l: 'Party Name' },
   { k: 'deliveryParty', l: 'Delivery Party' }, { k: 'rateT', l: 'Rate', a: 'r' }, { k: 'creditDays', l: 'Cr Days', a: 'r' }, { k: 'itemName', l: 'Item Name' },
@@ -368,7 +377,8 @@ class Component extends DCLogic {
     const api = this.api(); if (!api) return;
     try {
       const lk = await api.lookups();
-      const book = lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE' && b.isDefault) || lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE');
+      let keep = ''; try { keep = window.localStorage.getItem('yf-ds-book') || ''; window.localStorage.removeItem('yf-ds-book'); } catch (e) {}
+      const book = (keep && lk.books.find((b) => String(b.id) === keep)) || lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE' && b.isDefault) || lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE');
       const f = this.state.f;
       this.setState({ lk, f: { ...f, bookId: f.bookId || (book ? String(book.id) : '') } });
       if (!this.isView()) this.peekNumber(book ? book.id : null);
@@ -589,7 +599,8 @@ class Component extends DCLogic {
         cops: cops === '' ? '' : String(cops), stockLineId: r.lineId, rate, godownId: r.godownId || null },
       note: '', err: false
     });
-    this.focusId('s-rate');
+    // old FocusedAfterChallanFormClose: the grid's Cartton column
+    this.focusId('s-pcs');
   }
 
   /* ---------------------------------------------------------------- keys */
@@ -600,8 +611,10 @@ class Component extends DCLogic {
     if (e.key === 'Escape') {
       if (document.querySelector('.lkp, .dfp')) return; // an open dropdown / calendar closes first
       e.preventDefault();
-      // old: Esc on an empty schedule closes the form; otherwise it cancels what was typed
-      if (!this.state.f.orderNo && !this.state.doc) this.go(this.backHref()); else this.cancel();
+      // old: Esc on a schedule with no order clears it, and the second Esc closes the form (EscCount); otherwise it
+      // cancels what was typed
+      if (!this.state.f.orderNo && !this.state.doc) { this.escN = (this.escN || 0) + 1; if (this.escN >= 2) { this.escN = 0; this.go(this.backHref()); } else this.cancel(); }
+      else { this.escN = 0; this.cancel(); }
     }
   }
   backHref() { const b = this.state.back; return b ? b.href : 'DispatchScheduleList' + this.sfx() + '.dc.html'; }
@@ -683,10 +696,11 @@ class Component extends DCLogic {
       // the sale bill is made in Sale Bill (party → pending challans), unless the book makes it with the schedule
       const bill = d.autoBill ? ' · Sale bill ' + d.autoBill.number : d.status === 'PENDING_APPROVAL' ? ' · waiting for approval' : '';
       const msg = (doc ? '✓ Schedule updated: ' : '✓ Scheduler Save Successfully With Schedule No. :- ') + d.number + bill;
-      if (doc) { this.fill(d); this.setState({ busy: false, note: msg, err: false }); return; }
-      // as the old form: the next schedule starts at once, in the same book
+      // as the old form (Clear → GenerateBillId → Order No): the next schedule starts at once, in the same book — after
+      // a change too
+      if (doc) { this.setState({ busy: false }); this.fresh(msg, d.bookId); return; }
       const f = this.state.f;
-      this.setState({ busy: false, note: msg, err: false, f: { ...this.blank(), bookId: f.bookId }, ln: this.blankLine() });
+      this.setState({ busy: false, note: msg, err: false, f: { ...this.blank(), bookId: f.bookId }, ln: this.blankLine(), noOpen: false });
       this.peekNumber(f.bookId);
       this.focusId('s-on');
     } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
@@ -697,11 +711,18 @@ class Component extends DCLogic {
     if (!api) return;
     if (!window.confirm('Are You Sure Want To Delete Sale Entry ?')) return;
     this.setState({ busy: true });
-    try { await api.del('/vouchers/dispatch-schedules/' + doc.id); api.invalidate(); this.go('DispatchScheduleList' + this.sfx() + '.dc.html'); }
+    try { await api.del('/vouchers/dispatch-schedules/' + doc.id); api.invalidate(); this.setState({ busy: false }); this.fresh('✓ Scheduler Deleted Successfully With Schedule No. :- ' + doc.number, doc.bookId); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
+  /** an open schedule is left for a new one in the same book (old Clear + GenerateBillId), with a note */
+  fresh(note, bookId) {
+    try { if (note) window.localStorage.setItem('yf-flash', note); if (bookId) window.localStorage.setItem('yf-ds-book', String(bookId)); } catch (e) {}
+    this.go('DispatchScheduleEntry' + this.sfx() + '.dc.html');
+  }
   cancel() {
-    if (this.state.doc) { this.fill(this.state.doc); this.setState({ note: 'Changes cancelled', err: false }); return; }
+    // old Cancel: Clear → a new schedule, Order No (an open one is left too)
+    if (this.state.doc) { this.fresh('', this.state.doc.bookId); return; }
+    this.setState({ noOpen: false });
     const f = this.state.f;
     this.setState({ f: { ...this.blank(), bookId: f.bookId }, ln: this.blankLine(), note: 'Cleared', err: false });
     this.focusId('s-on');
@@ -769,6 +790,13 @@ class Component extends DCLogic {
       recTitle: isRec ? doc.number : 'New schedule', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', isRec, billNo: bill ? bill.number : '',
       f, set, pickTo, lkx: L, ln: lnv, lon, cr, pl, addrOpts, addr: { p: addrOf(party), d: addrOf(dparty) },
       numberShown: f.number || st.nextNo || '', setNumber: (e) => this.setF({ number: e.target.value }),
+      // old TxtBillNo: read-only; F3 opens it for typing; Enter opens the purchase list of the order (Sch. No → stock)
+      noRO: !st.noOpen, noEnter: st.noOpen ? '' : 'keep',
+      noKey: (e) => {
+        if (e.key === 'F3') { e.preventDefault(); this.setState({ noOpen: true }); return; }
+        if (e.key === 'Enter' && !st.noOpen && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); this.openStock(); }
+      },
+      enterMap: ENTER_MAP,
       setBook: (e) => { const v = e.target.value; this.setF({ bookId: v }); if (!this.state.doc) this.peekNumber(v); },
       opt: { books: live ? (lk.books || []).filter((b) => b.voucherType === 'DISPATCH_SCHEDULE').map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: 'DISPATCH SCHEDULE' }] },
       toggleAll: (e) => this.setF({ listAll: !!e.target.checked }),

@@ -330,8 +330,8 @@ class Component extends DCLogic {
       api.invalidate(); this._nav = null;
       this.setState({ busy: false, note: 'Voucher Save Successfully With No. :- ' + nos.join(', '), err: false, last: nos });
       this.newDoc(true);
-      // old FocusedAfterSave: the next entry starts at the date
-      this.focusId('p-dt');
+      // old FocusedAfterSave (Bok_FocusOn not set): Voucher No; Enter there goes on to the date
+      this.focusId('p-no');
     } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
 
@@ -395,10 +395,20 @@ class Component extends DCLogic {
     if (e.key === 'Escape' && !e.defaultPrevented) {
       if (document.querySelector('.lkp')) return;
       if (this.state.menu) { this.setState({ menu: false }); return; }
-      e.preventDefault(); this.go(this.regPage()); return;
+      // the second Esc closes the form (old EscCount)
+      e.preventDefault(); this.escN = (this.escN || 0) + 1; if (this.escN >= 2) { this.escN = 0; this.go(this.regPage()); } return;
     }
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.go(this.regPage()); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) { const to = { Home: 'first', PageUp: 'prev', PageDown: 'next', End: 'last' }[e.key]; if (to) { e.preventDefault(); this.navGo(to); } }
+  }
+  /** open an adjusted bill in its own form (sale bill / purchase bill); others in their register */
+  openBill(a) {
+    if (!a || !a.billId) return;
+    const t = String(a.type || '');
+    const to = t === 'PURCHASE_BILL' ? ['yf-open-pb', 'PurchaseBill'] : t === 'SALE_BILL' ? ['yf-open-sb', 'Dispatch'] : null;
+    if (!to) { this.setState({ note: 'Bill ' + a.number + ' (' + t + ')', err: false }); return; }
+    try { window.localStorage.setItem(to[0], JSON.stringify({ t: Date.now(), id: a.billId, no: a.number })); } catch (e) {}
+    this.go(to[1] + this.sfx() + '.dc.html');
   }
   regPage() { const k = this.state.kind; return (k === 'p' ? 'PaymentRegister' : k === 'rr' ? 'ReceiptReturnRegister' : 'ReceiptRegister') + this.sfx() + '.dc.html'; }
 
@@ -466,7 +476,9 @@ class Component extends DCLogic {
       ['Balance', Number(P.balance) ? this.inr(Math.abs(P.balance), 2) + (P.balance > 0 ? ' DB' : ' CR') : '0.00']].filter((x) => x[1]).map(([kk, vv]) => ({ k: kk + ' :', v: String(vv) })) : [];
     // the old Ftype of the bill (Reffrence Type)
     const FT = { SALE_BILL: 'SAL', PURCHASE_BILL: 'PUR', DEBIT_NOTE: 'DBNT', INTEREST_DEBIT_NOTE: 'DBNT', CREDIT_NOTE: 'CRNT', GENERAL_PURCHASE: 'GENPUR', GENERAL_SALE: 'GENSAL', SALE_RETURN: 'SALRTN', PURCHASE_RETURN: 'PURRTN', JOURNAL: 'JOUNRAL', OPENING_BALANCE: 'OPENING' };
-    const adRows = (cr.allocs || []).map((a) => ({ t: FT[a.type] || a.type || '', no: a.number, dt: this.dmy(a.date), net: a.net ? this.inr(a.net, 2) : '', amt: this.inr(a.amount, 2), chq: cr.chequeNo || '', ref: st.edit ? st.edit.number : st.nextNo || '' }));
+    // old GridControlBillAdjustment: double-click (or Enter) on a row opens that bill (ZoomBiilForAllForm)
+    const adRows = (cr.allocs || []).map((a) => ({ t: FT[a.type] || a.type || '', no: a.number, dt: this.dmy(a.date), net: a.net ? this.inr(a.net, 2) : '', amt: this.inr(a.amount, 2), chq: cr.chequeNo || '', ref: st.edit ? st.edit.number : st.nextNo || '',
+      open: () => this.openBill(a), key: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.openBill(a); } } }));
     const dueLine = P && (k === 'r' || k === 'p') && P.creditDays ? 'Credit Days : ' + P.creditDays : '-';
     // Bill Adjustment
     let ba = { open: false };
@@ -541,7 +553,9 @@ class Component extends DCLogic {
         has: svRows.length > 0, none: !svRows.length, rows: svRows, msg: SV.rows === null ? 'Loading…' : 'No vouchers in these dates' },
       ba,
       note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save', save: () => this.save(),
-      noDel: !d || !!st.busy, remove: () => this.remove(), cancel: () => this.newDoc()
+      noDel: !d || !!st.busy, remove: () => this.remove(), cancel: () => { this.newDoc(); this.focusId('p-bank'); },
+      // old FrmBankMst: Bank Account → Mode → Voucher No → Date → Slip No. → Search Bill No → the grid's Party Name
+      enterMap: '{"p-mode":"p-no","p-no":"p-dt","p-coll":"p-dt"}'
     };
   }
 }
@@ -553,7 +567,7 @@ class PaymentsView extends Component {
     return (
       <>
         <style>{CSS}</style>
-      <div className={`app ${v.theme ?? ""}`} data-entry="1">
+      <div className={`app ${v.theme ?? ""}`} data-entry="1" data-enter-map={v.enterMap}>
         <div className="sbw">
           <Sidebar active="pay" />
         </div>
@@ -702,7 +716,7 @@ class PaymentsView extends Component {
                     <label htmlFor="p-no">
                       Voucher No
                     </label>
-                    <input id="p-no" className="fi" type="text" value={v.docNo} readOnly tabIndex="-1" />
+                    <input id="p-no" className="fi" type="text" value={v.docNo} readOnly tabIndex="0" data-stop="1" />
                   </div>
                   <div className="oc">
                     <label htmlFor="p-dt">
@@ -950,7 +964,7 @@ class PaymentsView extends Component {
                             <tbody>
                               {(v.ad?.rows || []).map((x, $index) => (
                                 <Fragment key={$index}>
-                                  <tr>
+                                  <tr tabIndex="0" onDoubleClick={x?.open} onKeyDown={x?.key} title="Double-click or Enter: open the bill" style={{"cursor":"pointer"}}>
                                     <td>
                                       {x?.t}
                                     </td>

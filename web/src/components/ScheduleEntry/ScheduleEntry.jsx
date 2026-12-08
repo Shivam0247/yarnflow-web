@@ -22,6 +22,15 @@ import CSS from './ScheduleEntry.css?raw';
  *     Sch. Qty, Lr No, Box/Pallet, the transporter and vehicle, and the rate of that grade on the order.
  *  3. Save (F2) saves the schedule and the sale bill made with it (in the book's sale book).
  */
+/** where Enter goes, as the old FrmDispatchSchedule (book focus settings at their default 'None'): Book → Order No;
+ *  Sch. Date → Party → Supplier → Delivery Party → Agent → the grid's Grade; Transporter → Delivery Party; Del Date →
+ *  Credit Days → Vehical No → Grade; Sales Person → Challan No → Challan Dt → Delivery Address → Remarks → Save; in the
+ *  grid each column in turn, and Pending Sch. Qty → Remarks. */
+const ENTER_MAP = JSON.stringify({
+  's-bk': 's-on', 's-od': 's-no', 's-dt': 's-pt', 's-pt': 's-sp', 's-sp': 's-dp', 's-tr': 's-dp', 's-dp': 's-ag', 's-ag': 's-c-grade',
+  's-dd': 's-cd', 's-cd': 's-vh', 's-vh': 's-c-grade', 's-sm': 's-ac', 's-ac': 's-acd', 's-acd': 's-da', 's-da': 's-rm', 's-rm': '@save',
+  's-c-pen': 's-rm'
+});
 const ORDER_COLS = [
   { k: 'partyGroup', l: 'Party Group' }, { k: 'orderNo', l: 'Order Id' }, { k: 'dt', l: 'Order Date' }, { k: 'partyName', l: 'Party Name' },
   { k: 'deliveryParty', l: 'Delivery Party' }, { k: 'rateT', l: 'Rate', a: 'r' }, { k: 'creditDays', l: 'Cr Days', a: 'r' }, { k: 'itemName', l: 'Item Name' },
@@ -65,7 +74,8 @@ class Component extends DCLogic {
     const api = this.api(); if (!api) return;
     try {
       const lk = await api.lookups();
-      const book = lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE' && b.isDefault) || lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE');
+      let keep = ''; try { keep = window.localStorage.getItem('yf-ds-book') || ''; window.localStorage.removeItem('yf-ds-book'); } catch (e) {}
+      const book = (keep && lk.books.find((b) => String(b.id) === keep)) || lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE' && b.isDefault) || lk.books.find((b) => b.voucherType === 'DISPATCH_SCHEDULE');
       const f = this.state.f;
       this.setState({ lk, f: { ...f, bookId: f.bookId || (book ? String(book.id) : '') } });
       if (!this.isView()) this.peekNumber(book ? book.id : null);
@@ -286,7 +296,8 @@ class Component extends DCLogic {
         cops: cops === '' ? '' : String(cops), stockLineId: r.lineId, rate, godownId: r.godownId || null },
       note: '', err: false
     });
-    this.focusId('s-rate');
+    // old FocusedAfterChallanFormClose: the grid's Cartton column
+    this.focusId('s-pcs');
   }
 
   /* ---------------------------------------------------------------- keys */
@@ -297,8 +308,10 @@ class Component extends DCLogic {
     if (e.key === 'Escape') {
       if (document.querySelector('.lkp, .dfp')) return; // an open dropdown / calendar closes first
       e.preventDefault();
-      // old: Esc on an empty schedule closes the form; otherwise it cancels what was typed
-      if (!this.state.f.orderNo && !this.state.doc) this.go(this.backHref()); else this.cancel();
+      // old: Esc on a schedule with no order clears it, and the second Esc closes the form (EscCount); otherwise it
+      // cancels what was typed
+      if (!this.state.f.orderNo && !this.state.doc) { this.escN = (this.escN || 0) + 1; if (this.escN >= 2) { this.escN = 0; this.go(this.backHref()); } else this.cancel(); }
+      else { this.escN = 0; this.cancel(); }
     }
   }
   backHref() { const b = this.state.back; return b ? b.href : 'DispatchScheduleList' + this.sfx() + '.dc.html'; }
@@ -380,10 +393,11 @@ class Component extends DCLogic {
       // the sale bill is made in Sale Bill (party → pending challans), unless the book makes it with the schedule
       const bill = d.autoBill ? ' · Sale bill ' + d.autoBill.number : d.status === 'PENDING_APPROVAL' ? ' · waiting for approval' : '';
       const msg = (doc ? '✓ Schedule updated: ' : '✓ Scheduler Save Successfully With Schedule No. :- ') + d.number + bill;
-      if (doc) { this.fill(d); this.setState({ busy: false, note: msg, err: false }); return; }
-      // as the old form: the next schedule starts at once, in the same book
+      // as the old form (Clear → GenerateBillId → Order No): the next schedule starts at once, in the same book — after
+      // a change too
+      if (doc) { this.setState({ busy: false }); this.fresh(msg, d.bookId); return; }
       const f = this.state.f;
-      this.setState({ busy: false, note: msg, err: false, f: { ...this.blank(), bookId: f.bookId }, ln: this.blankLine() });
+      this.setState({ busy: false, note: msg, err: false, f: { ...this.blank(), bookId: f.bookId }, ln: this.blankLine(), noOpen: false });
       this.peekNumber(f.bookId);
       this.focusId('s-on');
     } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
@@ -394,11 +408,18 @@ class Component extends DCLogic {
     if (!api) return;
     if (!window.confirm('Are You Sure Want To Delete Sale Entry ?')) return;
     this.setState({ busy: true });
-    try { await api.del('/vouchers/dispatch-schedules/' + doc.id); api.invalidate(); this.go('DispatchScheduleList' + this.sfx() + '.dc.html'); }
+    try { await api.del('/vouchers/dispatch-schedules/' + doc.id); api.invalidate(); this.setState({ busy: false }); this.fresh('✓ Scheduler Deleted Successfully With Schedule No. :- ' + doc.number, doc.bookId); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
+  /** an open schedule is left for a new one in the same book (old Clear + GenerateBillId), with a note */
+  fresh(note, bookId) {
+    try { if (note) window.localStorage.setItem('yf-flash', note); if (bookId) window.localStorage.setItem('yf-ds-book', String(bookId)); } catch (e) {}
+    this.go('DispatchScheduleEntry' + this.sfx() + '.dc.html');
+  }
   cancel() {
-    if (this.state.doc) { this.fill(this.state.doc); this.setState({ note: 'Changes cancelled', err: false }); return; }
+    // old Cancel: Clear → a new schedule, Order No (an open one is left too)
+    if (this.state.doc) { this.fresh('', this.state.doc.bookId); return; }
+    this.setState({ noOpen: false });
     const f = this.state.f;
     this.setState({ f: { ...this.blank(), bookId: f.bookId }, ln: this.blankLine(), note: 'Cleared', err: false });
     this.focusId('s-on');
@@ -466,6 +487,13 @@ class Component extends DCLogic {
       recTitle: isRec ? doc.number : 'New schedule', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', isRec, billNo: bill ? bill.number : '',
       f, set, pickTo, lkx: L, ln: lnv, lon, cr, pl, addrOpts, addr: { p: addrOf(party), d: addrOf(dparty) },
       numberShown: f.number || st.nextNo || '', setNumber: (e) => this.setF({ number: e.target.value }),
+      // old TxtBillNo: read-only; F3 opens it for typing; Enter opens the purchase list of the order (Sch. No → stock)
+      noRO: !st.noOpen, noEnter: st.noOpen ? '' : 'keep',
+      noKey: (e) => {
+        if (e.key === 'F3') { e.preventDefault(); this.setState({ noOpen: true }); return; }
+        if (e.key === 'Enter' && !st.noOpen && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); this.openStock(); }
+      },
+      enterMap: ENTER_MAP,
       setBook: (e) => { const v = e.target.value; this.setF({ bookId: v }); if (!this.state.doc) this.peekNumber(v); },
       opt: { books: live ? (lk.books || []).filter((b) => b.voucherType === 'DISPATCH_SCHEDULE').map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: 'DISPATCH SCHEDULE' }] },
       toggleAll: (e) => this.setF({ listAll: !!e.target.checked }),
@@ -489,7 +517,7 @@ class ScheduleEntryView extends Component {
     return (
       <>
         <style>{CSS}</style>
-      <div className={`app ${v.theme ?? ""}`} data-entry="1">
+      <div className={`app ${v.theme ?? ""}`} data-entry="1" data-enter-map={v.enterMap}>
         <div className="sbw">
           <Sidebar active="ds" />
         </div>
@@ -634,7 +662,7 @@ class ScheduleEntryView extends Component {
                   <label htmlFor="s-no">
                     Sch. No
                   </label>
-                  <input id="s-no" className="fi" type="text" value={v.numberShown} onChange={v.setNumber} />
+                  <input id="s-no" className="fi" type="text" value={v.numberShown} onChange={v.setNumber} readOnly={v.noRO} data-stop="1" onKeyDown={v.noKey} data-enter={v.noEnter} title="Enter → purchase list · F3 → type the number" />
                 </div>
                 <div className="oc">
                   <label htmlFor="s-dt">
@@ -828,16 +856,16 @@ class ScheduleEntryView extends Component {
                       <td className="c">
                         {v.ln?.itemCode}
                       </td>
-                      <td className="c strong">
+                      <td tabIndex="0" data-stop="1" className="c strong">
                         {v.ln?.itemName}
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.brand}
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.lotNo}
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.hsn}
                       </td>
                       <td>
@@ -850,25 +878,25 @@ class ScheduleEntryView extends Component {
                           </button>
                         </span>
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.purchaseInvNo}
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.challanNo}
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.challanDate}
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.unit}
                       </td>
-                      <td className="c">
+                      <td id="s-c-grade" tabIndex="0" data-stop="1" className="c">
                         {v.ln?.grade}
                       </td>
-                      <td className="r c">
+                      <td tabIndex="0" data-stop="1" className="r c">
                         {v.ln?.ordQty}
                       </td>
-                      <td className="r c">
+                      <td tabIndex="0" data-stop="1" className="r c">
                         {v.ln?.salQty}
                       </td>
                       <td>
@@ -880,10 +908,10 @@ class ScheduleEntryView extends Component {
                       <td>
                         <input id="s-qty" className="cin r" type="text" inputMode="decimal" aria-label="Sch. Qty." value={v.ln?.qty} onChange={v.lon?.qty} style={{"width":"90px"}} />
                       </td>
-                      <td className="r c">
+                      <td id="s-c-pen" tabIndex="0" data-stop="1" className="r c">
                         {v.ln?.penSch}
                       </td>
-                      <td className="c">
+                      <td tabIndex="0" data-stop="1" className="c">
                         {v.ln?.lrNo}
                       </td>
                       <td>
@@ -903,7 +931,7 @@ class ScheduleEntryView extends Component {
                       <td>
                         <input className="cin r" type="text" inputMode="numeric" aria-label="Cops" value={v.ln?.cops} onChange={v.lon?.cops} style={{"width":"60px"}} />
                       </td>
-                      <td className="r strong">
+                      <td tabIndex="0" data-stop="1" className="r strong">
                         {v.ln?.amt}
                       </td>
                     </tr>
