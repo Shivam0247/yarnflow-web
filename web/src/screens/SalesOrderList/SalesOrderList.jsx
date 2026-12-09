@@ -317,17 +317,7 @@ class SalesOrderListView extends Component {
                 <BookSwitch books={v.bk?.books} value={v.bk?.id} onPick={v.bk?.pick} />
               </>
             ) : null}
-            <div className="seg" role="group" aria-label="View">
-              <button type="button" className={v.vw?.order} onClick={v.setView?.order}>
-                Order-wise
-              </button>
-              <button type="button" className={v.vw?.group} onClick={v.setView?.group}>
-                Party group-wise
-              </button>
-              <button type="button" className={v.vw?.broker} onClick={v.setView?.broker}>
-                Broker-wise
-              </button>
-            </div>
+            {' '}
             <button className="btn" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 9V2h12v7" />
