@@ -12,6 +12,7 @@ import { badRequest, notFound } from '../lib/errors.js';
 import * as admin from '../services/admin.js';
 import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
+import * as importBills from '../services/importBills.js';
 import * as docs from '../services/documents.js';
 import { SHARED_BOOK_TYPES, usableBooks } from '../services/setup.js';
 import * as openings from '../services/openings.js';
@@ -395,6 +396,9 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/vouchers/:slug/:id', read((ctx, req) => docs.getDoc(ctx, typeOf(req), idParam(req))));
   app.get('/api/vouchers/:slug/:id/print', read((ctx, req) => printData(ctx, typeOf(req), idParam(req))));
   app.get('/api/vouchers/:slug/:id/related', read((ctx, req) => docs.related(ctx, typeOf(req), idParam(req))));
+  // Import Excel Data → Purchase Bill Import (old FrmImportExcelData): Get Data marks the bills already in; Save makes the rest
+  app.post('/api/import/purchase-bills/check', read((ctx, req) => importBills.checkPurchaseImport(ctx, req.body)));
+  app.post('/api/import/purchase-bills', write((ctx, req) => importBills.savePurchaseImport(ctx, req.body), 201));
   app.post('/api/vouchers/:slug', write((ctx, req) => docs.createDoc(ctx, typeOf(req), req.body), 201));
   app.put('/api/vouchers/:slug/:id', write((ctx, req) => docs.updateDoc(ctx, typeOf(req), idParam(req), req.body)));
   app.delete('/api/vouchers/:slug/:id', write((ctx, req) => docs.deleteDoc(ctx, typeOf(req), idParam(req))));

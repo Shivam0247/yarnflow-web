@@ -819,7 +819,9 @@ class Component extends DCLogic {
     const books = live ? (lk.books || []).filter((b) => b.voucherType === k.vt).map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: pur ? 'YARN PURCHASE A/C NEW' : 'YARN SALES TAX A/C (UMIYA)' }];
     return {
       theme, isSale: !pur, isPur: pur, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
-      recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : 'tag t-green') : 'tag', srcTag: src,
+      recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : doc.status === 'PENDING_APPROVAL' ? 'tag t-orange' : 'tag t-green') : 'tag', srcTag: src,
+      // old BarBtnPendingApporval: the bills of the book waiting for approval (imported from Excel)
+      pendingApproval: () => { try { window.localStorage.setItem('yf-pb-tab', 'Approval'); } catch (e) {} this.go('PurchaseBillList' + this.sfx() + '.dc.html'); },
       irnTag: doc && doc.irn ? 'E-invoice' : '', isRec, canEinv: !pur && !!doc && !doc.irn && doc.status !== 'CANCELLED',
       pickTitle: k.pick, openPick: () => this.openPick(),
       L: { tcs: pur ? 'TCS Applicability' : 'Is TCS ?', disc: pur ? 'Dis.Amt' : 'Dis Amt', gst: pur ? 'Excise' : 'Gst', grand: pur ? 'Grand Total' : 'Gr. Total', tcsAmt: 'TCS Amt', netTax: pur ? 'Net Vat Amt' : 'Net Tax Amt' },
@@ -911,6 +913,14 @@ class BillEntryView extends Component {
                 </>
               ) : null}
             </div>
+            {v.isPur ? (
+              <>
+                <button className="btn gh" type="button" onClick={v.pendingApproval} data-enter="skip" title="Purchase bills waiting for approval (brought in by Import Excel Data)">
+                  Pending Apporval
+                </button>
+              </>
+            ) : null}
+            {' '}
             <button className="btn gh" type="button" onClick={v.openPick} data-enter="skip" title={`${v.pickTitle ?? ""} (F3)`}>
               {v.pickTitle}{" "}
               <kbd>

@@ -12,7 +12,12 @@ import CSS from './PurchaseBillList.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { tab: 'All', loaded: 20, sel: [], gen: {}, toast: '' }; }
+  constructor(p) {
+    super(p);
+    // a screen may open the register on a status (e.g. Pending approval, from Purchase Bill / Import Excel Data)
+    let tab = 'All'; try { tab = window.localStorage.getItem('yf-pb-tab') || 'All'; window.localStorage.removeItem('yf-pb-tab'); } catch (e) {}
+    this.state = { tab, loaded: 20, sel: [], gen: {}, toast: '' };
+  }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample data below is used */
   /** the register's date range (dd-mm-yyyy); default: the whole selected financial year */
   dr() {
@@ -127,17 +132,17 @@ class Component extends DCLogic {
       const e = cancel ? 'Cancelled' : b.refNo ? 'To match' : 'Inv. no. missing';
       const ec = cancel ? 'tag t-gray' : b.refNo ? 'tag' : 'tag t-orange';
       return { id: b.id, ewbStatus: b.ewbStatus, veh: b.ewbStatus === 'GENERATED' ? b.vehicleNo : null, ewb: b.ewbNo && b.ewbStatus !== 'CANCELLED' ? fmtE(b.ewbNo) : null, ewbValid: dmy(b.ewbValidTill), no: b.number, dt: dmy(b.date), inv: b.refNo || '', p: b.partyName, g: 'Agent · ' + (b.agentName || 'Direct'),
-        ord: b.orderNumbers ? b.orderNumbers.split(', ').map((x) => x.replace(/\/\d{2}-\d{2}$/, '')).join(', ') : '—', it: b.itemNames || '—', br: b.brands || '—', lot: b.lots || '—', gr: b.grades || '—', q: b.totalQty, tx: b.taxableAmount, amt: b.netAmount, rc, od, e, ec, cancel }; };
+        ord: b.orderNumbers ? b.orderNumbers.split(', ').map((x) => x.replace(/\/\d{2}-\d{2}$/, '')).join(', ') : '—', it: b.itemNames || '—', br: b.brands || '—', lot: b.lots || '—', gr: b.grades || '—', q: b.totalQty, tx: b.taxableAmount, amt: b.netAmount, rc, od, e, ec, cancel, pa: b.status === 'PENDING_APPROVAL' }; };
     const D = this.inRange(LIVE ? LIVE.map(fromLive) : DEMO);
     const splitIt = (s) => { const m = String(s).match(/(\d+(?:\/\d+){1,2}|\b\d{2,3}\b)/); if (!m) return { den: '\u2014', itn: s }; const rest = String(s).replace(m[1], '').replace(/\s+/g, ' ').trim(); return { den: m[1], itn: rest || s }; };
     const GRS = ['A+', 'A', '1ST', 'PQ', 'A1', 'F1']; D.forEach((r) => { const z = splitIt(r.it); r.den = z.den; r.itn = z.itn; r.gr = r.gr || GRS[[...String(r.lot)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % GRS.length]; });
-    const PC = { Paid: 'tag t-green', Unpaid: 'tag t-gray', Overdue: 'tag t-red', Part: 'tag t-orange', Cancelled: 'tag t-gray' };
+    const PC = { Approval: 'tag t-orange', Paid: 'tag t-green', Unpaid: 'tag t-gray', Overdue: 'tag t-red', Part: 'tag t-orange', Cancelled: 'tag t-gray' };
     const tab = this.state.tab;
-    const st = (r) => r.cancel ? 'Cancelled' : r.rc >= r.amt ? 'Paid' : r.od > 0 ? 'Overdue' : 'Unpaid';
+    const st = (r) => r.cancel ? 'Cancelled' : r.pa ? 'Approval' : r.rc >= r.amt ? 'Paid' : r.od > 0 ? 'Overdue' : 'Unpaid';
     const gen = this.state.gen;
     const needE = (r) => (LIVE ? !r.cancel && r.ewbStatus === 'PENDING' : !r.cancel && !r.ewb && !gen[r.no]);
     const vis0 = D.filter((r) => tab === 'All' || (tab === 'Ewb' ? needE(r) : st(r) === tab));
-    const T0 = LIVE ? [['All', 'All', D.length], ['Unpaid', 'Unpaid', D.filter((r) => st(r) === 'Unpaid').length], ['Overdue', 'Overdue', D.filter((r) => st(r) === 'Overdue').length], ['Paid', 'Paid', D.filter((r) => st(r) === 'Paid').length], ['Cancelled', 'Cancelled', D.filter((r) => r.cancel).length]] : [["All", "All", 842], ["Unpaid", "Unpaid", 121], ["Overdue", "Overdue", 9], ["Paid", "Paid", 706], ["Cancelled", "Cancelled", 6]];
+    const T0 = LIVE ? [['All', 'All', D.length], ['Approval', 'Pending approval', D.filter((r) => st(r) === 'Approval').length], ['Unpaid', 'Unpaid', D.filter((r) => st(r) === 'Unpaid').length], ['Overdue', 'Overdue', D.filter((r) => st(r) === 'Overdue').length], ['Paid', 'Paid', D.filter((r) => st(r) === 'Paid').length], ['Cancelled', 'Cancelled', D.filter((r) => r.cancel).length]] : [["All", "All", 842], ["Unpaid", "Unpaid", 121], ["Overdue", "Overdue", 9], ["Paid", "Paid", 706], ["Cancelled", "Cancelled", 6]];
     const COLS = [{ k: 'no', l: 'Entry' }, { k: 'dt', l: 'Date', date: 1 }, { k: 'ord', l: 'Order' }, { k: 'p', l: 'Mill / party' }, { k: 'itn', l: 'Item' }, { k: 'den', l: 'Denier' }, { k: 'br', l: 'Brand' }, { k: 'lot', l: 'Lot no.' }, { k: 'gr', l: 'Grade' }, { k: 'q', l: 'Qty kg', num: 1, r: 1, fmt: (v) => inr(v, 3) }, { k: 'amt', l: 'Bill amount ₹', num: 1, r: 1, fmt: (v) => inr(v, 2) }, { k: 'rc', l: 'Paid ₹', num: 1, r: 1, rt: 1, fmt: (v) => inr(v, 2) }, { k: 'bal', l: 'Balance ₹', num: 1, r: 1, rt: 1, get: (r) => r.cancel ? 0 : r.amt - r.rc, fmt: (v) => inr(v, 2) }, { k: 'payS', l: 'Payment', rt: 1, get: (r) => { const s = st(r); return s === 'Unpaid' && r.rc > 0 ? 'Part paid' : s; } }, { k: 'e', l: 'GSTR-2B', rt: 1 }];
     const cf = this.cf(vis0, COLS); const vis = cf.list;
     const tabTotal0 = (T0.find((t) => t[0] === tab) || [0, 0, 0])[2];
@@ -156,12 +161,12 @@ class Component extends DCLogic {
       return { on, rc: on || this.state.focus === r.no ? 'sel' : '', rowClick: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; this.setState({ focus: r.no }); }, open: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'PurchaseBillList' + sfx + '.dc.html', label: 'Purchase bill register' })); } catch (err) {} try { window.localStorage.setItem('yf-open-pb', JSON.stringify({ t: Date.now(), id: r.id, no: r.no, dt: r.dt, p: r.p, ord: r.ord, inv: r.inv || '' })); } catch (err) {} this.go('PurchaseBill' + sfx + '.dc.html'); }, tog: () => SA ? this.setState({ excl: on ? EX.concat([r.no]) : EX.filter((x) => x !== r.no) }) : this.setState({ sel: on ? this.state.sel.filter((x) => x !== r.no) : this.state.sel.concat([r.no]) }),
         hasE: !!ew && !r.cancel, ewbTag: (r.veh && !gen[r.no]) ? 'tag t-green' : 'tag t-blue', partB: (r.veh && !gen[r.no]) ? 'Part B · ' + r.veh : 'Part B pending · transporter', needE: needE(r), canE: !!r.cancel, ewbNo: ew || '', ewbValid: r.ewbValid || '24-10-2026', genOne,
         no: r.no, dt: r.dt, inv: r.inv || '', itn: r.itn, den: r.den, gr: r.gr, p: r.p, g: r.inv ? 'Inv ' + r.inv : r.g, ord: r.ord, it: r.it, br: r.br, lot: r.lot, q: inr(r.q, 3), tx: inr(r.tx, 2), amt: inr(r.amt, 2), rcv: inr(r.rc, 2), bal: inr(bal, 2),
-        pay: s === 'Overdue' ? 'Overdue ' + r.od + ' d' : (s === 'Unpaid' && r.rc > 0 ? 'Part paid' : s), pc: s === 'Unpaid' && r.rc > 0 ? PC.Part : PC[s], e: r.e, ec: r.ec }; });
+        pay: s === 'Approval' ? 'Pending approval' : s === 'Overdue' ? 'Overdue ' + r.od + ' d' : (s === 'Unpaid' && r.rc > 0 ? 'Part paid' : s), pc: s === 'Unpaid' && r.rc > 0 ? PC.Part : PC[s], e: r.e, ec: r.ec }; });
     const sum = (k) => vis.reduce((a, r) => a + (r.cancel && k !== 'q' ? 0 : r[k]), 0);
     const T = T0 || [["All", "All", 842], ["Unpaid", "Unpaid", 121], ["Overdue", "Overdue", 9], ["Paid", "Paid", 706], ["Cancelled", "Cancelled", 6]];
     const selRows = SA ? vis.filter((r) => EX.indexOf(r.no) < 0) : shown.filter((r) => this.state.sel.indexOf(r.no) >= 0); const selNeed = selRows.filter(needE);
     const allOn = SA ? EX.length === 0 : (shown.length > 0 && shown.every((r) => this.state.sel.indexOf(r.no) >= 0));
-    const TC = { Ewb: '#F97316', All: '#8F8F8F', Unpaid: '#3B82F6', Overdue: '#EF4444', Paid: '#22C55E', Cancelled: '#A855F7' };
+    const TC = { Ewb: '#F97316', All: '#8F8F8F', Approval: '#F97316', Unpaid: '#3B82F6', Overdue: '#EF4444', Paid: '#22C55E', Cancelled: '#A855F7' };
     return {
       onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || !this._more) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 160) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: this.state.loaded + 20 }); }, 400); } },
       cf, sfxE: sfx, theme, rows, allOn, hasSel: SA ? tabTotal - EX.length > 0 : selRows.length > 0, selCount: SA ? inr(tabTotal - EX.length, 0) + ' (all)' : selRows.length,

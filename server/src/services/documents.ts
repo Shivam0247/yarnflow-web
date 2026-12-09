@@ -862,7 +862,8 @@ async function post(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, lin
     }
   }
 
-  if (entries.length) {
+  // a bill waiting for approval holds its stock but stays out of the accounts (old Pur_IsApporval 0)
+  if (entries.length && !(v.status === 'PENDING_APPROVAL' && def.posting !== 'none')) {
     const d = r2(sum(entries, (e) => e.debit));
     const c = r2(sum(entries, (e) => e.credit));
     if (Math.abs(d - c) > 0.01) throw new Error(`Posting for ${v.number} does not balance (Dr ${d} / Cr ${c})`);
@@ -940,7 +941,9 @@ export async function dependents(db: Tx, voucherId: number) {
 }
 
 /* ------------------------------------------------------------- public API */
-export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown) {
+/** `pendingApproval`: a bill brought in from the mill's Excel (old Purchase Bill Import, Pur_IsApporval 0): it holds
+ *  its stock and stays out of the accounts until it is opened and saved in its form (or approved). */
+export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown, opts: { pendingApproval?: string } = {}) {
   requireRole(ctx, def.write, `create a ${def.label.toLowerCase()}`);
   const input = docSchema.parse(raw);
   const fy = await assertWritableFy(ctx, input.date);
@@ -960,7 +963,8 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown) {
     ({ number, seq } = await nextNumber(ctx, book.id, fy.label));
   }
 
-  const status = def.posting !== 'none' || def.stock !== 0 ? 'POSTED' : p.approvalReasons.length ? 'PENDING_APPROVAL' : 'OPEN';
+  if (opts.pendingApproval) p.approvalReasons.push(opts.pendingApproval);
+  const status = opts.pendingApproval ? 'PENDING_APPROVAL' : def.posting !== 'none' || def.stock !== 0 ? 'POSTED' : p.approvalReasons.length ? 'PENDING_APPROVAL' : 'OPEN';
   const [v] = await ctx.db
     .insert(vouchers)
     .values({ ...(p.header as object), companyId: ctx.companyId, fyId: ctx.fyId, ledgerPeriod: ctx.period, type: def.type, bookId: book.id, number, seq, status: status as never, createdById: ctx.userId, updatedById: ctx.userId } as never)
@@ -1005,12 +1009,15 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   }
 
   let status = old.status;
+  // a bill waiting for approval (brought in from Excel) is approved by saving it in its form (old Pur_IsApporval = 1)
+  const approvedNow = def.posting !== 'none' && old.status === 'PENDING_APPROVAL';
+  if (approvedNow) status = 'POSTED';
   if (def.approval && p.approvalReasons.length && !['PENDING_APPROVAL'].includes(old.status)) status = 'PENDING_APPROVAL';
   if (def.approval && !p.approvalReasons.length && ['PENDING_APPROVAL', 'REJECTED'].includes(old.status)) status = 'OPEN';
   const number = input.number?.trim() || old.number;
   await ctx.db
     .update(vouchers)
-    .set({ ...(p.header as object), extra: mergeExtra(old.extra, p.header.extra), bookId: (p.header.bookId as number) ?? old.bookId, number, status: status as never, updatedById: ctx.userId, updatedAt: new Date() } as never)
+    .set({ ...(p.header as object), extra: mergeExtra(old.extra, p.header.extra), bookId: (p.header.bookId as number) ?? old.bookId, number, status: status as never, updatedById: ctx.userId, updatedAt: new Date(), ...(approvedNow ? { approvedById: ctx.userId, approvedAt: new Date() } : {}) } as never)
     .where(eq(vouchers.id, id));
   const [v] = await ctx.db.select().from(vouchers).where(eq(vouchers.id, id));
   // a line still in its place (same item) keeps the fields the screen does not show (e.g. the old software's own values)
@@ -1025,6 +1032,7 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   const lines = kept.length ? await ctx.db.insert(voucherLines).values(kept.map((l) => ({ ...l, voucherId: id })) as never).returning() : [];
   await post(ctx, def, v, lines);
   await insertAllocations(ctx, def, v, p.allocations);
+  if (approvedNow) await ctx.db.insert(approvalLogs).values({ voucherId: id, action: 'APPROVED', reason: 'Saved in its form', userId: ctx.userId });
   if (status === 'PENDING_APPROVAL' && old.status !== 'PENDING_APPROVAL') await ctx.db.insert(approvalLogs).values({ voucherId: id, action: 'SUBMITTED', reason: p.approvalReasons.join('; '), userId: ctx.userId });
   await refreshStatuses(ctx.db, [...p.touchedOrders, ...[...oldSources.values()].map((s) => s.voucherId), ...(await orderVouchersOf(ctx.db, oldLines.map((l) => l.orderLineId))), id]);
   await audit(ctx, def.slug, id, 'UPDATE', `${def.label} ${number} updated`);
@@ -1085,7 +1093,14 @@ export async function docAction(ctx: Ctx, def: TypeDef, id: number, action: stri
     case 'reject': {
       requireRole(ctx, ['ADMIN'], 'approvals');
       if (v.status !== 'PENDING_APPROVAL') throw conflict(`${v.number} is not waiting for approval`);
-      if (action === 'approve') {
+      if (action === 'approve' && def.posting !== 'none') {
+        // a bill brought in from Excel: approved, it goes into the accounts
+        await set('POSTED', 'APPROVED');
+        await ctx.db.delete(ledgerEntries).where(eq(ledgerEntries.voucherId, id));
+        await ctx.db.delete(stockEntries).where(eq(stockEntries.voucherId, id));
+        const [nv] = await ctx.db.select().from(vouchers).where(eq(vouchers.id, id));
+        await post(ctx, def, nv, await ctx.db.select().from(voucherLines).where(eq(voucherLines.voucherId, id)));
+      } else if (action === 'approve') {
         await set('OPEN', 'APPROVED');
         await refreshStatuses(ctx.db, [id]);
         if (def.type === 'DISPATCH_SCHEDULE') await schedule.syncAutoBill(ctx, id);

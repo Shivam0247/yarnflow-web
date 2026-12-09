@@ -173,6 +173,7 @@ textarea.fi{height:auto;min-height:96px;padding:6px 9px;resize:vertical;line-hei
 <div class="main {{bootCls}}">
 <header class="hdr">
 <div class="bc"><a class="m" href="{{regHref}}">{{regLabel}}</a><span class="m">/</span><span>{{recTitle}}</span><span class="{{recTagC}}">{{recTag}}</span><sc-if value="{{srcTag}}" hint-placeholder-val="{{false}}"><span class="tag t-blue">{{srcTag}}</span></sc-if><sc-if value="{{irnTag}}" hint-placeholder-val="{{false}}"><span class="tag t-green">{{irnTag}}</span></sc-if></div>
+<sc-if value="{{isPur}}" hint-placeholder-val="{{false}}"><button class="btn gh" type="button" onClick="{{pendingApproval}}" data-enter="skip" title="Purchase bills waiting for approval (brought in by Import Excel Data)">Pending Apporval</button></sc-if>
 <button class="btn gh" type="button" onClick="{{openPick}}" data-enter="skip" title="{{pickTitle}} (F3)">{{pickTitle}} <kbd>F3</kbd></button>
 <div class="rnav" role="group" aria-label="Records of this book">
 <button class="nb" type="button" onClick="{{nav.first}}" disabled="{{nav.off}}" title="First of this book (Ctrl+Home)" aria-label="First" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-7 6 7 6"/></svg></button>
@@ -1158,7 +1159,9 @@ class Component extends DCLogic {
     const books = live ? (lk.books || []).filter((b) => b.voucherType === k.vt).map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: pur ? 'YARN PURCHASE A/C NEW' : 'YARN SALES TAX A/C (UMIYA)' }];
     return {
       theme, isSale: !pur, isPur: pur, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
-      recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : 'tag t-green') : 'tag', srcTag: src,
+      recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : doc.status === 'PENDING_APPROVAL' ? 'tag t-orange' : 'tag t-green') : 'tag', srcTag: src,
+      // old BarBtnPendingApporval: the bills of the book waiting for approval (imported from Excel)
+      pendingApproval: () => { try { window.localStorage.setItem('yf-pb-tab', 'Approval'); } catch (e) {} this.go('PurchaseBillList' + this.sfx() + '.dc.html'); },
       irnTag: doc && doc.irn ? 'E-invoice' : '', isRec, canEinv: !pur && !!doc && !doc.irn && doc.status !== 'CANCELLED',
       pickTitle: k.pick, openPick: () => this.openPick(),
       L: { tcs: pur ? 'TCS Applicability' : 'Is TCS ?', disc: pur ? 'Dis.Amt' : 'Dis Amt', gst: pur ? 'Excise' : 'Gst', grand: pur ? 'Grand Total' : 'Gr. Total', tcsAmt: 'TCS Amt', netTax: pur ? 'Net Vat Amt' : 'Net Tax Amt' },

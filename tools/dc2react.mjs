@@ -37,6 +37,7 @@ export const ROUTES = {
   PurchaseBillList: '/purchase/bills',
   PurchaseBillSelect: '/purchase/bills/new',
   PurchaseBill: '/purchase/bills/entry',
+  ImportBills: '/purchase/import-bills',
   PurchaseReturnList: '/purchase/returns',
   PurchaseReturnEntry: '/purchase/returns/new',
   PurchaseReturnView: '/purchase/returns/view',

@@ -169,6 +169,13 @@
       "when": 1796294900000,
       "tag": "0023_sale_other_details",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796295000000,
+      "tag": "0024_book_other_setting_values",
+      "breakpoints": true
     }
   ]
 }
