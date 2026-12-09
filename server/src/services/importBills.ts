@@ -2,13 +2,17 @@
  * Purchase Bill Import (old FrmImportExcelData, type "Purchase Bill Import"): the mill's invoice Excel brought in as
  * purchase bills against our purchase orders.
  *
- *   Get Data  → every row's purchase order (Order_ref) must be in the system and approved; a row whose bill is already
- *               in (the order's party + Int_Ref_Excise_Invoice_No, this company and year) is Yes_No = YES (red);
+ *   Get Data  → every row's purchase order (Order_ref) must be in the system ("Order Not Found…", for a row with an
+ *               Agent_Name — the mill's total row has none) and approved; a row whose bill is already in (the order's
+ *               party + Int_Ref_Excise_Invoice_No, this company and year) is Yes_No = YES (red). As the old Get Data, the
+ *               Grade, Transporter, Vehicle and Lot masters missing are made here, and every lot is given to its order's
+ *               party and item.
  *   Save      → the NO rows, one bill per invoice no (rows of one invoice one after another), in the chosen purchase
- *               book: party, delivery party, broker and credit days from the order, the item, brand, GST and order rate
- *               (by grade) from its line; date = Challan_date; Transporter / Vehicle / Grade / Lot made when missing.
- *               The bills wait for approval (old Pur_IsApporval 0): they hold the stock, and go into the accounts when
- *               opened and saved in Purchase Bill (or approved).
+ *               book: party, delivery party, broker and credit days from the order, the item, brand, GST % and order
+ *               rate (by grade) from its line; date = Challan_date. Each line is kept as the old import wrote it: weight
+ *               = Quantity, amount = the sheet's Net_Amount and no tax worked out; the bill's net amount is their sum.
+ *               The bills wait for approval (old Pur_IsApporval 0): they hold the stock, stay out of the accounts, and
+ *               are worked out and approved when opened and saved in Purchase Bill.
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -64,12 +68,17 @@ async function ordersOf(ctx: Ctx, rows: Row[]) {
   const vs = await ctx.db
     .select({ id: vouchers.id, number: vouchers.number, status: vouchers.status, partyId: vouchers.partyId, creditDays: vouchers.creditDays, brokerId: vouchers.brokerId, extra: vouchers.extra })
     .from(vouchers)
-    .where(and(eq(vouchers.companyId, ctx.companyId), eq(vouchers.type, 'PURCHASE_ORDER'), inArray(vouchers.number, nos)));
+    // as the old query (QuotationMst by Sal_Id alone): an order of any company of the group — the LLP's bills are
+    // often against the Pvt. Ltd.'s orders — this company's own first when a number is in two
+    .where(and(eq(vouchers.type, 'PURCHASE_ORDER'), inArray(vouchers.number, nos),
+      sql`${vouchers.companyId} in (select id from companies where coalesce(master_company_id, id) = ${ctx.mcId})`))
+    .orderBy(sql`${vouchers.companyId} = ${ctx.companyId} desc`, asc(vouchers.id));
   const ls = vs.length
     ? await ctx.db.select({ id: voucherLines.id, voucherId: voucherLines.voucherId, itemId: voucherLines.itemId, brand: voucherLines.brand, gstRate: voucherLines.gstRate, extra: voucherLines.extra })
         .from(voucherLines).where(inArray(voucherLines.voucherId, vs.map((v) => v.id))).orderBy(asc(voucherLines.lineNo), asc(voucherLines.id))
     : [];
   for (const v of vs) {
+    if (map.has(v.number)) continue;
     const l = ls.find((x) => x.voucherId === v.id);
     const x = (v.extra as Record<string, unknown> | null) ?? {};
     map.set(v.number, {
@@ -80,38 +89,55 @@ async function ordersOf(ctx: Ctx, rows: Row[]) {
   return map;
 }
 
-/** the order line's grade-wise rates (old QuotationSubSMst, kept on the line as extra.rb) */
+/** the order line's grade-wise rates (old QuotationSubSMst, kept on the line as extra.rateBreakup) */
 function gradeRates(extra: unknown): GradeRate[] {
-  const rb = (extra as Record<string, unknown> | null)?.rb;
+  const x = (extra as Record<string, unknown> | null) ?? {};
+  const rb = x.rateBreakup ?? x.rb;
   return Array.isArray(rb) ? (rb as GradeRate[]) : [];
 }
 
 const approved = (o: Order) => o.status !== 'PENDING_APPROVAL' && o.status !== 'REJECTED' && o.approvedQ !== '0';
 
-/** Get Data: each row with Yes_No — YES when its bill is already in (shown red) */
-export async function checkPurchaseImport(ctx: Ctx, raw: unknown) {
-  const { rows } = checkSchema.parse(raw);
+/** the rows marked as the old Get Data marks them: YES when the bill is already in */
+async function markRows(ctx: Ctx, rows: Row[]) {
   const orders = await ordersOf(ctx, rows);
   for (const r of rows) {
     const ref = str(r.Order_ref);
     const o = orders.get(ref);
-    if (!o) throw unprocessable('Order Not Found in System, Please check Order No : ' + ref);
+    // the old check: an order not in the system stops Get Data — for a row with an Agent_Name (a total row has none)
+    if (!o) { if (str(r.Agent_Name)) throw unprocessable('Order Not Found in System, Please check Order No : ' + ref); continue; }
     if (!approved(o)) throw unprocessable('Please Approve Purchase Order. Order No : ' + ref);
   }
-  const keys = [...new Set(rows.map((r) => `${orders.get(str(r.Order_ref))!.partyId}|${str(r.Int_Ref_Excise_Invoice_No)}`))];
   const have = new Set<string>();
-  if (keys.length) {
-    const inv = [...new Set(rows.map((r) => str(r.Int_Ref_Excise_Invoice_No)).filter(Boolean))];
-    if (inv.length) {
-      const got = await ctx.db.select({ partyId: vouchers.partyId, refNo: vouchers.refNo }).from(vouchers)
-        .where(and(eq(vouchers.companyId, ctx.companyId), eq(vouchers.fyId, ctx.fyId), eq(vouchers.type, 'PURCHASE_BILL'), inArray(vouchers.refNo, inv)));
-      for (const g of got) have.add(`${g.partyId}|${str(g.refNo)}`);
-    }
+  const inv = [...new Set(rows.map((r) => str(r.Int_Ref_Excise_Invoice_No)).filter(Boolean))];
+  if (inv.length) {
+    const got = await ctx.db.select({ partyId: vouchers.partyId, refNo: vouchers.refNo }).from(vouchers)
+      .where(and(eq(vouchers.companyId, ctx.companyId), eq(vouchers.fyId, ctx.fyId), eq(vouchers.type, 'PURCHASE_BILL'), inArray(vouchers.refNo, inv)));
+    for (const g of got) have.add(`${g.partyId}|${str(g.refNo)}`);
   }
-  return {
-    rows: rows.map((r): Row & { Yes_No: string } => ({ ...r, Yes_No: have.has(`${orders.get(str(r.Order_ref))!.partyId}|${str(r.Int_Ref_Excise_Invoice_No)}`) ? 'YES' : 'NO' })),
-    columns: [...PURCHASE_IMPORT_COLUMNS, 'Yes_No']
-  };
+  const marked = rows.map((r): Row & { Yes_No: string } => {
+    const o = orders.get(str(r.Order_ref));
+    return { ...r, Yes_No: o && have.has(`${o.partyId}|${str(r.Int_Ref_Excise_Invoice_No)}`) ? 'YES' : 'NO' };
+  });
+  return { marked, orders };
+}
+
+/** Get Data: each row with Yes_No — YES when its bill is already in (shown red); the missing masters are made */
+export async function checkPurchaseImport(ctx: Ctx, raw: unknown) {
+  requireRole(ctx, TYPES.PURCHASE_BILL.write, 'import purchase bills');
+  const { rows } = checkSchema.parse(raw);
+  const { marked, orders } = await markRows(ctx, rows);
+  // as the old Get Data: Grade, Transporter (TranParty), Vehicle and Lot made when missing, for every row
+  const distinct = (k: string) => [...new Set(rows.map((r) => str(r[k])).filter(Boolean))];
+  for (const g of distinct('Grade')) await gradeOf(ctx, g);
+  for (const t of distinct('Transporter_Name')) await transporterOf(ctx, t);
+  for (const v of distinct('Vehicle_No')) await vehicleOf(ctx, v);
+  for (const r of rows) {
+    const o = orders.get(str(r.Order_ref));
+    if (!str(r.Order_ref)) break; // the old loop stops at the first row with no order (the total row)
+    await lotOf(ctx, str(r.Batch_Ref), o?.line?.itemId ?? null, o?.partyId ?? null);
+  }
+  return { rows: marked, columns: [...PURCHASE_IMPORT_COLUMNS, 'Yes_No'] };
 }
 
 /** a master by name, made when missing (as the old Get Data) */
@@ -127,15 +153,24 @@ async function vehicleOf(ctx: Ctx, no: string) {
   const [v] = await ctx.db.select({ id: vehicles.id }).from(vehicles).where(and(eq(vehicles.companyId, ctx.mcId), sql`upper(trim(${vehicles.number})) = ${no.toUpperCase()}`));
   if (!v) await ctx.db.insert(vehicles).values({ companyId: ctx.mcId, number: no.slice(0, 20) });
 }
-async function gradeOf(ctx: Ctx, name: string) {
-  const [g] = await ctx.db.select({ id: masterValues.id, code: masterValues.legacyCode }).from(masterValues)
-    .where(and(eq(masterValues.companyId, ctx.mcId), eq(masterValues.kind, 'GRADE'), sql`upper(trim(${masterValues.name})) = ${name.toUpperCase()}`));
-  if (g) return g.code ?? 'G' + g.id;
+/** the grade's code by name — made when missing (as the old Get Data). The old books hold one grade per exact name;
+ *  where ours hold more than one (UMIYA20 and UMIYA24 both brought theirs, or a name kept with a leading space), the
+ *  one named exactly so (SQL Server ignores trailing spaces only) and on the order's grade-wise rates wins */
+async function gradeOf(ctx: Ctx, name: string, prefer: string[] = []) {
+  const gs = await ctx.db.select({ id: masterValues.id, code: masterValues.legacyCode, extra: masterValues.extra }).from(masterValues)
+    .where(and(eq(masterValues.companyId, ctx.mcId), eq(masterValues.kind, 'GRADE'), sql`upper(trim(${masterValues.name})) = ${name.toUpperCase()}`))
+    .orderBy(asc(masterValues.id));
+  if (gs.length) {
+    const raw = (g: (typeof gs)[number]) => String(((g.extra as Record<string, unknown> | null) ?? {}).Desc_Name ?? name).replace(/\s+$/, '').toUpperCase();
+    const score = (g: (typeof gs)[number]) => (raw(g) === name.replace(/\s+$/, '').toUpperCase() ? 2 : 0) + (g.code && prefer.includes(g.code) ? 1 : 0);
+    const g = [...gs].sort((a, b) => score(b) - score(a) || a.id - b.id)[0];
+    return g.code ?? 'G' + g.id;
+  }
   const [n] = await ctx.db.insert(masterValues).values({ companyId: ctx.mcId, kind: 'GRADE', name }).returning({ id: masterValues.id });
   return 'G' + n.id;
 }
 async function lotOf(ctx: Ctx, no: string, itemId: number | null, partyId: number | null) {
-  if (!no) return;
+  if (!no || no === '0') return;
   const [l] = await ctx.db.select({ id: lots.id }).from(lots).where(and(eq(lots.companyId, ctx.mcId), sql`upper(trim(${lots.number})) = ${no.toUpperCase()}`));
   // as the old Get Data: the lot is the order's party's, of its item
   if (l) await ctx.db.update(lots).set({ partyId, itemId }).where(eq(lots.id, l.id));
@@ -150,10 +185,9 @@ export async function savePurchaseImport(ctx: Ctx, raw: unknown) {
   const { bookId, rows: all } = saveSchema.parse(raw);
   const [book] = await ctx.db.select().from(books).where(and(eq(books.id, bookId), eq(books.voucherType, 'PURCHASE_BILL')));
   if (!book) throw unprocessable('Please Select Book');
-  const checked = (await checkPurchaseImport(ctx, { rows: all })).rows;
-  const rows = checked.filter((r) => r.Yes_No === 'NO');
-  if (!rows.length) throw unprocessable('No New Bill Found To Import');
-  const orders = await ordersOf(ctx, rows);
+  const { marked, orders } = await markRows(ctx, all);
+  // the NO rows that have their order (a total row has none and makes no bill)
+  const rows = marked.filter((r) => r.Yes_No === 'NO' && orders.has(str(r.Order_ref)));
   const [fy] = await ctx.db.select().from(financialYears).where(eq(financialYears.id, ctx.fyId));
 
   // book setting "PurImportBillShouldNotWorkOverDays": bills of this book waiting for approval longer than its days
@@ -184,20 +218,18 @@ export async function savePurchaseImport(ctx: Ctx, raw: unknown) {
     const first = g[0];
     const invNo = str(first.Int_Ref_Excise_Invoice_No);
     const date = sheetDate(first.Challan_date);
-    if (!date || date < fy.startDate || date > fy.endDate) throw unprocessable(`Please Enter Date Between ${dmy(fy.startDate)}TO${dmy(fy.endDate)}`);
+    if (!date || date < fy.startDate || date > fy.endDate) throw unprocessable(`Please Enter Date Between ${dmy(fy.startDate)} TO ${dmy(fy.endDate)}`);
     const o = orders.get(str(first.Order_ref))!;
     if (!approved(o)) throw unprocessable('Please Approve Purchase Order. Order No : ' + o.number);
     const transporterId = await transporterOf(ctx, str(first.Transporter_Name));
-    await vehicleOf(ctx, str(first.Vehicle_No));
     const lines = [];
     for (const r of g) {
       const ro = orders.get(str(r.Order_ref))!;
       const grade = str(r.Grade);
       if (!grade) throw unprocessable(`Grade Not Found in Excel Sheet.\nPlease check Excel Sheet.\n\nBill No : ${invNo}  Challan No : ${str(r.Challan_ref)}`);
-      const gradeCode = await gradeOf(ctx, grade);
+      const gradeCode = await gradeOf(ctx, grade, (ro.line?.rb ?? []).map((x) => str(x.SalSS_Grade)));
       const itemId = ro.line?.itemId ?? null;
       if (!itemId) throw unprocessable('Item Not Found In Order No : ' + ro.number);
-      await lotOf(ctx, str(r.Batch_Ref), itemId, ro.partyId);
       const rb = ro.line?.rb ?? [];
       const orderRate = rb.find((x) => str(x.SalSS_Grade) === gradeCode || str(x.SalSS_Grade).toUpperCase() === grade.toUpperCase())?.SalSS_Rate ?? '';
       const open = ['OPEN', 'PARTIAL'].includes(ro.status);
@@ -211,8 +243,19 @@ export async function savePurchaseImport(ctx: Ctx, raw: unknown) {
     const doc = (await createDoc(ctx, TYPES.PURCHASE_BILL, {
       bookId, date, partyId: o.partyId, deliveryPartyId: o.partyId, brokerId: o.brokerId, creditDays: o.creditDays ?? 0,
       refNo: invNo, refDate: date, transporterId, lrNo: str(first.LR_No) || null, lrDate: date, vehicleNo: str(first.Vehicle_No) || null,
-      extra: { importedFrom: 'Excel', netAmountSheet: str(first.Net_Amount) }, lines
+      extra: { importedFrom: 'Excel' }, lines
     }, { pendingApproval: 'Imported from the mill Excel (Purchase Bill Import)' })) as { id: number; number: string };
+    // the bill as the old import wrote it: each line's amount is the sheet's Net_Amount, no tax worked out, and the
+    // bill's net amount their sum (old Pur_NetAmt = sum(PurS_Amt)); Purchase Bill works it out when it is approved
+    const saved = await ctx.db.select({ id: voucherLines.id }).from(voucherLines).where(eq(voucherLines.voucherId, doc.id)).orderBy(asc(voucherLines.lineNo), asc(voucherLines.id));
+    let net = 0, wt = 0;
+    for (const [i, l] of saved.entries()) {
+      wt += num(g[i]?.Quantity);
+      const amt = num(g[i]?.Net_Amount);
+      net += amt;
+      await ctx.db.update(voucherLines).set({ weight: num(g[i]?.Quantity), basicAmount: 0, discAmount: 0, freightAmount: 0, insuranceAmount: 0, taxableAmount: 0, cgstAmount: 0, sgstAmount: 0, igstAmount: 0, tcsAmount: 0, amount: amt }).where(eq(voucherLines.id, l.id));
+    }
+    await ctx.db.update(vouchers).set({ grossAmount: 0, discountAmount: 0, freightAmount: 0, insuranceAmount: 0, taxableAmount: 0, cgstAmount: 0, sgstAmount: 0, igstAmount: 0, tcsAmount: 0, addLess: 0, roundOff: 0, totalWeight: Math.round(wt * 1000) / 1000, netAmount: Math.round(net * 100) / 100 }).where(eq(vouchers.id, doc.id));
     made.push({ id: doc.id, number: doc.number, invNo });
   }
   return { bills: made, message: 'Purchase Bill Import Import Successfully!!!!' };

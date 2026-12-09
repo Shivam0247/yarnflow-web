@@ -10,7 +10,7 @@ import { getApp, makeWorld, type World } from './helpers.js';
 let w: World;
 let po: any, book: any;
 const row = (over: Record<string, unknown> = {}) => ({
-  Int_Ref_Excise_Invoice_No: 'INV-9001', Challan_ref: '0086882332/1', Challan_date: '12-10-2026', Order_ref: po.number, Billing_document: 'RV001',
+  Agent_Name: 'MILL AGENT', Int_Ref_Excise_Invoice_No: 'INV-9001', Challan_ref: '0086882332/1', Challan_date: '12-10-2026', Order_ref: po.number, Billing_document: 'RV001',
   LR_No: 'LR-77', Transporter_Name: 'Import Test Roadways', Vehicle_No: 'GJ05AB1234', Batch_Ref: 'LOT-IMP-1', Grade: 'AA', Cops: 12, No_Of_Packs: 4,
   Quantity: 400.5, Rate: 136, Net_Amount: 120000, ...over
 });
@@ -28,6 +28,17 @@ describe('purchase bill import', () => {
     const r = await w.api.post('/import/purchase-bills/check', { rows: [row({ Order_ref: 'NOPE/1' })] });
     expect(r.status).toBe(422);
     expect(r.body.error.message).toBe('Order Not Found in System, Please check Order No : NOPE/1');
+  });
+
+  it('passes over the mill total row (no Agent_Name, no order) as the old Get Data, and makes the masters there', async () => {
+    const rows = [row({ Int_Ref_Excise_Invoice_No: 'INV-9050', Transporter_Name: 'Get Data Roadways', Batch_Ref: 'LOT-GD-1', Grade: 'GDX' }),
+      { Agent_Name: '', Order_ref: '', Quantity: 400.5, Net_Amount: 120000 }];
+    const chk = await w.api.ok(w.api.post('/import/purchase-bills/check', { rows }));
+    expect(chk.rows.length).toBe(2);
+    const t = await w.db.execute(sql`select count(*)::int as n from transporters where name = 'Get Data Roadways'`);
+    expect(t.rows[0].n).toBe(1);
+    const v = await w.db.execute(sql`select count(*)::int as n from vouchers where type = 'PURCHASE_BILL' and ref_no = 'INV-9050'`);
+    expect(v.rows[0].n).toBe(0); // Get Data saves no bill
   });
 
   it('imports one bill per invoice, waiting for approval: stock in, no ledger', async () => {
@@ -49,6 +60,12 @@ describe('purchase bill import', () => {
     expect(b1.lines[0].grade).toBe('AA');
     expect(b1.lines[0].challanNo).toBe('0086882332/1');
     expect(b1.lines[0].remark1).toBe('RV001');
+    // kept as the old import wrote it: amount = the sheet's Net_Amount, weight = Quantity, no tax; net = their sum
+    expect(Number(b1.lines[0].amount)).toBe(120000);
+    expect(Number(b1.lines[0].weight)).toBe(400.5);
+    expect(Number(b1.lines[0].cgstAmount) + Number(b1.lines[0].sgstAmount) + Number(b1.lines[0].igstAmount)).toBe(0);
+    expect(Number(b1.netAmount)).toBe(240000);
+    expect(Number(b1.totalWeight)).toBe(800);
     const led = await w.db.execute(sql`select count(*)::int as n from ledger_entries where voucher_id = ${b1.id}`);
     expect(led.rows[0].n).toBe(0);
     const st = await w.db.execute(sql`select coalesce(sum(qty_in),0)::float as q from stock_entries where voucher_id = ${b1.id}`);
@@ -63,6 +80,19 @@ describe('purchase bill import', () => {
     expect(chk.rows.map((r: any) => r.Yes_No)).toEqual(['YES', 'NO']);
     const out = await w.api.ok(w.api.post('/import/purchase-bills', { bookId: book.id, rows: [row(), row({ Int_Ref_Excise_Invoice_No: 'INV-9003' })] }));
     expect(out.bills.map((b: any) => b.invNo)).toEqual(['INV-9003']);
+  });
+
+  it('saves nothing new when every bill is already in, with the old message', async () => {
+    const out = await w.api.ok(w.api.post('/import/purchase-bills', { bookId: book.id, rows: [row()] }));
+    expect(out.bills).toEqual([]);
+    expect(out.message).toBe('Purchase Bill Import Import Successfully!!!!');
+  });
+
+  it('is not approved from the Approvals list: it is opened in Purchase Bill', async () => {
+    const list = await w.db.execute(sql`select id from vouchers where type = 'PURCHASE_BILL' and ref_no = 'INV-9001'`);
+    const r = await w.api.post(`/vouchers/purchase-bills/${Number(list.rows[0].id)}/actions/approve`, { reason: 'ok' });
+    expect(r.status).toBe(409);
+    expect(r.body.error.message).toMatch(/approved by opening it in Purchase bill/);
   });
 
   it('needs a grade on every row', async () => {

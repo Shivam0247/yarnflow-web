@@ -1093,13 +1093,10 @@ export async function docAction(ctx: Ctx, def: TypeDef, id: number, action: stri
     case 'reject': {
       requireRole(ctx, ['ADMIN'], 'approvals');
       if (v.status !== 'PENDING_APPROVAL') throw conflict(`${v.number} is not waiting for approval`);
-      if (action === 'approve' && def.posting !== 'none') {
-        // a bill brought in from Excel: approved, it goes into the accounts
-        await set('POSTED', 'APPROVED');
-        await ctx.db.delete(ledgerEntries).where(eq(ledgerEntries.voucherId, id));
-        await ctx.db.delete(stockEntries).where(eq(stockEntries.voucherId, id));
-        const [nv] = await ctx.db.select().from(vouchers).where(eq(vouchers.id, id));
-        await post(ctx, def, nv, await ctx.db.select().from(voucherLines).where(eq(voucherLines.voucherId, id)));
+      if (def.posting !== 'none') {
+        // a bill brought in from Excel holds the mill's amounts as they came (no tax worked out): as the old software,
+        // it is approved only by opening it in its form, checking it and saving it there
+        throw conflict(`${v.number} is approved by opening it in ${def.label} and saving it there`);
       } else if (action === 'approve') {
         await set('OPEN', 'APPROVED');
         await refreshStatuses(ctx.db, [id]);

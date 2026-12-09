@@ -102,7 +102,7 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 <div style="display: flex; flex-direction: column; gap: 10px">
 <label for="rmk" class="muted">Remark</label>
 <textarea id="rmk" class="inp" placeholder="Add a note for {{sel.by}} (optional)" value="{{rmk}}" onChange="{{setRmk}}"></textarea>
-<div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn ok" type="button" onClick="{{approve}}">Approve</button><button class="btn no" type="button" onClick="{{reject}}">Reject</button><button class="btn" type="button" onClick="{{sendBack}}">Send back for changes</button><div style="flex: 1"></div><span class="muted" style="align-self: center; font-size: 13px">{{done}}</span></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn ok" type="button" onClick="{{approve}}">{{approveLbl}}</button><button class="btn no" type="button" onClick="{{reject}}">Reject</button><button class="btn" type="button" onClick="{{sendBack}}">Send back for changes</button><div style="flex: 1"></div><span class="muted" style="align-self: center; font-size: 13px">{{done}}</span></div>
 </div>
 </div>
 </div>
@@ -129,6 +129,11 @@ class Component extends DCLogic {
   }
   async act(r, action) {
     const api = this.api(); if (!api || !r) return;
+    // a purchase bill brought in from Excel is approved as the old software does: opened in Purchase Bill and saved
+    if (r.slug === 'purchase-bills' && action === 'approve') {
+      try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'Approvals' + (this.props.theme === 'light' ? 'Light' : '') + '.dc.html', label: 'Approvals' })); window.localStorage.setItem('yf-open-pb', JSON.stringify({ t: Date.now(), id: r.id, no: r.number })); } catch (e) {}
+      this.go('PurchaseBill' + (this.props.theme === 'light' ? 'Light' : '') + '.dc.html'); return;
+    }
     const rmk = this.state.rmk.trim();
     if (action !== 'approve' && !rmk) { this.setState({ done: 'Add a remark so ' + (r.createdBy || 'the user') + ' knows what to change' }); return; }
     try { await api.post('/vouchers/' + r.slug + '/' + r.id + '/actions/' + (action === 'approve' ? 'approve' : 'reject'), { reason: action === 'back' ? 'Sent back for changes: ' + rmk : rmk || 'Approved' }); api.invalidate();
@@ -168,7 +173,7 @@ class Component extends DCLogic {
         rows: vis.map((r) => ({ short: r.short, no: r.number, party: r.partyName || '—', age: ago(r.updatedAt), reason: r.why.length > 42 ? r.why.slice(0, 40) + '…' : r.why, tagCls: 'tag ' + tone(r.why), amount: '₹ ' + inr(r.netAmount), cls: selR && r.id === selR.id ? 'item on' : 'item', pick: () => this.setState({ selId: r.id, done: '' }) })),
         sel, rmk: st.rmk, setRmk: (e) => this.setState({ rmk: e.target.value }),
         openDoc: (e) => { if (e && e.preventDefault) e.preventDefault(); if (!selR) return; const v = VIEW[selR.type]; if (!v) return; try { window.localStorage.setItem(v[1], JSON.stringify({ t: Date.now(), id: selR.id, no: selR.number })); window.localStorage.setItem('yf-back', JSON.stringify({ href: 'Approvals' + sfx + '.dc.html', label: 'Approvals' })); } catch (er) {} this.go(v[0] + sfx + '.dc.html'); },
-        done: st.done || '', approve: () => this.act(selR, 'approve'), reject: () => this.act(selR, 'reject'), sendBack: () => this.act(selR, 'back')
+        done: st.done || '', approveLbl: selR && selR.slug === 'purchase-bills' ? 'Open in Purchase Bill to approve' : 'Approve', approve: () => this.act(selR, 'approve'), reject: () => this.act(selR, 'reject'), sendBack: () => this.act(selR, 'back')
       };
     }
     const data = [
@@ -190,7 +195,7 @@ class Component extends DCLogic {
     return {
       theme: this.props.theme ?? 'dark', count: data.length - this.state.handled.length, filters, rows, sel,
       done: isDone ? 'Decision recorded · ' + sel.by + ' notified on WhatsApp' : '',
-      approve: () => this.setState({ handled: this.state.handled.concat([this.state.sel]) }), reject: () => this.setState({ handled: this.state.handled.concat([this.state.sel]) }), sendBack: () => {},
+      approveLbl: 'Approve', approve: () => this.setState({ handled: this.state.handled.concat([this.state.sel]) }), reject: () => this.setState({ handled: this.state.handled.concat([this.state.sel]) }), sendBack: () => {},
       q: this.state.q, setQ: (e) => this.setState({ q: e.target.value }), rules: () => {}, rmk: this.state.rmk, setRmk: (e) => this.setState({ rmk: e.target.value }), openDoc: () => {}
     };
   }
