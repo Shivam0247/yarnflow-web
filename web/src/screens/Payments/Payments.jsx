@@ -171,7 +171,7 @@ class Component extends DCLogic {
     if ((k === 'r' || k === 'rr') && !(this.state.edit && this.rule(k === 'r' ? 'BANKREC' : 'BANKRECRTN', 52, true))) this.partyBank(i, id, a);
     if (k === 'p' && this.state.f.modeName === 'CHEQUE' && !r.chequeNo && api && this.state.f.bankAccountId) this.nextCheque(i);
   }
-  /** old GetSelectedPartyBank: the bank of the party's latest receipt (Select Top 1 RecS_PbnkAc … Order By Rec_VchDt
+  /** old GetSelectedPartyBank: the bank of the party's latest bank / cash entry of any kind (Select Top 1 RecS_PbnkAc … Order By Rec_VchDt
    *  Desc); with form setting 189 on, the party master's bank instead. Setting 52 keeps it in Edit mode. */
   async partyBank(i, id, a) {
     const api = this.api(); const k = this.state.kind;

@@ -466,9 +466,13 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/bank-reco', read((ctx, req) => bankreco.bankEntries(ctx, q(req) as never)));
   app.put('/api/bank-reco', write((ctx, req) => bankreco.setCleared(ctx, req.body)));
   // old GetSelectedPartyBank: the party's bank on its latest receipt in this company (Top 1 RecS_PbnkAc Order By Rec_VchDt Desc)
+  // old GetSelectedPartyBank: Select Top 1 RecS_PbnkAc From RecMst/RecSubMst Where RecS_Pcode = party And ComCode = company
+  // Order By Rec_VchDt Desc — the party's latest bank / cash entry of any kind (receipt, payment, returns, contra), so a
+  // party whose latest entry is a payment gets no bank, as in the old software.
   app.get('/api/accounts/:id/last-party-bank', read(async (ctx, req) => {
     const r = (await ctx.db.execute<{ b: string | null }>(sql`select extra->>'partyBank' as b from vouchers
-      where company_id = ${ctx.companyId} and party_id = ${idParam(req)} and type in ('RECEIPT', 'RECEIPT_RETURN') order by date desc, id desc limit 1`)).rows[0];
+      where company_id = ${ctx.companyId} and party_id = ${idParam(req)}
+        and type in ('RECEIPT', 'RECEIPT_RETURN', 'PAYMENT', 'PAYMENT_RETURN', 'CONTRA') order by date desc, id desc limit 1`)).rows[0];
     return { bankName: r?.b ?? '' };
   }));
   // old OnPartySelection (bank account chosen): its balance as on today (PartyDetailPro) and its C.C. limit (P_CrLimit)
