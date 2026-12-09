@@ -89,3 +89,12 @@ describe('receipt Add/Less', () => {
     expect((await w.api.ok(w.api.get(`/vouchers/payments/next-slip?bankAccountId=${w.bank.id}`))).slipNo).toBe('43');
   });
 });
+
+describe('Search Bill No (old FindPartyFromBillNo)', () => {
+  it('finds the party of a sale bill by its number, in any case; an unknown number is not found', async () => {
+    const hit = await w.api.ok(w.api.get(`/bills/find?number=${encodeURIComponent(bill2.number.toLowerCase())}&side=receivable`));
+    expect(hit).toMatchObject({ id: bill2.id, number: bill2.number, partyId: w.customer.id });
+    const miss = await w.api.get('/bills/find?number=NO-SUCH-BILL&side=receivable');
+    expect(miss.status).toBe(404);
+  });
+});

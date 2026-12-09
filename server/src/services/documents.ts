@@ -791,7 +791,7 @@ export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 
 export async function findBillParty(ctx: Ctx, number: string, side: 'receivable' | 'payable') {
   const no = number.trim(); if (!no) return null;
   const res = await ctx.db.execute(sql`
-    select v.id, v.number, v.party_id as "partyId" from vouchers v
+    select v.id, v.number, v.party_id as "partyId" from vouchers v join accounts p on p.id = v.party_id
     where v.company_id = ${ctx.companyId} and upper(v.number) = upper(${no}) and ${sql.raw(BILL_SQL[side])} and v.status <> 'CANCELLED' and v.party_id is not null
     order by v.date desc, v.id desc limit 1`);
   const r = res.rows[0] as Record<string, unknown> | undefined;
