@@ -281,10 +281,11 @@ class Component extends DCLogic {
       count = n.toLocaleString('en-IN'); none = n === 0;
     }
     const pos = st.pos || { left: 0, top: 0, width: 600, h: 400 };
+    const shownNow = st.q !== null ? st.q : this.label(curRow) || (p.text || '');
     return {
       fid: this.id(), listId: this.uid + '-l', open, exitTo: p.exit || undefined,
       inCls: (p.cls || 'inp') + ' lki', ph: p.ph || 'Type to search…', aria: p.aria || p.ph || 'Search', disabled: !!p.disabled,
-      shown: st.q !== null ? st.q : this.label(curRow) || (p.text || ''),
+      shown: shownNow,
       popStyle: 'left: ' + pos.left + 'px; top: ' + pos.top + 'px; width: ' + pos.width + 'px; height: ' + pos.h + 'px',
       listStyle: '', gridStyle: grid,
       head: cols.map((c, ci) => { const fv = (st.cf || {})[ci] || ''; return { l: c.l, c: c.a === 'r' ? 'r' : '', rz: (e) => this.rzStart(e, ci), fit: (e) => this.fit(e, ci),
@@ -298,11 +299,17 @@ class Component extends DCLogic {
       noneText: 'No ' + noun + ' matches “' + String(st.q || '').trim() + '”. Search works on every column: name, code, group, city, GST, mobile…',
       count, countOf: (st.q || Object.values(st.cf || {}).some((v) => String(v || '').trim()) ? 'of ' + ix.rows.length.toLocaleString('en-IN') + ' ' : '') + nouns,
       addHref: p.addHref || '', addLabel: p.addLabel || '+ New ' + noun,
-      type: (e) => { const q = e.target.value; this._res = null; if (!this.state.open) this.place(); this.setState({ q, open: true, hi: 0, top: 0 }, () => { const el = document.getElementById(this.uid + '-l'); if (el) el.scrollTop = 0; }); },
+      type: (e) => {
+        let q = e.target.value; this._res = null;
+        // typed straight after the chosen text (caret at its end): search only what was typed
+        const was = this.state.q === null ? String(shownNow || '') : '';
+        if (was && q.length > was.length && q.startsWith(was)) q = q.slice(was.length); if (!this.state.open) this.place(); this.setState({ q, open: true, hi: 0, top: 0 }, () => { const el = document.getElementById(this.uid + '-l'); if (el) el.scrollTop = 0; }); },
       key: (e) => this.key(e),
       focus: (e) => { try { e.target.select(); } catch (x) {} },
       blur: (e) => { if (e && e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.lkp')) return; if (this.state.q !== null && !this.state.q.trim()) this.clear(); else this.close(); },
-      click: () => { if (!this.state.open) this.openList(); },
+      // as the old SearchLookUp: the chosen text is selected when the list opens, so typing searches afresh instead
+      // of being added to it ("RTGS" + "STATE" found nothing)
+      click: (e) => { if (!this.state.open) { this.openList(); if (this.state.q === null) try { e.target.select(); } catch (x) {} } },
       toggle: (e) => { e.preventDefault(); if (this.state.open) this.close(); else { const el = document.getElementById(this.id()); if (el) el.focus(); this.openList(); } },
       keep: (e) => { if (e.target && e.target.closest && e.target.closest('a, input, button')) return; e.preventDefault(); },
       scroll: (e) => { const t = e.currentTarget.scrollTop; if (Math.abs(t - this.state.top) >= ROWH / 2) this.setState({ top: t }); }
