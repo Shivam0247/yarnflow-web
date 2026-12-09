@@ -159,6 +159,15 @@ textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-hei
 .lt tbody tr.lk td{background:rgba(205,92,92,.22)}
 .lt .cin{height:24px;width:110px}
 .df{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--bd);flex-wrap:wrap}
+.lt .cin.w5{width:64px}.lt .cin.w8{width:88px}
+/* Add/Less panel (old Panel1 of FrmBillAdjustment): the bill's Add/Less booked to accounts */
+.pnw{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.28);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
+.pnl{background:var(--pop);border:1px solid var(--bd2);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;width:min(980px,100%);max-height:76vh;min-width:0}
+.pnl .tw{max-height:44vh}.pnl .tw table{width:100%!important;min-width:100%}
+.pnl td{height:32px;padding:1px 4px}
+.pnl select.cin{width:58px;padding:0 4px}
+.pnl .rem.bad b{color:#F87171}
+.pnote{padding:2px 14px 8px;font-size:12px;color:var(--t3)}
 
 .aiw{flex:none;position:relative;height:100%;z-index:20}
 @media (max-width:760px){.app{height:auto;overflow:visible;flex-wrap:wrap}.sbw{flex:1 1 100%;height:auto}.main{height:auto}.aiw{display:none}.rpanel{display:none}}
@@ -198,9 +207,10 @@ textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-hei
 <div class="form">
 <section class="ohd" aria-label="Voucher details">
 <div class="{{r1Cls}}">
-<div class="oc"><label for="p-bank">{{bankL}}</label><div class="fw"><dc-import name="Lookup" fid="p-bank" cls="fi" rows="{{lkx.banks}}" cols="{{lkx.bankCols}}" value="{{f.bankAccountId}}" on-pick="{{pickBank}}" ph="{{bankL}}" noun="account"></dc-import></div></div>
+<div class="oc"><label for="p-bank">{{bankL}}</label><div class="fw"><dc-import name="Lookup" fid="p-bank" cls="fi" rows="{{lkx.banks}}" cols="{{lkx.bankCols}}" value="{{f.bankAccountId}}" on-pick="{{pickBank}}" ph="{{bankL}}" noun="account" disabled="{{bankLocked}}"></dc-import></div></div>
 <div class="oc"><label for="p-bal">Balance</label><input id="p-bal" class="fi r" type="text" value="{{balance}}" readonly tabindex="-1"></div>
 <div class="oc"><label for="p-mode">Mode</label><select id="p-mode" class="fi" value="{{f.modeName}}" onChange="{{setMode}}"><sc-for list="{{modes}}" as="o" hint-placeholder-count="7"><option value="{{o}}">{{o}}</option></sc-for></select></div>
+<sc-if value="{{isPay}}" hint-placeholder-val="{{false}}"><div class="oc"><label for="p-ccl">C.C. Limit</label><input id="p-ccl" class="fi r" type="text" value="{{ccl}}" readonly tabindex="-1"></div></sc-if>
 <sc-if value="{{isRec}}" hint-placeholder-val="{{true}}"><div class="oc"><label for="p-coll">Coll Id</label><input id="p-coll" class="fi" type="text" value="{{f.collId}}" onChange="{{set.collId}}" autocomplete="off"></div></sc-if>
 </div>
 <div class="orow r2">
@@ -213,7 +223,7 @@ textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-hei
 </section>
 
 <section class="items" aria-label="Accounts">
-<div class="cap"><b>{{gridT}}</b><span>{{gridHint}}</span><span style="flex: 1"></span><button class="btn gh sm" type="button" onClick="{{addRow}}" data-enter="skip">+ Add row</button></div>
+<div class="cap"><b>{{gridT}}</b><span>{{gridHint}}</span><span style="flex: 1"></span><sc-if value="{{canAdd}}" hint-placeholder-val="{{false}}"><button class="btn gh sm" type="button" onClick="{{addRow}}" data-enter="skip">+ Add row</button></sc-if></div>
 <div class="tw">
 <table style="width: 100%" data-noresize="1">
 <thead><tr><th class="n">#</th><th style="width: 27%; min-width: 220px">{{partyL}}</th><sc-if value="{{showBank}}" hint-placeholder-val="{{true}}"><th style="width: 15%; min-width: 140px">Bank Name</th></sc-if><sc-if value="{{showChq}}" hint-placeholder-val="{{true}}"><th style="width: 11%; min-width: 100px">Cheque No</th></sc-if><th class="r" style="width: 12%; min-width: 110px">Amount</th><sc-if value="{{showBill}}" hint-placeholder-val="{{true}}"><th style="width: 18%; min-width: 150px">Bill No</th></sc-if><th style="width: 17%; min-width: 150px">Remark</th><th style="width: 30px"></th></tr></thead>
@@ -275,18 +285,42 @@ textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-hei
 <div class="dlg" role="dialog" aria-modal="true" aria-label="Bill Adjustment">
 <div class="dh"><b>Bill Adjustment</b><span>{{ba.sub}}</span><input id="ba-q" class="fi sq" type="search" placeholder="Search bill no, date, book, broker…" value="{{ba.q}}" onChange="{{ba.onQ}}" onKeyDown="{{ba.key}}" autocomplete="off"></div>
 <div class="dsum">
-<span class="rem">{{ba.remL}}<b>{{ba.rem}}</b></span><span>Tot Amt<b>{{ba.tot}}</b></span><span>Paid Amt<b>{{ba.paid}}</b></span>
-<label class="chk"><input type="checkbox" checked="{{ba.auto}}" onChange="{{ba.togAuto}}"> Auto Adjust</label>
-<sc-if value="{{ba.auto}}" hint-placeholder-val="{{true}}"><span>Selected Bill<b>{{ba.selN}}</b></span><span>Selected Bill Tot Amt<b>{{ba.selAmt}}</b></span></sc-if>
+<span class="rem">Remaining Amount<b>{{ba.rem}}</b></span><span>Adjustment Amount<b>{{ba.tot}}</b></span><span>Paid Amount<b>{{ba.paid}}</b></span>
+<label class="chk"><input type="checkbox" checked="{{ba.auto}}" onChange="{{ba.togAuto}}"> Auto Adjust Amount</label>
+<span>Selected Total Bill<b>{{ba.selN}}</b></span><sc-if value="{{ba.auto}}" hint-placeholder-val="{{true}}"><span>Selected Bill Net Amount<b>{{ba.selAmt}}</b></span></sc-if>
 </div>
 <div class="db"><sc-if value="{{ba.has}}" hint-placeholder-val="{{true}}"><div class="tw lt"><table>
 <thead><tr><sc-for list="{{ba.cols}}" as="c" hint-placeholder-count="14"><th class="{{c.a}}">{{c.l}}</th></sc-for></tr></thead>
-<tbody><sc-for list="{{ba.rows}}" as="r" hint-placeholder-count="6"><tr class="{{r.cls}}" onClick="{{r.pick}}"><td><input type="checkbox" checked="{{r.on}}" onChange="{{r.tog}}" aria-label="{{r.no}}" tabindex="-1"></td><sc-for list="{{r.cells}}" as="x" hint-placeholder-count="14"><sc-if value="{{x.ed}}" hint-placeholder-val="{{false}}"><td class="r"><input id="{{x.id}}" class="cin r" type="text" inputmode="decimal" aria-label="Adj Amount {{r.no}}" value="{{x.v}}" onChange="{{x.on}}" onKeyDown="{{ba.key}}" onClick="{{x.stop}}" autocomplete="off"></td></sc-if><sc-if value="{{x.ro}}" hint-placeholder-val="{{true}}"><td class="{{x.a}}">{{x.v}}</td></sc-if></sc-for></tr></sc-for></tbody>
+<tbody><sc-for list="{{ba.rows}}" as="r" hint-placeholder-count="6"><tr class="{{r.cls}}" onClick="{{r.pick}}"><td><input type="checkbox" checked="{{r.on}}" onChange="{{r.tog}}" aria-label="{{r.no}}" tabindex="-1"></td><sc-for list="{{r.cells}}" as="x" hint-placeholder-count="14"><sc-if value="{{x.ed}}" hint-placeholder-val="{{false}}"><td class="r"><input id="{{x.id}}" class="{{x.ic}}" type="text" inputmode="decimal" aria-label="{{x.al}} {{r.no}}" value="{{x.v}}" onChange="{{x.on}}" onKeyDown="{{x.key}}" onClick="{{x.stop}}" autocomplete="off" data-enter="keep"></td></sc-if><sc-if value="{{x.ro}}" hint-placeholder-val="{{true}}"><td class="{{x.a}}">{{x.v}}</td></sc-if></sc-for></tr></sc-for></tbody>
 <tfoot><tr><sc-for list="{{ba.foot}}" as="x" hint-placeholder-count="14"><td class="{{x.a}}">{{x.v}}</td></sc-for></tr></tfoot>
 </table></div></sc-if><sc-if value="{{ba.none}}" hint-placeholder-val="{{false}}"><div class="pempty">{{ba.msg}}</div></sc-if></div>
-<div class="df"><sc-if value="{{ba.more}}" hint-placeholder-val="{{false}}"><span class="tag t-blue">{{ba.more}}</span></sc-if><span class="muted">↑ ↓ move · Enter or click ticks a bill · type the Adj Amount · Ctrl + Enter OK · Esc close</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{ba.close}}">Close <kbd>Esc</kbd></button><button class="btn pr" type="button" onClick="{{ba.ok}}">OK <kbd>Ctrl+Enter</kbd></button></div>
+<div class="df"><sc-if value="{{ba.more}}" hint-placeholder-val="{{false}}"><span class="tag t-blue">{{ba.more}}</span></sc-if><span class="muted">↑ ↓ move · Enter or click ticks a bill · type the Adj Amount · Enter on Add/Less books it · Ctrl + Enter OK · Esc close</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{ba.close}}">Close <kbd>Esc</kbd></button><button class="btn pr" type="button" onClick="{{ba.ok}}">Add &amp; OK <kbd>Ctrl+Enter</kbd></button></div>
 </div>
 </div>
+<sc-if value="{{ba.pn.open}}" hint-placeholder-val="{{false}}">
+<div class="pnw">
+<div class="pnl" role="dialog" aria-modal="true" aria-label="Add / Less" data-entry="1">
+<div class="dh"><b>Add / Less</b><span>{{ba.pn.sub}}</span></div>
+<div class="db"><div class="tw lt"><table style="width: 100%">
+<thead><tr><th style="min-width: 260px">Account</th><th class="r">Per</th><th class="r">Qty</th><th class="r">G.S.T.</th><th class="r">Amount</th><th>Type</th><th class="r">Taxable Values</th><th style="width: 28px"></th></tr></thead>
+<tbody><sc-for list="{{ba.pn.rows}}" as="j" hint-placeholder-count="5"><tr>
+<td><dc-import name="Lookup" fid="{{j.idA}}" cls="cin" rows="{{ba.pn.accs}}" cols="{{ba.pn.accCols}}" value="{{j.accountId}}" on-pick="{{j.pick}}" ph="Account" noun="account"></dc-import></td>
+<td class="r"><input id="{{j.idP}}" class="cin r w5" type="text" inputmode="decimal" aria-label="Per" value="{{j.per}}" onChange="{{j.setPer}}" autocomplete="off"></td>
+<td class="r"><input id="{{j.idQ}}" class="cin r w5" type="text" inputmode="decimal" aria-label="Qty" value="{{j.qty}}" onChange="{{j.setQty}}" autocomplete="off"></td>
+<td class="r"><input id="{{j.idG}}" class="cin r w5" type="text" inputmode="decimal" aria-label="G.S.T." value="{{j.gst}}" onChange="{{j.setGst}}" autocomplete="off"></td>
+<td class="r"><input id="{{j.idM}}" class="cin r w8" type="text" inputmode="decimal" aria-label="Amount" value="{{j.amount}}" onChange="{{j.setAmt}}" autocomplete="off"></td>
+<td><select id="{{j.idT}}" class="cin" aria-label="Type" value="{{j.dc}}" onChange="{{j.setDc}}" onKeyDown="{{j.typeKey}}" data-enter="keep"><option value="C">C</option><option value="D">D</option></select></td>
+<td class="r">{{j.tax}}</td>
+<td><button class="del" type="button" tabindex="-1" onClick="{{j.del}}" title="Delete this row" aria-label="Delete row"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></td>
+</tr></sc-for></tbody>
+</table></div></div>
+<div class="dsum"><span>Totale Amount<b>{{ba.pn.total}}</b></span><span>Totale Adjust Amount<b>{{ba.pn.tot}}</b></span><span class="{{ba.pn.remCls}}">Remain Amount<b>{{ba.pn.rem}}</b></span><sc-if value="{{ba.pn.hasTds}}" hint-placeholder-val="{{false}}"><span>T.D.S.<b>{{ba.pn.tds}}</b></span></sc-if>
+<label class="chk"><input type="checkbox" checked="{{ba.pn.noa}}" onChange="{{ba.pn.togNoa}}" data-enter="skip"> Not On Account?</label></div>
+<div class="pnote">Note:-If you have Recieved Interest Cheque Then First Adjust It Against Sale Bill And Then Create Debite Note Againt Sale Bill</div>
+<div class="df"><span class="muted">{{ba.pn.msg}}</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{ba.pn.addRow}}" data-enter="skip">+ Row</button><button class="btn gh" type="button" onClick="{{ba.pn.close}}" data-enter="skip">Close <kbd>Esc</kbd></button><button id="pn-ok" class="btn pr" type="button" onClick="{{ba.pn.ok}}">Add &amp; OK</button></div>
+</div>
+</div>
+</sc-if>
 </sc-if>
 </div>
 </x-dc>
@@ -303,7 +337,15 @@ textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-hei
  * Adjustment (old FrmBillAdjustment: tick bills, Adj Amount, "Adjust Remaining Amount As On Account?"); Date: + / − a
  * day, T today; Search Bill No + Enter finds the open bill's party (old FindPartyFromBillNo); Alt+H Show Record;
  * Ctrl+Home / PgUp / PgDn / End through the book. The bank account decides the book (its receipt / payment book).
- * Each grid row is saved as its own voucher (the old software too saved a RecMst per row under one voucher no).
+ * One party a voucher on a bank form (old: a new row only on the cash forms, "Do You Want To Add New Row?").
+ * Slip No.: the book's next slip no for the bank (old GenerateSlipNo) on a new form, kept after a save for the next
+ * cheque of the same deposit slip. Bank payment: C.C. Limit (P_CrLimit) and the old CheckCCLimit on amount, bill
+ * adjustment and save; cheque no = the bank's latest cheque no + 1 (form setting 27). Cash payment over form setting
+ * 70 (10000): the old income-tax message, only an admin may save. A blocked party is refused only with rule 214.
+ * Bill Adjustment as the old FrmBillAdjustment: Int (%) 18, Diff.Days, Per Day Int, Basic Int., GST(%), With GST Amt,
+ * Difference, Cal Dis(%/Rs), Add/Less (Net − received − this adjustment when ticked); Enter on Add/Less opens the
+ * Add/Less panel (the form's BANK RECEIPT / BANK PAYMENT accounts, Per / Qty / G.S.T. / Amount / D-C, Not On Account?)
+ * and saving makes an auto credit / debit note for each row adjusted against its bill (server receiptNotes.ts).
  */
 const SLUG = { r: 'receipts', p: 'payments', rr: 'receipt-returns', c: 'contras' };
 const VT = { r: 'RECEIPT', p: 'PAYMENT', rr: 'RECEIPT_RETURN', c: 'CONTRA' };
@@ -336,7 +378,8 @@ class Component extends DCLogic {
   inr(v, d = 2) { const x = Number(v) || 0; const s = Math.abs(x).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (x < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); }
   // old CleareText: today, Mode CHEQUE (cash: CASH), everything else empty
   blank() { return { bankAccountId: '', bookId: '', modeName: 'CHEQUE', collId: '', date: this.today(), slipNo: '', searchBill: '', remark: '' }; }
-  blankRow() { return { key: KEYSEQ++, partyId: '', bankName: '', chequeNo: '', amount: '', billNo: '', allocs: null, narr: '', chqDate: '' }; }
+  // jv: the Add/Less rows of each adjusted bill (bill id → rows), noa: its "Not On Account?" (old DtBillJv / RecJVMst)
+  blankRow() { return { key: KEYSEQ++, partyId: '', bankName: '', chequeNo: '', amount: '', billNo: '', allocs: null, narr: '', chqDate: '', jv: {}, noa: {} }; }
   fail(m) { this.setState({ note: m, err: true }); return null; }
   focusId(id) { setTimeout(() => { const el = document.getElementById(id); if (el) { el.focus(); try { el.select && el.select(); } catch (e) {} } }, 30); }
 
@@ -346,10 +389,15 @@ class Component extends DCLogic {
     try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SLUG[want]) k = want; } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
     this.setState({ kind: k });
     this.onKeys = (e) => this.globalKey(e);
-    try { window.addEventListener('keydown', this.onKeys); } catch (e) {}
+    // old GridControlAccount_ProcessGridKey (cash forms): Enter past the last row's last column asks for a new row
+    this.onEnterAct = (e) => {
+      if (!e.detail || e.detail.name !== 'addrow') return;
+      if (window.confirm('Do You Want To Add New Row?')) this.addRow(); else this.focusId('p-rmk');
+    };
+    try { window.addEventListener('keydown', this.onKeys); document.addEventListener('yf-enter', this.onEnterAct); } catch (e) {}
     this.init(k).then(() => { if (ed && ed.id) this.openDoc(k, ed.id); });
   }
-  componentWillUnmount() { try { window.removeEventListener('keydown', this.onKeys); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('keydown', this.onKeys); document.removeEventListener('yf-enter', this.onEnterAct); } catch (e) {} }
   async init(k) {
     const api = this.api(); if (!api) return;
     try {
@@ -382,9 +430,32 @@ class Component extends DCLogic {
     const cash = acc && acc.kind === 'CASH';
     const f = { ...this.state.f, bankAccountId: id ? String(id) : '', bookId: book ? String(book.id) : '' };
     if (!this.state.edit) f.modeName = cash ? 'CASH' : f.modeName === 'CASH' ? 'CHEQUE' : f.modeName || 'CHEQUE';
-    this.setState({ f, note: quiet ? this.state.note : '', err: false, sv: null });
-    if (!this.state.edit) this.number(k, book ? book.id : null);
+    this.setState({ f, note: quiet ? this.state.note : '', err: false, sv: null, bal: null });
+    if (!this.state.edit) { this.number(k, book ? book.id : null); this.slip(k, book ? book.id : null, id); }
+    if (id) this.loadBal(id);
     if (this.state.show) this.loadShow();
+  }
+  /** old OnPartySelection for the bank account: its balance as on today (PartyDetailPro) and C.C. limit (P_CrLimit) */
+  async loadBal(id) {
+    const api = this.api(); if (!api || !id) return;
+    try { const r = await api.get('/accounts/' + id + '/balance', { asOn: this.iso(this.today()) }); if (String(this.state.f.bankAccountId) === String(id)) this.setState({ bal: r }); } catch (e) {}
+  }
+  /** old GenerateSlipNo: the book's next slip no for this bank account */
+  async slip(k, bookId, bankId) {
+    const api = this.api(); if (!api || !bankId) return;
+    try { const r = await api.get('/vouchers/' + SLUG[k] + '/next-slip', { bookId: bookId || undefined, bankAccountId: bankId }); if (!this.state.edit && this.state.kind === k && String(this.state.f.bankAccountId) === String(bankId)) this.setState({ f: { ...this.state.f, slipNo: r.slipNo || '' } }); } catch (e) {}
+  }
+  /** old CheckCCLimit (bank payment only): the C.C. / bank limit with this payment; false (after its message) when over */
+  ccOk() {
+    if (this.state.kind !== 'p' || this.isCash()) return true;
+    const b = this.state.bal; if (!b) return true;
+    const limit = Number(b.creditLimit) || 0; const bal = Math.abs(Number(b.balance) || 0); const cr = Number(b.balance) < 0;
+    const r0 = this.state.rows[0]; const tot = this.n(r0 && r0.amount);
+    if (limit !== 0 && bal > 0) {
+      if (cr) { const rem = limit - (bal + tot); if (rem < 0) { window.alert(' Your C.C. Limit Is Over. \r\n Total Limit : ' + limit + ' \r\n Bank Balance : ' + bal + ' \r\n Balance Limit : ' + rem.toFixed(2)); return false; } }
+      else if (limit > 0) { const rem = limit - tot; if (rem < 0) { window.alert(' Your Bank Limit Is Over. \r\n Total Limit : ' + limit + ' \r\n Bank Balance : ' + bal + ' \r\n Balance Limit : ' + rem.toFixed(2)); return false; } }
+    }
+    return true;
   }
   async number(k, bookId) {
     const api = this.api(); if (!api) return;
@@ -440,15 +511,21 @@ class Component extends DCLogic {
     if (k === 'c') return;
     if (!r.partyId) { this.fail('Please Select Party'); this.focusId('pr-' + r.key + '-p'); return; }
     if (!(this.n(r.amount) > 0)) { this.fail('Please Enter Amount'); this.focusId('pr-' + r.key + '-a'); return; }
-    this.setState({ ba: { i, bills: null, sel: {}, q: this.state.f.searchBill || '', hi: 0, auto: true }, note: '', err: false });
+    // old: the C.C. limit is checked before the bills open (bank payment)
+    if (!this.ccOk()) return;
+    const jv = JSON.parse(JSON.stringify(r.jv || {})); const noa = { ...(r.noa || {}) };
+    this.setState({ ba: { i, bills: null, sel: {}, al: {}, ip: {}, dp: {}, jv, noa, pn: null, q: this.state.f.searchBill || '', hi: 0, auto: true }, note: '', err: false });
     try {
-      const qy = { side: k === 'p' ? 'payable' : 'receivable' }; if (this.state.edit) qy.exclude = this.state.edit.id; if (k === 'rr') qy.settled = '1';
+      // old CreateTable: the party's bills dated on or before the entry date (… Where BillDt <= date)
+      const qy = { side: k === 'p' ? 'payable' : 'receivable', asOn: this.iso(this.state.f.date) || undefined }; if (this.state.edit) qy.exclude = this.state.edit.id; if (k === 'rr') qy.settled = '1';
       let bills = await api.get('/accounts/' + r.partyId + '/open-bills', qy);
-      const sel = {};
+      const sel = {}; const al = {};
       const have = new Set(bills.map((b) => b.id));
       (r.allocs || []).forEach((a) => { sel[a.billId] = String(a.amount); if (!have.has(a.billId)) bills = bills.concat([{ id: a.billId, number: a.number, date: a.date, net: a.net || a.amount, pending: a.amount, settled: a.amount, qty: 0 }]); });
+      // a bill's Add/Less shown again from its rows (old: Σ of DtBillJv for the bill)
+      Object.keys(jv).forEach((b) => { const v = this.jvSigned(jv[b]); if (v) al[b] = String(r2(v)); });
       const st = this.state.ba; if (!st || st.i !== i) return;
-      this.setState({ ba: { ...st, bills, sel } });
+      this.setState({ ba: { ...st, bills, sel, al } });
       setTimeout(() => this.focusId('ba-q'), 60);
     } catch (e) { this.setState({ ba: null, note: api.message(e), err: true }); }
   }
@@ -467,26 +544,91 @@ class Component extends DCLogic {
   baToggle(b) {
     const ba = this.state.ba; if (!ba) return;
     if (b.locked) { window.alert('Bill Is Locked, You Can Not Select It.'); return; }
-    const sel = { ...ba.sel };
-    if (sel[b.id] !== undefined) delete sel[b.id];
-    else {
+    const sel = { ...ba.sel }; const al = { ...ba.al }; const jv = { ...ba.jv }; const noa = { ...ba.noa };
+    if (sel[b.id] !== undefined) {
+      // old DeleteAdjustRecords: its Add/Less entries go with it
+      if (jv[b.id] && jv[b.id].length && !window.confirm('Are You Sure Want To Delete Adjustment?')) return;
+      delete sel[b.id]; delete al[b.id]; delete jv[b.id]; delete noa[b.id];
+    } else {
       const t = this.baTotals(); const cap = this.state.kind === 'rr' ? b.settled : b.pending;
       const a = Math.min(cap, Math.max(0, t.rem));
       if (!(a > 0.004)) { this.setState({ note: 'Nothing left to adjust', err: false }); return; }
       sel[b.id] = a.toFixed(2);
+      // old: Add_Less = Net − (TotReceived + Ramt) — what this adjustment leaves on the bill
+      if (this.state.kind !== 'rr') { const left = r2(cap - a); if (Math.abs(left) > 0.004) al[b.id] = left.toFixed(2); else delete al[b.id]; }
     }
-    this.setState({ ba: { ...ba, sel } });
+    this.setState({ ba: { ...ba, sel, al, jv, noa } });
   }
+  /** a bill's Add/Less as its rows add up: on a receipt the C rows less the D rows, on a payment the other way */
+  jvSigned(rows) { const rc = this.state.kind !== 'p'; return (rows || []).reduce((t, j) => t + (j.dc === (rc ? 'C' : 'D') ? 1 : -1) * this.n(j.amount), 0); }
+  /** the old Add/Less panel for a bill (OpenAddlessForm): its rows, or the Add/Less accounts of the form */
+  openPanel(b) {
+    const ba = this.state.ba; if (!ba || !b) return;
+    const total = this.n(ba.al[b.id]); if (!total) return;
+    const lk = this.state.lk || {}; const rc = this.state.kind !== 'p';
+    const kinds = rc ? ['BANK RECEIPT', 'BANK RECEIPT TDS'] : ['BANK PAYMENT', 'TDS'];
+    let rows = (ba.jv[b.id] || []).map((j) => ({ ...j, k: KEYSEQ++ }));
+    if (!rows.length) rows = (lk.ledgers || []).filter((a) => kinds.includes(String(a.invType || '').toUpperCase())).map((a) => ({ k: KEYSEQ++, accountId: String(a.id), per: '', qty: '', gstRate: '', amount: '', dc: String(a.dorc || '').toUpperCase() === 'DB' ? 'D' : 'C', invType: a.invType }));
+    if (!rows.length) rows = [{ k: KEYSEQ++, accountId: '', per: '', qty: '', gstRate: '', amount: '', dc: rc ? 'C' : 'D' }];
+    // old NeedToAdjustBillAmount: what is left on the bill after this adjustment (else the Add/Less itself)
+    const adj = this.n(ba.sel[b.id]); const need = r2(b.pending - adj) || total;
+    this.setState({ ba: { ...ba, pn: { billId: b.id, no: b.number, rows, noa: ba.noa[b.id] !== false, total, need, pend: b.pending || b.net, qty: b.qty || 0, msg: '' } } });
+    setTimeout(() => this.focusId('pn-' + rows[0].k + '-p'), 60);
+  }
+  pnTotals(pn) {
+    let tot = 0, tds = 0;
+    pn.rows.forEach((j) => { const a = this.n(j.amount); tot += j.dc === 'C' ? -a : j.dc === 'D' ? a : 0; if (String(j.invType || '').toUpperCase() === 'BANK RECEIPT TDS') tds += a; });
+    const totJv = Math.abs(r2(tot)); const rem = tot === 0 ? pn.total : r2(pn.total - totJv);
+    return { tot, totJv, rem, tds };
+  }
+  pnSet(j, patch) { const ba = this.state.ba; const pn = ba.pn; this.setState({ ba: { ...ba, pn: { ...pn, msg: '', rows: pn.rows.map((x) => (x.k === j.k ? { ...x, ...patch } : x)) } } }); }
+  pnAdd() { const ba = this.state.ba; const pn = ba.pn; const k = KEYSEQ++; this.setState({ ba: { ...ba, pn: { ...pn, rows: pn.rows.concat([{ k, accountId: '', per: '', qty: '', gstRate: '', amount: '', dc: this.state.kind !== 'p' ? 'C' : 'D' }]) } } }); setTimeout(() => this.focusId('pn-' + k + '-a'), 40); }
+  /** old BtnAddJv_Click */
+  pnOk() {
+    const ba = this.state.ba; const pn = ba && ba.pn; if (!pn) return;
+    const t = this.pnTotals(pn); const adjTot = this.baTotals().tot;
+    if (!(Math.abs(t.rem) < 0.005 || (Math.abs(t.rem - adjTot) < 0.005 && t.totJv !== 0))) { this.setState({ ba: { ...ba, pn: { ...pn, msg: 'Remain Amount is ' + this.inr(t.rem, 2) } } }); return; }
+    const sumOf = (dc) => pn.rows.filter((j) => j.dc === dc).reduce((a, j) => a + this.n(j.amount), 0);
+    const rc = this.state.kind !== 'p';
+    const ok = pn.need > 0 ? sumOf(rc ? 'C' : 'D') > 0 : sumOf(rc ? 'D' : 'C') > 0;
+    if (!ok) { window.alert('Please Adjust Amount In Proper Account...'); return; }
+    if (pn.rows.some((j) => this.n(j.amount) > 0 && !j.accountId)) { window.alert('Please Select Account'); return; }
+    const rows = pn.rows.filter((j) => this.n(j.amount) > 0).map(({ k, ...j }) => ({ ...j, amount: r2(this.n(j.amount)).toFixed(2) }));
+    const jv = { ...ba.jv, [pn.billId]: rows }; const noa = { ...ba.noa, [pn.billId]: !!pn.noa };
+    const list = this.baRows(); const at = list.findIndex((b) => b.id === pn.billId);
+    this.setState({ ba: { ...ba, jv, noa, pn: null, hi: at >= 0 ? Math.min(at + 1, list.length - 1) : ba.hi } });
+    const nx = list[at + 1]; setTimeout(() => this.focusId(nx && ba.sel[nx.id] !== undefined ? 'ba-a-' + nx.id : 'ba-q'), 60);
+  }
+  pnClose() { const ba = this.state.ba; if (!ba || !ba.pn) return; const id = ba.pn.billId; this.setState({ ba: { ...ba, pn: null } }); setTimeout(() => this.focusId('ba-l-' + id), 40); }
+  /** old FrmBillAdjustment BtnOk_Click */
   baOk() {
     const ba = this.state.ba; if (!ba || !ba.bills) return;
+    if (ba.pn) { this.pnOk(); return; }
     const k = this.state.kind; const t = this.baTotals();
     if (t.tot > t.amt + 0.005) { window.alert('Adjusted amount is more than the amount of the row.'); return; }
-    if (Math.abs(t.rem) > 0.005 && t.tot > 0.005) {
-      if (!window.confirm('Are You Sure Want To Adjust Remaining Amount As On Account?')) { window.alert('First You Need To Adjust Remain Amount.'); return; }
+    const alOf = (id) => this.n(ba.al[id]);
+    const sumAl = Object.keys(ba.al).reduce((a, id) => a + alOf(id), 0);
+    if (Math.abs(t.rem) > 0.005 && Math.abs(t.amt - (t.tot + sumAl)) > 0.005) {
+      if (!window.confirm(k === 'rr' ? 'Are You Sure Want To Adjust Remaining Amount Against Bill?' : 'Are You Sure Want To Adjust Remaining Amount As On Account?')) { window.alert('First You Need To Adjust Remain Amount.'); return; }
     }
-    const allocs = ba.bills.filter((b) => this.n(ba.sel[b.id]) > 0).map((b) => ({ billId: b.id, amount: r2(this.n(ba.sel[b.id])), number: b.number, date: b.date, net: b.net, type: b.type }));
+    const jvAll = Object.keys(ba.jv).flatMap((id) => ba.jv[id] || []);
+    if (jvAll.length) {
+      for (const b of ba.bills) {
+        if (alOf(b.id) > 0 && !(ba.jv[b.id] || []).some((j) => this.n(j.amount) > 0)) { window.alert('Please Adjust Add/Less Amount JV For Bill No ' + b.number); return; }
+      }
+    }
+    const jvSum = jvAll.reduce((a, j) => a + this.n(j.amount), 0);
+    if (Math.abs(jvSum - sumAl) > 0.005) {
+      if (!window.confirm('Are You Sure Want To Adjust Less Amount Against Bill?')) { window.alert('First You Need To Adjust Remain Amount.'); return; }
+    }
+    const today = new Date((this.iso(this.state.f.date) || '') + 'T00:00:00').getTime();
+    const diffOf = (b) => today ? Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5) - (Number(b.creditDays) || 0)) : null;
+    const allocs = ba.bills.filter((b) => this.n(ba.sel[b.id]) > 0).map((b) => ({ billId: b.id, amount: r2(this.n(ba.sel[b.id])), number: b.number, date: b.date, net: b.net, type: b.type, diffDays: diffOf(b) }));
+    const keep = new Set(allocs.map((a) => String(a.billId)));
+    const jv = {}; const noa = {};
+    Object.keys(ba.jv).forEach((id) => { if (keep.has(String(id)) && (ba.jv[id] || []).length) { jv[id] = ba.jv[id]; noa[id] = ba.noa[id] !== false; } });
     const r = this.state.rows[ba.i];
-    this.setRow(ba.i, { allocs, billNo: allocs.map((a) => a.number).join(',') });
+    this.setRow(ba.i, { allocs, jv, noa, billNo: allocs.map((a) => a.number).join(',') });
     this.setState({ ba: null, dock: allocs.length ? 'a' : this.state.dock });
     // old: after the adjustment the Remark column
     this.focusId('pr-' + r.key + '-r');
@@ -494,7 +636,7 @@ class Component extends DCLogic {
   baKey(e) {
     const ba = this.state.ba; if (!ba) return;
     const list = this.baRows();
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.setState({ ba: null }); const r = this.state.rows[ba.i]; if (r) this.focusId('pr-' + r.key + '-n'); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (ba.pn) { this.pnClose(); return; } this.setState({ ba: null }); const r = this.state.rows[ba.i]; if (r) this.focusId('pr-' + r.key + '-n'); return; }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.baOk(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const hi = Math.max(0, Math.min(Math.min(list.length, 400) - 1, ba.hi + (e.key === 'ArrowDown' ? 1 : -1))); this.setState({ ba: { ...ba, hi } }); return; }
     // Enter in the search box (or Ctrl + Space anywhere) ticks / unticks the bill in focus, as the old check box column
@@ -517,22 +659,30 @@ class Component extends DCLogic {
     const lk = this.state.lk || {};
     let partyId = s(d.partyId); let bank = s(d.bankAccountId); let amount = Math.abs(Number(d.amount || d.netAmount) || 0);
     if (k === 'c') { const ls = d.lines || []; const dr = ls.find((l) => Number(l.debit) > 0); const cr = ls.find((l) => Number(l.credit) > 0); partyId = s(dr && dr.accountId); bank = s(cr && cr.accountId); amount = Number(dr && dr.debit) || amount; }
-    const allocs = (d.allocations || []).filter((a) => a.billId !== d.id).map((a) => ({ billId: a.billId, amount: r2(Math.abs(Number(a.amount))), number: a.number, date: a.date, net: a.net, type: a.type }));
+    const allocs = (d.allocations || []).filter((a) => a.billId !== d.id).map((a) => ({ billId: a.billId, amount: r2(Math.abs(Number(a.amount))), number: a.number, date: a.date, net: a.net, type: a.type, diffDays: a.diffDays ?? null }));
+    // its Add/Less rows (old RecJVMst), by bill
+    const jv = {}; const noa = {};
+    (d.deductions || []).forEach((x) => { if (!x.billId) return; (jv[x.billId] = jv[x.billId] || []).push({ accountId: x.accountId ? String(x.accountId) : '', per: x.per ? String(x.per) : '', qty: x.qty ? String(x.qty) : '', gstRate: x.gstRate ? String(x.gstRate) : '', amount: Number(x.amount).toFixed(2), dc: x.dc || 'C', noteNumber: x.noteNumber || '' }); noa[x.billId] = x.notOnAccount !== false; });
     const narrRow = (lk.narrationList || []).find((n) => String(n.code) === s(x.lineRemark));
     const modeName = s(x.modeName) || (d.mode === 'OTHER' ? 'TRANSFER' : s(d.mode)) || 'CHEQUE';
-    const row = { ...this.blankRow(), partyId, bankName: s(x.partyBank), chequeNo: s(d.instrumentNo), amount: amount ? amount.toFixed(2) : '', billNo: s(x.billNo) || allocs.map((a) => a.number).join(','), allocs, narr: narrRow ? narrRow.code : s(x.lineRemark), chqDate: this.dmy(d.instrumentDate) };
-    this.setState({ kind: k, edit: d, nextNo: d.number, rows: [row], cur: 0, ba: null, note: '', err: false,
+    const row = { ...this.blankRow(), partyId, bankName: s(x.partyBank), chequeNo: s(d.instrumentNo), amount: amount ? amount.toFixed(2) : '', billNo: s(x.billNo) || allocs.map((a) => a.number).join(','), allocs, jv, noa, narr: narrRow ? narrRow.code : s(x.lineRemark), chqDate: this.dmy(d.instrumentDate) };
+    if (bank) this.loadBal(bank);
+    this.setState({ bankLocked: true, kind: k, edit: d, nextNo: d.number, rows: [row], cur: 0, ba: null, note: '', err: false,
       f: { ...this.blank(), bankAccountId: bank, bookId: s(d.bookId), modeName: MODES.includes(modeName.toUpperCase()) ? modeName.toUpperCase() : 'CHEQUE', collId: s(x.collId), date: this.dmy(d.date), slipNo: s(x.slipNo), remark: s(d.remark || d.narration).trim() } });
   }
+  /** old CleareText: after a save (keepNote) the slip no stays for the next cheque of the same deposit slip
+   *  (CleareText(0)); a new form or Cancel (CleareText(1)) takes the book's next slip no */
   newDoc(keepNote) {
     const k = this.state.kind; const f = this.state.f;
     this.setState({ edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: keepNote ? this.state.note : '', err: keepNote ? this.state.err : false,
-      f: { ...this.blank(), bankAccountId: f.bankAccountId, bookId: f.bookId, modeName: this.isCash() ? 'CASH' : f.modeName === 'CASH' ? 'CHEQUE' : f.modeName, date: f.date } });
+      f: { ...this.blank(), bankAccountId: f.bankAccountId, bookId: f.bookId, modeName: this.isCash() ? 'CASH' : f.modeName === 'CASH' ? 'CHEQUE' : f.modeName, date: f.date, slipNo: keepNote ? f.slipNo : '' } });
     this.number(k, f.bookId ? Number(f.bookId) : null);
+    if (!keepNote) this.slip(k, f.bookId ? Number(f.bookId) : null, f.bankAccountId);
+    if (f.bankAccountId) this.loadBal(f.bankAccountId);
   }
   setKind(k) {
     if (k === this.state.kind) return;
-    this.setState({ kind: k, edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null });
+    this.setState({ kind: k, edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null, bankLocked: false, bal: null });
     this._nav = null;
     const lk = this.state.lk; if (!lk) return;
     const bank = this.defaultBank(lk, k);
@@ -566,10 +716,18 @@ class Component extends DCLogic {
       // validation rule 90: In Bank Recv Bank Name Compulsory
       if ((k === 'r' || k === 'rr') && !this.isCash() && this.rule(k === 'r' ? 'BANKREC' : 'BANKRECRTN', 90) && !String(r.bankName || '').trim()) { this.focusId('pr-' + r.key + '-b'); return this.fail('Please Select Bank Account Of ' + (p ? p.name : '')); }
       if (k === 'c' && String(r.partyId) === String(f.bankAccountId)) return this.fail('Debit and credit accounts must be different');
-      if (p && p.status === 'BLOCKED' && k !== 'c') return this.fail('This Party is Block.\nPlease Un-Block this party for transaction.');
+      // old: refused only with validation rule 214 ("All Transaction Block ON Party Block?") on
+      if (p && p.status === 'BLOCKED' && k !== 'c' && this.rule(k === 'p' ? 'BANKPAY' : k === 'rr' ? 'BANKRECRTN' : 'BANKREC', 214)) return this.fail('This Party is Block.\nPlease Un-Block this party for transaction.');
       const adj = (r.allocs || []).reduce((a, x) => a + x.amount, 0);
       if (adj > this.n(r.amount) + 0.005) return this.fail('Adjusted more than the amount for ' + (p ? p.name : 'the party'));
     }
+    // old: As per InCome Tax Rule (form setting 70 on cash payment): over the limit only an admin may save
+    const lim = Number(((lk.formSettingValues || {})['70'])) || 0;
+    if (k === 'p' && this.isCash() && lim && (lk.formSettings || {}).CASHPAY && lk.formSettings.CASHPAY.includes(70)) {
+      const tot = this.n(rows[0].amount);
+      if (tot > lim) { window.alert('As per InCome Tax Rule you can not enter more than ' + lim); if (!(api && api.session && api.session.user && api.session.user.role === 'ADMIN')) return null; }
+    }
+    if (!this.ccOk()) return null;
     return rows;
   }
   rule(form, n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[form] : null; return !!(r && r.includes(n)); }
@@ -587,7 +745,8 @@ class Component extends DCLogic {
       instrumentNo: String(r.chequeNo || '').trim() || null, instrumentDate: this.iso(r.chqDate) || (d && d.instrumentDate ? String(d.instrumentDate).slice(0, 10) : null),
       ...(d && d.collectionPersonId ? { collectionPersonId: d.collectionPersonId } : {}),
       amount: n, remark: f.remark || null, narration: d ? d.narration || null : null,
-      allocations: (r.allocs || []).map((a) => ({ billId: a.billId, amount: a.amount })),
+      allocations: (r.allocs || []).map((a) => ({ billId: a.billId, amount: a.amount, ...(a.diffDays != null ? { diffDays: a.diffDays } : {}) })),
+      deductions: Object.keys(r.jv || {}).flatMap((b) => (r.jv[b] || []).filter((j) => this.n(j.amount) > 0 && j.accountId).map((j) => ({ billId: Number(b), accountId: Number(j.accountId), per: this.n(j.per) || null, qty: this.n(j.qty) || null, amount: r2(this.n(j.amount)), dc: j.dc === 'D' ? 'D' : 'C', gstRate: this.n(j.gstRate) || null, notOnAccount: (r.noa || {})[b] !== false }))),
       extra: { slipNo: String(f.slipNo || '').trim(), partyBank: String(r.bankName || '').trim(), billNo: String(r.billNo || ''), lineRemark: String(r.narr || ''), modeName: mn, collId: String(f.collId || '').trim() }
     };
   }
@@ -670,7 +829,7 @@ class Component extends DCLogic {
 
   /** F2 save, Esc close, Alt+H Show Record, Ctrl+Home / PgUp / PgDn / End */
   globalKey(e) {
-    if (this.state.ba) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) this.baKey(e); return; }
+    if (this.state.ba) { if (e.key === 'Escape' && document.querySelector('.pnl .lkp')) return; if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) this.baKey(e); return; }
     if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
     if (e.key === 'Escape' && !e.defaultPrevented) {
       if (document.querySelector('.lkp')) return;
@@ -708,7 +867,9 @@ class Component extends DCLogic {
       bankNames: (lk.bankNames || []).map((b) => ({ id: b.name, name: b.name, code: b.code })),
       bankNameCols: [{ k: 'name', l: 'Bank Name', w: 320 }, { k: 'code', l: 'Code', w: 80 }],
       narrations: (lk.narrationList || []).map((x) => ({ id: x.code, name: x.name, code: x.code })),
-      narrCols: [{ k: 'name', l: 'Narration', w: 360 }, { k: 'code', l: 'Code', w: 80 }]
+      narrCols: [{ k: 'name', l: 'Narration', w: 360 }, { k: 'code', l: 'Code', w: 80 }],
+      // old RepositoryItemSearchLookUpDis_AC: every account (PartyMst P_Name / P_Code)
+      allAccounts: lk.ledgers || [], accCols: [{ k: 'name', l: 'Name', w: 320 }, { k: 'code', l: 'Code', w: 90 }, { k: 'invType', l: 'Type', w: 130 }]
     };
     this._lkx = { lk, k, v }; return v;
   }
@@ -742,7 +903,7 @@ class Component extends DCLogic {
         bankNameId: r.bankName, bankName: r.bankName, pickBankName: (x) => this.setRow(i, { bankName: x ? x.name : '' }),
         chequeNo: r.chequeNo, setChq: (e) => this.setRow(i, { chequeNo: e.target.value }), chqBlur: () => this.chequeCheck(i),
         amount: r.amount, setAmt: (e) => { const v = e.target.value; const patch = { amount: v }; if (r.allocs && r.allocs.length && this.n(v) + 0.005 < r.allocs.reduce((a, x) => a + x.amount, 0)) { patch.allocs = null; patch.billNo = ''; } this.setRow(i, patch); },
-        amtKey: (e) => { if (e.key !== 'Enter' || e.shiftKey) return; e.preventDefault(); const v = this.n(e.target.value); if (!(v > 0)) { this.fail('Please Enter Amount'); return; } this.setRow(i, { amount: v.toFixed(2) }); this.focusId(showBill ? id('n') : id('r')); },
+        amtKey: (e) => { if (e.key !== 'Enter' || e.shiftKey) return; e.preventDefault(); const v = this.n(e.target.value); if (!(v > 0)) { this.fail('Please Enter Amount'); return; } this.setRow(i, { amount: v.toFixed(2) }); setTimeout(() => this.ccOk(), 0); this.focusId(showBill ? id('n') : id('r')); },
         billNo: r.billNo, billKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.openAdj(i); } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (r.allocs && r.allocs.length && window.confirm('Remove the bill adjustment of this row?')) this.setRow(i, { allocs: null, billNo: '' }); } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) e.preventDefault(); },
         openAdj: () => this.openAdj(i),
         narrId: r.narr, narrText: narr ? narr.name : r.narr, pickNarr: (x) => this.setRow(i, { narr: x ? String(x.id) : '' }),
@@ -769,26 +930,80 @@ class Component extends DCLogic {
       const selected = (B.bills || []).filter((b) => this.n(B.sel[b.id]) > 0);
       const prow = st.rows[B.i] || {}; const pp = ledger(prow.partyId);
       ba = { open: true, sub: (pp ? pp.name : '') + ' · Amount ' + this.inr(t.amt, 2), q: B.q, onQ: (e) => this.setState({ ba: { ...this.state.ba, q: e.target.value, hi: 0 } }), key: (e) => this.baKey(e),
-        remL: k === 'rr' ? 'Return Amt' : k === 'p' ? 'Payment Amt' : 'Receive Amt', rem: this.inr(t.rem, 2), tot: this.inr(t.tot, 2), paid: this.inr(selected.reduce((a, b) => a + (b.net - b.pending), 0) + t.tot, 2),
+        remL: k === 'rr' ? 'Return Amt' : k === 'p' ? 'Payment Amt' : 'Receive Amt', rem: this.inr(t.rem, 2), tot: this.inr(t.tot, 2), paid: this.inr(t.tot + selected.reduce((a, b) => a + this.n(B.al[b.id]), 0), 2),
         auto: !!B.auto, togAuto: (e) => this.setState({ ba: { ...this.state.ba, auto: !!e.target.checked } }), selN: String(selected.length), selAmt: this.inr(selected.reduce((a, b) => a + (Number(b.net) || 0), 0), 2),
         cols: [{ l: '..', a: '' }].concat(cols.map((c) => ({ l: c[1], a: c[2] || '' }))),
         has: !!B.bills && list.length > 0, none: !B.bills || !list.length, msg: !B.bills ? 'Loading pending bills…' : B.q ? 'No bill matches "' + B.q + '"' : k === 'rr' ? 'No bills settled for this party' : 'No pending bills — the amount goes on account',
         more: list.length > 400 ? 'Showing 400 of ' + list.length.toLocaleString('en-IN') + ' bills — type in the search box to find others' : '',
         rows: list.slice(0, 400).map((b, j) => {
-          const on = this.n(B.sel[b.id]) > 0; const adj = B.sel[b.id];
-          const rem = k === 'rr' ? b.settled : b.pending; const paid = b.net - b.pending;
-          const dd = today ? Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5)) : '';
-          const val = { no: b.number, dt: this.dmy(b.date), net: this.inr(b.net, 2), paid: this.inr(paid, 2), rem: this.inr(rem, 2), qty: b.qty ? this.inr(b.qty, 3) : '', brk: b.brokerName || '', intp: '', diff: '',
-            book: b.bookName || '', cdp: '', cdr: '', tdisc: b.disc ? this.inr(b.disc, 2) : '', brand: b.brand || '', cp: b.collectionPersonName || '', tfr: b.freight ? this.inr(b.freight, 2) : '', avg: b.avgRate ? this.inr(b.avgRate, 2) : '',
-            al: '', cr: String(b.creditDays || 0), dd: String(dd), pdi: '', bi: '', gst: '', wg: '' };
+          const on = this.n(B.sel[b.id]) > 0; const adj = B.sel[b.id]; const ramt = this.n(adj);
+          const rem0 = k === 'rr' ? b.settled : b.pending;
+          // old: Paid Amt / Remain Amt follow the adjustment ticked (ReceivedAmt = TotReceived + Ramt)
+          const paid = b.net - b.pending + (on ? ramt : 0); const rem = k === 'rr' ? rem0 : r2(b.net - paid);
+          // old DiffDays: days from the bill to the entry date past its credit days
+          const dd = today ? Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5) - (Number(b.creditDays) || 0)) : 0;
+          // old unbound columns: Per Day Int = Ramt × Int% ÷ 100 ÷ 365, Basic Int = × Diff.Days, With GST Amt = × (100 + GST%) ÷ 100,
+          // Difference = With GST Amt − Add/Less, Cal Dis(Rs) = Net × Cal Dis% ÷ 100
+          const ip = B.ip[b.id] !== undefined ? this.n(B.ip[b.id]) : 18; const al = this.n(B.al[b.id]);
+          const pdi = on ? ramt * ip * 0.01 / 365 : 0; const bi = on ? pdi * dd : 0; const wg = on ? (100 + (Number(b.gstPer) || 0)) / 100 * bi : 0;
+          const cdp = this.n(B.dp[b.id]);
+          const val = { no: b.number, dt: this.dmy(b.date), net: this.inr(b.net, 2), paid: this.inr(paid, 2), rem: this.inr(rem, 2), qty: b.qty ? this.inr(b.qty, 3) : '', brk: b.brokerName || '',
+            diff: this.inr(wg - al, 2), book: b.bookName || '', cdr: this.inr(b.net * cdp / 100, 2), tdisc: b.disc ? this.inr(b.disc, 2) : '', brand: b.brand || '', cp: b.collectionPersonName || '',
+            tfr: b.freight ? this.inr(b.freight, 2) : '', avg: b.avgRate ? this.inr(b.avgRate, 2) : '', cr: String(b.creditDays || 0), dd: String(dd), pdi: this.inr(pdi, 2), bi: this.inr(bi, 2), gst: String(b.gstPer || 0), wg: this.inr(wg, 2) };
+          const setMap = (key, v) => { const m = { ...this.state.ba[key] }; if (v === '' || v === undefined) delete m[b.id]; else m[b.id] = v; this.setState({ ba: { ...this.state.ba, [key]: m } }); };
+          const toList = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.focusId('ba-q'); } else this.baKey(e); };
+          const ED = {
+            adj: { id: 'ba-a-' + b.id, ic: 'cin r', al: 'Adj Amount', v: adj ?? '', key: toList,
+              on: (e) => {
+                const v = e.target.value; const ba0 = this.state.ba; const sel = { ...ba0.sel }; const alm = { ...ba0.al };
+                if (this.n(v) > 0) { sel[b.id] = v; if (k !== 'rr') { const left = r2(rem0 - this.n(v)); if (Math.abs(left) > 0.004) alm[b.id] = Math.abs(left).toFixed(2); else delete alm[b.id]; } }
+                else { delete sel[b.id]; delete alm[b.id]; }
+                // old: more than the row's amount in all — this adjustment is taken back
+                const tot = Object.values(sel).reduce((a, x) => a + this.n(x), 0);
+                if (tot > t.amt + 0.005) { delete sel[b.id]; delete alm[b.id]; this.setState({ ba: { ...ba0, sel, al: alm }, note: 'Adjusted amount is more than the amount of the row.', err: true }); return; }
+                this.setState({ ba: { ...ba0, sel, al: alm } });
+              } },
+            al: { id: 'ba-l-' + b.id, ic: 'cin r', al: 'Add/Less', v: B.al[b.id] ?? '', on: (e) => setMap('al', e.target.value),
+              key: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (this.n((this.state.ba.al || {})[b.id])) this.openPanel(b); else this.focusId('ba-q'); } else this.baKey(e); } },
+            intp: { id: 'ba-i-' + b.id, ic: 'cin r w5', al: 'Int (%)', v: B.ip[b.id] ?? '18', on: (e) => setMap('ip', e.target.value), key: toList },
+            cdp: { id: 'ba-d-' + b.id, ic: 'cin r w5', al: 'Cal Dis(%)', v: B.dp[b.id] ?? '', on: (e) => setMap('dp', e.target.value), key: toList }
+          };
           return { no: b.number, on, cls: [b.locked ? 'lk' : '', on ? 'tk' : '', j === B.hi ? 'cur' : ''].join(' ').trim(),
             pick: () => this.setState({ ba: { ...this.state.ba, hi: j } }), tog: () => this.baToggle(b),
-            cells: cols.map((c) => c[0] === 'adj'
-              ? { ed: true, ro: false, id: 'ba-a-' + b.id, v: adj ?? '', on: (e) => { const sel = { ...this.state.ba.sel }; const v = e.target.value; if (this.n(v) > 0) sel[b.id] = v; else delete sel[b.id]; this.setState({ ba: { ...this.state.ba, sel } }); }, stop: (e) => e.stopPropagation() }
-              : { ed: false, ro: true, v: val[c[0]], a: c[2] || '' }) };
+            cells: cols.map((c) => ED[c[0]] && (c[0] !== 'al' || k !== 'rr')
+              ? { ed: true, ro: false, ...ED[c[0]], stop: (e) => e.stopPropagation() }
+              : { ed: false, ro: true, v: val[c[0]] ?? '', a: c[2] || '' }) };
         }),
         foot: [{ v: '' }].concat(cols.map((c) => ({ a: c[2] || '', v: c[0] === 'net' ? this.inr(list.reduce((a, b) => a + (Number(b.net) || 0), 0), 2) : c[0] === 'rem' ? this.inr(list.reduce((a, b) => a + (Number(k === 'rr' ? b.settled : b.pending) || 0), 0), 2) : c[0] === 'adj' ? this.inr(t.tot, 2) : c[0] === 'no' ? list.length + ' bills' : '' }))),
-        ok: () => this.baOk(), close: () => this.setState({ ba: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ ba: null }); } };
+        ok: () => this.baOk(), close: () => this.setState({ ba: null }), backdrop: (e) => { if (e.target === e.currentTarget && !this.state.ba.pn) this.setState({ ba: null }); },
+        pn: { open: false } };
+      if (B.pn) {
+        const PN = B.pn; const tt = this.pnTotals(PN);
+        const accs = lkx.allAccounts;
+        ba.pn = { open: true, sub: 'Bill No ' + PN.no + ' · Add/Less ' + this.inr(PN.total, 2), total: this.inr(PN.total, 2), tot: this.inr(tt.totJv, 2), rem: this.inr(tt.rem, 2), remCls: Math.abs(tt.rem) < 0.005 ? 'rem' : 'rem bad',
+          hasTds: tt.tds > 0, tds: this.inr(PN.total + tt.tds, 2), noa: !!PN.noa, togNoa: (e) => this.setState({ ba: { ...this.state.ba, pn: { ...this.state.ba.pn, noa: !!e.target.checked } } }),
+          msg: PN.msg || '', accs, accCols: lkx.accCols, addRow: () => this.pnAdd(), close: () => this.pnClose(), ok: () => this.pnOk(),
+          rows: PN.rows.map((jr, ix) => {
+            const gr = this.n(jr.gstRate); const amt = this.n(jr.amount);
+            return { idA: 'pn-' + jr.k + '-a', idP: 'pn-' + jr.k + '-p', idQ: 'pn-' + jr.k + '-q', idG: 'pn-' + jr.k + '-g', idM: 'pn-' + jr.k + '-m', idT: 'pn-' + jr.k + '-t',
+              accountId: jr.accountId, per: jr.per, qty: jr.qty, gst: jr.gstRate, amount: jr.amount, dc: jr.dc,
+              // old Taxable Values: Amt ÷ ((100 + G.S.T.) ÷ 100) when there is G.S.T.
+              tax: gr > 0 && amt ? this.inr(Math.round(amt / ((100 + gr) / 100) * 100) / 100, 2) : '',
+              pick: (x) => { const a = x ? (lk.ledgers || []).find((y) => String(y.id) === String(x.id)) : null; this.pnSet(jr, { accountId: x ? String(x.id) : '', invType: a ? a.invType : '', ...(a ? { dc: String(a.dorc || '').toUpperCase() === 'DB' ? 'D' : 'C' } : {}) }); },
+              // old: Per → Amt = pending × Per ÷ 100; Qty → Amt = the bill's Qty × Qty
+              setPer: (e) => { const v = e.target.value; const pv = this.n(v); this.pnSet(jr, { per: v, amount: pv > 0 && PN.pend > 0 ? (Math.round(PN.pend * pv / 100 * 100) / 100).toFixed(2) : '' }); },
+              setQty: (e) => { const v = e.target.value; const qv = this.n(v); this.pnSet(jr, { qty: v, amount: qv > 0 && PN.qty > 0 ? (Math.round(PN.qty * qv * 100) / 100).toFixed(2) : '' }); },
+              setGst: (e) => this.pnSet(jr, { gstRate: e.target.value }), setAmt: (e) => this.pnSet(jr, { amount: e.target.value }), setDc: (e) => this.pnSet(jr, { dc: e.target.value }),
+              // old GridControl2_ProcessGridKey: Enter on the last row's last column asks for a new row, else Add & OK
+              typeKey: (e) => {
+                if (e.key !== 'Enter' || e.shiftKey) return; e.preventDefault();
+                const rowsNow = this.state.ba.pn.rows;
+                if (ix < rowsNow.length - 1) { this.focusId('pn-' + rowsNow[ix + 1].k + '-a'); return; }
+                if (window.confirm('Do You Want To Add New Row?')) this.pnAdd(); else this.focusId('pn-ok');
+              },
+              del: () => { const pn0 = this.state.ba.pn; const left = pn0.rows.filter((x) => x.k !== jr.k); this.setState({ ba: { ...this.state.ba, pn: { ...pn0, rows: left.length ? left : [{ k: KEYSEQ++, accountId: '', per: '', qty: '', gstRate: '', amount: '', dc: k !== 'p' ? 'C' : 'D' }] } } }); } };
+          }) };
+      }
     }
     // Show Vouchers
     const SV = st.sv || { from: f.date, to: f.date, rows: null };
@@ -809,8 +1024,10 @@ class Component extends DCLogic {
       showOpen: !!st.show, showT: () => { const on = !this.state.show; this.setState({ show: on }); if (on) setTimeout(() => this.loadShow(), 0); },
       r1Cls: 'orow r1' + (k === 'r' && !cash ? '' : ' nc'), isRec: k === 'r' && !cash,
       bankL: cash ? 'Cash Account' : k === 'c' ? 'Withdraw From' : 'Bank Account', lkx, f, set,
-      pickBank: (x) => this.setBank(x ? String(x.id) : ''),
-      balance: bal === null ? '' : this.inr(Math.abs(bal), 2) + (bal >= 0 ? ' DB' : ' CR'),
+      // old LookUpEditBankAc_Leave: once chosen the bank account is read-only until Cancel
+      pickBank: (x) => { this.setBank(x ? String(x.id) : ''); if (x) this.setState({ bankLocked: true }); },
+      balance: st.bal ? this.inr(Math.abs(st.bal.balance), 2) + (st.bal.balance >= 0 ? ' DB' : ' CR') : bal === null ? '' : this.inr(Math.abs(bal), 2) + (bal >= 0 ? ' DB' : ' CR'),
+      isPay: k === 'p' && !cash, ccl: st.bal && Number(st.bal.creditLimit) ? this.inr(st.bal.creditLimit, 2) : '', bankLocked: !!st.bankLocked, canAdd: cash && k !== 'c',
       modes: MODES, setMode: (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, modeName: v } }); if (v !== 'CHEQUE' && !this.state.edit) { /* old: a mode other than CHEQUE clears the cheque no */ this.setState({ rows: this.state.rows.map((r) => ({ ...r, chequeNo: k === 'p' ? '' : r.chequeNo })) }); } else if (v === 'CHEQUE' && k === 'p' && !this.state.edit) this.state.rows.forEach((r, i) => { if (r.partyId && !r.chequeNo) this.nextCheque(i); }); },
       docNo: st.nextNo || '', dayName,
       setDate: (v) => {
@@ -833,9 +1050,9 @@ class Component extends DCLogic {
         has: svRows.length > 0, none: !svRows.length, rows: svRows, msg: SV.rows === null ? 'Loading…' : 'No vouchers in these dates' },
       ba,
       note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save', save: () => this.save(),
-      noDel: !d || !!st.busy, remove: () => this.remove(), cancel: () => { this.newDoc(); this.focusId('p-bank'); },
+      noDel: !d || !!st.busy, remove: () => this.remove(), cancel: () => { this.newDoc(); this.setState({ bankLocked: false }); this.focusId('p-bank'); },
       // old FrmBankMst: Bank Account → Mode → Voucher No → Date → Slip No. → Search Bill No → the grid's Party Name
-      enterMap: '{"p-mode":"p-no","p-no":"p-dt","p-coll":"p-dt"}'
+      enterMap: JSON.stringify({ 'p-mode': 'p-no', 'p-no': 'p-dt', 'p-coll': 'p-dt', ...(cash && k !== 'c' && st.rows.length ? { ['pr-' + st.rows[st.rows.length - 1].key + '-r']: '!addrow' } : {}) })
     };
   }
 }

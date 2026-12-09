@@ -25,6 +25,7 @@ import { enqueueFor } from './whatsapp.js';
 import { enqueueEmailFor } from './email.js';
 import { clearDashboardCache } from './reports.js';
 import * as schedule from './schedule.js';
+import { deductionSchema, deductionsOf, makeNotes, releaseNotes } from './receiptNotes.js';
 
 /** over-delivery allowed against an order / schedule (yarn weights vary) */
 export const TOLERANCE = 0.1;
@@ -137,7 +138,11 @@ export const docSchema = z.object({
   /** 'journal': the old software's journal form (account lines with debit / credit), used for journals, debit and credit notes */
   format: z.enum(['journal']).optional().nullable(),
   lines: z.array(lineSchema).default([]),
-  allocations: z.array(z.object({ billId: z.coerce.number().int().positive(), amount: num.positive() })).optional(),
+  allocations: z.array(z.object({ billId: z.coerce.number().int().positive(), amount: num.positive(),
+    /** old RecSubBilladjustMst.RecSS_DiffDays: days past the credit days on the receipt date */
+    diffDays: z.coerce.number().int().optional().nullable() })).optional(),
+  /** receipt / payment: the Add/Less booked on each bill (old Bill Adjustment's Add/Less panel → credit / debit notes) */
+  deductions: z.array(deductionSchema).max(200).optional(),
   autoAdjust: z.boolean().optional()
 });
 export type DocIn = z.infer<typeof docSchema>;
@@ -316,7 +321,7 @@ interface Prepared {
   header: Record<string, unknown>;
   lines: Record<string, unknown>[];
   touchedOrders: number[];
-  allocations: { billId: number; amount: number }[];
+  allocations: { billId: number; amount: number; diffDays?: number | null }[];
   approvalReasons: string[];
 }
 
@@ -351,7 +356,15 @@ export function bookSetting(extra: unknown, name: string) {
   return !!os && typeof os === 'object' && (os as Record<string, unknown>)[name] === true;
 }
 
-async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number, hadLines?: Set<number>): Promise<Prepared> {
+/** an old validation rule (ValidationMst) on for a form, as kept on the master company (extra.validationRules) */
+async function ruleOn(ctx: Ctx, id: number, form: string) {
+  const r = (await ctx.db.execute<{ on: boolean | null }>(sql`
+    select (extra->'validationRules'->${String(id)}->>'on')::boolean and (extra->'validationRules'->${String(id)}->'forms') ? ${form} as on
+    from companies where id = ${ctx.mcId}`)).rows[0];
+  return r?.on === true;
+}
+
+async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number, hadLines?: Set<number>, prevAllocs?: Map<number, number>): Promise<Prepared> {
   const db = ctx.db;
   const [company] = await db.select().from(companies).where(eq(companies.id, ctx.companyId));
 
@@ -359,7 +372,12 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
   const party = await getAccount(ctx, input.partyId, 'Party');
   if (def.party !== 'none' && def.lines !== 'journal' && !party) throw unprocessable('Select a party');
   if (party) {
-    if (party.status === 'BLOCKED') throw unprocessable(`${party.name} is blocked — unblock the account first`);
+    // a bank / cash entry with a blocked party is refused only with the old validation rule 214 ("All Transaction
+    // Block ON Party Block?") on for its form, as the old FrmBankMst; every other document refuses it
+    // (the credit / debit notes a receipt's Add/Less makes follow it: rule 214 on CRNT / DBNT)
+    const autoNote = !!input.extra?.fromVoucherId && (def.type === 'CREDIT_NOTE' || def.type === 'DEBIT_NOTE');
+    const bankForm = ({ RECEIPT: 'BANKREC', PAYMENT: 'BANKPAY', RECEIPT_RETURN: 'BANKRECRTN', PAYMENT_RETURN: 'BANKPAYRTN', ...(autoNote ? { CREDIT_NOTE: 'CRNT', DEBIT_NOTE: 'DBNT' } : {}) } as Record<string, string>)[def.type as string];
+    if (party.status === 'BLOCKED' && (!bankForm || (await ruleOn(ctx, 214, bankForm)))) throw unprocessable(bankForm ? 'This Party is Block.\nPlease Un-Block this party for transaction.' : `${party.name} is blocked — unblock the account first`);
     // like the old software, a trading party may buy and sell; only books / tax / cash ledgers are refused
     if (def.party !== 'none' && ['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(party.kind)) throw unprocessable(`${party.name} is not a party account`);
   }
@@ -563,11 +581,11 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
   }
 
   // ---- allocations (receipts / payments) & automatic ones (returns)
-  let allocations: { billId: number; amount: number }[] = [];
+  let allocations: { billId: number; amount: number; diffDays?: number | null }[] = [];
   if (def.type === 'RECEIPT' || def.type === 'PAYMENT') {
     const side = def.type === 'RECEIPT' ? 'receivable' : 'payable';
     const kinds = BILL_TYPES[side];
-    let req = input.allocations ?? [];
+    let req: { billId: number; amount: number; diffDays?: number | null }[] = input.allocations ?? [];
     if (input.autoAdjust && !req.length && party) {
       const open = await openBills(ctx, party.id, side, existingId);
       let left = totals.netAmount;
@@ -582,14 +600,20 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     if (req.length) {
       const bills = await db.select().from(vouchers).where(and(inArray(vouchers.id, req.map((a) => a.billId)), eq(vouchers.companyId, ctx.companyId)));
       const pend = await billPending(ctx, bills.map((b) => b.id), existingId);
+      // what this voucher had adjusted on each bill: saved again unchanged it stays as it was (an old entry may be on
+      // a bill the old software kept its own way, e.g. a debit note journal)
+      const before = prevAllocs ?? new Map<number, number>();
       for (const a of req) {
         const b = bills.find((x) => x.id === a.billId);
+        if (b && before.has(b.id) && a.amount <= (before.get(b.id) ?? 0) + 0.005 && (b.partyId === party?.id)) continue;
         if (!b || !kinds.includes(b.type as VoucherType) || !isBill(b.type, party?.kind, side)) throw unprocessable(`Bill ${a.billId} cannot be adjusted here`);
         if (party && b.partyId !== party.id) throw unprocessable(`Bill ${b.number} belongs to another party`);
-        if (a.amount > (pend.get(b.id) ?? 0) + 0.005) throw unprocessable(`Adjustment on ${b.number} is more than its pending ₹${pend.get(b.id)}`);
+        // more than is pending only by what the Add/Less opens again on that bill (old: a D note on a receipt)
+        const reopen = sum((input.deductions ?? []).filter((d) => d.billId === b.id && d.notOnAccount !== false && d.dc === (def.type === 'RECEIPT' ? 'D' : 'C')), (d) => d.amount);
+        if (a.amount > (pend.get(b.id) ?? 0) + reopen + 0.005) throw unprocessable(`Adjustment on ${b.number} is more than its pending ₹${pend.get(b.id)}`);
       }
       if (sum(req, (a) => a.amount) > totals.netAmount + 0.005) throw unprocessable('Adjusted amount is more than the voucher amount');
-      allocations = req.map((a) => ({ billId: a.billId, amount: r2(a.amount) }));
+      allocations = req.map((a) => ({ billId: a.billId, amount: r2(a.amount), ...(a.diffDays != null ? { diffDays: a.diffDays } : {}) }));
     }
   }
 
@@ -730,21 +754,28 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
 }
 
 /** open bills of a party, oldest first */
-export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 'payable', excludeVoucherId?: number, opts: { settled?: boolean } = {}) {
+export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 'payable', excludeVoucherId?: number, opts: { settled?: boolean; asOn?: string } = {}) {
   const res = await ctx.db.execute(sql`
     select v.id, v.number, v.date, v.due_date as "dueDate", v.net_amount as net, v.tds_amount as tds, v.type,
       v.total_qty as qty, v.credit_days as "creditDays", br.name as "brokerName", bk.name as "bookName", cp.name as "collectionPersonName",
       v.extra->>'avgRate' as "avgRate", (select l.brand from voucher_lines l where l.voucher_id = v.id order by l.line_no limit 1) as brand,
-      v.discount_amount as disc, v.freight_amount as freight
+      v.discount_amount as disc, v.freight_amount as freight, v.taxable_amount as taxable, (v.cgst_amount + v.sgst_amount + v.igst_amount) as tax,
+      v.status = 'LOCKED' as locked,
+      -- what journals / notes have settled on it (old JVAmt)
+      (select coalesce(sum(a.amount), 0) from bill_allocations a where a.bill_id = v.id and a.kind = 'JOURNAL' and a.ledger_period = ${ctx.period}
+         ${excludeVoucherId ? sql`and a.voucher_id not in (select n.id from vouchers n where (n.extra->>'fromVoucherId') = ${String(excludeVoucherId)})` : sql``}) as jv
     from vouchers v join accounts p on p.id = v.party_id
       left join persons br on br.id = coalesce(v.broker_id, p.broker_id) left join books bk on bk.id = v.book_id
       left join persons cp on cp.id = coalesce(v.collection_person_id, p.collection_person_id)
     where v.company_id = ${ctx.companyId} and v.party_id = ${partyId} and ${sql.raw(BILL_SQL[side])} and ${billInPeriod(ctx)} and v.status <> 'CANCELLED'
+      ${opts.asOn ? sql`and v.date <= ${opts.asOn}` : sql``}
     order by v.date, v.id`);
   const rows = res.rows.map((r: Record<string, unknown>) => ({ id: Number(r.id), number: r.number as string, date: r.date as string, dueDate: r.dueDate as string | null, net: Number(r.net), tds: Number(r.tds), type: r.type as string,
     qty: Number(r.qty) || 0, creditDays: Number(r.creditDays) || 0, brokerName: (r.brokerName as string) ?? null, bookName: (r.bookName as string) ?? null,
     collectionPersonName: (r.collectionPersonName as string) ?? null, avgRate: r.avgRate ? Number(r.avgRate) : null, brand: (r.brand as string) ?? null,
-    disc: Number(r.disc) || 0, freight: Number(r.freight) || 0 }));
+    disc: Number(r.disc) || 0, freight: Number(r.freight) || 0, taxable: Number(r.taxable) || 0, tax: Number(r.tax) || 0, locked: r.locked === true, jv: Number(r.jv) || 0,
+    // old GSTPER: Round(tax ÷ taxable × 100, 0)
+    gstPer: Number(r.taxable) > 0 && Number(r.tax) > 0 ? Math.round((Number(r.tax) / Number(r.taxable)) * 100) : 0 }));
   const pend = await billPending(ctx, rows.map((r) => r.id), excludeVoucherId);
   const all = rows.map((r) => ({ ...r, pending: pend.get(r.id) ?? 0, settled: r2(r.net - (pend.get(r.id) ?? 0)) }));
   // for a returned cheque: the bills that have something settled on them, latest first
@@ -764,16 +795,29 @@ export async function findBillParty(ctx: Ctx, number: string, side: 'receivable'
   return r ? { id: Number(r.id), number: r.number as string, partyId: Number(r.partyId) } : null;
 }
 
-/** old UpdateCheueNo (form setting 27): the next cheque no of a bank — the highest of its last 50 cheques + 1, same width */
+/** old UpdateCheueNo with form setting 27 ("Voucher Date Wise Check No Require?") on and 93 / 194 off: the cheque
+ *  no of the bank's latest cheque payment (Order By Rec_VchDt Desc, RecS_Chkno Desc — the cheque no compared as
+ *  text) with its digits (DBO.GetNumeric) + 1. The old query looks at the bank account alone, in every company. */
 export async function nextChequeNo(ctx: Ctx, bankAccountId: number) {
-  const res = await ctx.db.execute(sql`
-    select instrument_no as no from vouchers
-    where company_id = ${ctx.companyId} and type = 'PAYMENT' and bank_account_id = ${bankAccountId} and mode = 'CHEQUE' and instrument_no ~ '^[0-9]+$'
-    order by date desc, id desc limit 50`);
-  const nos = res.rows.map((r) => String((r as { no: string }).no));
-  if (!nos.length) return { chequeNo: '' };
-  const top = nos.reduce((a, b) => (BigInt(b) > BigInt(a) ? b : a));
-  return { chequeNo: String(BigInt(top) + 1n).padStart(top.length, '0') };
+  const res = await ctx.db.execute<{ no: string }>(sql`
+    select regexp_replace(instrument_no, '[^0-9]', '', 'g') as no from vouchers
+    where type = 'PAYMENT' and bank_account_id = ${bankAccountId} and mode = 'CHEQUE' and coalesce(instrument_no, '') <> ''
+    order by date desc, instrument_no collate "C" desc limit 1`);
+  const no = res.rows[0]?.no;
+  if (!no) return { chequeNo: '' };
+  return { chequeNo: String(BigInt(no) + 1n) };
+}
+
+/** old GenerateSlipNo (book number type 1, slip no not reset): the highest slip no of this bank account in this book,
+ *  year and company (prefix / postfix of the slip taken off) + 1 */
+export async function nextSlipNo(ctx: Ctx, def: TypeDef, bookId: number | null, bankAccountId: number) {
+  if (!bankAccountId) return { slipNo: '' };
+  const res = await ctx.db.execute<{ m: string | null }>(sql`
+    select max(nullif(regexp_replace(extra->>'slipNo', '[^0-9]', '', 'g'), '')::bigint) as m from vouchers
+    where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = ${def.type} and bank_account_id = ${bankAccountId}
+      ${bookId ? sql`and book_id = ${bookId}` : sql``} and coalesce(extra->>'slipNo', '') ~ '[0-9]'`);
+  const m = res.rows[0]?.m;
+  return { slipNo: String((m ? BigInt(m) : 0n) + 1n) };
 }
 
 /* ----------------------------------------------------------- posting */
@@ -919,9 +963,9 @@ async function clearPostings(db: Tx, voucherId: number) {
 }
 
 /** settlements made by a document, plus the TDS deducted on a bill (settled on the bill itself) */
-async function insertAllocations(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, allocations: { billId: number; amount: number }[]) {
+async function insertAllocations(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, allocations: { billId: number; amount: number; diffDays?: number | null }[]) {
   const kind = def.posting === 'receipt' || def.posting === 'payment' ? 'RECEIPT' : def.posting === 'journal' || def.posting === 'note' ? 'JOURNAL' : 'BILL';
-  const rows = allocations.map((a) => ({ ...a, kind, date: v.date, companyId: ctx.companyId, voucherId: v.id, partyId: v.partyId, ledgerPeriod: ctx.period }));
+  const rows: (typeof billAllocations.$inferInsert)[] = allocations.map(({ diffDays, ...a }) => ({ ...a, ...(diffDays != null ? { extra: { diffDays } } : {}), kind, date: v.date, companyId: ctx.companyId, voucherId: v.id, partyId: v.partyId, ledgerPeriod: ctx.period }));
   if (def.bill && Number(v.tdsAmount) > 0) rows.push({ billId: v.id, amount: Number(v.tdsAmount), kind: 'TDS', date: v.date, companyId: ctx.companyId, voucherId: v.id, partyId: v.partyId, ledgerPeriod: ctx.period });
   if (rows.length) await ctx.db.insert(billAllocations).values(rows);
 }
@@ -972,6 +1016,7 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown, opts: { pe
   const lines = p.lines.length ? await ctx.db.insert(voucherLines).values(p.lines.map((l) => ({ ...l, voucherId: v.id })) as never).returning() : [];
   await post(ctx, def, v, lines);
   await insertAllocations(ctx, def, v, p.allocations);
+  if ((def.type === 'RECEIPT' || def.type === 'PAYMENT') && input.deductions?.length) await makeNotes(ctx, def, v, input.deductions);
   if (p.approvalReasons.length) await ctx.db.insert(approvalLogs).values({ voucherId: v.id, action: 'SUBMITTED', reason: p.approvalReasons.join('; '), userId: ctx.userId });
   await refreshStatuses(ctx.db, p.touchedOrders);
   await audit(ctx, def.slug, v.id, 'CREATE', `${def.label} ${number} created`);
@@ -995,12 +1040,17 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   const deps = (await dependents(ctx.db, id)).filter((d) => !(def.bill && ['RECEIPT', 'PAYMENT'].includes(d.type)));
   if (deps.length) throw conflict(`${old.number} is already used in ${deps.map((d) => d.number).join(', ')} — change those first`);
 
+  // the Add/Less notes it made are made again from what is sent (old: Delete From JVMst Where JV_Reff = …)
+  const withNotes = def.type === 'RECEIPT' || def.type === 'PAYMENT';
+  if (withNotes && input.deductions) await releaseNotes(ctx, old);
   const oldLines = await ctx.db.select().from(voucherLines).where(eq(voucherLines.voucherId, id));
+  const prevAllocs = new Map<number, number>();
+  for (const a of await ctx.db.select().from(billAllocations).where(eq(billAllocations.voucherId, id))) prevAllocs.set(a.billId, r2((prevAllocs.get(a.billId) ?? 0) + Number(a.amount)));
   const oldSources = (await loadSourceLines(ctx.db, ctx.companyId, oldLines.map((l) => l.sourceLineId).filter(Boolean) as number[]));
   await clearPostings(ctx.db, id);
   await ctx.db.delete(voucherLines).where(eq(voucherLines.voucherId, id));
   const had = new Set<number>(oldLines.flatMap((l) => [l.sourceLineId, l.orderLineId]).filter(Boolean) as number[]);
-  const p = await prepare(ctx, def, input, id, had);
+  const p = await prepare(ctx, def, input, id, had, prevAllocs);
 
   // bills that are already (partly) settled cannot drop below the settled amount
   if (def.bill) {
@@ -1032,6 +1082,7 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   const lines = kept.length ? await ctx.db.insert(voucherLines).values(kept.map((l) => ({ ...l, voucherId: id })) as never).returning() : [];
   await post(ctx, def, v, lines);
   await insertAllocations(ctx, def, v, p.allocations);
+  if (withNotes && input.deductions) await makeNotes(ctx, def, (await ctx.db.select().from(vouchers).where(eq(vouchers.id, id)))[0], input.deductions);
   if (approvedNow) await ctx.db.insert(approvalLogs).values({ voucherId: id, action: 'APPROVED', reason: 'Saved in its form', userId: ctx.userId });
   if (status === 'PENDING_APPROVAL' && old.status !== 'PENDING_APPROVAL') await ctx.db.insert(approvalLogs).values({ voucherId: id, action: 'SUBMITTED', reason: p.approvalReasons.join('; '), userId: ctx.userId });
   await refreshStatuses(ctx.db, [...p.touchedOrders, ...[...oldSources.values()].map((s) => s.voucherId), ...(await orderVouchersOf(ctx.db, oldLines.map((l) => l.orderLineId))), id]);
@@ -1061,6 +1112,8 @@ export async function deleteDoc(ctx: Ctx, def: TypeDef, id: number) {
   if (def.type === 'DISPATCH_SCHEDULE') await schedule.releaseAutoBill(ctx, id, old.number);
   const deps = await dependents(ctx.db, id);
   if (deps.length) throw conflict(`${old.number} is used in ${deps.map((d) => d.number).join(', ')} — delete those first`);
+  // a receipt / payment takes its Add/Less notes with it (old BtnDelete_Click: Delete From JVMst Where JV_Reff = …)
+  if (def.type === 'RECEIPT' || def.type === 'PAYMENT') await releaseNotes(ctx, old);
   const lines = await ctx.db.select().from(voucherLines).where(eq(voucherLines.voucherId, id));
   const src = await loadSourceLines(ctx.db, ctx.companyId, lines.map((l) => l.sourceLineId).filter(Boolean) as number[]);
   const orders = await orderVouchersOf(ctx.db, lines.map((l) => l.orderLineId));
@@ -1179,10 +1232,11 @@ export async function getDoc(ctx: Ctx, def: TypeDef, id: number) {
   const broker = v.brokerId ? (await ctx.db.select({ name: persons.name }).from(persons).where(eq(persons.id, v.brokerId)))[0] : undefined;
   const party = v.partyId ? (await db.select().from(accounts).where(eq(accounts.id, v.partyId)))[0] : null;
   const allocations = await db
-    .select({ billId: billAllocations.billId, amount: billAllocations.amount, number: vouchers.number, date: vouchers.date, net: vouchers.netAmount, type: vouchers.type })
+    .select({ billId: billAllocations.billId, amount: billAllocations.amount, number: vouchers.number, date: vouchers.date, net: vouchers.netAmount, type: vouchers.type, extra: billAllocations.extra })
     .from(billAllocations)
     .innerJoin(vouchers, eq(vouchers.id, billAllocations.billId))
     .where(eq(billAllocations.voucherId, id));
+  const deductions = def.type === 'RECEIPT' || def.type === 'PAYMENT' ? await deductionsOf(ctx, v) : undefined;
   const settledBy = def.bill || def.posting === 'note'
     ? await db.select({ voucherId: billAllocations.voucherId, amount: billAllocations.amount, number: vouchers.number, date: vouchers.date, type: vouchers.type }).from(billAllocations).innerJoin(vouchers, eq(vouchers.id, billAllocations.voucherId)).where(and(eq(billAllocations.billId, id), sql`${billAllocations.voucherId} <> ${billAllocations.billId}`))
     : [];
@@ -1219,7 +1273,8 @@ export async function getDoc(ctx: Ctx, def: TypeDef, id: number) {
         scheduledQty: SCHEDULED_BY[def.type] ? sc : undefined
       };
     }),
-    allocations,
+    allocations: allocations.map(({ extra, ...a }) => ({ ...a, diffDays: (extra as { diffDays?: number; RecSS_DiffDays?: string } | null)?.diffDays ?? (Number((extra as { RecSS_DiffDays?: string } | null)?.RecSS_DiffDays) || null) })),
+    ...(deductions ? { deductions } : {}),
     settledBy,
     pending,
     dependents: await dependents(db, id),

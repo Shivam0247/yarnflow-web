@@ -172,6 +172,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const c = ctx.mcId; // masters are shared by the companies of one business
     const acc = await db
       .select({ id: accounts.id, code: sql<string>`coalesce(${accounts.extra}->>'P_Id', ${accounts.code})`, name: accounts.name, kind: accounts.kind, city: accounts.city, area: accounts.area, address1: accounts.address1, mobile: accounts.mobile, contactPerson: accounts.contactPerson, gstin: accounts.gstin, stateCode: accounts.stateCode, creditDays: accounts.creditDays, creditLimit: accounts.creditLimit, brokerId: accounts.brokerId, brokerageRate: accounts.brokerageRate, brokerageType: accounts.brokerageType, transporterId: accounts.transporterId, salesPersonId: accounts.salesPersonId, collectionPersonId: accounts.collectionPersonId, partyGroupId: accounts.partyGroupId, status: accounts.status, groupId: accounts.groupId, tdsApplicable: accounts.tdsApplicable, tdsRate: accounts.tdsRate, tcsApplicable: accounts.tcsApplicable, partyType: accounts.partyType,
+        // old PartyMst P_InvType / P_DorC: the accounts of the Bill Adjustment's Add/Less panel and their D / C side
+        invType: sql<string | null>`nullif(${accounts.extra}->>'P_InvType', '')`, dorc: sql<string | null>`nullif(${accounts.extra}->>'P_DorC', '')`,
         // the supplier's brand (old PartyMst P_Brand): an order line of a trading order takes it
         brandId: sql<number | null>`(select b.id from brands b where b.company_id = "accounts"."company_id" and b.legacy_code = nullif("accounts"."extra"->>'P_Brand', '0') limit 1)` })
       .from(accounts)
@@ -341,8 +343,11 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const formSettings: Record<string, number[]> = {};
     for (const [k, v] of Object.entries(fsr)) if (v && v.on) for (const f of v.forms ?? []) (formSettings[f] ??= []).push(Number(k));
     for (const f of Object.keys(formSettings)) formSettings[f].sort((a, b) => a - b);
+    // the value of each form setting that is on (old FrmSetting_Value; e.g. 70: the cash payment limit 10000)
+    const formSettingValues: Record<string, string> = {};
+    for (const [k, v] of Object.entries(fsr as Record<string, { on?: boolean; value?: unknown }>)) if (v && v.on && v.value != null && String(v.value).trim() !== '') formSettingValues[k] = String(v.value);
     const itemGroups = (await db.execute<{ id: number; name: string }>(sql`select id, name from item_groups where company_id = ${c} order by name`)).rows.map((r) => ({ id: Number(r.id), name: r.name }));
-    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, narrationList, bankNames, currencies, salePolicies };
+    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, formSettingValues, narrationList, bankNames, currencies, salePolicies };
   }
 
   /* ---------------------------------------------------------- vouchers */
@@ -387,6 +392,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     return { rate: r.rows[0] ? Number(r.rows[0].rate) : null };
   }));
   app.get('/api/vouchers/:slug/next-number', read((ctx, req) => docs.peekNumber(ctx, typeOf(req).type, Number(q(req).bookId) || null)));
+  app.get('/api/vouchers/:slug/next-slip', read((ctx, req) => docs.nextSlipNo(ctx, typeOf(req), Number(q(req).bookId) || null, Number(q(req).bankAccountId) || 0)));
   /** open lines of this document type that another document can be made from */
   app.get('/api/vouchers/:slug/pending-lines', read((ctx, req) => {
     const forType = BY_SLUG[q(req).for ?? '']?.type;
@@ -453,9 +459,17 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   /* ------------------------------------------------------------ accounts */
   app.get('/api/bank-reco', read((ctx, req) => bankreco.bankEntries(ctx, q(req) as never)));
   app.put('/api/bank-reco', write((ctx, req) => bankreco.setCleared(ctx, req.body)));
+  // old OnPartySelection (bank account chosen): its balance as on today (PartyDetailPro) and its C.C. limit (P_CrLimit)
+  app.get('/api/accounts/:id/balance', read(async (ctx, req) => {
+    const asOn = /^\d{4}-\d{2}-\d{2}$/.test(String(q(req).asOn ?? '')) ? String(q(req).asOn) : undefined;
+    const [a] = await ctx.db.select({ creditLimit: accounts.creditLimit }).from(accounts).where(and(eq(accounts.id, idParam(req)), eq(accounts.companyId, ctx.mcId)));
+    if (!a) throw notFound('Account');
+    return { balance: await docs.accountBalance(ctx, idParam(req), asOn), creditLimit: Number(a.creditLimit) || 0 };
+  }));
   app.get('/api/accounts/:id/open-bills', read((ctx, req) => {
     const side = q(req).side === 'payable' ? 'payable' : 'receivable';
-    return docs.openBills(ctx, idParam(req), side, Number(q(req).exclude) || undefined, { settled: q(req).settled === '1' });
+    const asOn = /^\d{4}-\d{2}-\d{2}$/.test(String(q(req).asOn ?? '')) ? String(q(req).asOn) : undefined;
+    return docs.openBills(ctx, idParam(req), side, Number(q(req).exclude) || undefined, { settled: q(req).settled === '1', asOn });
   }));
   // old Search Bill No: the party of an open bill (receipt: sale bills · payment: purchase bills)
   app.get('/api/bills/find', read(async (ctx, req) => {
