@@ -183,6 +183,13 @@
       "when": 1796381400000,
       "tag": "0025_note_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796467800000,
+      "tag": "0026_bank_names",
+      "breakpoints": true
     }
   ]
 }
