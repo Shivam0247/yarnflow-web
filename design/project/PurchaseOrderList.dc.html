@@ -257,6 +257,7 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 .dempty b{color:var(--t2);font-weight:500}
 .yf-spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:yfrot2 .8s linear infinite;display:inline-block}
 @keyframes yfrot2{to{transform:rotate(360deg)}}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}
 </style>
 </helmet>
 <div class="app {{theme}}">
@@ -265,15 +266,13 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 <header class="hdr">
 <div class="bc"><span class="m">Purchase Orders</span><span class="m">/</span><span>Register</span></div>
 <sc-if value="{{bk.show}}" hint-placeholder-val="{{false}}"><dc-import name="BookSwitch" theme="{{theme}}" books="{{bk.books}}" value="{{bk.id}}" on-pick="{{bk.pick}}"></dc-import></sc-if>
+<select class="stsel" aria-label="Status" value="{{tabSel}}" onChange="{{pickTab}}"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><option value="{{t.k}}">{{t.ol}}</option></sc-for></select>
 <button class="btn" type="button">Mill-wise pending</button>
 <button class="btn" type="button">Stock check</button>
 <button class="btn" type="button">Excel</button>
 <a class="btn pr" href="{{newHref}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>New order</a>
 </header>
 <div class="split"><div class="scr" style="{{topH}}">
-<div class="tabs" role="tablist" aria-label="Status">
-<sc-for list="{{tabs}}" as="t" hint-placeholder-count="6"><button class="{{t.cls}}" type="button" role="tab" onClick="{{t.pick}}"><span class="dot" style="{{t.c}}">{{t.l}}</span><span class="n">{{t.n}}</span></button></sc-for>
-</div>
 <div class="fbar">
 <dc-import name="DateRange" from="{{dr.from}}" to="{{dr.to}}" on-range="{{dr.set}}"></dc-import>
 <div style="flex: 1"></div>
@@ -465,7 +464,7 @@ class Component extends DCLogic {
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.err ? 'booting' : '';
     v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
-    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
+    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '', ol: t.l })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
   }
   renderVals0() {
@@ -591,7 +590,8 @@ class Component extends DCLogic {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 20) + 20 }); }, 400); } },
       cf, sm, theme, rows, tot, f, bulk, allOn,
-      tabs: tabDefs.map(([k, l, n]) => ({ l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })),
+      tabs: tabDefs.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 20 }),
       sideKey: 'po',
       isAppr: tab === 'Hold', lastCol: tab === 'Hold' ? 'Approve / reject' : 'Status',
       hasSel: SA ? tabTotal - EX.length > 0 : sel.length > 0, selCount: SA ? inr(tabTotal - EX.length, 0) + ' (all)' : sel.length, selQty: SA ? inr(pqA, 3) : inr(selRows.reduce((a, r) => a + Math.max(r.oq - r.rq, 0), 0), 3),

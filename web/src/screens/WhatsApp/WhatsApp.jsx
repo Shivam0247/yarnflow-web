@@ -69,7 +69,8 @@ class Component extends DCLogic {
       ctpls: ((st.ct || {}).texts || []).map((t) => { const s = ((st.ct || {}).status || []).find((x) => x.name === t.name) || {}; const stx = s.status || 'NOT SUBMITTED'; return { label: t.label, name: t.name, status: stx, reason: s.reason ? 'Rejected: ' + s.reason : '', cls: 'tag ' + (stx === 'APPROVED' ? 't-green' : /REJECT|PAUSED|DISABLED/.test(stx) ? 't-red' : stx === 'NOT SUBMITTED' ? 't-gray' : 't-orange'), example: (t.doc ? '📎 PDF\n' : '') + t.example }; }),
       testTo: st.testTo || '', setTestTo: (e) => this.setState({ testTo: e.target.value }), tstDone: st.tstDone || '',
       testSend: async () => { const api = this.api(); if (!api) return; this.setState({ tstDone: 'Sending…' }); try { await api.post('/whatsapp/cloud/test', { to: st.testTo || '' }); this.setState({ tstDone: '✓ Sent — check the phone' }); } catch (e) { this.setState({ tstDone: api.message(e) }); } },
-      filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO MOBILE', 'No mobile'], ['SKIPPED', 'Skipped'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : k === 'SENT' ? (c.SENT || 0) + (c.DELIVERED || 0) + (c.READ || 0) : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })),
+      filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO MOBILE', 'No mobile'], ['SKIPPED', 'Skipped'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ k, label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : k === 'SENT' ? (c.SENT || 0) + (c.DELIVERED || 0) + (c.READ || 0) : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: st.filter, pickTab: (e) => this.load({ filter: e.target.value, selId: null }),
       forms: FORMS.map(([v, l]) => ({ v, l })), form: st.form, setForm: (e) => this.load({ form: e.target.value, selId: null }),
       from: st.from, to: st.to, setFrom: (e) => this.load({ from: e.target.value }), setTo: (e) => this.load({ to: e.target.value }),
       setRange: ({ from, to }) => this.load({ from, to }),
@@ -120,23 +121,21 @@ class WhatsAppView extends Component {
               </span>
             </div>
             <input className="inp" type="search" placeholder="Bill no, mobile or text" aria-label="Search messages" style={{"width":"240px"}} value={v.q} onChange={v.setQ} />
+            {' '}
+            <select className="stsel" aria-label="Filter" value={v.tabSel} onChange={v.pickTab}>
+              {(v.filters || []).map((t, $index) => (
+                <Fragment key={$index}>
+                  <option value={t?.k}>
+                    {t?.ol}
+                  </option>
+                </Fragment>
+              ))}
+            </select>
           </header>
           {v.showList ? (
             <>
               <div className="split">
                 <div className="lp">
-                  <div className="tabs" role="tablist">
-                    {(v.filters || []).map((f, $index) => (
-                      <Fragment key={$index}>
-                        <button className={f?.cls} type="button" role="tab" onClick={f?.pick}>
-                          {f?.label}{" "}
-                          <span className="n">
-                            {f?.n}
-                          </span>
-                        </button>
-                      </Fragment>
-                    ))}
-                  </div>
                   <div className="bar">
                     <select className="inp" aria-label="Message type" value={v.form} onChange={v.setForm}>
                       {(v.forms || []).map((o, $index) => (

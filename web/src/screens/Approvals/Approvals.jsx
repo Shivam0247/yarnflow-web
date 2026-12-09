@@ -60,7 +60,8 @@ class Component extends DCLogic {
       return {
         theme, count: all.length, q: st.q, setQ: (e) => this.setState({ q: e.target.value }),
         rules: () => window.alert('Approval rules\n\n• Sales order: party over credit limit, party on hold, or bills overdue more than 30 days\n• Purchase order: above ₹ ' + inr((st.co || {}).poApprovalLimit || 0) + ' (Settings → Company)\n• Only an admin can approve or reject'),
-        filters: [['all', 'All'], ['sales', 'Sales'], ['purchase', 'Purchase'], ['accounts', 'Accounts']].map(([k, label]) => ({ label, n: counts[k], cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.setState({ filter: k }) })),
+        filters: [['all', 'All'], ['sales', 'Sales'], ['purchase', 'Purchase'], ['accounts', 'Accounts']].map(([k, label]) => ({ k, label, n: counts[k], cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.setState({ filter: k }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+        tabSel: st.filter, pickTab: (e) => this.setState({ filter: e.target.value }),
         rows: vis.map((r) => ({ short: r.short, no: r.number, party: r.partyName || '—', age: ago(r.updatedAt), reason: r.why.length > 42 ? r.why.slice(0, 40) + '…' : r.why, tagCls: 'tag ' + tone(r.why), amount: '₹ ' + inr(r.netAmount), cls: selR && r.id === selR.id ? 'item on' : 'item', pick: () => this.setState({ selId: r.id, done: '' }) })),
         sel, rmk: st.rmk, setRmk: (e) => this.setState({ rmk: e.target.value }),
         openDoc: (e) => { if (e && e.preventDefault) e.preventDefault(); if (!selR) return; const v = VIEW[selR.type]; if (!v) return; try { window.localStorage.setItem(v[1], JSON.stringify({ t: Date.now(), id: selR.id, no: selR.number })); window.localStorage.setItem('yf-back', JSON.stringify({ href: 'Approvals' + sfx + '.dc.html', label: 'Approvals' })); } catch (er) {} this.go(v[0] + sfx + '.dc.html'); },
@@ -115,24 +116,22 @@ class ApprovalsView extends Component {
             </div>
             <input className="inp" type="search" placeholder="Search document or party" aria-label="Search approvals" style={{"width":"240px"}} value={v.q} onChange={v.setQ} />
             {' '}
+            <select className="stsel" aria-label="Filter" value={v.tabSel} onChange={v.pickTab}>
+              {(v.filters || []).map((t, $index) => (
+                <Fragment key={$index}>
+                  <option value={t?.k}>
+                    {t?.ol}
+                  </option>
+                </Fragment>
+              ))}
+            </select>
+            {' '}
             <button className="btn" type="button" onClick={v.rules}>
               Approval rules
             </button>
           </header>
           <div className="split">
             <div className="lp">
-              <div className="tabs" role="tablist">
-                {(v.filters || []).map((f, $index) => (
-                  <Fragment key={$index}>
-                    <button className={f?.cls} type="button" role="tab" onClick={f?.pick}>
-                      {f?.label}{" "}
-                      <span className="n">
-                        {f?.n}
-                      </span>
-                    </button>
-                  </Fragment>
-                ))}
-              </div>
               {(v.rows || []).map((it, $index) => (
                 <Fragment key={$index}>
                   <button className={it?.cls} type="button" onClick={it?.pick}>

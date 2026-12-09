@@ -49,3 +49,4 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 .t-green{background:rgba(22,163,74,.15);color:#4ADE80}.light .t-green{color:#15803D}
 .bar{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
 .list{overflow:auto;max-height:calc(100vh - 170px)}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}

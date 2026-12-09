@@ -60,6 +60,7 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 .t-green{background:rgba(22,163,74,.15);color:#4ADE80}.light .t-green{color:#15803D}
 .bar{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
 .list{overflow:auto;max-height:calc(100vh - 170px)}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}
 </style>
 </helmet>
 <div class="app {{theme}}">
@@ -68,13 +69,11 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 <header class="hdr">
 <div class="bc"><span>Email log</span><span class="tag t-orange">{{pendingN}} to send</span><span class="{{modeCls}}" title="{{modeTip}}">{{modeTxt}}</span></div>
 <input class="inp" type="search" placeholder="Bill no, email or subject" aria-label="Search emails" style="width: 240px" value="{{q}}" onChange="{{setQ}}">
+<select class="stsel" aria-label="Filter" value="{{tabSel}}" onChange="{{pickTab}}"><sc-for list="{{filters}}" as="t" hint-placeholder-count="5"><option value="{{t.k}}">{{t.ol}}</option></sc-for></select>
 </header>
 <sc-if value="{{showList}}">
 <div class="split">
 <div class="lp">
-<div class="tabs" role="tablist">
-<sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><button class="{{f.cls}}" type="button" role="tab" onClick="{{f.pick}}">{{f.label}} <span class="n">{{f.n}}</span></button></sc-for>
-</div>
 <div class="bar"><select class="inp" aria-label="Document type" value="{{form}}" onChange="{{setForm}}"><sc-for list="{{forms}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">{{o.l}}</option></sc-for></select><dc-import name="DateRange" fmt="iso" free="1" from="{{from}}" to="{{to}}" on-range="{{setRange}}"></dc-import></div>
 <div class="list">
 <sc-for list="{{rows}}" as="it" hint-placeholder-count="8">
@@ -169,7 +168,8 @@ class Component extends DCLogic {
       modeTxt: !on ? 'Automatic email off' : paused ? 'Paused — sending limit' : '● Sending · ' + (info.sentToday || 0) + ' today',
       modeCls: 'tag ' + (!on ? 't-gray' : paused ? 't-orange' : 't-green'), modeTip: paused ? 'The mail server refused more mail for now; YarnFlow tries again in an hour' : 'Daily limit ' + (info.dailyLimit || 450),
       setBtn: st.set ? 'btn pr' : 'btn', toggleSet: () => this.setState({ set: !st.set }), showList: true, showSet: false,
-      filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO EMAIL', 'No email'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })),
+      filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO EMAIL', 'No email'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ k, label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: st.filter, pickTab: (e) => this.load({ filter: e.target.value, selId: null }),
       forms: FORMS.map(([v, l]) => ({ v, l })), form: st.form, setForm: (e) => this.load({ form: e.target.value, selId: null }),
       from: st.from, to: st.to, setFrom: (e) => this.load({ from: e.target.value }), setTo: (e) => this.load({ to: e.target.value }),
       setRange: ({ from, to }) => this.load({ from, to }),

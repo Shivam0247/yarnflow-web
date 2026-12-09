@@ -45,3 +45,4 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 /* gen27: collapsible sidebar */
 .sbw{transition:flex-basis .18s ease,width .18s ease}
 .sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}

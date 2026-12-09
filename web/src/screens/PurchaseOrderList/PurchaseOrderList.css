@@ -246,3 +246,4 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 .dempty b{color:var(--t2);font-weight:500}
 .yf-spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:yfrot2 .8s linear infinite;display:inline-block}
 @keyframes yfrot2{to{transform:rotate(360deg)}}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}

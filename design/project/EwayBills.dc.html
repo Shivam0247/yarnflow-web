@@ -249,6 +249,7 @@ th.r .fb{justify-content:flex-end}
 .main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
 @keyframes yfspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.main.booting::before{animation-duration:2.4s}}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}
 </style>
 </helmet>
 <div class="app {{theme}}">
@@ -256,6 +257,7 @@ th.r .fb{justify-content:flex-end}
 <div class="main {{bootCls}}" style="height: auto">
 <header class="hdr">
 <div class="bc"><a class="m" href="{{billsHref}}">Sale bills</a><span class="m">/</span><span>E-way bills</span></div>
+<select class="stsel" aria-label="E-way bill filter" value="{{tabSel}}" onChange="{{pickTab}}"><sc-for list="{{segs}}" as="t" hint-placeholder-count="5"><option value="{{t.k}}">{{t.ol}}</option></sc-for></select>
 <button class="btn" type="button">Sync with portal</button>
 <button class="btn" type="button">Excel</button>
 <sc-if value="{{hasPend}}" hint-placeholder-val="{{true}}"><button class="btn pr" type="button" onClick="{{openAll}}">Generate all pending · {{pendN}}</button></sc-if>
@@ -264,9 +266,6 @@ th.r .fb{justify-content:flex-end}
 <sc-for list="{{cards}}" as="c" hint-placeholder-count="5"><button class="{{c.cls}}" type="button" onClick="{{c.pick}}"><span class="k"><span class="dot" style="{{c.c}}"></span>{{c.l}}</span><span class="v">{{c.n}}</span><span class="s">{{c.s}}</span></button></sc-for>
 </div>
 <sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}"><div class="okbar" role="status"><span>✓</span><span>{{toast}}</span><button type="button" onClick="{{hideToast}}" aria-label="Dismiss">✕</button></div></sc-if>
-<div class="tabs" role="tablist" aria-label="E-way bill filter" style="margin-top: 8px">
-<sc-for list="{{segs}}" as="g" hint-placeholder-count="3"><button class="{{g.cls}}" type="button" role="tab" aria-selected="{{g.on}}" onClick="{{g.pick}}"><span class="dot" style="{{g.c}}"></span>{{g.l}}<span class="n">{{g.n}}</span></button></sc-for>
-</div>
 <div class="fbar">
 <dc-import name="DateRange" from="{{dr.from}}" to="{{dr.to}}" on-range="{{dr.set}}"></dc-import>
 </div>
@@ -379,7 +378,7 @@ class Component extends DCLogic {
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.toast ? 'booting' : '';
     v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
-    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
+    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '', ol: t.l })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
   }
   renderVals0() {
@@ -416,7 +415,7 @@ class Component extends DCLogic {
     const cards = ['pend', 'partb', 'exp', 'active', 'all'].map((k) => { const n = k === 'all' ? R.length : R.filter((r) => st(r) === k).length;
       return { l: F[k][0], n: String(n), s: F[k][2], c: 'width: 8px; height: 8px; border-radius: 50%; background: ' + F[k][1], cls: k === f ? 'card on' : 'card', pick: () => this.setState({ f: k, sel: [] }) }; });
     const genN = R.filter((r) => st(r) !== 'pend').length;
-    const segs = [['all', 'All e-way bills', R.length, '#8F8F8F'], ['pend', 'Pending', R.length - genN, '#F97316'], ['gen', 'Already generated', genN, '#22C55E']].map(([k, l, n, c]) => { const on = k === f || (k === 'gen' && ['partb', 'exp', 'active'].indexOf(f) >= 0); return { l, n: String(n), on, cls: on ? 'tab on' : 'tab', c: '--c: ' + c, pick: () => this.setState({ f: k, sel: [] }) }; });
+    const segs = [['all', 'All e-way bills', R.length, '#8F8F8F'], ['pend', 'Pending', R.length - genN, '#F97316'], ['gen', 'Already generated', genN, '#22C55E']].map(([k, l, n, c]) => { const on = k === f || (k === 'gen' && ['partb', 'exp', 'active'].indexOf(f) >= 0); return { k, l, n: String(n), ol: l + ' (' + n + ')', on, cls: on ? 'tab on' : 'tab', c: '--c: ' + c, pick: () => this.setState({ f: k, sel: [] }) }; });
     const selRows = R.filter((r) => sel.indexOf(r.no) >= 0); const selPend = selRows.filter((r) => st(r) === 'pend');
     const allOn = vis.length > 0 && vis.every((r) => sel.indexOf(r.no) >= 0);
     const modal = this.state.modal ?? (this.props.startModal ?? false);
@@ -424,7 +423,7 @@ class Component extends DCLogic {
     const mR = R.filter((r) => mset.indexOf(r.no) >= 0); const done = this.state.done;
     const mrows = mR.map((r) => ({ no: r.no, p: r.p + ' · ' + r.gst, tr: r.tr, km: r.km, val: inr(r.val, 0), i: done ? '✓' : '•', ic: done ? 'ok' : 'muted', res: done ? 'EWB ' + gen[r.no] : 'Ready', rc: done ? 'tag t-green' : 'tag t-gray' }));
     return {
-      cf, theme, cards, segs, rows, rowN: rows.length, allOn, hasSel: selRows.length > 0, selCount: selRows.length,
+      cf, theme, cards, segs, tabSel: (segs.find((g) => g.on) || {}).k || f, pickTab: (e) => this.setState({ f: e.target.value, sel: [] }), rows, rowN: rows.length, allOn, hasSel: selRows.length > 0, selCount: selRows.length,
       selNote: selPend.length ? selPend.length + ' of these need an e-way bill' : 'All selected already have e-way bills',
       toggleAll: () => this.setState({ sel: allOn ? [] : vis.map((r) => r.no) }), clearSel: () => this.setState({ sel: [] }),
       hasPend: pend.length > 0, pendN: pend.length, pendVal: inr(pend.reduce((a, r) => a + r.val, 0), 0),

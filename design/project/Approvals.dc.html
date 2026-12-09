@@ -56,6 +56,7 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 /* gen27: collapsible sidebar */
 .sbw{transition:flex-basis .18s ease,width .18s ease}
 .sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}
 </style>
 </helmet>
 <div class="app {{theme}}">
@@ -64,13 +65,11 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 <header class="hdr">
 <div class="bc"><span>Approvals</span><span class="tag t-orange">{{count}} pending</span></div>
 <input class="inp" type="search" placeholder="Search document or party" aria-label="Search approvals" style="width: 240px" value="{{q}}" onChange="{{setQ}}">
+<select class="stsel" aria-label="Filter" value="{{tabSel}}" onChange="{{pickTab}}"><sc-for list="{{filters}}" as="t" hint-placeholder-count="5"><option value="{{t.k}}">{{t.ol}}</option></sc-for></select>
 <button class="btn" type="button" onClick="{{rules}}">Approval rules</button>
 </header>
 <div class="split">
 <div class="lp">
-<div class="tabs" role="tablist">
-<sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button class="{{f.cls}}" type="button" role="tab" onClick="{{f.pick}}">{{f.label}} <span class="n">{{f.n}}</span></button></sc-for>
-</div>
 <sc-for list="{{rows}}" as="it" hint-placeholder-count="7">
 <button class="{{it.cls}}" type="button" onClick="{{it.pick}}">
 <span class="ico">{{it.short}}</span>
@@ -164,7 +163,8 @@ class Component extends DCLogic {
       return {
         theme, count: all.length, q: st.q, setQ: (e) => this.setState({ q: e.target.value }),
         rules: () => window.alert('Approval rules\n\n• Sales order: party over credit limit, party on hold, or bills overdue more than 30 days\n• Purchase order: above ₹ ' + inr((st.co || {}).poApprovalLimit || 0) + ' (Settings → Company)\n• Only an admin can approve or reject'),
-        filters: [['all', 'All'], ['sales', 'Sales'], ['purchase', 'Purchase'], ['accounts', 'Accounts']].map(([k, label]) => ({ label, n: counts[k], cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.setState({ filter: k }) })),
+        filters: [['all', 'All'], ['sales', 'Sales'], ['purchase', 'Purchase'], ['accounts', 'Accounts']].map(([k, label]) => ({ k, label, n: counts[k], cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.setState({ filter: k }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+        tabSel: st.filter, pickTab: (e) => this.setState({ filter: e.target.value }),
         rows: vis.map((r) => ({ short: r.short, no: r.number, party: r.partyName || '—', age: ago(r.updatedAt), reason: r.why.length > 42 ? r.why.slice(0, 40) + '…' : r.why, tagCls: 'tag ' + tone(r.why), amount: '₹ ' + inr(r.netAmount), cls: selR && r.id === selR.id ? 'item on' : 'item', pick: () => this.setState({ selId: r.id, done: '' }) })),
         sel, rmk: st.rmk, setRmk: (e) => this.setState({ rmk: e.target.value }),
         openDoc: (e) => { if (e && e.preventDefault) e.preventDefault(); if (!selR) return; const v = VIEW[selR.type]; if (!v) return; try { window.localStorage.setItem(v[1], JSON.stringify({ t: Date.now(), id: selR.id, no: selR.number })); window.localStorage.setItem('yf-back', JSON.stringify({ href: 'Approvals' + sfx + '.dc.html', label: 'Approvals' })); } catch (er) {} this.go(v[0] + sfx + '.dc.html'); },

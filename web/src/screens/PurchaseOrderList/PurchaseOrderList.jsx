@@ -122,7 +122,7 @@ class Component extends DCLogic {
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.err ? 'booting' : '';
     v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
-    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
+    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '', ol: t.l })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
   }
   renderVals0() {
@@ -248,7 +248,8 @@ class Component extends DCLogic {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 20) + 20 }); }, 400); } },
       cf, sm, theme, rows, tot, f, bulk, allOn,
-      tabs: tabDefs.map(([k, l, n]) => ({ l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })),
+      tabs: tabDefs.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 20 }),
       sideKey: 'po',
       isAppr: tab === 'Hold', lastCol: tab === 'Hold' ? 'Approve / reject' : 'Status',
       hasSel: SA ? tabTotal - EX.length > 0 : sel.length > 0, selCount: SA ? inr(tabTotal - EX.length, 0) + ' (all)' : sel.length, selQty: SA ? inr(pqA, 3) : inr(selRows.reduce((a, r) => a + Math.max(r.oq - r.rq, 0), 0), 3),
@@ -303,6 +304,16 @@ class PurchaseOrderListView extends Component {
               </>
             ) : null}
             {' '}
+            <select className="stsel" aria-label="Status" value={v.tabSel} onChange={v.pickTab}>
+              {(v.tabs || []).map((t, $index) => (
+                <Fragment key={$index}>
+                  <option value={t?.k}>
+                    {t?.ol}
+                  </option>
+                </Fragment>
+              ))}
+            </select>
+            {' '}
             <button className="btn" type="button">
               Mill-wise pending
             </button>
@@ -325,20 +336,6 @@ class PurchaseOrderListView extends Component {
           </header>
           <div className="split">
             <div className="scr" style={sx(v.topH)}>
-              <div className="tabs" role="tablist" aria-label="Status">
-                {(v.tabs || []).map((t, $index) => (
-                  <Fragment key={$index}>
-                    <button className={t?.cls} type="button" role="tab" onClick={t?.pick}>
-                      <span className="dot" style={sx(t?.c)}>
-                        {t?.l}
-                      </span>
-                      <span className="n">
-                        {t?.n}
-                      </span>
-                    </button>
-                  </Fragment>
-                ))}
-              </div>
               <div className="fbar">
                 <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
                 <div style={{"flex":"1"}} />

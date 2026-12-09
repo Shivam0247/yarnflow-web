@@ -2,7 +2,7 @@
 // VoucherList — converted 1:1 from the YarnFlow design (VoucherList.dc.html).
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
-import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
+import { DCLogic, useTheme, DcLink } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import BookSwitch from '@/components/BookSwitch/BookSwitch';
 import DateRange from '@/components/DateRange/DateRange';
@@ -200,7 +200,7 @@ function makeRows(kind) {
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live ? 'booting' : '';
     v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
-    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
+    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '', ol: t.l })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
   }
   renderVals0() {
@@ -291,7 +291,8 @@ function makeRows(kind) {
     return {
       theme, kind, k: K, cf, rows, foot, span: String(COLS.length + 1), aiPage: { ds: 'so', gs: 'disp', sr: 'disp', gp: 'pb', pr: 'pb', dn: 'led', cn: 'led', jv: 'led', rc: 'pay', py: 'pay', rr: 'pay' }[kind],
       bk: this.bkVals(), newHref: K.entry + sfx + '.dc.html', newClick: () => { try { if (kind === 'py' || kind === 'rr') window.localStorage.setItem('yf-pay-kind', kind === 'py' ? 'p' : 'rr'); } catch (e) {} }, newLabel: { ds: 'New schedule', gs: 'New bill', sr: 'New return', gp: 'New bill', pr: 'New return', dn: 'New debit note', cn: 'New credit note', jv: 'New journal voucher', rc: 'New receipt', py: 'New payment', rr: 'New receipt return' }[kind],
-      tabs: TABS.map(([k2, l, c]) => ({ l, n: inr(k2 === 'All' ? D.length : (counts[k2] || 0), 0), c: '--c: ' + c, cls: k2 === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k2, loaded: 22, sel: [], selAll: false, excl: [] }) })),
+      tabs: TABS.map(([k2, l, c]) => ({ k: k2, l, n: inr(k2 === 'All' ? D.length : (counts[k2] || 0), 0), c: '--c: ' + c, cls: k2 === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k2, loaded: 22, sel: [], selAll: false, excl: [] }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, loaded: 22, sel: [], selAll: false, excl: [] }),
       allOn, hasSel: selRows.length > 0, selCount: SA ? inr(selRows.length, 0) + ' (all)' : selRows.length, selNote: note,
       toggleAll: () => this.setState(allOn || SA ? { selAll: false, excl: [], sel: [] } : { selAll: true, excl: [], sel: [] }),
       clearSel: () => this.setState({ sel: [], selAll: false, excl: [] }),
@@ -342,6 +343,16 @@ class VoucherListView extends Component {
               </>
             ) : null}
             {' '}
+            <select className="stsel" aria-label="Status" value={v.tabSel} onChange={v.pickTab}>
+              {(v.tabs || []).map((t, $index) => (
+                <Fragment key={$index}>
+                  <option value={t?.k}>
+                    {t?.ol}
+                  </option>
+                </Fragment>
+              ))}
+            </select>
+            {' '}
             <button className="btn" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M6 9V2h12v7" />
@@ -368,20 +379,6 @@ class VoucherListView extends Component {
               {v.newLabel}
             </DcLink>
           </header>
-          <div className="tabs" role="tablist" aria-label="Status">
-            {(v.tabs || []).map((t, $index) => (
-              <Fragment key={$index}>
-                <button className={t?.cls} type="button" role="tab" onClick={t?.pick}>
-                  <span className="dot" style={sx(t?.c)}>
-                    {t?.l}
-                  </span>
-                  <span className="n">
-                    {t?.n}
-                  </span>
-                </button>
-              </Fragment>
-            ))}
-          </div>
           <div className="fbar">
             <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
           </div>

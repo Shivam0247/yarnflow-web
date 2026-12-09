@@ -93,7 +93,7 @@ class Component extends DCLogic {
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.toast ? 'booting' : '';
     v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
-    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
+    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '', ol: t.l })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
   }
   renderVals0() {
@@ -130,7 +130,7 @@ class Component extends DCLogic {
     const cards = ['pend', 'partb', 'exp', 'active', 'all'].map((k) => { const n = k === 'all' ? R.length : R.filter((r) => st(r) === k).length;
       return { l: F[k][0], n: String(n), s: F[k][2], c: 'width: 8px; height: 8px; border-radius: 50%; background: ' + F[k][1], cls: k === f ? 'card on' : 'card', pick: () => this.setState({ f: k, sel: [] }) }; });
     const genN = R.filter((r) => st(r) !== 'pend').length;
-    const segs = [['all', 'All e-way bills', R.length, '#8F8F8F'], ['pend', 'Pending', R.length - genN, '#F97316'], ['gen', 'Already generated', genN, '#22C55E']].map(([k, l, n, c]) => { const on = k === f || (k === 'gen' && ['partb', 'exp', 'active'].indexOf(f) >= 0); return { l, n: String(n), on, cls: on ? 'tab on' : 'tab', c: '--c: ' + c, pick: () => this.setState({ f: k, sel: [] }) }; });
+    const segs = [['all', 'All e-way bills', R.length, '#8F8F8F'], ['pend', 'Pending', R.length - genN, '#F97316'], ['gen', 'Already generated', genN, '#22C55E']].map(([k, l, n, c]) => { const on = k === f || (k === 'gen' && ['partb', 'exp', 'active'].indexOf(f) >= 0); return { k, l, n: String(n), ol: l + ' (' + n + ')', on, cls: on ? 'tab on' : 'tab', c: '--c: ' + c, pick: () => this.setState({ f: k, sel: [] }) }; });
     const selRows = R.filter((r) => sel.indexOf(r.no) >= 0); const selPend = selRows.filter((r) => st(r) === 'pend');
     const allOn = vis.length > 0 && vis.every((r) => sel.indexOf(r.no) >= 0);
     const modal = this.state.modal ?? (this.props.startModal ?? false);
@@ -138,7 +138,7 @@ class Component extends DCLogic {
     const mR = R.filter((r) => mset.indexOf(r.no) >= 0); const done = this.state.done;
     const mrows = mR.map((r) => ({ no: r.no, p: r.p + ' · ' + r.gst, tr: r.tr, km: r.km, val: inr(r.val, 0), i: done ? '✓' : '•', ic: done ? 'ok' : 'muted', res: done ? 'EWB ' + gen[r.no] : 'Ready', rc: done ? 'tag t-green' : 'tag t-gray' }));
     return {
-      cf, theme, cards, segs, rows, rowN: rows.length, allOn, hasSel: selRows.length > 0, selCount: selRows.length,
+      cf, theme, cards, segs, tabSel: (segs.find((g) => g.on) || {}).k || f, pickTab: (e) => this.setState({ f: e.target.value, sel: [] }), rows, rowN: rows.length, allOn, hasSel: selRows.length > 0, selCount: selRows.length,
       selNote: selPend.length ? selPend.length + ' of these need an e-way bill' : 'All selected already have e-way bills',
       toggleAll: () => this.setState({ sel: allOn ? [] : vis.map((r) => r.no) }), clearSel: () => this.setState({ sel: [] }),
       hasPend: pend.length > 0, pendN: pend.length, pendVal: inr(pend.reduce((a, r) => a + r.val, 0), 0),
@@ -180,6 +180,16 @@ class EwayBillsView extends Component {
                 E-way bills
               </span>
             </div>
+            <select className="stsel" aria-label="E-way bill filter" value={v.tabSel} onChange={v.pickTab}>
+              {(v.segs || []).map((t, $index) => (
+                <Fragment key={$index}>
+                  <option value={t?.k}>
+                    {t?.ol}
+                  </option>
+                </Fragment>
+              ))}
+            </select>
+            {' '}
             <button className="btn" type="button">
               Sync with portal
             </button>
@@ -229,19 +239,6 @@ class EwayBillsView extends Component {
               </div>
             </>
           ) : null}
-          <div className="tabs" role="tablist" aria-label="E-way bill filter" style={{"marginTop":"8px"}}>
-            {(v.segs || []).map((g, $index) => (
-              <Fragment key={$index}>
-                <button className={g?.cls} type="button" role="tab" aria-selected={g?.on} onClick={g?.pick}>
-                  <span className="dot" style={sx(g?.c)} />
-                  {g?.l}
-                  <span className="n">
-                    {g?.n}
-                  </span>
-                </button>
-              </Fragment>
-            ))}
-          </div>
           <div className="fbar">
             <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
           </div>

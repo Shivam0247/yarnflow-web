@@ -47,7 +47,8 @@ class Component extends DCLogic {
       modeTxt: !on ? 'Automatic email off' : paused ? 'Paused — sending limit' : '● Sending · ' + (info.sentToday || 0) + ' today',
       modeCls: 'tag ' + (!on ? 't-gray' : paused ? 't-orange' : 't-green'), modeTip: paused ? 'The mail server refused more mail for now; YarnFlow tries again in an hour' : 'Daily limit ' + (info.dailyLimit || 450),
       setBtn: st.set ? 'btn pr' : 'btn', toggleSet: () => this.setState({ set: !st.set }), showList: true, showSet: false,
-      filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO EMAIL', 'No email'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })),
+      filters: [['PENDING', 'To send'], ['SENT', 'Sent'], ['FAILED', 'Failed'], ['NO EMAIL', 'No email'], ['ALL', 'All'], ['OLD', 'Old software']].map(([k, label]) => ({ k, label, n: k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : k === 'OLD' ? '' : c[k] || 0, cls: k === st.filter ? 'tab on' : 'tab', pick: () => this.load({ filter: k, selId: null }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: st.filter, pickTab: (e) => this.load({ filter: e.target.value, selId: null }),
       forms: FORMS.map(([v, l]) => ({ v, l })), form: st.form, setForm: (e) => this.load({ form: e.target.value, selId: null }),
       from: st.from, to: st.to, setFrom: (e) => this.load({ from: e.target.value }), setTo: (e) => this.load({ to: e.target.value }),
       setRange: ({ from, to }) => this.load({ from, to }),
@@ -95,23 +96,21 @@ class EmailView extends Component {
               </span>
             </div>
             <input className="inp" type="search" placeholder="Bill no, email or subject" aria-label="Search emails" style={{"width":"240px"}} value={v.q} onChange={v.setQ} />
+            {' '}
+            <select className="stsel" aria-label="Filter" value={v.tabSel} onChange={v.pickTab}>
+              {(v.filters || []).map((t, $index) => (
+                <Fragment key={$index}>
+                  <option value={t?.k}>
+                    {t?.ol}
+                  </option>
+                </Fragment>
+              ))}
+            </select>
           </header>
           {v.showList ? (
             <>
               <div className="split">
                 <div className="lp">
-                  <div className="tabs" role="tablist">
-                    {(v.filters || []).map((f, $index) => (
-                      <Fragment key={$index}>
-                        <button className={f?.cls} type="button" role="tab" onClick={f?.pick}>
-                          {f?.label}{" "}
-                          <span className="n">
-                            {f?.n}
-                          </span>
-                        </button>
-                      </Fragment>
-                    ))}
-                  </div>
                   <div className="bar">
                     <select className="inp" aria-label="Document type" value={v.form} onChange={v.setForm}>
                       {(v.forms || []).map((o, $index) => (

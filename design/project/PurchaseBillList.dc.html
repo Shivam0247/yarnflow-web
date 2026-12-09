@@ -253,6 +253,7 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 .main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
 @keyframes yfspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.main.booting::before{animation-duration:2.4s}}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}
 </style>
 </helmet>
 <div class="app {{theme}} blx">
@@ -261,13 +262,11 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 <header class="hdr">
 <div class="bc"><span class="m">Purchase bills</span><span class="m">/</span><span>Register</span></div>
 <sc-if value="{{bk.show}}" hint-placeholder-val="{{false}}"><dc-import name="BookSwitch" theme="{{theme}}" books="{{bk.books}}" value="{{bk.id}}" on-pick="{{bk.pick}}"></dc-import></sc-if>
+<select class="stsel" aria-label="Status" value="{{tabSel}}" onChange="{{pickTab}}"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><option value="{{t.k}}">{{t.ol}}</option></sc-for></select>
 <button class="btn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>Print</button>
 <button class="btn" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Excel</button>
 <a class="btn pr" href="{{newHref}}">+ New bill</a>
 </header>
-<div class="tabs" role="tablist" aria-label="Payment status">
-<sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button class="{{t.cls}}" type="button" role="tab" onClick="{{t.pick}}"><span class="dot" style="{{t.c}}">{{t.l}}</span><span class="n">{{t.n}}</span></button></sc-for>
-</div>
 <div class="fbar">
 <dc-import name="DateRange" from="{{dr.from}}" to="{{dr.to}}" on-range="{{dr.set}}"></dc-import>
 <div style="flex: 1"></div>
@@ -393,7 +392,7 @@ class Component extends DCLogic {
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.toast ? 'booting' : '';
     v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
-    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
+    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '', ol: t.l })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
   }
   renderVals0() {
@@ -452,7 +451,8 @@ class Component extends DCLogic {
       toggleAll: () => this.setState(allOn || SA ? { selAll: false, excl: [], sel: [] } : { selAll: true, excl: [], sel: [] }), clearSel: () => this.setState({ sel: [], selAll: false, excl: [] }),
       genSel: () => { if (LIVE) return this.genLive(selNeed.map((r) => r.id)); const g = { ...this.state.gen }; selNeed.forEach((r, i) => { g[r.no] = '3210 ' + String(8800 + Object.keys(g).length).padStart(4, '0') + ' ' + String(4410 + i * 17); }); this.setState({ gen: g, sel: [], selAll: false, excl: [], toast: selNeed.length + ' e-way bills generated · Part A filed, transporter assigned · Part B will show here once the transporter fills it' }); },
       hasToast: !!this.state.toast, toast: this.state.toast, hideToast: () => this.setState({ toast: '' }),
-      tabs: T.map(([k, l, n]) => ({ l, n: inr(n, 0), c: '--c: ' + TC[k], cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, loaded: 20, sel: [], selAll: false, excl: [] }) })),
+      tabs: T.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + TC[k], cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, loaded: 20, sel: [], selAll: false, excl: [] }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, loaded: 20, sel: [], selAll: false, excl: [] }),
       tot: (() => { const F = LIVE ? 1 : vis.length ? tabTotal / vis.length : 0; return { n: inr(tabTotal, 0), q: inr(sum('q') * F, 3), amt: inr(sum('amt') * F, 2), rc: inr(sum('rc') * F, 2), bal: inr((sum('amt') - sum('rc')) * F, 2) }; })(),
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       countLabel: vis.length + ' of ' + (T.find((t) => t[0] === tab) || [0, 0, 0])[2] + ' bills',

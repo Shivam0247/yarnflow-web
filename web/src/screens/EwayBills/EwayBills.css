@@ -238,3 +238,4 @@ th.r .fb{justify-content:flex-end}
 .main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
 @keyframes yfspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.main.booting::before{animation-duration:2.4s}}
+.stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}
