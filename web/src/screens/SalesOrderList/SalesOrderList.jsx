@@ -122,7 +122,7 @@ class Component extends DCLogic {
     v.bootCls = typeof window !== 'undefined' && window.YF_API && window.YF_API.session && !st.live && !st.err ? 'booting' : '';
     v.dr = this.dr(); // From – To range above the table
     // until the whole register has arrived, no counts at all: never a 0 or a part-count that then changes
-    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '' })); if ('countLabel' in v) v.countLabel = ''; }
+    if (v.bootCls && Array.isArray(v.tabs)) { v.tabs = v.tabs.map((t) => ({ ...t, n: '', ol: t.l })); if ('countLabel' in v) v.countLabel = ''; }
     return v;
   }
   renderVals0() {
@@ -260,7 +260,9 @@ class Component extends DCLogic {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 20) + 20 }); }, 400); } },
       cf, sm, theme, rows, groups, tot, f: f || { no: '', p: '', it: '', lot: '', ds: [], none: false, some: false, pq: '' },
-      tabs: tabDefs.map(([k, l, n]) => ({ l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })),
+      tabs: tabDefs.map(([k, l, n]) => ({ k, l, n: inr(n, 0), ol: l + ' (' + inr(n, 0) + ')', c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })),
+      // the status filter, as a dropdown in the header
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 20 }),
       isHoldTab: tab === 'Hold', lastCol: tab === 'Hold' ? 'Approve / reject' : 'Status',
       vw: { order: view === 'order' ? 'on' : '', group: view === 'group' ? 'on' : '', broker: view === 'broker' ? 'on' : '' },
       setView: { order: () => this.setState({ view: 'order' }), group: () => this.setState({ view: 'group' }), broker: () => this.setState({ view: 'broker' }) },
@@ -318,6 +320,16 @@ class SalesOrderListView extends Component {
               </>
             ) : null}
             {' '}
+            <select className="stsel" aria-label="Status" value={v.tabSel} onChange={v.pickTab}>
+              {(v.tabs || []).map((t, $index) => (
+                <Fragment key={$index}>
+                  <option value={t?.k}>
+                    {t?.ol}
+                  </option>
+                </Fragment>
+              ))}
+            </select>
+            {' '}
             <button className="btn" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 9V2h12v7" />
@@ -346,20 +358,6 @@ class SalesOrderListView extends Component {
           </header>
           <div className="split">
             <div className="scr" style={sx(v.topH)}>
-              <div className="tabs" role="tablist" aria-label="Status">
-                {(v.tabs || []).map((t, $index) => (
-                  <Fragment key={$index}>
-                    <button className={t?.cls} type="button" role="tab" onClick={t?.pick}>
-                      <span className="dot" style={sx(t?.c)}>
-                        {t?.l}
-                      </span>
-                      <span className="n">
-                        {t?.n}
-                      </span>
-                    </button>
-                  </Fragment>
-                ))}
-              </div>
               <div className="fbar">
                 <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
                 <div style={{"flex":"1"}} />
