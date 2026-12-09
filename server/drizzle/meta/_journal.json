@@ -176,6 +176,13 @@
       "when": 1796295000000,
       "tag": "0024_book_other_setting_values",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796381400000,
+      "tag": "0025_note_bills",
+      "breakpoints": true
     }
   ]
 }

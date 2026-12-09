@@ -166,10 +166,20 @@ class Component extends DCLogic {
     const a = (lk.ledgers || []).find((x) => String(x.id) === String(id));
     const r = this.state.rows[i];
     const patch = { partyId: String(id), allocs: r.partyId === String(id) ? r.allocs : null, billNo: r.partyId === String(id) ? r.billNo : '' };
-    if (a && !r.bankName && (k === 'r' || k === 'rr') && a.bankName) patch.bankName = a.bankName;
     this.setRow(i, patch);
     this.setState({ cur: i });
+    if ((k === 'r' || k === 'rr') && !(this.state.edit && this.rule(k === 'r' ? 'BANKREC' : 'BANKRECRTN', 52, true))) this.partyBank(i, id, a);
     if (k === 'p' && this.state.f.modeName === 'CHEQUE' && !r.chequeNo && api && this.state.f.bankAccountId) this.nextCheque(i);
+  }
+  /** old GetSelectedPartyBank: the bank of the party's latest receipt (Select Top 1 RecS_PbnkAc … Order By Rec_VchDt
+   *  Desc); with form setting 189 on, the party master's bank instead. Setting 52 keeps it in Edit mode. */
+  async partyBank(i, id, a) {
+    const api = this.api(); const k = this.state.kind;
+    let bank = '';
+    if (this.rule(k === 'r' ? 'BANKREC' : 'BANKRECRTN', 189, true)) bank = (a && a.bankName) || '';
+    else if (api) { try { const r = await api.get('/accounts/' + id + '/last-party-bank'); bank = (r && r.bankName) || ''; } catch (e) {} }
+    const row = this.state.rows[i]; if (!row || String(row.partyId) !== String(id)) return;
+    this.setRow(i, { bankName: bank });
   }
   /** old UpdateCheueNo (form setting 27 on bank payment): the bank's last cheque no + 1 */
   async nextCheque(i) {
@@ -416,7 +426,8 @@ class Component extends DCLogic {
     if (!this.ccOk()) return null;
     return rows;
   }
-  rule(form, n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[form] : null; return !!(r && r.includes(n)); }
+  /** an old validation rule (or, with setting, a form setting) on for a form */
+  rule(form, n, setting) { const lk = this.state.lk; const src = lk ? (setting ? lk.formSettings : lk.rules) : null; const r = src ? src[form] : null; return !!(r && r.includes(n)); }
   bodyOf(r, i) {
     const st = this.state; const f = st.f; const k = st.kind; const d = st.edit; const n = this.n(r.amount);
     const mn = String(f.modeName || '').toUpperCase(); const mode = MODE_ENUM[mn] || 'OTHER';
@@ -706,6 +717,11 @@ class Component extends DCLogic {
       nav: { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last') },
       svq: st.svq, setSvq: (e) => this.setState({ svq: e.target.value }), svKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.findVoucher(e.target.value); } },
       print: () => { if (d) try { window.open('/print/' + SLUG[k] + '/' + d.id, '_blank'); } catch (e) {} }, noPrint: !d,
+      // old tool bar: Slip Print on the receipt forms (BANKREC / CASHREC / …), Cheque Print on the bank payment
+      canSlip: k === 'r' || k === 'rr', noSlip: !f.bankAccountId || !String(f.slipNo || '').trim(),
+      slipPrint: () => { try { window.open('/print/bank-slip?type=' + (k === 'rr' ? 'RECEIPT_RETURN' : 'RECEIPT') + '&bankAccountId=' + f.bankAccountId + '&slipNo=' + encodeURIComponent(String(f.slipNo || '').trim()), '_blank'); } catch (e) {} },
+      canChq: k === 'p' && !cash, noChq: !f.bankAccountId,
+      chqPrint: () => { const day = this.iso(f.date) || ''; try { window.open('/print/cheques?bankAccountId=' + f.bankAccountId + '&from=' + day + '&to=' + day, '_blank'); } catch (e) {} },
       udt: d && ud ? 'Saved ' + this.dmy(String(ud).slice(0, 10)) + ' ' + String(ud).slice(11, 16) : '',
       showOpen: !!st.show, showT: () => { const on = !this.state.show; this.setState({ show: on }); if (on) setTimeout(() => this.loadShow(), 0); },
       r1Cls: 'orow r1' + (k === 'r' && !cash ? '' : ' nc'), isRec: k === 'r' && !cash,
@@ -840,6 +856,22 @@ class PaymentsView extends Component {
             <button className="btn gh sm" type="button" onClick={v.print} disabled={v.noPrint} data-enter="skip">
               Voucher Print
             </button>
+            {' '}
+            {v.canSlip ? (
+              <>
+                <button className="btn gh sm" type="button" onClick={v.slipPrint} disabled={v.noSlip} data-enter="skip" title="Bank deposit slip of this slip no">
+                  Slip Print
+                </button>
+              </>
+            ) : null}
+            {' '}
+            {v.canChq ? (
+              <>
+                <button className="btn gh sm" type="button" onClick={v.chqPrint} disabled={v.noChq} data-enter="skip" title="Print the cheque payments of this bank">
+                  Cheque Print
+                </button>
+              </>
+            ) : null}
             {' '}
             <span className="sp" />
             {' '}

@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { YF_API } from '@/dc/api';
 import { inWords } from './words';
+import { VoucherPrint } from './BankPrints';
 
 type Row = Record<string, any>;
 interface PrintData {
@@ -51,7 +52,8 @@ const pctLabel = (v: number) => v.toFixed(2);
 
 const SLUGS = {
   bill: ['sale-bills', 'sale-returns', 'general-sales'],
-  note: ['debit-notes', 'credit-notes', 'interest-debit-notes', 'journals']
+  note: ['debit-notes', 'credit-notes', 'interest-debit-notes', 'journals'],
+  voucher: ['receipts', 'payments', 'receipt-returns', 'contras']
 };
 
 export default function PrintPage() {
@@ -82,6 +84,8 @@ export default function PrintPage() {
 
   if (err) return <div style={{ padding: 40, fontFamily: 'Arial', color: '#b00' }}>{err}</div>;
   if (!data) return <div style={{ padding: 40, fontFamily: 'Arial' }}>Loading…</div>;
+  // a bank / cash entry prints as its voucher (old BANK_CASH_PAYMENT_VOUCHER), not as a bill
+  if (SLUGS.voucher.includes(slug)) return <div className="pp-root"><style>{CSS}</style><div className="pp-bar"><button onClick={() => window.print()}>Print / Save as PDF</button><button onClick={() => history.back()}>Back</button><span>{data.doc.number}</span></div><VoucherPrint d={data as unknown as Record<string, unknown>} /></div>;
   const body = SLUGS.note.includes(slug) ? <NotePrint d={data} /> : <BillPrint d={data} qr={qr} />;
   return (
     <div className="pp-root">

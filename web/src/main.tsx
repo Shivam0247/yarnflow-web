@@ -12,6 +12,8 @@ const PrintPage = lazy(() => import('@/print/PrintPage'));
 const ReportPage = lazy(() => import('@/print/ReportPage'));
 const OutstandingPrint = lazy(() => import('@/print/OutstandingPrint'));
 const GridPrint = lazy(() => import('@/print/GridPrint'));
+const SlipPrint = lazy(() => import('@/print/BankPrints').then((m) => ({ default: m.SlipPrint })));
+const ChequePrint = lazy(() => import('@/print/BankPrints').then((m) => ({ default: m.ChequePrint })));
 
 /** Each screen is a full page (sidebar + content + assistant), exactly as in the design. */
 function Root() {
@@ -62,6 +64,8 @@ const router = createBrowserRouter([
     children: [
       ...PAGES.map(({ path, Component }) => ({ path, element: <Component /> })),
       { path: '/print/outstanding', element: <OutstandingPrint /> },
+      { path: '/print/bank-slip', element: <SlipPrint /> },
+      { path: '/print/cheques', element: <ChequePrint /> },
       { path: '/print/grid/:kind', element: <GridPrint /> },
       { path: '/print/report/:regId', element: <ReportPage /> },
       { path: '/print/:slug/:id', element: <PrintPage /> },

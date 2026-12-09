@@ -12,6 +12,7 @@ import { badRequest, notFound } from '../lib/errors.js';
 import * as admin from '../services/admin.js';
 import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
+import * as bankPrints from '../services/bankPrints.js';
 import * as importBills from '../services/importBills.js';
 import * as docs from '../services/documents.js';
 import { SHARED_BOOK_TYPES, usableBooks } from '../services/setup.js';
@@ -392,6 +393,11 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     return { rate: r.rows[0] ? Number(r.rows[0].rate) : null };
   }));
   app.get('/api/vouchers/:slug/next-number', read((ctx, req) => docs.peekNumber(ctx, typeOf(req).type, Number(q(req).bookId) || null)));
+  app.get('/api/print/bank-slip', read((ctx, req) => bankPrints.slipPrint(ctx, q(req).type === 'PAYMENT' ? 'PAYMENT' : q(req).type === 'RECEIPT_RETURN' ? 'RECEIPT_RETURN' : 'RECEIPT', Number(q(req).bankAccountId) || 0, String(q(req).slipNo ?? '').trim())));
+  app.get('/api/print/cheques', read((ctx, req) => {
+    const d = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x ?? '')) ? String(x) : new Date().toISOString().slice(0, 10));
+    return bankPrints.chequePrint(ctx, Number(q(req).bankAccountId) || 0, d(q(req).from), d(q(req).to));
+  }));
   app.get('/api/vouchers/:slug/next-slip', read((ctx, req) => docs.nextSlipNo(ctx, typeOf(req), Number(q(req).bookId) || null, Number(q(req).bankAccountId) || 0)));
   /** open lines of this document type that another document can be made from */
   app.get('/api/vouchers/:slug/pending-lines', read((ctx, req) => {
@@ -459,6 +465,12 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   /* ------------------------------------------------------------ accounts */
   app.get('/api/bank-reco', read((ctx, req) => bankreco.bankEntries(ctx, q(req) as never)));
   app.put('/api/bank-reco', write((ctx, req) => bankreco.setCleared(ctx, req.body)));
+  // old GetSelectedPartyBank: the party's bank on its latest receipt in this company (Top 1 RecS_PbnkAc Order By Rec_VchDt Desc)
+  app.get('/api/accounts/:id/last-party-bank', read(async (ctx, req) => {
+    const r = (await ctx.db.execute<{ b: string | null }>(sql`select extra->>'partyBank' as b from vouchers
+      where company_id = ${ctx.companyId} and party_id = ${idParam(req)} and type in ('RECEIPT', 'RECEIPT_RETURN') order by date desc, id desc limit 1`)).rows[0];
+    return { bankName: r?.b ?? '' };
+  }));
   // old OnPartySelection (bank account chosen): its balance as on today (PartyDetailPro) and its C.C. limit (P_CrLimit)
   app.get('/api/accounts/:id/balance', read(async (ctx, req) => {
     const asOn = /^\d{4}-\d{2}-\d{2}$/.test(String(q(req).asOn ?? '')) ? String(q(req).asOn) : undefined;

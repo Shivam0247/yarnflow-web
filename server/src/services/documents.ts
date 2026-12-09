@@ -555,7 +555,10 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
   if (jf) {
     // like the old software the note / journal amount is the amount entered (JV_Amt); it is not a bill of its own
     const amt = r2(Number(input.amount) || Math.max(sum(lines, (l) => Number(l.debit) || 0), sum(lines, (l) => Number(l.credit) || 0)));
-    totals = { amount: amt, netAmount: 0 };
+    // a debit note of a customer is a bill of its own (old SaleBillRecAmt lists the DBNT): its amount is the bill amount — but not the notes a receipt's Add/Less makes, nor a note
+    // that adjusts bills itself
+    const billNote = def.posting === 'note' && !!party && !input.extra?.fromVoucherId && !input.allocations?.length && def.type === 'DEBIT_NOTE' && isBill(def.type, party.kind, 'receivable');
+    totals = { amount: amt, netAmount: billNote ? amt : 0 };
   } else if (def.lines === 'item') {
     // rates that already include GST (extra.rateInclTax = '1'): kept from the saved document unless the screen says otherwise
     let inclTax = input.extra && 'rateInclTax' in input.extra ? input.extra.rateInclTax === '1' : undefined;
