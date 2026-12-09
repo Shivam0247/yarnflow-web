@@ -206,7 +206,9 @@ class Component extends DCLogic {
       // old FillItemList: the book's item groups (all items when the book names none)
       items: live ? (lk.items || []).filter((i) => !i.isGeneral && (!ig || ig.has(i.groupId))).map((i) => ({ ...i, groupName: igName.get(i.groupId) || '', unitName: i.unit === 'KG' ? 'KGS' : i.unit || '', brandName: i.brandId ? brName.get(i.brandId) || '' : '', company: '', thickness: '', size: '', patten: '' })) : [],
       brands: live ? lk.brands || [] : [],
-      lots: live ? lk.lots || [] : [],
+      // the old Lot No list is Order By LOT_NMBR on the old server (case-insensitive): sorted here the same way, so the first
+      // lot of an item and brand is the same whatever the database's own sort order
+      lots: live ? (lk.lots || []).slice().sort((a, b) => { const x = String(a.number).toUpperCase(), y = String(b.number).toUpperCase(); return x < y ? -1 : x > y ? 1 : 0; }) : [],
       grades: live ? (lk.grades || []).map((g) => ({ id: g.code, code: g.code, name: g.name })) : []
     };
     v.at = new Map((live ? lk.ledgers || [] : []).map((c) => [String(c.id), c]));
@@ -272,18 +274,19 @@ class Component extends DCLogic {
     const l = this.state.lines[i]; const L = this.L();
     const patch = { itemId: r.id, itemName: r.name, gstRate: String(r.gstRate ?? l.gstRate), hsn: r.hsn || '', unit: r.unit === 'KG' ? 'Kg' : r.unit || l.unit };
     // old SetEditValueForItemDetail: the rate starts at the item's sale rate (purchase order: purchase rate) and then the
-    // party's last order rate of the item; in a trading order the brand is the supplier's brand (P_Brand) and the Lot No
-    // the first lot of that item and brand (validation rule 64)
+    // party's last order rate of the item. With a Supplier chosen the brand becomes the supplier's brand (Select
+    // IsNull(P_Brand, 0) From PartyMst — none when the supplier has none); without one the line's brand stays. Then
+    // FetchLotListByItemBrandWise (validation rule 64): with the item and a brand, the Lot No becomes the first lot of that
+    // item and brand; with no such lot (or no brand) the Lot No is left as it was.
     patch.rate = String(Number(this.props.kind === 'purchase' ? r.pRate : r.sRate) || 0);
     const f = this.state.f;
     const sup = f.millId ? L.at.get(String(f.millId)) : null;
-    const sb = sup && sup.brandId ? L.brandAt.get(sup.brandId) : null;
-    if (sb) patch.brand = sb.name;
-    const brand = sb || (l.brand ? L.brandBy.get(String(l.brand).trim().toLowerCase()) : null);
-    const first = this.lotsFor(r.id, brand ? brand.id : null, true)[0];
+    let brand = l.brand ? L.brandBy.get(String(l.brand).trim().toLowerCase()) || null : null;
+    if (sup) { brand = sup.brandId ? L.brandAt.get(sup.brandId) || null : null; patch.brand = brand ? brand.name : ''; }
+    const first = brand ? this.lotsFor(r.id, brand.id, true)[0] : null;
     if (first) patch.lotNo = first.number;
-    else if (l.lotNo && !this.lotsFor(r.id, brand ? brand.id : null).some((x) => x.number === l.lotNo)) patch.lotNo = '';
     this.setLine(i, patch);
+    const sb = sup ? brand : null;
     if (sb) this.brandDays(sb);
     this.lastRate(i, r.id);
   }
@@ -311,15 +314,14 @@ class Component extends DCLogic {
     if (!b || !(Number(b.creditDays) > 0) || !this.rule(this.props.kind === 'purchase' ? 220 : 223)) return;
     this.setF({ creditDays: String(Number(b.creditDays)) });
   }
-  /** a new brand on a line: the Lot No list becomes that item and brand's lots and the first one is taken (old
-   *  RepositoryItemLookUpEditBrand_EditValueChanged) */
+  /** a new brand on a line: the Lot No list becomes that item and brand's lots and the first one is taken; with none the
+   *  Lot No is left as it was (old RepositoryItemLookUpEditBrand_EditValueChanged → FetchLotListByItemBrandWise) */
   pickBrand(i, r) {
     const l = this.state.lines[i];
     const patch = { brand: r ? r.name : '' };
     if (r && l.itemId != null) {
       const list = this.lotsFor(l.itemId, r.id, true);
       if (list[0]) patch.lotNo = list[0].number;
-      else if (this.rule(64)) patch.lotNo = '';
     }
     this.setLine(i, patch);
     if (r) this.brandDays(r);
@@ -680,7 +682,8 @@ class Component extends DCLogic {
         brandId: brand ? brand.id : null, lotId: lot ? lot.id : null,
         lots: this.lotsFor(l.itemId, brand ? brand.id : null),
         pickItem: (r) => this.pickItem(i, r), pickBrand: (r) => this.pickBrand(i, r),
-        pickLot: (r) => { const p = { lotNo: r ? r.number : '' }; if (r && r.brandName && !l.brand) p.brand = r.brandName; this.setLine(i, p); },
+        // old Sals_LotNo change: only the Lot No (the item from the lot only with the book's ItemSelectFromLot, off)
+        pickLot: (r) => this.setLine(i, { lotNo: r ? r.number : '' }),
         openGrade: () => { if (l.itemId) this.openGrade(i); }, gbc: l.rb && l.rb.length ? 'gb on' : 'gb',
         halfGst: blank || l.gstRate === '' ? '' : String(r2(num(l.gstRate) / 2)), gstRate: blank ? '' : l.gstRate,
         disA: blank ? '' : inr(dis, 2), frA: blank ? '' : inr(fr, 2), gA: blank ? '' : inr(ga, 2), gB: blank ? '' : inr(gb, 2), gAll: blank ? '' : inr(gst, 2),
