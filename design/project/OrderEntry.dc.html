@@ -441,8 +441,9 @@ class Component extends DCLogic {
   sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
   /** a new order as the old form clears it (CleareText): brokerage 0 and 0, no broker, Exp. Delivery Days 0 and the
-   *  Exp. Delivery Date today, Order Type the first (Yarn), Ord Base Direct, Priority A */
-  blank() { const t = this.today(); return { costCenterId: '', bookId: '', number: '', date: t, brokerId: '', brokerageRate: '0', brokeragePct: '0', partyId: '', partyGroup: '', deliveryPartyId: '', refNo: '', creditDays: '', priority: 'A', millId: '', salesPersonId: '', expDelDays: '0', expDeliveryDate: t, processType: '', orderMode: 'Direct', ordModeSet: '', transporterId: '', orderType: 'Yarn', vatAddLess: '', addLess2: '', addLess: '', remark: '', agentId: '', godownId: '', refName: '', rateInclTax: '' }; }
+   *  Exp. Delivery Date today, Order Type the first (Yarn), Ord Base Direct, Priority A. A sales order starts with
+   *  Brokerage (kgs) 0.50. */
+  blank() { const t = this.today(); return { costCenterId: '', bookId: '', number: '', date: t, brokerId: '', brokerageRate: this.props.kind === 'purchase' ? '0' : '0.50', brokeragePct: '0', partyId: '', partyGroup: '', deliveryPartyId: '', refNo: '', creditDays: '', priority: 'A', millId: '', salesPersonId: '', expDelDays: '0', expDeliveryDate: t, processType: '', orderMode: 'Direct', ordModeSet: '', transporterId: '', orderType: 'Yarn', vatAddLess: '', addLess2: '', addLess: '', remark: '', agentId: '', godownId: '', refName: '', rateInclTax: '' }; }
   blankLine() { return { itemId: null, itemName: '', brandId: null, brand: '', lotNo: '', unit: 'Kg', grade: '', pcs: '', qty: '', rate: '', discPct: '', freightPct: '', gstRate: '5', remark1: '', remark2: '', hsn: '', rb: null }; }
   isView() { return this.props.mode === 'view'; }
 
