@@ -174,7 +174,7 @@ textarea.fi{height:auto;min-height:96px;padding:6px 9px;resize:vertical;line-hei
 <header class="hdr">
 <div class="bc"><a class="m" href="{{regHref}}">{{regLabel}}</a><span class="m">/</span><span>{{recTitle}}</span><span class="{{recTagC}}">{{recTag}}</span><sc-if value="{{srcTag}}" hint-placeholder-val="{{false}}"><span class="tag t-blue">{{srcTag}}</span></sc-if><sc-if value="{{irnTag}}" hint-placeholder-val="{{false}}"><span class="tag t-green">{{irnTag}}</span></sc-if></div>
 <sc-if value="{{isPur}}" hint-placeholder-val="{{false}}"><button class="btn gh" type="button" onClick="{{pendingApproval}}" data-enter="skip" title="Purchase bills waiting for approval (brought in by Import Excel Data)">Pending Apporval</button></sc-if>
-<button class="btn gh" type="button" onClick="{{openPick}}" data-enter="skip" title="{{pickTitle}} (F3)">{{pickTitle}} <kbd>F3</kbd></button>
+<sc-if value="{{showPick}}" hint-placeholder-val="{{true}}"><button class="btn gh" type="button" onClick="{{openPick}}" data-enter="skip" title="{{pickTitle}} (F3)">{{pickTitle}} <kbd>F3</kbd></button></sc-if>
 <div class="rnav" role="group" aria-label="Records of this book">
 <button class="nb" type="button" onClick="{{nav.first}}" disabled="{{nav.off}}" title="First of this book (Ctrl+Home)" aria-label="First" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-7 6 7 6"/></svg></button>
 <button class="nb" type="button" onClick="{{nav.prev}}" disabled="{{nav.off}}" title="Previous (Ctrl+PgUp)" aria-label="Previous" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
@@ -379,11 +379,16 @@ const GRID_ITEM = '=.items tbody tr:first-child [id$="-itemName"]|!grid';
 const ENTER_MAP = {
   sale: JSON.stringify({ 'b-bk': 'b-no', 'b-tcs': 'b-pt', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-sp', 'b-sp': 'b-cd', 'b-cd': GRID_ITEM,
     'b-cur': 'b-al', 'b-al': 'b-net', 'b-net': 'b-rm2', 'b-rm2': '@save' }),
+  salertn: JSON.stringify({ 'b-bk': 'b-no', 'b-no': 'b-dt', 'b-tcs': 'b-pt', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-sp', 'b-sp': 'b-cd', 'b-cd': GRID_ITEM,
+    'b-cur': 'b-al', 'b-al': 'b-net', 'b-net': 'b-rm2', 'b-rm2': '@save' }),
   purchase: JSON.stringify({ 'b-bk': 'b-no', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-do', 'b-do': 'b-inv', 'b-inv': 'b-idt', 'b-idt': GRID_ITEM,
     'b-sp': 'b-cd', 'b-cd': GRID_ITEM, 'b-cp': 'b-rm', 'b-rm': '@save', 'b-al': 'b-net', 'b-net': '@save' })
 };
 const K = {
   sale: { slug: 'sale-bills', vt: 'SALE_BILL', reg: 'SaleBillList', regLabel: 'Sale bill register', page: 'Dispatch', openKey: 'yf-open-sb', side: 'receivable', sideKey: 'disp', title: 'Sale Bill', pick: 'Pending Challan List', newT: 'New sale bill' },
+  // old FrmPlySaleBill with Ftype 'SALRTN' (Sale Return Bill): the sale form; the party's sale bills are picked from
+  // the Sales Bill List (Enter on Party Name, the return books being Bok_SalRtnBasedOn 'BILL')
+  salertn: { slug: 'sale-returns', vt: 'SALE_RETURN', reg: 'SaleReturnList', regLabel: 'Sale return register', page: 'SaleReturnView', openKey: 'yf-view-sr', side: 'receivable', sideKey: 'sr', title: 'Sale Return Bill', pick: 'Sales Bill List', newT: 'New sale return' },
   purchase: { slug: 'purchase-bills', vt: 'PURCHASE_BILL', reg: 'PurchaseBillList', regLabel: 'Purchase bill register', page: 'PurchaseBill', openKey: 'yf-open-pb', side: 'payable', sideKey: 'pb', title: 'Purchase Bill', pick: 'Pending Purchase Order List', newT: 'New purchase bill' }
 };
 // grid columns of the old books (saved layouts of BOK32 / BOK31), in their order. e: editable; t: total in the footer
@@ -391,6 +396,16 @@ const COLS = {
   sale: [
     ['itemCode', 'Item Id'], ['itemName', 'Item Name', 'item'], ['purchaseRef', 'Purchase Id'], ['brand', 'Brand', 'e', 124], ['purchaseInvNo', 'Pur Inv No'], ['hsn', 'HSN Code'],
     ['grade', 'Grade', 'e', 70], ['unit', 'Unit'], ['remark1', 'Remark', 'e', 120], ['challanNo', 'Challan No', 'e', 130], ['challanDate', 'Challan Date', 'd', 96], ['lotNo', 'Lot No', 'e', 80],
+    ['pcs', 'Cartoon', 'n', 64, 0], ['cops', 'Cops', 'n', 64, 0], ['qty', 'Weight', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56],
+    ['disc', 'Dis(Rs.)', 'c', 0, 2], ['freightPct', 'Freight(%)', 'n', 66], ['freightAmt', 'Freight(Rs)', 'n', 76, 2], ['insurancePct', 'Insurance Per', 'n', 66], ['insAmt', 'Insurance Amt', 'n', 76, 2],
+    ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'], ['igst', 'IGST.(Rs)', 'c', 0, 2], ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'],
+    ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2], ['boxType', 'Box/Pallet', 'e', 90], ['godownId', 'Godown', 'g', 110], ['bomId', 'B.O.M. Id', 'c'],
+    ['amount', 'Amount', 'c', 0, 2]
+  ],
+  // the return books (BOK20 …) have no saved layout: the old built-in order of a YarnWise book (YarnWiseColumnSetting)
+  salertn: [
+    ['itemCode', 'Item Id'], ['itemName', 'Item Name', 'item'], ['purchaseRef', 'Purchase Id'], ['brand', 'Brand', 'e', 124], ['purchaseInvNo', 'Pur Inv No'], ['grade', 'Grade', 'e', 70],
+    ['hsn', 'HSN Code'], ['unit', 'Unit'], ['remark1', 'Remark', 'e', 120], ['challanNo', 'Challan No', 'e', 130], ['challanDate', 'Challan Date', 'd', 96], ['lotNo', 'Lot No', 'e', 80],
     ['pcs', 'Cartoon', 'n', 64, 0], ['cops', 'Cops', 'n', 64, 0], ['qty', 'Weight', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56],
     ['disc', 'Dis(Rs.)', 'c', 0, 2], ['freightPct', 'Freight(%)', 'n', 66], ['freightAmt', 'Freight(Rs)', 'n', 76, 2], ['insurancePct', 'Insurance Per', 'n', 66], ['insAmt', 'Insurance Amt', 'n', 76, 2],
     ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'], ['igst', 'IGST.(Rs)', 'c', 0, 2], ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'],
@@ -420,6 +435,13 @@ const PICK_COLS = {
     { k: 'pcs', l: 'Cartoon', a: 'r', t: 'pcs', d: 0 }, { k: 'cops', l: 'Cops', a: 'r', t: 'cops', d: 0 }, { k: 'qtyT', l: 'Sch. Qty', a: 'r', t: 'qty' }, { k: 'usedT', l: 'Billed', a: 'r', t: 'usedQty' },
     { k: 'pendT', l: 'Pending Qty', a: 'r', t: 'pendingQty' }, { k: 'rateT', l: 'Rate', a: 'r' }, { k: 'orderNumber', l: 'Order No' }, { k: 'transporterName', l: 'Transpoter' }, { k: 'vehicleNo', l: 'Vehical No' }
   ],
+  // old FrmItemSelection SaleBillList ("Sales Bill List - <party>"); Cops is hidden in TRADDING, Order No / Date are
+  // blank in its query for a return
+  salertn: [
+    { k: 'number', l: 'Challan No' }, { k: 'dt', l: 'Challan Date' }, { k: 'partyName', l: 'Party Name' }, { k: 'deliveryPartyName', l: 'Delivery Party Name' }, { k: 'blankNo', l: 'Order No' },
+    { k: 'blankDt', l: 'Order Date' }, { k: 'itemName', l: 'Item Name' }, { k: 'grade', l: 'Grade' }, { k: 'lotNo', l: 'Lot No' }, { k: 'pcs', l: 'PCS', a: 'r', t: 'pcs', d: 0 },
+    { k: 'qtyT', l: 'Weight', a: 'r', t: 'qty' }, { k: 'rateT', l: 'Rate', a: 'r' }, { k: 'unit', l: 'Unit' }
+  ],
   items: [{ k: 'code', l: 'Item Code' }, { k: 'name', l: 'Item Name' }, { k: 'hsn', l: 'HSN Code' }, { k: 'gstRate', l: 'Gst(%)', a: 'r' }, { k: 'unit', l: 'Unit Name' }]
 };
 const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
@@ -437,8 +459,11 @@ function words(x) {
 let KEYSEQ = 1;
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { f: this.blank(), rows: [], note: '', err: false, busy: false, pl: null, cs: null }; }
-  k() { return K[this.props.kind === 'purchase' ? 'purchase' : 'sale']; }
+  k() { return K[this.kd()]; }
+  kd() { return this.props.kind === 'purchase' ? 'purchase' : this.props.kind === 'salertn' ? 'salertn' : 'sale'; }
   isPur() { return this.props.kind === 'purchase'; }
+  /** a sale return (old Ftype 'SALRTN') */
+  isRet() { return this.props.kind === 'salertn'; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
@@ -666,12 +691,12 @@ class Component extends DCLogic {
     const f = this.state.f;
     if (!f.bookId) { this.fail('Please Select Book'); return; }
     if (!this.iso(f.date)) { this.fail('Please Enter Proper Date'); return; }
-    const pur = this.isPur();
-    if (pur && !f.partyId) { this.fail('Please Select Proper Details'); this.focusId('b-pt'); return; }
-    this.setState({ pl: { mode: pur ? 'purchase' : 'sale', rows: [], q: '', cur: 0, tick: {}, msg: 'Loading…' } });
+    const pur = this.isPur(); const ret = this.isRet();
+    if ((pur || ret) && !f.partyId) { this.fail('Please Select Proper Details'); this.focusId('b-pt'); return; }
+    this.setState({ pl: { mode: pur ? 'purchase' : ret ? 'salertn' : 'sale', rows: [], q: '', cur: 0, tick: {}, msg: 'Loading…' } });
     this.focusId('pl-q');
     try {
-      const path = pur ? '/vouchers/purchase-orders/pending-lines' : '/vouchers/dispatch-schedules/pending-lines';
+      const path = pur ? '/vouchers/purchase-orders/pending-lines' : ret ? '/vouchers/sale-bills/pending-lines' : '/vouchers/dispatch-schedules/pending-lines';
       const params = { for: this.k().slug };
       if (!pur && f.partyId) params.partyId = f.partyId;
       let rows = await api.get(path, params);
@@ -685,7 +710,7 @@ class Component extends DCLogic {
         const rank = (r) => (String(r.partyId) === String(f.partyId) ? 0 : p && p.partyGroupName && r.partyGroup === p.partyGroupName ? 1 : 2);
         rows = rows.slice().sort((a, b) => rank(a) - rank(b) || String(a.date).localeCompare(String(b.date)) || a.lineId - b.lineId);
       }
-      if (this.state.pl && this.state.pl.mode !== 'items') this.setState({ pl: { ...this.state.pl, rows, msg: rows.length ? '' : pur ? 'No pending purchase order' : 'No pending challan' + (f.partyId ? ' for this party' : '') } });
+      if (this.state.pl && this.state.pl.mode !== 'items') this.setState({ pl: { ...this.state.pl, rows, msg: rows.length ? '' : pur ? 'No pending purchase order' : ret ? 'No sale bill of this party' : 'No pending challan' + (f.partyId ? ' for this party' : '') } });
     } catch (e) { if (this.state.pl) this.setState({ pl: { ...this.state.pl, msg: api.message(e) } }); }
   }
   openItems(i) {
@@ -720,6 +745,7 @@ class Component extends DCLogic {
   }
   /** pending lines picked: rows for the bill and the header from the first one (old FillDataFromChallanNo) */
   pickLines(list) {
+    if (this.isRet()) { this.pickBillLines(list); return; }
     const pur = this.isPur(); const L = this.L(); const s = (v) => (v === null || v === undefined ? '' : String(v));
     const f = { ...this.state.f }; const first = list[0];
     if (!pur) {
@@ -770,6 +796,36 @@ class Component extends DCLogic {
     this.setState({ f, rows, pl: null, dirty: true, note: made.length + (made.length === 1 ? ' line' : ' lines') + ' added from the ' + this.k().pick, err: false });
     if (pur) this.focusId('b-dp'); else this.focusId('b-dt');
   }
+  /** sale bill lines picked for a return (old FillDataFromChallanNo, Ftype 'SALRTN'): the bill's credit days (else the
+   *  party's), agent and sales person (else the party's), delivery party; transpoter / vehicle from the purchase with the
+   *  book's TranspoterFillFromPur, else from the bill; each line as billed (its full weight, rate, discount, freight), the
+   *  bill as its Challan No / Date, and its Cartoon locked; the return date stays */
+  pickBillLines(list) {
+    const L = this.L(); const s = (v) => (v === null || v === undefined ? '' : String(v)); const s0 = (v) => (v === null || v === undefined || v === 0 ? '' : String(v));
+    const f = { ...this.state.f }; const first = list[0];
+    const pp = L.at.get(String(first.partyId)) || {};
+    f.partyId = s(first.partyId);
+    f.creditDays = Number(first.creditDays) ? s(first.creditDays) : s(pp.creditDays ?? 0);
+    f.brokerId = first.brokerId ? s(first.brokerId) : s0(pp.brokerId);
+    f.salesPersonId = first.salesPersonId ? s(first.salesPersonId) : s0(pp.salesPersonId);
+    f.deliveryPartyId = s(first.deliveryPartyId || first.partyId);
+    const book = L.bookAt.get(Number(f.bookId));
+    const fromPur = !!(book && (book.settings || []).includes('TranspoterFillFromPur'));
+    const tr = fromPur ? first.purchase || {} : { transporterId: first.transporterId, vehicleNo: first.vehicleNo };
+    if (tr.transporterId) f.transporterId = s(tr.transporterId);
+    if (tr.vehicleNo) f.vehicleNo = s(tr.vehicleNo);
+    if (pp.tcsApplicable) f.isTcs = '1';
+    const made = list.map((r) => {
+      const it = L.itemAt.get(r.itemId) || {};
+      return { ...this.blankRow(), itemId: r.itemId, itemCode: s(r.itemCode || it.code), itemName: s(r.itemName), brand: s(r.brand), grade: s(r.grade), hsn: s(r.hsn || it.hsn), unit: s(r.unit || it.unit),
+        lotNo: s(r.lotNo), pcs: Number(r.pcs) ? s(r.pcs) : '', cops: Number(r.cops) ? s(r.cops) : '', qty: s(r3(r.qty)), rate: s(r.rate), discPct: Number(r.discPct) ? s(r.discPct) : '',
+        ...this.byOf('f', r.qty, r.freightPct, r.freightAmount), gstRate: s(r.gstRate), sourceLineId: r.lineId, challanNo: s(r.number), challanDate: this.dmy(r.date),
+        purchaseRef: s(r.purchaseRef), purchaseInvNo: s(r.purchaseInvNo), lrNo: s(r.lrNo), boxType: s(r.boxType) };
+    });
+    const rows = this.state.rows.filter((r) => r.itemId).concat(made);
+    this.setState({ f, rows, pl: null, dirty: true, note: made.length + (made.length === 1 ? ' line' : ' lines') + ' added from the Sales Bill List', err: false });
+    this.focusId('b-dt');
+  }
   pickItem(i, it) {
     const s = (v) => (v === null || v === undefined ? '' : String(v));
     const rows = this.state.rows.slice(); const r = rows[i] || this.blankRow();
@@ -796,7 +852,7 @@ class Component extends DCLogic {
     if (this.srKey(e)) return;
     if (this.state.pl) { if (e.key === 'Escape') { e.preventDefault(); this.setState({ pl: null }); } return; }
     if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
-    if (e.key === 'F3') { e.preventDefault(); this.openPick(); return; }
+    if (e.key === 'F3') { e.preventDefault(); if (!this.isRet()) this.openPick(); return; }
     if (e.key === 'Escape') {
       if (document.querySelector('.lkp, .dfp')) return; // an open dropdown / calendar closes first
       e.preventDefault();
@@ -847,7 +903,7 @@ class Component extends DCLogic {
         if (r && r.doc) { this.openOther(r.doc); return; }
       } catch (e) {}
     }
-    if (!doc && !this.isPur()) { this.openPick(); return; }
+    if (!doc && !this.isPur() && !this.isRet()) { this.openPick(); return; }
     this.focusId('b-dt');
   }
   openOther(b) {
@@ -878,8 +934,8 @@ class Component extends DCLogic {
     return p && p.tdsApplicable ? Number(p.tdsRate) || (b ? Number(b.tdsRate) || 0 : 0) : 0;
   }
   /** an old validation rule (ValidationMst) / form setting (FormSettingMst) that is on for this form (SAL / PUR) */
-  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isPur() ? 'PUR' : 'SAL'] : null; return !!(r && r.includes(n)); }
-  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isPur() ? 'PUR' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
   /** "Please Enter Date Between …" when a date is outside the year, else '' */
   outOfYear(iso, what) {
     const api = this.api(); const fy = api && api.fy ? api.fy : null;
@@ -957,11 +1013,13 @@ class Component extends DCLogic {
   /** the net amount the rows come to (as the totals below the grid) */
   netNow(rows, insUnit) {
     const f = this.state.f; const inter = this.interState(); const tcsOn = f.isTcs === '1';
-    const party = this.L().at.get(String(f.partyId)); const tcsRate = tcsOn ? (this.isPur() ? 0.1 : Number(party && party.tcsRate) || 0.1) : 0;
+    const party = this.L().at.get(String(f.partyId)); const tcsRate = tcsOn ? (this.isPur() ? 0.1 : this.partyTcsRate(party)) : 0;
     let t = 0;
     for (const r of rows) { const c = this.calc(r, inter, insUnit); t += c.amount + (tcsOn ? r2((c.taxable + c.igst + c.cgst + c.sgst) * tcsRate / 100) : 0); }
     return Math.round(r2(t + (Number(String(f.addLess || '').replace(/,/g, '')) || 0)));
   }
+  /** the party's TCS rate as the server takes it (a party marked for TCS with no rate: 0.1 %; a rate of 0 stays 0) */
+  partyTcsRate(party) { const v = party ? party.tcsRate : null; return v === null || v === undefined || v === '' ? 0.1 : Number(v) || 0; }
   dueIso() {
     const f = this.state.f; const d = this.iso(f.date); if (!d) return null;
     const t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() + (Number(f.creditDays) || 0));
@@ -1044,8 +1102,9 @@ class Component extends DCLogic {
     const addrOf = (a) => (a ? [a.name, [a.address1, a.area, a.city].filter(Boolean).join(', '), a.gstin ? 'GST ' + a.gstin : '', a.mobile ? 'Mo. ' + a.mobile : ''].filter(Boolean).join(' · ') : '—');
 
     // the grid
-    const inter = this.interState(); const tcsOn = f.isTcs === '1'; const tcsRate = tcsOn ? (pur ? 0.1 : Number(party && party.tcsRate) || 0.1) : 0;
-    const defs = COLS[pur ? 'purchase' : 'sale'];
+    const inter = this.interState(); const tcsOn = f.isTcs === '1'; const tcsRate = tcsOn ? (pur ? 0.1 : this.partyTcsRate(party)) : 0;
+    const ret = this.isRet();
+    const defs = COLS[this.kd()];
     const tot = { qty: 0, pcs: 0, cops: 0, basic: 0, disc: 0, freight: 0, ins: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0, tcs: 0, amount: 0 };
     const bySlab = new Map();
     // as the old grid (EnterMoveNextColumn): Enter walks every column but Item Id, read-only ones too; the last column
@@ -1070,7 +1129,8 @@ class Component extends DCLogic {
         tcsP: tcsOn ? tcsRate : '', tcs: tcsOn ? inr(tcs, 2) : '', amount: inr(c.amount + tcs, 2), orderRate: r.orderRate ? inr(r.orderRate, 2) : '' };
       const cells = defs.map((d, j) => {
         const [key, label, t, w] = d;
-        const ed = t === 'e' || t === 'n' || t === 'd' || (t === 'item' && !r.sourceLineId);
+        // a return line from the Sales Bill List keeps its Cartoon (old DisableGridColumnONChallanSelection: SQ_FM)
+        const ed = (t === 'e' || t === 'n' || t === 'd' || (t === 'item' && !r.sourceLineId)) && !(ret && key === 'pcs' && r.sourceLineId);
         // the line Godown (old Gdown, GodownMst): a list
         if (t === 'g') return { ed: false, ro: false, sel: true, id: 'b-' + r.key + '-' + key, l: label, v: r[key] ? String(r[key]) : '', w: 'width: ' + w + 'px',
           opts: [{ v: '', t: '' }].concat(L.lineGodowns.map((g) => ({ v: String(g.id), t: g.name }))), on: (e) => this.setRow(i, { [key]: e.target.value }), key: (e) => this.cellKey(e, i, key, j === lastEd) };
@@ -1122,10 +1182,11 @@ class Component extends DCLogic {
       const mode = st.pl.mode; const cols0 = PICK_COLS[mode];
       const rows = this.plRows(); const cur = Math.min(st.pl.cur || 0, Math.max(0, rows.length - 1));
       const show = rows.slice(0, 500);
-      const fmt = (r) => (mode === 'items' ? r : { ...r, dt: this.dmy(r.date), qtyT: inr(r.qty, 3), usedT: inr(r.usedQty, 3), pendT: inr(r.pendingQty, 3), rateT: inr(r.rate, 2) });
+      const fmt = (r) => (mode === 'items' ? r : { ...r, dt: this.dmy(r.date), qtyT: inr(r.qty, 3), usedT: inr(r.usedQty, 3), pendT: inr(r.pendingQty, 3), rateT: inr(r.rate, 2), blankNo: '', blankDt: '' });
       const totals = {}; cols0.forEach((c) => { if (c.t) totals[c.k] = rows.reduce((a, r) => a + (Number(r[c.t]) || 0), 0); });
       const nTick = Object.keys(st.pl.tick || {}).length;
-      pl = { open: true, title: mode === 'items' ? 'Item List' : k.pick, sub: mode === 'items' ? rows.length + ' items' : rows.length + (pur ? ' pending order lines' : ' pending challans') + (nTick ? ' · ' + nTick + ' ticked' : ''),
+      pl = { open: true, title: mode === 'items' ? 'Item List' : mode === 'salertn' ? 'Sales Bill List - ' + (party ? party.name : '') : k.pick,
+        sub: mode === 'items' ? rows.length + ' items' : rows.length + (pur ? ' pending order lines' : mode === 'salertn' ? ' bill lines' : ' pending challans') + (nTick ? ' · ' + nTick + ' ticked' : ''),
         q: st.pl.q, onQ: (e) => this.setState({ pl: { ...this.state.pl, q: e.target.value, cur: 0 } }), key: (e) => this.plKey(e),
         help: mode === 'items' ? '↑ ↓ to move · Enter to pick · Esc to close' : '↑ ↓ to move · Ctrl + Space or click to tick more than one · Enter to pick · Esc to close',
         cols: cols0.map((c) => ({ l: c.l, a: c.a || '' })),
@@ -1155,7 +1216,7 @@ class Component extends DCLogic {
     const STL = { POSTED: 'Saved', DRAFT: 'Draft', CANCELLED: 'Cancelled', LOCKED: 'Locked', PENDING_APPROVAL: 'Waiting for approval' };
     const stL = doc ? STL[doc.status] || doc.status : 'New';
     const grp = party ? (party.partyGroupName || (party.partyGroupId && L.groupAt.get(party.partyGroupId) ? L.groupAt.get(party.partyGroupId).name : '')) : '';
-    const src = doc && doc.source ? (doc.source.type === 'DISPATCH_SCHEDULE' ? 'From schedule ' : 'Against order ') + doc.source.number : '';
+    const src = doc && doc.source ? (doc.source.type === 'DISPATCH_SCHEDULE' ? 'From schedule ' : doc.source.type === 'SALE_BILL' ? 'Against bill ' : 'Against order ') + doc.source.number : '';
     const books = live ? (lk.books || []).filter((b) => b.voucherType === k.vt).map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: pur ? 'YARN PURCHASE A/C NEW' : 'YARN SALES TAX A/C (UMIYA)' }];
     return {
       theme, isSale: !pur, isPur: pur, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
@@ -1163,10 +1224,11 @@ class Component extends DCLogic {
       // old BarBtnPendingApporval: the bills of the book waiting for approval (imported from Excel)
       pendingApproval: () => { try { window.localStorage.setItem('yf-pb-tab', 'Approval'); } catch (e) {} this.go('PurchaseBillList' + this.sfx() + '.dc.html'); },
       irnTag: doc && doc.irn ? 'E-invoice' : '', isRec, canEinv: !pur && !!doc && !doc.irn && doc.status !== 'CANCELLED',
-      pickTitle: k.pick, openPick: () => this.openPick(),
+      // the old return form has no challan list from Bill No / F3 (OpenChallanList skips SALRTN): Enter on Party Name
+      pickTitle: k.pick, openPick: () => this.openPick(), showPick: !ret,
       L: { tcs: pur ? 'TCS Applicability' : 'Is TCS ?', disc: pur ? 'Dis.Amt' : 'Dis Amt', gst: pur ? 'Excise' : 'Gst', grand: pur ? 'Grand Total' : 'Gr. Total', tcsAmt: 'TCS Amt', netTax: pur ? 'Net Vat Amt' : 'Net Tax Amt' },
       f, set, pickTo, lkx: L, cr, pl, cols, grid, foot, T, taxSum, ftCls: 'ft ' + (pur ? 'pur' : 'sal'),
-      noRows: grid.length === 0, emptyMsg: pur ? 'Select the party, then pick the order from the Pending Purchase Order List (Enter on Party Name or F3)' : 'Press Enter on Bill No (or F3) to pick from the Pending Challan List',
+      noRows: grid.length === 0, emptyMsg: pur ? 'Select the party, then pick the order from the Pending Purchase Order List (Enter on Party Name or F3)' : ret ? 'Select the party (Enter on Party Name) to pick its bills from the Sales Bill List' : 'Press Enter on Bill No (or F3) to pick from the Pending Challan List',
       gridHint: pur ? 'Enter on the last column adds the next row · F4 on Item Name opens the item list · Ctrl + Del deletes a row' : 'F4 on Item Name opens the item list · Ctrl + Del deletes a row',
       ptyGroup: grp, dueShown: this.dmy(this.dueIso()),
       einv: { irn: doc && doc.irn ? doc.irn : '—', ack: doc && doc.ackNo ? doc.ackNo + (doc.ackDate ? ' · ' + this.dmy(doc.ackDate) : '') : '—' },
@@ -1196,9 +1258,11 @@ class Component extends DCLogic {
         // old: Enter on Party Name opens the pending order list of a new purchase bill (OpenChallanForm); a sale bill's
         // Pending Challan List opens from Bill No (OpenChallanList), not here
         if (pur && !this.state.doc && !this.state.rows.some((x) => x.itemId)) setTimeout(() => this.openPick(), 60);
+        // a return: Enter on Party Name opens the party's Sales Bill List (old LookUpEditParty_KeyDown → OpenChallanForm)
+        if (ret && !this.state.doc) setTimeout(() => this.openPick(), 60);
       },
       noKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.billNoEnter(); } },
-      enterMap: ENTER_MAP[pur ? 'purchase' : 'sale'],
+      enterMap: ENTER_MAP[this.kd()],
       invKey: (e) => { if (e.key === 'Enter') this.checkInv(); }, invBlur: () => this.checkInv(),
       vehId: veh ? veh.id : null, pickVehicle: (r) => this.setF({ vehicleNo: r ? r.number : '' }),
       toggleHsn: (e) => this.setF({ qtyNoHsn: !!e.target.checked }),

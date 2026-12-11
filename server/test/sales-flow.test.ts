@@ -214,9 +214,12 @@ describe('dispatch schedule → sale bill', () => {
     const before = await stockOf(w.db, w.item.id, 'L1');
     const rl = (await w.api.ok(w.api.get(`/vouchers/sale-bills/pending-lines?for=sale-returns&partyId=${w.customer.id}`))).find((l: any) => l.voucherId === sb.id);
     expect(rl.pendingQty).toBe(1199.5);
-    expect((await w.api.post('/vouchers/sale-returns', { date: '2026-10-07', partyId: w.customer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 2000, rate: 180, sourceLineId: rl.lineId }] })).status).toBe(422);
     const sr = await w.api.ok(w.api.post('/vouchers/sale-returns', { date: '2026-10-07', partyId: w.customer.id, reason: 'Quality issue', lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 100, rate: 180, sourceLineId: rl.lineId }] }));
     expect(sr.netAmount).toBe(18900);
+    // as the old Sales Bill List: the bill line stays in the list with its full weight after a return
+    const again = (await w.api.ok(w.api.get(`/vouchers/sale-bills/pending-lines?for=sale-returns&partyId=${w.customer.id}`))).find((l: any) => l.lineId === rl.lineId);
+    expect(again.qty).toBe(1199.5);
+    expect(again.usedQty).toBe(100);
     expect(await stockOf(w.db, w.item.id, 'L1')).toBe(before + 100);
     const post = await postingsOf(w.db, sr.id);
     expect(post.find((e) => e.account === 'Surat Weavers')!.credit).toBe(18900);

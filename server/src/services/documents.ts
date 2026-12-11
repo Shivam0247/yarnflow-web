@@ -476,6 +476,8 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
           if (!anyParty && party && s.vPartyId && s.vPartyId !== party.id && !(myGroup && (await groupOf(s.vPartyId)) === myGroup)) throw unprocessable(`${s.vNumber} belongs to another party`);
           if (s.lineStatus === 'CLOSED') throw unprocessable(`A line of ${s.vNumber} is closed`);
           if (anyParty) continue;
+          // as the old sale return: any line of the party's sale bills, its full weight or more (no check in the old save)
+          if (def.type === 'SALE_RETURN') continue;
           const want = bySource.get(id) ?? 0;
           const left = r3(s.qty - (used.get(id) ?? 0));
           const allowed = ['SALE_RETURN', 'PURCHASE_RETURN', 'DISPATCH_SCHEDULE'].includes(def.type) ? left + 0.0005 : left * (1 + TOLERANCE) + 0.0005;
@@ -1586,15 +1588,22 @@ export interface PendingLine {
   bookId: number | null; deliveryPartyId: number | null; brokerId: number | null; brokerName: string | null; salesPersonId: number | null; millId: number | null; millName: string | null;
   creditDays: number | null; remark: string | null; partyGroup: string | null; refNo: string | null; remark1: string | null; challanNo: string | null; challanDate: string | null;
   purchaseRef: string | null; purchaseInvNo: string | null; lrNo: string | null; boxType: string | null; vLrNo: string | null; lrDate: string | null;
+  freightAmount: number; discAmount: number; purchaseCode: string | null; purchase: { transporterId: number | null; vehicleNo: string | null } | null;
 }
 
-/** Lines still open on orders / schedules / bills — for "pick dispatch schedule", "pick order", returns */
+/**
+ * Lines of a source type that a document can be made from. A sale return lists every line of the party's sale bills
+ * (old FrmItemSelection SaleBillList: SalesMst of the party, SAL_TYPE 'SAL', with the bill's full weight — nothing is
+ * left out for what was returned before), with the purchase each line came from for the book's TranspoterFillFromPur.
+ */
 export async function pendingLines(ctx: Ctx, sourceType: VoucherType, forType: VoucherType, partyId?: number) {
   const cons = forType === 'DISPATCH_SCHEDULE' ? { types: SCHEDULED_BY[sourceType] ?? [], by: 'source' as const } : CONSUMERS[sourceType];
   if (!cons) throw badRequest('Nothing to pick from this document type');
   const col = sql.raw(cons.by === 'order' && forType !== 'DISPATCH_SCHEDULE' ? 'order_line_id' : 'source_line_id');
   const types = sql.raw(`('${cons.types.join("','")}')`);
   const openOnly = ORDER_TYPES.includes(sourceType) ? sql`and v.status in ('OPEN','PARTIAL') and coalesce(l.line_status,'') <> 'CLOSED'` : sql``;
+  const retBills = sourceType === 'SALE_BILL' && forType === 'SALE_RETURN';
+  const live = retBills ? sql`and v.status <> 'CANCELLED' and l.item_id is not null` : sql``;
   const rows = await ctx.db.execute(sql`
     select v.id as "voucherId", v.number, v.date, v.party_id as "partyId", p.name as "partyName", dp.name as "deliveryPartyName",
            v.transporter_id as "transporterId", t.name as "transporterName", v.vehicle_no as "vehicleNo", v.source_id as "sourceId", sv.number as "orderNumber",
@@ -1605,6 +1614,14 @@ export async function pendingLines(ctx: Ctx, sourceType: VoucherType, forType: V
            v.mill_id as "millId", ml.name as "millName", v.credit_days as "creditDays", v.remark, pg.name as "partyGroup", v.ref_no as "refNo", v.ref_date as "refDate",
            l.remark1, l.challan_no as "challanNo", l.challan_date as "challanDate", l.purchase_ref as "purchaseRef", l.purchase_inv_no as "purchaseInvNo",
            l.lr_no as "lrNo", l.extra->>'boxType' as "boxType", v.lr_no as "vLrNo", v.lr_date as "lrDate",
+           l.freight_amount as "freightAmount", l.disc_amount as "discAmount", l.extra->>'purchaseCode' as "purchaseCode",
+           ${retBills ? sql`coalesce(
+              (select json_build_object('transporterId', pv.transporter_id, 'vehicleNo', pv.vehicle_no) from vouchers pv
+                where pv.legacy_code = l.extra->>'purchaseCode' and pv.company_id = v.company_id and pv.type = 'PURCHASE_BILL' limit 1),
+              (select json_build_object('transporterId', pv.transporter_id, 'vehicleNo', pv.vehicle_no) from vouchers pv
+                where l.extra->>'purchaseCode' is null and l.purchase_ref is not null and pv.company_id = v.company_id
+                  and pv.fy_id in (select fy.id from financial_years fy where fy.company_id = v.company_id) and pv.type = 'PURCHASE_BILL'
+                  and pv.number = l.purchase_ref and pv.status <> 'CANCELLED' limit 1))` : sql`null`} as "purchase",
            coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
                      where c.${col} = l.id and cv.type in ${types} and cv.status <> 'CANCELLED'), 0) as used
     from vouchers v
@@ -1617,15 +1634,16 @@ export async function pendingLines(ctx: Ctx, sourceType: VoucherType, forType: V
     left join persons br on br.id = v.broker_id
     left join accounts ml on ml.id = v.mill_id
     left join persons pg on pg.id = p.party_group_id
-    where v.company_id = ${ctx.companyId} and v.type = ${sourceType} ${openOnly}
+    where v.company_id = ${ctx.companyId} and v.type = ${sourceType} ${openOnly} ${live}
       ${partyId ? sql`and v.party_id = ${partyId}` : sql``}
     order by v.date, v.id, l.line_no`);
   return rows.rows
     .map((r: Record<string, unknown>) => {
       const qty = Number(r.qty), used = Number(r.used);
-      return { ...r, qty, pcs: Number(r.pcs), cops: Number(r.cops), rate: Number(r.rate), gstRate: Number(r.gstRate), discPct: Number(r.discPct), freightPct: Number(r.freightPct), usedQty: r3(used), pendingQty: r3(qty - used) } as PendingLine;
+      return { ...r, qty, pcs: Number(r.pcs), cops: Number(r.cops), rate: Number(r.rate), gstRate: Number(r.gstRate), discPct: Number(r.discPct), freightPct: Number(r.freightPct),
+        freightAmount: Number(r.freightAmount) || 0, discAmount: Number(r.discAmount) || 0, usedQty: r3(used), pendingQty: r3(qty - used) } as PendingLine;
     })
-    .filter((r) => r.pendingQty > 0.0005);
+    .filter((r) => retBills || r.pendingQty > 0.0005);
 }
 
 export { forbidden };
