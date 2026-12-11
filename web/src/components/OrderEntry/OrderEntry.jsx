@@ -673,14 +673,18 @@ class Component extends DCLogic {
       const on = {};
       ['unit', 'grade', 'pcs', 'qty', 'rate', 'discPct', 'freightPct', 'gstRate', 'remark1', 'remark2'].forEach((k) => { on[k] = (e) => this.setLine(i, { [k]: e.target.value }); });
       on.halfGst = (e) => { const x = String(e.target.value).trim(); this.setLine(i, { gstRate: x === '' ? '' : String(r2(num(x) * 2)) }); };
-      const lot = l.lotNo ? L.lotBy.get(String(l.lotNo).trim().toLowerCase()) : null;
       const brand = l.brand ? L.brandBy.get(String(l.brand).trim().toLowerCase()) : null;
+      // the Lot No list of this line (the item and brand's lots, rule 64); the lot shown is looked up in that list first,
+      // since the same lot number can belong to another item or brand (it would then not be in the list and show as not found)
+      const lotRows = this.lotsFor(l.itemId, brand ? brand.id : null);
+      const lotKey = l.lotNo ? String(l.lotNo).trim().toLowerCase() : '';
+      const lot = lotKey ? lotRows.find((x) => String(x.number).trim().toLowerCase() === lotKey) || L.lotBy.get(lotKey) || null : null;
       const st0 = !l.saved ? (blank ? '' : 'New') : l.lineStatus === 'CLOSED' ? 'Closed' : pq <= 0.0005 ? 'Clear' : (l.doneQty || 0) > 0 ? 'Partly done' : 'Pending';
       const have = l.itemId != null ? stk[l.itemId] : null;
       return { ...l, i, n: i + 1, on, rc: st.cur === i ? 'cur' : '',
         idItem: 'ol-' + i + '-item', idQty: 'ol-' + i + '-qty', idRate: 'ol-' + i + '-rate', idAmt: 'ol-' + i + '-amt', amtKey: (e) => this.amtKey(e, i),
         brandId: brand ? brand.id : null, lotId: lot ? lot.id : null,
-        lots: this.lotsFor(l.itemId, brand ? brand.id : null),
+        lots: lotRows,
         pickItem: (r) => this.pickItem(i, r), pickBrand: (r) => this.pickBrand(i, r),
         // old Sals_LotNo change: only the Lot No (the item from the lot only with the book's ItemSelectFromLot, off)
         pickLot: (r) => this.setLine(i, { lotNo: r ? r.number : '' }),
