@@ -9,346 +9,948 @@
 <x-dc>
 <helmet>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
-</helmet>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
-.dark{--bg:#141414;--sb:#1B1B1B;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;--pop:#1E1E1E;color-scheme:dark}
+.dark{--bg:#141414;--sb:#1B1B1B;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;--pop:#1B1B1B;color-scheme:dark}
 .light{--bg:#F4F3F0;--sb:#ECEBE7;--s1:#EEEDE9;--s2:#E7E6E1;--s3:#DEDCD6;--bd:#E1DFD9;--bd2:#D2CFC8;--t1:#1C1B19;--t2:#4A4844;--t3:#625F59;--ib:#1C1B19;--it:#FFFFFF;--pop:#FAF9F7;color-scheme:light}
 .app{display:flex;height:100vh;overflow:hidden;background:var(--bg);color:var(--t1)}
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
-.sbw{flex:0 0 236px;height:100%;overflow-y:auto;background:var(--sb);border-right:1px solid var(--bd)}
-.main{flex:1 1 auto;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
-.main>*{flex:none}
-.hdr{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
-.bc{display:flex;align-items:center;gap:8px;font-size:17px;flex:1 1 auto;min-width:0;white-space:nowrap}
+.sbw{flex:0 0 236px;height:100%;overflow-y:auto;background:var(--sb);border-right:1px solid var(--bd);transition:flex-basis .18s ease,width .18s ease}
+.sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
+.main{flex:1 1 auto;min-width:0;height:100%;display:flex;flex-direction:column}
+.hdr{display:flex;align-items:center;gap:8px;min-height:52px;padding:8px 18px;border-bottom:1px solid var(--bd);flex-wrap:wrap;flex:none}
+.bc{display:flex;align-items:center;gap:8px;font-size:16px;flex:1 1 auto;min-width:0;white-space:nowrap;flex-wrap:wrap}
 .bc .m{color:var(--t3)}
 .bc a.m{cursor:pointer;border-radius:6px;padding:3px 6px;margin:0 -2px 0 -6px}
-.bc a.m:hover{color:var(--t1);background:var(--s2);text-decoration:underline;text-underline-offset:3px}
-.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:8px;border:0;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;background:var(--s2);color:var(--t1)}
+.bc a.m:hover{color:var(--t1);background:var(--s2)}
+.btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:8px;border:0;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;background:var(--s2);color:var(--t1)}
 .btn:hover{background:var(--s3)}
+.btn:disabled{opacity:.55;cursor:default}
 .btn.pr{background:var(--ib);color:var(--it)}
-.btn.sm{height:30px;padding:0 10px;font-size:13px}
 .btn.gh{background:transparent}.btn.gh:hover{background:var(--s2)}
-.btn.no{background:rgba(239,68,68,.14);color:#F87171}
-.btn.ok{background:#16A34A;color:#fff}
-.inp{height:32px;border-radius:8px;border:1px solid transparent;background:var(--s2);padding:0 10px;font-size:14px;color:var(--t1);min-width:0}
-.inp::placeholder{color:var(--t3)}
-.muted{color:var(--t3)}.t2{color:var(--t2)}
-.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:500;white-space:nowrap;background:var(--s2);color:var(--t2)}
-.t-green{background:rgba(34,197,94,.14);color:#4ADE80}.t-orange{background:rgba(249,115,22,.15);color:#FB923C}.t-red{background:rgba(239,68,68,.15);color:#F87171}.t-blue{background:rgba(59,130,246,.16);color:#60A5FA}.t-gray{background:var(--s2);color:var(--t2)}.t-purple{background:rgba(168,85,247,.16);color:#C084FC}
-.light .t-green{color:#15803D}.light .t-orange{color:#C2410C}.light .t-red{color:#B91C1C}.light .t-blue{color:#1D4ED8}.light .t-purple{color:#7E22CE}
-.tabs{display:flex;gap:2px;padding:0 16px;border-bottom:1px solid var(--bd);overflow-x:auto;scrollbar-width:none}
-.tab{display:flex;align-items:center;gap:8px;padding:9px 10px;color:var(--t3);border:0;border-bottom:2px solid transparent;background:none;cursor:pointer;white-space:nowrap}
-.tab:hover{color:var(--t1)}
-.tab.on{color:var(--t1);border-bottom-color:var(--t1)}
-.tab .n{font-size:12px;background:var(--s2);border-radius:6px;padding:0 6px;color:var(--t2);font-variant-numeric:tabular-nums}
-.dot{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#8F8F8F)}
-.fbar{display:flex;align-items:center;gap:8px;padding:8px 20px;flex-wrap:wrap}
-.bulk{display:flex;align-items:center;gap:8px;padding:6px 20px;background:rgba(59,130,246,.10);border-top:1px solid rgba(59,130,246,.25);border-bottom:1px solid rgba(59,130,246,.25);flex-wrap:wrap;font-size:13.5px}
-.okbar{display:flex;align-items:center;gap:10px;margin:0 20px 8px;padding:8px 12px;border-radius:8px;background:rgba(34,197,94,.12);color:#4ADE80;font-size:13.5px}
-.light .okbar{color:#15803D}
-.okbar button{margin-left:auto;border:0;background:transparent;color:inherit;cursor:pointer}
-.reg{flex:1 1 auto!important;min-height:0;overflow:auto;margin:0 20px 12px;border:1px solid var(--bd);border-radius:10px}
-table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0}
-.reg>table.cft{min-height:100%}
-thead th{background:var(--s1);color:var(--t3);font-weight:400;text-align:left;padding:0 9px;white-space:nowrap;border-bottom:1px solid var(--bd)}
-td{padding:0 9px;border-bottom:1px solid var(--bd);white-space:nowrap}
-.r{text-align:right;font-variant-numeric:tabular-nums}
-.cbx{width:15px;height:15px;margin:0;accent-color:#3B82F6;vertical-align:middle;cursor:pointer}
-.reg tbody tr:nth-child(even)>td{background:rgba(255,255,255,.04)}
-.light .reg tbody tr:nth-child(even)>td{background:#EEEDE9}
-.reg tbody tr:hover>td{background:var(--s2)}
-.reg tbody tr.sel>td{background:rgba(59,130,246,.22)!important}
-.light .reg tbody tr.sel>td{background:#DBEAFE!important}
-.reg tbody tr.sel>td:first-child{box-shadow:inset 3px 0 0 #3B82F6}
-.cft tbody tr:not(.fillr):not(.more){cursor:pointer;user-select:none}
-.cft tbody tr.fillr>td{height:auto!important;padding:0!important;border:0!important;background:transparent!important}
-.cft tbody tr.more>td{height:40px!important;text-align:center;color:var(--t3);font-size:13px;background:transparent!important}
-.cft tfoot td{position:sticky;bottom:0;z-index:4;background:var(--s2);font-weight:600;border-top:1px solid var(--bd2);border-bottom:0;white-space:nowrap}
-.cft td.lnk{color:var(--t1);font-weight:500;text-decoration:underline;text-decoration-color:var(--bd2);text-underline-offset:3px}
-.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--bd2);border-top-color:#3B82F6;border-radius:50%;animation:sp .8s linear infinite;margin-right:8px;vertical-align:-2px}
-@keyframes sp{to{transform:rotate(360deg)}}
-.aiw{flex:none;height:100vh}
-@media (max-width:760px){.aiw{display:none}.sbw{display:none}}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn.no{background:rgba(239,68,68,.14);color:#F87171}.light .btn.no{color:#B91C1C}
+.btn kbd{font:inherit;font-size:11px;opacity:.65}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--s2);color:var(--t2)}
+.t-red{background:rgba(239,68,68,.15);color:#F87171}.t-blue{background:rgba(59,130,246,.15);color:#60A5FA}
+.light .t-red{color:#B91C1C}.light .t-blue{color:#1D4ED8}
+.muted{color:var(--t3)}
 
-/* gen17: one table size across the app */
-table{font-size:13.5px;line-height:18px}
-thead th{font-size:13px;padding-top:7px;padding-bottom:7px;height:34px}
-tbody tr>td{height:36px!important;padding-top:3px;padding-bottom:3px}
-tbody td .sub{font-size:11.5px;line-height:14px}
-tfoot td{height:38px}
-table .tag{height:20px;font-size:11.5px;padding:0 7px}
-table .btn.sm{height:26px;padding:0 9px;font-size:12.5px}
-table .cin,table .inp{height:28px;font-size:13.5px}
+/* the old tool bar: Option · Show Record · |< < [Enter Voucher No Here....] > >| · Print · [ user ] date */
+.tbar{flex:none;display:flex;align-items:center;gap:6px;padding:6px 18px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.menu{position:relative}
+.menu .pop{position:absolute;top:34px;left:0;z-index:40;background:var(--pop);border:1px solid var(--bd2);border-radius:10px;padding:4px;min-width:200px;box-shadow:0 12px 30px rgba(0,0,0,.3);display:flex;flex-direction:column}
+.light .menu .pop{box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.menu .pop a{padding:7px 10px;border-radius:6px;font-size:13px}
+.menu .pop a:hover{background:var(--s2)}
+.rnav{display:inline-flex;align-items:center;gap:2px;background:var(--s1);border-radius:8px;padding:2px}
+.rnav .nb{width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--t2);display:grid;place-items:center;cursor:pointer;padding:0}
+.rnav .nb:hover{background:var(--s3);color:var(--t1)}
+.rnav .sv{height:28px;width:200px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);padding:0 8px;font-size:12.5px;color:var(--t1)}
+.rnav .sv:focus{outline:0;border-color:#3B82F6}
+.tbar .sp{flex:1}
+.tbar .ut{font-size:12px;color:var(--t3);white-space:nowrap}
 
-.ent{flex:1 1 auto!important;min-height:0;display:flex;flex-direction:column;overflow:auto}
-.ent>*{flex:none}
-.sec{padding:10px 20px;border-bottom:1px solid var(--bd);display:flex;flex-direction:column;gap:8px}
-.sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sh h2{margin:0;font-size:15px;font-weight:600;white-space:nowrap}
-.props{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--bd);border-radius:12px;overflow:hidden}
-.pg{display:flex;flex-direction:column;padding:4px 0 6px;min-width:0}
-.pg+.pg{border-left:1px solid var(--bd)}
-.pgt{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--t3);padding:5px 14px 1px}
-.pr{display:grid;grid-template-columns:112px minmax(0,1fr) auto;align-items:center;gap:6px;padding:0 10px 0 14px;min-height:28px}
-.pr:hover{background:var(--s1)}
-.pr label{font-size:12.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pv{height:26px;border:1px solid transparent;border-radius:7px;background:transparent;padding:0 8px;font-size:13.5px;color:var(--t1);width:100%;min-width:0}
-.pv:hover{background:var(--s2)}.pv:focus{outline:0;border-color:#3B82F6;background:var(--bg)}
-.pv[readonly]{color:var(--t2)}.pv[readonly]:hover{background:transparent}
-.pv::placeholder{color:var(--t3)}
-select.pv{cursor:pointer}
-.pr .unit{font-size:12px;color:var(--t3);white-space:nowrap}
-.sec.items{flex:1 1 auto!important;min-height:250px}
+.body{flex:1 1 auto;min-height:0;display:flex}
+.form{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:auto}
+
+/* LayoutControl1, row by row as the old layout (Book Name · Voucher No. / Date / Broker / Sales Person / Cr Days) */
+.ohd{padding:10px 18px 6px;display:flex;flex-direction:column;gap:7px;flex:none}
+.orow{display:grid;gap:6px 14px;align-items:center}
+.r1{grid-template-columns:minmax(0,1234fr) minmax(0,198fr)}
+.r1.cc{grid-template-columns:minmax(0,590fr) minmax(0,644fr) minmax(0,198fr)}
+.r2{grid-template-columns:minmax(min-content,341fr) minmax(min-content,247fr) minmax(min-content,312fr) minmax(min-content,330fr) minmax(min-content,136fr) minmax(min-content,66fr)}
+.oc{display:flex;align-items:center;gap:8px;min-width:0}
+.oc>label{flex:none;font-size:12.5px;color:var(--t3);white-space:nowrap}
+.r1>.oc>label,.r2>.oc:first-child>label{width:92px}
+.oc>.fw{flex:1;min-width:110px}
+.oc>.fw.dtw{min-width:132px;max-width:150px}
+.fi{height:30px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);padding:0 9px;font-size:13.5px;color:var(--t1);width:100%;min-width:0}
+.dark .fi{background:var(--s1)}
+.fi:hover{border-color:var(--bd2)}
+.fi:focus{outline:0;border-color:#3B82F6;box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+.fi[readonly]{background:transparent;color:var(--t2);border-style:dashed}
+.fi:disabled{opacity:.7}
+.fi::placeholder{color:var(--t3)}
+select.fi{cursor:pointer;padding-right:4px}
+.fi.r{text-align:right;font-variant-numeric:tabular-nums}
+.bal{font-size:12.5px;color:var(--t2);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:1100px){.orow{grid-template-columns:repeat(2,minmax(0,1fr))!important}.r1>.oc>label,.r2>.oc:first-child>label{width:auto}}
+
+/* GridControlAccount */
+.items{flex:1 1 auto;min-height:170px;display:flex;flex-direction:column;padding:4px 18px 4px}
 .tw{flex:1 1 auto;min-height:0;overflow:auto;border:1px solid var(--bd);border-radius:10px}
-.it thead th{position:sticky;top:0;z-index:2}
-.it tbody td{height:36px}
-.it tfoot td{position:sticky;bottom:0;background:var(--s2);font-weight:600;height:38px;border-top:1px solid var(--bd2);border-bottom:0;white-space:nowrap}
-.it td.n{color:var(--t3);width:34px}
-.it td.nm{font-weight:500}
-.cin{height:28px;border:1px solid var(--bd2);border-radius:6px;background:transparent;padding:0 7px;font-size:13.5px;color:var(--t1);width:100%;min-width:64px}
-.cin:focus{outline:0;border-color:#3B82F6}
+table{border-collapse:separate;border-spacing:0;font-size:13px;line-height:18px}
+.tw table{width:100%}
+thead th{position:sticky;top:0;z-index:1;background:var(--s1);color:var(--t3);font-weight:500;text-align:left;padding:7px 8px;white-space:nowrap;border-bottom:1px solid var(--bd);font-size:12.5px;height:32px}
+td{padding:2px 4px;height:36px;border-bottom:1px solid var(--bd);white-space:nowrap}
+tbody tr.on>td{background:color-mix(in srgb,#3B82F6 7%,transparent)}
+tfoot td{position:sticky;bottom:0;background:var(--s1);font-weight:600;border-bottom:0;border-top:1px solid var(--bd);height:32px;padding:2px 10px}
+.r{text-align:right;font-variant-numeric:tabular-nums}
+th.r{text-align:right}
+td.n{color:var(--t3);text-align:right;padding-right:8px;width:30px}
+.cin{height:28px;border-radius:6px;border:1px solid transparent;background:transparent;padding:0 6px;font-size:13px;color:var(--t1);min-width:0;width:100%}
+.cin:hover{border-color:var(--bd)}
+.cin:focus{outline:0;border-color:#3B82F6;background:var(--bg)}
 .cin::placeholder{color:var(--t3)}
-.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.box{border:1px solid var(--bd);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}
-.box h3{margin:0 0 3px;font-size:13px;font-weight:600}
-.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:20px;font-variant-numeric:tabular-nums}
-.kv span:first-child{color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.kv span:last-child{white-space:nowrap}
-.kv.big{border-top:1px dashed var(--bd2);padding-top:6px;margin-top:3px}.kv.big span:first-child{color:var(--t1);font-weight:600}.kv.big span:last-child{font-size:18px;font-weight:600}
-.flg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
-.fl{display:flex;flex-direction:column;gap:1px;min-width:0}
-.fl label{font-size:12.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fl .inp{height:28px;font-size:13px;width:100%;padding:0 8px}
-.fl label{font-size:11.5px}
-.actbar{display:flex;align-items:center;gap:6px;padding:10px 20px;border-top:1px solid var(--bd);flex-wrap:wrap}
-.actbar .btn{height:32px}
-.actbar select.inp{width:110px;height:32px}
-@media (max-width:1180px){.props,.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}.pg:nth-child(3){grid-column:1 / -1;border-left:0;border-top:1px solid var(--bd)}}
+.cin.r{text-align:right;font-variant-numeric:tabular-nums}
+.cin.bn{cursor:pointer;color:var(--t2)}
+.tmp{display:block;width:14px;height:26px;border-radius:5px;outline:0}
+.tmp:focus{box-shadow:inset 0 0 0 1px #3B82F6}
+.del{width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:var(--t3);cursor:pointer;display:grid;place-items:center}
+.del:hover{background:rgba(239,68,68,.14);color:#F87171}
+.words{flex:none;padding:2px 20px 4px;font-size:13px;font-weight:600;color:var(--t2);min-height:22px}
 
-/* gen19: breadcrumb parent is a clear link back */
-.bc a.m{cursor:pointer;text-decoration:none;border-radius:6px;padding:3px 6px;margin:0 -2px 0 -6px;transition:background .12s,color .12s}
-.bc a.m:hover{color:var(--t1);background:var(--s2);text-decoration:underline;text-underline-offset:3px}
+/* below the grid: Remark | IRN / Ack / Party Vch / Cr. Nt. Party; HSN · Tax Slab · Before Tax · Bill No · Bill Date;
+   CGST · SGST / UGST · IGST · TCS · CESS; TDS Amount · T.D.S. Details */
+.low{flex:none;padding:4px 18px 8px;display:flex;flex-direction:column;gap:7px}
+.lr1{display:grid;grid-template-columns:minmax(0,798fr) minmax(0,572fr) minmax(0,62fr);gap:8px 14px}
+.lr1.jv{grid-template-columns:1fr}
+.rmk{display:flex;gap:10px;align-items:flex-start;min-width:0}
+.rmk label{font-size:12.5px;color:var(--t3);width:92px;flex:none;padding-top:6px}
+textarea.fi{height:auto;min-height:124px;padding:6px 9px;resize:vertical;line-height:18px}
+.lr1.jv textarea.fi{min-height:96px}
+.einv{display:flex;flex-direction:column;gap:5px;min-width:0}
+.einv .oc>label{width:126px}
+.pair{display:grid;grid-template-columns:minmax(0,284fr) minmax(0,288fr);gap:8px}
+.pair .oc:last-child>label{width:auto}
+.lr2{display:grid;grid-template-columns:minmax(210px,214fr) minmax(0,304fr) minmax(0,87fr) minmax(0,295fr) minmax(0,254fr) minmax(0,278fr);gap:6px 14px;align-items:center}
+#j-hsn{min-width:96px}
+.lr2>.oc:first-child>label{width:92px}
+.taxg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 10px}
+.grp{border:1px solid var(--bd);border-radius:9px;padding:6px 10px 8px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.grp b{font-size:12px;font-weight:600;color:var(--t2)}
+.grp .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grp label{display:block;font-size:11.5px;color:var(--t3);margin-bottom:2px}
+.lr3{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.lr3 .oc>label{width:auto}
+.lr3 .fi{width:130px}
+@media (max-width:1100px){.lr1,.lr2{grid-template-columns:repeat(2,minmax(0,1fr))!important}.taxg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* gen27: collapsible sidebar */
-.sbw{transition:flex-basis .18s ease,width .18s ease}
-.sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
-.main.booting{position:relative;min-height:70vh}
-.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:var(--boot-top,0);bottom:0;background:var(--bg);z-index:20;display:flex;justify-content:center;padding-top:84px;color:var(--t3,#8F8F8F);font-size:14px}
-.main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
+/* docked panels: Adjustment Details, History (bottom), Show Vouchers (right) */
+.dock{flex:none;border-top:1px solid var(--bd);display:flex;flex-direction:column}
+.dtabs{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--bd);background:var(--s1)}
+.dtabs button{border:0;background:transparent;padding:6px 10px;font-size:12.5px;color:var(--t3);cursor:pointer;border-bottom:2px solid transparent}
+.dtabs button.on{color:var(--t1);border-bottom-color:var(--t1)}
+.dbody{padding:8px 18px 10px;max-height:160px;overflow:auto;font-size:12.5px}
+.dbody pre{margin:0;font:inherit;white-space:pre-wrap;color:var(--t2)}
+.mini td{height:26px;padding:1px 8px;font-size:12.5px}
+.mini th{position:static;height:26px;padding:3px 8px}
+.rpanel{flex:0 0 520px;border-left:1px solid var(--bd);display:flex;flex-direction:column;min-height:0}
+.rph{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.rph b{font-size:13.5px;font-weight:600;margin-right:auto}
+.rph .fw{width:118px}
+.rpl{flex:1;overflow:auto}
+.rpl tbody tr{cursor:pointer}
+.rpl tbody tr:hover td{background:var(--s1)}
+.rpl tr.cur td{background:color-mix(in srgb,#3B82F6 14%,transparent)}
+.pempty{padding:22px;text-align:center;color:var(--t3);font-size:13px}
+
+.act{flex:none;display:flex;align-items:center;gap:8px;padding:8px 18px;border-top:1px solid var(--bd);flex-wrap:wrap;background:var(--bg)}
+.note{font-size:13px;max-width:640px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* dialogs: Bill Adjustment (old FrmBillAdjustment), Hsn Wise Tax Slab (FrmItemSelection), T.D.S. Details (FrmTDSEntry) */
+.ov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.38);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 16px}
+.dlg{background:var(--pop);border:1px solid var(--bd2);border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;width:min(1480px,100%);max-height:88vh;min-width:0}
+.dlg.sm{width:min(660px,100%)}
+.dlg.md{width:min(900px,100%)}
+.light .dlg{box-shadow:0 24px 60px rgba(0,0,0,.16)}
+.dh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.dh b{font-weight:600;font-size:14.5px}
+.dh span{font-size:12.5px;color:var(--t3)}
+.dh .sq{margin-left:auto;width:min(300px,40vw);height:30px}
+.dsum{display:flex;gap:8px 18px;padding:8px 14px;border-bottom:1px solid var(--bd);flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--t3)}
+.dsum b{font-size:13.5px;font-weight:600;color:var(--t1);font-variant-numeric:tabular-nums;margin-left:5px}
+.dsum .rem b{color:#F59E0B}
+.db{padding:10px 14px;overflow:auto;min-height:0}
+.lt{max-height:56vh}
+.lt td{height:30px;padding:1px 8px}
+.lt tbody tr{cursor:pointer}
+.lt tbody tr.cur td{box-shadow:inset 0 1px 0 #3B82F6,inset 0 -1px 0 #3B82F6}
+.lt tbody tr.tk td{background:color-mix(in srgb,#3B82F6 16%,transparent)}
+.lt tbody tr.lk td{background:rgba(205,92,92,.22)}
+.lt .cin{height:24px;width:110px}
+.lt .cin.w5{width:64px}
+.df{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--bd);flex-wrap:wrap}
+.tdsf{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 12px;align-items:center;padding:14px}
+.tdsf label{font-size:12.5px;color:var(--t3)}
+
+.aiw{flex:none;position:relative;height:100%;z-index:20}
+@media (max-width:760px){.app{height:auto;overflow:visible;flex-wrap:wrap}.sbw{flex:1 1 100%;height:auto}.main{height:auto}.aiw{display:none}.rpanel{display:none}}
+.main.booting{position:relative}
+.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:52px;bottom:0;background:var(--bg);z-index:30;display:flex;justify-content:center;padding-top:84px;color:var(--t3);font-size:14px}
+.main.booting::before{content:'';position:absolute;top:92px;left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:31}
 @keyframes yfspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.main.booting::before{animation-duration:2.4s}}
 </style>
-
-<div class="app {{theme}}" data-entry="1">
-<div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="{{side}}" hint-size="236px,1000px"></dc-import></div>
+</helmet>
+<div class="app {{theme}}" data-entry="1" data-enter-map="{{enterMap}}">
+<div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="{{side}}" hint-size="236px,960px"></dc-import></div>
 <div class="main {{bootCls}}">
 <header class="hdr">
-<div class="bc"><a class="m" href="{{listHref}}">{{crumb}}</a><span class="m">/</span><span>{{title}}</span><span class="{{tagC}}">{{tagL}}</span></div>
-<a class="btn" href="{{listHref}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>Show record</a>
-<a class="btn" href="{{newHref}}">New</a>
+<div class="bc"><a class="m" href="{{regHref}}">{{regL}}</a><span class="m">/</span><span>{{title}}</span><span class="{{tagC}}">{{tagL}}</span></div>
 </header>
-<div class="ent">
-<section class="sec">
-<div class="sh"><h2>{{detailsT}}</h2></div>
-<div class="props"><sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><div class="pg"><div class="pgt">{{g.t}}</div><sc-for list="{{g.rows}}" as="f" hint-placeholder-count="6"><div class="pr"><label>{{f.l}}</label><sc-if value="{{f.isSel}}" hint-placeholder-val="{{false}}"><select class="pv" aria-label="{{f.l}}" value="{{f.v}}" onChange="{{f.on}}"><sc-for list="{{f.opts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></sc-if><sc-if value="{{f.isIn}}" hint-placeholder-val="{{true}}"><input class="pv" type="text" value="{{f.v}}" placeholder="{{f.ph}}" aria-label="{{f.l}}" list="{{f.dl}}" onChange="{{f.on}}"></sc-if><sc-if value="{{f.isRo}}" hint-placeholder-val="{{false}}"><input class="pv" type="text" value="{{f.v}}" readonly aria-label="{{f.l}}"></sc-if><sc-if value="{{f.isLk}}" hint-placeholder-val="{{false}}"><dc-import name="Lookup" cls="pv" rows="{{f.rows}}" cols="{{f.cols}}" value="{{f.v}}" on-pick="{{f.pick}}" ph="{{f.ph}}" noun="{{f.noun}}" aria="{{f.l}}"></dc-import></sc-if><span class="unit">{{f.u}}</span></div></sc-for></div></sc-for></div>
+
+<div class="tbar" role="toolbar" aria-label="Tools">
+<div class="menu"><button class="btn gh sm" type="button" onClick="{{menuT}}" data-enter="skip" aria-expanded="{{menuOpen}}">Option ▾</button>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{false}}"><div class="pop" role="menu"><a role="menuitem" href="{{hrefParty}}">Party Master</a><a role="menuitem" href="{{hrefNarr}}">Narration Master</a></div></sc-if></div>
+<a class="btn gh sm" href="{{regHref}}" data-enter="skip" title="The register (Alt+H)">Show Record</a>
+<div class="rnav" role="group" aria-label="Vouchers of this book">
+<button class="nb" type="button" onClick="{{nav.first}}" title="First (Ctrl+Home)" aria-label="First" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-7 6 7 6"/></svg></button>
+<button class="nb" type="button" onClick="{{nav.prev}}" title="Previous (Ctrl+PgUp)" aria-label="Previous" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+<input class="sv" type="search" placeholder="Enter Voucher No Here...." aria-label="Search Voucher No" value="{{svq}}" onChange="{{setSvq}}" onKeyDown="{{svKey}}" data-enter="skip" autocomplete="off">
+<button class="nb" type="button" onClick="{{nav.next}}" title="Next (Ctrl+PgDn)" aria-label="Next" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+<button class="nb" type="button" onClick="{{nav.last}}" title="Last (Ctrl+End)" aria-label="Last" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14M6 6l7 6-7 6"/></svg></button>
+</div>
+<button class="btn gh sm" type="button" onClick="{{print}}" disabled="{{noPrint}}" data-enter="skip">Print</button>
+<span class="sp"></span>
+<span class="ut" title="Who saved it last">{{udt}}</span>
+<button class="btn gh sm" type="button" onClick="{{showT}}" data-enter="skip" aria-pressed="{{showOpen}}">Show Vouchers</button>
+</div>
+
+<div class="body">
+<div class="form">
+<section class="ohd" aria-label="Voucher details">
+<div class="{{r1Cls}}">
+<sc-if value="{{showCc}}" hint-placeholder-val="{{false}}"><div class="oc"><label for="j-cc">Cost Center</label><select id="j-cc" class="fi" value="{{f.costCenterId}}" onChange="{{set.costCenterId}}"><sc-for list="{{ccOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div></sc-if>
+<div class="oc"><label for="j-book">Book Name</label><select id="j-book" class="fi" value="{{f.bookId}}" onChange="{{setBook}}" onBlur="{{bookBlur}}" disabled="{{bookLocked}}"><sc-for list="{{bookOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div>
+<div></div>
+</div>
+<div class="orow r2">
+<div class="oc"><label for="j-no">Voucher No.</label><input id="j-no" class="fi" type="text" value="{{docNo}}" readonly="{{noRo}}" data-stop="1" tabindex="0" onChange="{{setNo}}" onKeyDown="{{noKey}}" autocomplete="off" title="F3: type a voucher no to open it"></div>
+<div class="oc"><label for="j-dt">Date</label><div class="fw dtw" onKeyDown="{{dateKey}}"><dc-import name="DateField" fid="j-dt" cls="fi" value="{{f.date}}" on-change="{{setDate}}" aria="Date"></dc-import></div></div>
+<sc-if value="{{isNote}}" hint-placeholder-val="{{true}}"><div class="oc"><label for="j-brk">Broker</label><div class="fw"><dc-import name="Lookup" fid="j-brk" cls="fi" rows="{{lkx.brokers}}" cols="{{lkx.personCols}}" value="{{f.brokerId}}" on-pick="{{pickBroker}}" ph="Broker" noun="broker"></dc-import></div></div></sc-if>
+<div class="oc"><label for="j-sp">Sales Person</label><div class="fw"><dc-import name="Lookup" fid="j-sp" cls="fi" rows="{{lkx.salesPersons}}" cols="{{lkx.personCols}}" value="{{f.salesPersonId}}" on-pick="{{pickSp}}" ph="Sales Person" noun="person"></dc-import></div></div>
+<div class="oc"><label for="j-cd">Cr Days</label><input id="j-cd" class="fi r" type="text" inputmode="numeric" value="{{f.crDays}}" onChange="{{set.crDays}}" autocomplete="off"></div>
+<span class="bal" title="Balance of the account in focus">{{balL}}</span>
+</div>
 </section>
-<section class="sec items">
-<div class="sh"><h2>Accounts</h2><span class="muted" style="font-size: 12.5px">{{gridNote}}</span></div>
-<div class="tw"><table class="it">
-<thead><tr><th>#</th><th>Account code</th><th>Account name</th><th class="r">Debit</th><th class="r">Credit</th><th>Bill no.</th><th>Remark</th><th>Item name</th><th class="r">Per USD rate</th><th class="r">USD amount</th></tr></thead>
+
+<section class="items" aria-label="Accounts">
+<div class="tw">
+<table data-noresize="1">
+<thead><tr><th class="n">#</th><th style="width: 26%; min-width: 230px">Account Name</th><th class="r" style="width: 13%; min-width: 110px">Debit</th><th class="r" style="width: 13%; min-width: 110px">Credit</th><sc-if value="{{showItem}}" hint-placeholder-val="{{false}}"><th style="width: 12%; min-width: 140px">Item Name</th></sc-if><th style="width: 13%; min-width: 120px">Bill No</th><th style="min-width: 220px">Remark</th><th style="width: 16px"></th><th style="width: 30px"></th></tr></thead>
 <tbody>
-<sc-for list="{{lines}}" as="l" hint-placeholder-count="3"><tr><td class="n">{{l.n}}</td><td><input class="cin" type="text" aria-label="Account code" value="{{l.code}}" onChange="{{l.on.code}}" style="width: 96px"></td><td><span style="display: block; width: 280px"><dc-import name="Lookup" cls="cin" rows="{{lkx.accounts}}" cols="{{lkx.accCols}}" value="{{l.accountId}}" text="{{l.name}}" on-pick="{{l.pickAcc}}" ph="Search account" aria="Account name" noun="account" exit="table"></dc-import></span></td><td><input class="cin r" type="text" aria-label="Debit" value="{{l.debit}}" onChange="{{l.on.debit}}" style="width: 110px"></td><td><input class="cin r" type="text" aria-label="Credit" value="{{l.credit}}" onChange="{{l.on.credit}}" style="width: 110px"></td><td><input class="cin" type="text" aria-label="Bill no" value="{{l.billNo}}" onChange="{{l.on.billNo}}" style="width: 130px"></td><td><input class="cin" type="text" aria-label="Remark" value="{{l.remark}}" onChange="{{l.on.remark}}" style="width: 150px"></td><td><span style="display: block; width: 170px"><dc-import name="Lookup" cls="cin" rows="{{lkx.items}}" cols="{{lkx.itemCols}}" value="{{l.itemId}}" text="{{l.itemName}}" on-pick="{{l.pickItem}}" ph="Item" aria="Item name" noun="item"></dc-import></span></td><td><input class="cin r" type="text" aria-label="Per USD rate" value="{{l.usdRate}}" onChange="{{l.on.usdRate}}" style="width: 84px"></td><td><input class="cin r" type="text" aria-label="USD amount" value="{{l.usdAmt}}" onChange="{{l.on.usdAmt}}" style="width: 96px"></td></tr></sc-for>
+<sc-for list="{{grid}}" as="g" hint-placeholder-count="2">
+<tr class="{{g.cls}}" onFocus="{{g.focus}}" onMouseDown="{{g.focus}}">
+<td class="n">{{g.n}}</td>
+<td><dc-import name="Lookup" fid="{{g.idA}}" cls="cin" rows="{{lkx.accounts}}" cols="{{lkx.accCols}}" value="{{g.accountId}}" on-pick="{{g.pickAcc}}" ph="Account Name" noun="account" disabled="{{gridRo}}"></dc-import></td>
+<td><input id="{{g.idD}}" class="cin r" type="text" inputmode="decimal" aria-label="Debit" value="{{g.debit}}" onChange="{{g.setDr}}" onBlur="{{g.blurDr}}" autocomplete="off" disabled="{{gridRo}}"></td>
+<td><input id="{{g.idC}}" class="cin r" type="text" inputmode="decimal" aria-label="Credit" value="{{g.credit}}" onChange="{{g.setCr}}" onBlur="{{g.blurCr}}" autocomplete="off" disabled="{{gridRo}}"></td>
+<sc-if value="{{showItem}}" hint-placeholder-val="{{false}}"><td><dc-import name="Lookup" fid="{{g.idI}}" cls="cin" rows="{{lkx.items}}" cols="{{lkx.itemCols}}" value="{{g.itemId}}" on-pick="{{g.pickItem}}" ph="Item Name" noun="item" disabled="{{gridRo}}"></dc-import></td></sc-if>
+<td><input id="{{g.idB}}" class="cin bn" type="text" aria-label="Bill No — Enter to adjust bills" title="Enter: adjust against bills" value="{{g.billNo}}" onChange="{{noop}}" onKeyDown="{{g.billKey}}" onDoubleClick="{{g.openAdj}}" data-enter="keep" autocomplete="off" readonly data-stop="1" tabindex="0"></td>
+<td><dc-import name="Lookup" fid="{{g.idR}}" cls="cin" rows="{{lkx.narrations}}" cols="{{lkx.narrCols}}" value="{{g.narr}}" text="{{g.narrText}}" on-pick="{{g.pickNarr}}" on-new="{{g.newNarr}}" ph="Remark" noun="narration" disabled="{{gridRo}}"></dc-import></td>
+<td><span id="{{g.idT}}" class="tmp" tabindex="0" data-stop="1" aria-label="End of row"></span></td>
+<td><button class="del" type="button" tabindex="-1" onClick="{{g.del}}" title="Delete this row" aria-label="Delete row" disabled="{{gridRo}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></td>
+</tr>
+</sc-for>
 </tbody>
-<tfoot><tr><td></td><td></td><td>Total · {{tt.n}}</td><td class="r">{{tt.dr}}</td><td class="r">{{tt.cr}}</td><td colspan="5" class="muted" style="font-weight: 400">{{tt.diff}}</td></tr></tfoot>
-</table></div>
-</section>
-<section class="sec">
-<div class="cols3">
-<div class="box"><h3>GST &amp; TDS</h3><div class="flg"><sc-for list="{{tax}}" as="k" hint-placeholder-count="10"><div class="fl"><label>{{k.a}}</label><input class="inp" type="text" value="{{k.b}}" aria-label="{{k.a}}" onChange="{{k.on}}"></div></sc-for></div></div>
-<div class="box"><h3>Adjustment details</h3>
-<table class="it" style="font-size: 13px"><thead><tr><th>Ref. type</th><th>Bill no.</th><th>Date</th><th class="r">Pending</th><th class="r">Amount</th></tr></thead>
-<tbody><sc-for list="{{adj}}" as="a" hint-placeholder-count="2"><tr><td class="t2">{{a.type}}</td><td>{{a.no}}</td><td class="t2">{{a.dt}}</td><td class="r">{{a.pend}}</td><td class="r"><input class="cin r" type="text" aria-label="Adjust amount" value="{{a.amt}}" onChange="{{a.on}}" style="width: 96px"></td></tr></sc-for>
-<sc-if value="{{noAdj}}" hint-placeholder-val="{{false}}"><tr><td colspan="5" class="muted" style="text-align: center">Not adjusted against any bill</td></tr></sc-if></tbody></table>
-<sc-if value="{{canAdj}}" hint-placeholder-val="{{true}}"><select class="inp" aria-label="Add a bill" value="" onChange="{{addAdj}}" style="margin-top: 6px"><option value="">+ Adjust against a bill…</option><sc-for list="{{openOpts}}" as="o" hint-placeholder-count="2"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></sc-if>
-</div>
-<div class="box"><h3>Amount</h3><sc-for list="{{am}}" as="k" hint-placeholder-count="5"><div class="{{k.c}}"><span>{{k.a}}</span><span>{{k.b}}</span></div></sc-for></div>
+<tfoot><tr><td></td><td>{{footN}}</td><td class="r">{{dbTot}}</td><td class="r">{{crTot}}</td><sc-if value="{{showItem}}" hint-placeholder-val="{{false}}"><td></td></sc-if><td></td><td></td><td></td><td></td></tr></tfoot>
+</table>
 </div>
 </section>
+<div class="words" role="status">{{words}}</div>
+
+<section class="low" aria-label="Remark and taxes">
+<div class="{{lr1Cls}}">
+<div class="rmk"><label for="j-rmk">Remark</label><textarea id="j-rmk" class="fi" value="{{f.remark}}" onChange="{{set.remark}}" onKeyDown="{{rmkKey}}" data-enter="keep"></textarea></div>
+<sc-if value="{{isNote}}" hint-placeholder-val="{{true}}"><div class="einv">
+<div class="oc"><label for="j-irn">IRN No</label><input id="j-irn" class="fi" type="text" value="{{f.irn}}" onChange="{{set.irn}}" autocomplete="off"></div>
+<div class="oc"><label for="j-ack">Ack No</label><input id="j-ack" class="fi" type="text" value="{{f.ackNo}}" onChange="{{set.ackNo}}" autocomplete="off"></div>
+<div class="oc"><label for="j-ackdt">Ack Dt</label><div class="fw dtw"><dc-import name="DateField" fid="j-ackdt" cls="fi" value="{{f.ackDt}}" on-change="{{set.ackDtV}}" aria="Ack Dt"></dc-import></div></div>
+<div class="pair"><div class="oc"><label for="j-pvn">Party Vch No :</label><input id="j-pvn" class="fi" type="text" value="{{f.partyVchNo}}" onChange="{{set.partyVchNo}}" autocomplete="off"></div>
+<div class="oc"><label for="j-pvd">Party Vch Dt :</label><div class="fw dtw"><dc-import name="DateField" fid="j-pvd" cls="fi" value="{{f.partyVchDt}}" on-change="{{set.partyVchDtV}}" aria="Party Vch Dt"></dc-import></div></div></div>
+<sc-if value="{{showCrParty}}" hint-placeholder-val="{{false}}"><div class="oc"><label for="j-crp">Cr. Nt. Party Name</label><div class="fw"><dc-import name="Lookup" fid="j-crp" cls="fi" rows="{{lkx.accounts}}" cols="{{lkx.accCols}}" value="{{f.crPartyId}}" text="{{f.crParty}}" on-pick="{{pickCrParty}}" ph="Cr. Nt. Party Name" noun="account"></dc-import></div></div></sc-if>
+</div><div></div></sc-if>
 </div>
-<div class="actbar">
-<button class="btn no" type="button" onClick="{{remove}}" disabled="{{busy}}">Delete</button>
+<div class="lr2">
+<sc-if value="{{isNote}}" hint-placeholder-val="{{true}}"><div class="oc"><label for="j-hsn">HSN Code</label><input id="j-hsn" class="fi" type="text" value="{{f.hsn}}" onChange="{{set.hsn}}" onKeyDown="{{hsnKey}}" data-enter="keep" autocomplete="off"></div></sc-if>
+<sc-if value="{{showSlab}}" hint-placeholder-val="{{true}}"><div class="oc"><label for="j-slab">Tax Slab</label><select id="j-slab" class="fi" value="{{f.slab}}" onChange="{{setSlab}}"><option value=""></option><sc-for list="{{slabOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></div></sc-if>
+<sc-if value="{{showSlabGap}}" hint-placeholder-val="{{false}}"><div></div></sc-if>
+<div></div>
+<div class="oc"><label for="j-bt">Before Tax Amount</label><input id="j-bt" class="fi r" type="text" value="{{f.beforeTax}}" readonly="{{roBt}}" onChange="{{set.beforeTax}}" onKeyDown="{{f3.bt}}" autocomplete="off" title="F3: edit"></div>
+<div class="oc"><label for="j-bno">Bill No</label><input id="j-bno" class="fi" type="text" value="{{f.billNo}}" onChange="{{set.billNo}}" autocomplete="off"></div>
+<div class="oc"><label for="j-bdt">Bill Date</label><div class="fw dtw"><dc-import name="DateField" fid="j-bdt" cls="fi" value="{{f.billDate}}" on-change="{{set.billDateV}}" aria="Bill Date"></dc-import></div></div>
+</div>
+<sc-if value="{{isNote}}" hint-placeholder-val="{{true}}"><div class="taxg">
+<div class="grp"><b>CGST</b><div class="two"><div><label for="j-cgp">Per(%)</label><input id="j-cgp" class="fi r" type="text" inputmode="decimal" value="{{f.cgstPct}}" onChange="{{set.cgstPct}}" autocomplete="off"></div><div><label for="j-cga">Amount</label><input id="j-cga" class="fi r" type="text" value="{{f.cgst}}" readonly="{{roC}}" onChange="{{set.cgst}}" onKeyDown="{{f3.c}}" autocomplete="off" title="F3: edit"></div></div></div>
+<div class="grp"><b>SGST / UGST</b><div class="two"><div><label for="j-sgp">Per(%)</label><input id="j-sgp" class="fi r" type="text" inputmode="decimal" value="{{f.sgstPct}}" onChange="{{set.sgstPct}}" autocomplete="off"></div><div><label for="j-sga">Amount</label><input id="j-sga" class="fi r" type="text" value="{{f.sgst}}" readonly="{{roS}}" onChange="{{set.sgst}}" onKeyDown="{{f3.s}}" autocomplete="off" title="F3: edit"></div></div></div>
+<div class="grp"><b>IGST</b><div class="two"><div><label for="j-igp">Per(%)</label><input id="j-igp" class="fi r" type="text" inputmode="decimal" value="{{f.igstPct}}" onChange="{{set.igstPct}}" autocomplete="off"></div><div><label for="j-iga">Amount</label><input id="j-iga" class="fi r" type="text" value="{{f.igst}}" readonly="{{roI}}" onChange="{{set.igst}}" onKeyDown="{{f3.i}}" autocomplete="off" title="F3: edit"></div></div></div>
+<div class="grp"><b>TCS</b><div class="two"><div><label for="j-tcp">Per(%)</label><input id="j-tcp" class="fi r" type="text" inputmode="decimal" value="{{f.tcsPct}}" onChange="{{setTcsPct}}" autocomplete="off"></div><div><label for="j-tca">Amount</label><input id="j-tca" class="fi r" type="text" value="{{f.tcs}}" onChange="{{set.tcs}}" autocomplete="off"></div></div></div>
+<div class="grp"><b>CESS</b><div class="two"><div><label for="j-cep">Per(%)</label><input id="j-cep" class="fi r" type="text" inputmode="decimal" value="{{f.cessPct}}" onChange="{{set.cessPct}}" autocomplete="off"></div><div><label for="j-cea">Amount</label><input id="j-cea" class="fi r" type="text" value="{{f.cess}}" onChange="{{set.cess}}" autocomplete="off"></div></div></div>
+</div></sc-if>
+<sc-if value="{{showTds}}" hint-placeholder-val="{{true}}"><div class="lr3">
+<div class="oc"><label for="j-tds">TDS Amount</label><input id="j-tds" class="fi r" type="text" inputmode="decimal" value="{{f.tdsAmt}}" onChange="{{set.tdsAmt}}" autocomplete="off"></div>
+<button class="btn" type="button" onClick="{{openTds}}">T.D.S. Details</button>
+</div></sc-if>
+</section>
+
+<section class="dock" aria-label="Details">
+<div class="dtabs" role="tablist"><button type="button" role="tab" class="{{dk.a}}" onClick="{{dockA}}" data-enter="skip">Adjustment Details</button><button type="button" role="tab" class="{{dk.h}}" onClick="{{dockH}}" data-enter="skip">History</button></div>
+<sc-if value="{{dockOpenA}}" hint-placeholder-val="{{false}}"><div class="dbody">
+<sc-if value="{{ad.has}}" hint-placeholder-val="{{true}}"><table class="mini"><thead><tr><th>Code</th><th>Reffrence Type</th><th>Bill No.</th><th>Date</th><th>Recv. Dt</th><th>Refference No</th><th>Refference Account</th><th class="r">Amount</th><th class="r">Bill Amount</th><th>Cheque No</th><th>Bill Adjustment</th><th>EntryCode</th></tr></thead><tbody><sc-for list="{{ad.rows}}" as="x" hint-placeholder-count="3"><tr><td>{{x.code}}</td><td>{{x.t}}</td><td>{{x.no}}</td><td>{{x.dt}}</td><td>{{x.rdt}}</td><td>{{x.ref}}</td><td>{{x.acc}}</td><td class="r">{{x.amt}}</td><td class="r">{{x.net}}</td><td>{{x.chq}}</td><td>{{x.adj}}</td><td>{{x.ec}}</td></tr></sc-for></tbody></table></sc-if>
+<sc-if value="{{ad.none}}" hint-placeholder-val="{{false}}"><div class="muted">Nothing is adjusted against this voucher</div></sc-if>
+</div></sc-if>
+<sc-if value="{{dockOpenH}}" hint-placeholder-val="{{false}}"><div class="dbody"><b style="font-size: 12.5px">Jv Adjustment Details</b><pre>{{hist}}</pre></div></sc-if>
+</section>
+</div>
+
+<sc-if value="{{showOpen}}" hint-placeholder-val="{{false}}">
+<aside class="rpanel" aria-label="Show Vouchers">
+<div class="rph"><b>Show Vouchers</b><span class="muted" style="font-size: 12px">From Dt</span><div class="fw"><dc-import name="DateField" fid="sv-from" cls="fi" value="{{sv.from}}" on-change="{{sv.setFrom}}" aria="From Dt"></dc-import></div><span class="muted" style="font-size: 12px">To Dt</span><div class="fw"><dc-import name="DateField" fid="sv-to" cls="fi" value="{{sv.to}}" on-change="{{sv.setTo}}" aria="To Dt"></dc-import></div></div>
+<div class="rpl"><sc-if value="{{sv.has}}" hint-placeholder-val="{{true}}"><table class="mini" style="width: 100%"><thead><tr><th>Voucher No</th><th>Date</th><th>Account Name</th><th>Expense Name</th><th>Bill No</th><th class="r">Debit</th><th class="r">Credit</th><th>Remark</th><th>Book Name</th><th>Is E-Invoice Cancle?</th><th>Collection Person</th></tr></thead><tbody><sc-for list="{{sv.rows}}" as="x" hint-placeholder-count="6"><tr class="{{x.cls}}" onClick="{{x.open}}" title="Open"><td>{{x.no}}</td><td>{{x.dt}}</td><td style="max-width: 160px; overflow: hidden; text-overflow: ellipsis">{{x.party}}</td><td style="max-width: 140px; overflow: hidden; text-overflow: ellipsis">{{x.exp}}</td><td>{{x.bill}}</td><td class="r">{{x.dr}}</td><td class="r">{{x.cr}}</td><td style="max-width: 160px; overflow: hidden; text-overflow: ellipsis">{{x.rmk}}</td><td>{{x.book}}</td><td>{{x.canc}}</td><td>{{x.coll}}</td></tr></sc-for></tbody></table></sc-if><sc-if value="{{sv.none}}" hint-placeholder-val="{{false}}"><div class="pempty">{{sv.msg}}</div></sc-if></div>
+</aside>
+</sc-if>
+</div>
+
+<div class="act">
+<span class="{{noteCls}} note" role="status" title="{{note}}">{{note}}</span>
 <div style="flex: 1"></div>
-<span class="{{noteCls}}" style="font-size: 13px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap" role="status" title="{{note}}">{{note}}</span>
-<a class="btn gh" href="{{listHref}}">{{closeL}}</a>
-<sc-if value="{{shareId}}"><dc-import name="Share" vid="{{shareId}}" hint-size="80px,34px"></dc-import></sc-if>
-<button class="btn" type="button" onClick="{{print}}" disabled="{{busy}}">Print</button>
-<button class="btn pr" type="button" onClick="{{save}}" disabled="{{busy}}" data-save="1">{{saveL}}</button>
+<button class="btn pr" type="button" onClick="{{save}}" disabled="{{busy}}" data-save="1">{{saveL}} <kbd>F2</kbd></button>
+<button class="btn no" type="button" onClick="{{remove}}" disabled="{{noDel}}" data-enter="skip">Delete</button>
+<button class="btn" type="button" onClick="{{cancel}}" data-enter="skip">Cancel</button>
+<a class="btn gh" href="{{regHref}}" data-enter="skip">Close <kbd>Esc</kbd></a>
 </div>
 </div>
 <div class="aiw"><dc-import name="Assistant" theme="{{theme}}" page="led" hint-size="52px,960px"></dc-import></div>
+
+<sc-if value="{{ba.open}}" hint-placeholder-val="{{false}}">
+<div class="ov" onMouseDown="{{ba.backdrop}}">
+<div class="dlg" role="dialog" aria-modal="true" aria-label="Bill Adjustment">
+<div class="dh"><b>Bill Adjustment</b><span>{{ba.sub}}</span><input id="ba-q" class="fi sq" type="search" placeholder="Search bill no, date, book, broker…" value="{{ba.q}}" onChange="{{ba.onQ}}" onKeyDown="{{ba.key}}" autocomplete="off"></div>
+<div class="dsum"><span class="rem">Remaining Amount<b>{{ba.rem}}</b></span><span>Adjustment Amount<b>{{ba.tot}}</b></span><span>Selected Total Bill<b>{{ba.selN}}</b></span><span>Selected Bill Net Amount<b>{{ba.selAmt}}</b></span></div>
+<div class="db"><sc-if value="{{ba.has}}" hint-placeholder-val="{{true}}"><div class="tw lt"><table>
+<thead><tr><sc-for list="{{ba.cols}}" as="c" hint-placeholder-count="14"><th class="{{c.a}}">{{c.l}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{ba.rows}}" as="r" hint-placeholder-count="6"><tr class="{{r.cls}}" onClick="{{r.pick}}"><td><input type="checkbox" checked="{{r.on}}" onChange="{{r.tog}}" aria-label="{{r.no}}" tabindex="-1"></td><sc-for list="{{r.cells}}" as="x" hint-placeholder-count="14"><sc-if value="{{x.ed}}" hint-placeholder-val="{{false}}"><td class="r"><input id="{{x.id}}" class="{{x.ic}}" type="text" inputmode="decimal" aria-label="{{x.al}} {{r.no}}" value="{{x.v}}" onChange="{{x.on}}" onKeyDown="{{x.key}}" onClick="{{x.stop}}" autocomplete="off" data-enter="keep"></td></sc-if><sc-if value="{{x.ro}}" hint-placeholder-val="{{true}}"><td class="{{x.a}}">{{x.v}}</td></sc-if></sc-for></tr></sc-for></tbody>
+<tfoot><tr><sc-for list="{{ba.foot}}" as="x" hint-placeholder-count="14"><td class="{{x.a}}">{{x.v}}</td></sc-for></tr></tfoot>
+</table></div></sc-if><sc-if value="{{ba.none}}" hint-placeholder-val="{{false}}"><div class="pempty">{{ba.msg}}</div></sc-if></div>
+<div class="df"><sc-if value="{{ba.more}}" hint-placeholder-val="{{false}}"><span class="tag t-blue">{{ba.more}}</span></sc-if><span class="muted">↑ ↓ move · Enter or click ticks a bill · type the Adj Amount · Ctrl + Enter OK · Esc close</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{ba.close}}">Close <kbd>Esc</kbd></button><button class="btn pr" type="button" onClick="{{ba.ok}}">Add &amp; OK <kbd>Ctrl+Enter</kbd></button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hs.open}}" hint-placeholder-val="{{false}}">
+<div class="ov" onMouseDown="{{hs.backdrop}}">
+<div class="dlg md" role="dialog" aria-modal="true" aria-label="Hsn Wise Tax Slab">
+<div class="dh"><b>Hsn Wise Tax Slab</b><input id="hs-q" class="fi sq" type="search" placeholder="Search" value="{{hs.q}}" onChange="{{hs.onQ}}" onKeyDown="{{hs.key}}" autocomplete="off"></div>
+<div class="db"><sc-if value="{{hs.has}}" hint-placeholder-val="{{true}}"><div class="tw lt"><table style="width: 100%"><thead><tr><th>Hsn Code</th><th>Applicable Dt</th><th>Description</th><th class="r">CGST</th><th class="r">SGST</th><th class="r">IGST</th></tr></thead><tbody><sc-for list="{{hs.rows}}" as="r" hint-placeholder-count="6"><tr class="{{r.cls}}" onClick="{{r.pick}}" onDoubleClick="{{r.use}}"><td>{{r.name}}</td><td>{{r.dt}}</td><td>{{r.desc}}</td><td class="r">{{r.c}}</td><td class="r">{{r.s}}</td><td class="r">{{r.i}}</td></tr></sc-for></tbody></table></div></sc-if><sc-if value="{{hs.none}}" hint-placeholder-val="{{false}}"><div class="pempty">No HSN matches</div></sc-if></div>
+<div class="df"><span class="muted">↑ ↓ move · Enter picks · Esc close</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{hs.close}}">Close <kbd>Esc</kbd></button></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{td.open}}" hint-placeholder-val="{{false}}">
+<div class="ov" onMouseDown="{{td.backdrop}}">
+<div class="dlg sm" role="dialog" aria-modal="true" aria-label="T.D.S. Details" data-entry="1">
+<div class="dh"><b>T.D.S. Details</b></div>
+<div class="tdsf">
+<label for="td-g">Gross Amount</label><input id="td-g" class="fi r" type="text" inputmode="decimal" value="{{td.gross}}" onChange="{{td.setGross}}" autocomplete="off">
+<label for="td-a">T.D.S. Account</label><dc-import name="Lookup" fid="td-a" cls="fi" rows="{{lkx.tdsAccounts}}" cols="{{lkx.accCols}}" value="{{td.accountId}}" on-pick="{{td.pickAcc}}" ph="T.D.S. Account" noun="account"></dc-import>
+<label for="td-s">T.D.S. Section</label><select id="td-s" class="fi" value="{{td.sectionId}}" onChange="{{td.setSection}}"><option value=""></option><sc-for list="{{lkx.tdsSections}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.l}}</option></sc-for></select>
+<label for="td-p">T.D.S. (%)</label><input id="td-p" class="fi r" type="text" inputmode="decimal" value="{{td.pct}}" onChange="{{td.setPct}}" autocomplete="off">
+<label for="td-u">Surcharge(%)</label><input id="td-u" class="fi r" type="text" inputmode="decimal" value="{{td.sur}}" onChange="{{td.setSur}}" autocomplete="off">
+<label for="td-c">Cess</label><input id="td-c" class="fi r" type="text" inputmode="decimal" value="{{td.cess}}" onChange="{{td.setCess}}" onKeyDown="{{td.cessKey}}" autocomplete="off">
+<label for="td-t">Total T.D.S.</label><input id="td-t" class="fi r" type="text" inputmode="decimal" value="{{td.amt}}" onChange="{{td.setAmt}}" autocomplete="off">
+<label for="td-d">T.D.S. Date</label><dc-import name="DateField" fid="td-d" cls="fi" value="{{td.date}}" on-change="{{td.setDate}}" aria="T.D.S. Date"></dc-import>
+</div>
+<div class="df"><span class="muted">{{td.msg}}</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{td.close}}" data-enter="skip">Close</button><button class="btn pr" type="button" onClick="{{td.ok}}" data-save="1">Save</button></div>
+</div>
+</div>
+</sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"kind":{"editor":"enum","default":"dn","options":["jv","dn","cn"]},"mode":{"editor":"enum","default":"new","options":["new","view"]},"$preview":{"width":1440,"height":960}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"kind":{"editor":"enum","default":"dn","options":["jv","dn","cn"]},"mode":{"editor":"enum","default":"new","options":["new","view"]},"$preview":{"width":1440,"height":1000}}'>
+/**
+ * Journal voucher, debit note and credit note — the old software's FrmJounralVoucher (Ftype JOUNRAL / DBNT / CRNT),
+ * as its designer layout (no saved layout exists for the note books):
+ *   tool bar  Option (Party Master …) · Show Record · |< < [Enter Voucher No Here....] > >| · Print · [ user ] date · Show Vouchers
+ *   rows      [Cost Center] Book Name / Voucher No. · Date · Broker · Sales Person · Cr Days · the balance of the account in focus
+ *   grid      Account Name · Debit · Credit · [Item Name: book setting ItemInJV] · Bill No (Enter: Bill Adjustment) · Remark
+ *             (Narration Master; new text: "Do You Want To Insert Narration?") — Σ Debit / Σ Credit; the amount in words
+ *   below     Remark | IRN No · Ack No · Ack Dt · Party Vch No : / Party Vch Dt : · [Cr. Nt. Party Name]
+ *             HSN Code (Enter: Hsn Wise Tax Slab) · Tax Slab · Before Tax Amount · Bill No · Bill Date
+ *             CGST · SGST / UGST · IGST · TCS · CESS (Per(%) / Amount) · TDS Amount · T.D.S. Details (book Bok_IsTds)
+ *   then      Save (F2) · Delete · Cancel · Close (Esc); docked Adjustment Details / History, Show Vouchers.
+ * A note has two rows: the first account (party) debited on a debit note and credited on a credit note — its amount
+ * goes on the other side of the second row by itself — and the second account. With the totals equal the old
+ * CalculationForGst works the tax back out of the amount: TotalTax = CGST % + SGST % (the party in the company's
+ * state, else IGST %), TCS = amt × TCS % first, Before Tax = (amt − TCS) ÷ ((100 + TotalTax) ÷ 100), each tax = Before
+ * Tax × its % (rounded to paise). The server writes the rows as the old JVMst (documents.ts noteEntryLines).
+ * The journal voucher (JOUNRAL) has the free rows, no Broker / IRN / Party Vch / HSN / taxes, as the old form hides.
+ */
+const KINDS = {
+  jv: { ft: 'JOUNRAL', type: 'JOURNAL', slug: 'journals', title: 'Journal Voucher', reg: 'Journal register', list: 'JournalVoucherList', entry: 'JournalVoucherEntry', side: 'jvo', books: [21, 22], auto: [21] },
+  dn: { ft: 'DBNT', type: 'DEBIT_NOTE', slug: 'debit-notes', title: 'Debit Note', reg: 'Debit note register', list: 'DebitNoteList', entry: 'DebitNoteEntry', side: 'dn', books: [19, 35], auto: [35] },
+  cn: { ft: 'CRNT', type: 'CREDIT_NOTE', slug: 'credit-notes', title: 'Credit Note', reg: 'Credit note register', list: 'CreditNoteList', entry: 'CreditNoteEntry', side: 'cn', books: [20, 34], auto: [34] }
+};
+// old Bill Adjustment's designer columns (FrmBillAdjustment GridView1, no layout saved for these forms), in their order
+const BA_COLS = [['no', 'Bill No'], ['dt', 'Date'], ['net', 'Net Amt', 'r'], ['paid', 'Paid Amt', 'r'], ['rem', 'Remain Amt', 'r'], ['qty', 'Qty', 'r'], ['taxable', 'TaxableAmt', 'r'], ['sgst', 'SGstAmt', 'r'],
+  ['cgst', 'CGstAmt', 'r'], ['igst', 'IGstAmt', 'r'], ['brk', 'Broker'], ['intp', 'Int (%)', 'r'], ['diff', 'Difference', 'r'], ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['tdisc', 'Tot. Discount', 'r'],
+  ['tfr', 'Tot. Frieght', 'r'], ['cp', 'Collection Person'], ['avg', 'Avg Rate', 'r'], ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'],
+  ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']];
+// the bills the old journal form adjusts (Sal_PurBillRecAmt Ftype In ('PUR','SAL','GENSAL','GENPUR'))
+const ADJ_TYPES = ['SALE_BILL', 'GENERAL_SALE', 'PURCHASE_BILL', 'GENERAL_PURCHASE'];
+const RECV = ['SALE_BILL', 'GENERAL_SALE'];
+const FT = { SALE_BILL: 'SAL', PURCHASE_BILL: 'PUR', DEBIT_NOTE: 'DBNT', INTEREST_DEBIT_NOTE: 'DBNT', CREDIT_NOTE: 'CRNT', GENERAL_PURCHASE: 'GENPUR', GENERAL_SALE: 'GENSAL', SALE_RETURN: 'SALRTN', PURCHASE_RETURN: 'PURRTN', JOURNAL: 'JOUNRAL', RECEIPT: 'BANKREC', PAYMENT: 'BANKPAY', RECEIPT_RETURN: 'BANKRECRTN', PAYMENT_RETURN: 'BANKPAYRTN', OPENING_BALANCE: 'OPENING' };
+const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
+let KEYSEQ = 1;
+
+/** the old NumberToString.InWords: "Ten Thousand Fifty One Rupees Only" */
+const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS = ['', '', 'Twenty ', 'Thirty ', 'Fourty ', 'Fifty ', 'Sixty ', 'Seventy ', 'Eighty ', 'Ninety '];
+function w2(n) { return n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + ONES[n % 10]; }
+function inWords(v) {
+  const x = Math.abs(Number(v) || 0); let rs = Math.floor(x + 1e-9); const ps = Math.round((x - rs) * 100);
+  const cr = Math.floor(rs / 1e7); rs %= 1e7; const lk = Math.floor(rs / 1e5); rs %= 1e5; const th = Math.floor(rs / 1e3); rs %= 1e3; const hu = Math.floor(rs / 100); const te = rs % 100;
+  let s = '';
+  if (cr) s += w2(cr) + ' Crore '; if (lk) s += w2(lk) + ' Lakh '; if (th) s += w2(th) + ' Thousand '; if (hu) s += ONES[hu] + ' Hundred '; if (te) s += w2(te);
+  const whole = Math.floor(x + 1e-9);
+  s = s.trim() + (whole === 1 ? ' Rupee ' : ' Rupees ');
+  if (ps) s += ' And ' + w2(ps) + ' Paise ';
+  return (s + ' Only').replace(/\s+/g, ' ').trim();
+}
+
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { f: this.blank(), lines: [this.blankLine()], adj: [], open: [], note: '', err: false, busy: false, saved: false }; }
-  /* live data layer: present in the app, absent on the design canvas (sample data is used there) */
+  constructor(p) {
+    super(p);
+    this.state = { f: this.blank(), rows: [this.blankRow()], tds: this.blankTds(), cur: 0, note: '', err: false, busy: false, edit: null, ba: null, hs: null, td: null, menu: false, dock: '', show: false, sv: null, svq: '', ro: { bt: true, c: true, s: true, i: true }, noEdit: false, bookLocked: false, bal: null };
+  }
+  K() { return KINDS[this.props.kind] || KINDS.dn; }
+  isNote() { return this.props.kind !== 'jv'; }
+  isDN() { return this.props.kind === 'dn' || !this.props.kind; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
   go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
-  kind() { return this.props.kind || 'dn'; }
-  K() {
-    return {
-      jv: { slug: 'journals', type: 'JOURNAL', title: 'Journal voucher', reg: 'Journal register', list: 'JournalVoucherList', entry: 'JournalVoucherEntry', side: 'jvo', party: false },
-      dn: { slug: 'debit-notes', type: 'DEBIT_NOTE', title: 'Debit note', reg: 'Debit note register', list: 'DebitNoteList', entry: 'DebitNoteEntry', side: 'dn', party: true },
-      cn: { slug: 'credit-notes', type: 'CREDIT_NOTE', title: 'Credit note', reg: 'Credit note register', list: 'CreditNoteList', entry: 'CreditNoteEntry', side: 'cn', party: true }
-    }[this.kind()];
+  dmy(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : ''; }
+  iso(d) { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
+  n(v) { return Number(String(v ?? '').replace(/[₹,\s]/g, '')) || 0; }
+  fx(v) { const x = r2(v); return x ? String(x) : '0'; }
+  inr(v, d = 2) { const x = Number(v) || 0; const s = Math.abs(x).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (x < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); }
+  // old ClearText: taxes and TDS 0, HSN the form setting 44 value (HSN Coded For CRNT And DBNT?), the rest empty; the date stays
+  blank(date, lk0) {
+    const lk = lk0 || (this.state && this.state.lk) || {}; const fs = (lk.formSettings || {})[this.K().ft] || [];
+    const hsn = this.isNote() && fs.includes(44) ? String((lk.formSettingValues || {})['44'] || '') : '';
+    return { costCenterId: '', bookId: '', date: date || this.today(), brokerId: '', salesPersonId: '', crDays: '0', remark: '', irn: '', ackNo: '', ackDt: '', partyVchNo: '', partyVchDt: '', crPartyId: '', crParty: '',
+      hsn, slab: '', beforeTax: '0', billNo: '', billDate: '', cgstPct: '0', cgst: '0', sgstPct: '0', sgst: '0', igstPct: '0', igst: '0', tcsPct: '0', tcs: '0', cessPct: '0', cess: '0', tdsAmt: '0' };
   }
-  blank() { return { bookId: '', costCenterId: '', date: this.today(), partyId: '', secondAccountId: '', creditDays: '', billNo: '', billDate: '', partyVchNo: '', partyVchDate: '', crNoteParty: '', brokerId: '', salesPersonId: '', remark: '',
-    gstPct: '', beforeTax: '', hsn: '', cgstPct: '', cgst: '', sgstPct: '', sgst: '', igstPct: '', igst: '', tcsPct: '', tcs: '', tdsAmt: '', tdsAccountId: '', provisional: '' }; }
-  blankLine() { return { accountId: null, code: '', name: '', debit: '', credit: '', billNo: '', remark: '', itemId: null, itemName: '', usdRate: '', usdAmt: '' }; }
-  isView() { return this.props.mode === 'view'; }
+  blankRow() { return { key: KEYSEQ++, accountId: '', debit: '', credit: '', billNo: '', narr: '', narrText: '', itemId: '', allocs: null }; }
+  blankTds() { return { accountId: '', sectionId: '', pct: '', sur: '', cess: '', amt: '', gross: '', date: '' }; }
+  fail(m) { this.setState({ note: m, err: true }); return null; }
+  say(m) { try { window.alert(m); } catch (e) {} }
+  focusId(id) { setTimeout(() => { const el = document.getElementById(id); if (el) { el.focus(); try { el.select && el.select(); } catch (e) {} } }, 30); }
+  ledger(id) { const lk = this.state.lk || {}; return (lk.ledgers || []).find((a) => String(a.id) === String(id)) || null; }
+  book() { const lk = this.state.lk || {}; return (lk.books || []).find((b) => String(b.id) === String(this.state.f.bookId)) || null; }
+  rule(n, setting) { const lk = this.state.lk; const src = lk ? (setting ? lk.formSettings : lk.rules) : null; const r = src ? src[this.K().ft] : null; return !!(r && r.includes(n)); }
+  bookSet(name) { const b = this.book(); return !!(b && (b.settings || []).includes(name)); }
 
   componentDidMount() {
-    this.init();
+    const api = this.api(); if (!api) return;
+    let ed = null;
+    try { ed = JSON.parse(window.localStorage.getItem('yf-view-' + this.props.kind) || 'null'); } catch (e) {}
     try { const fl = window.localStorage.getItem('yf-flash'); if (fl) { window.localStorage.removeItem('yf-flash'); this.setState({ note: fl }); } } catch (e) {}
-    if (!this.isView()) return;
-    const key = 'yf-view-' + this.kind();
-    const rd = () => { try { const raw = window.localStorage.getItem(key); if (raw && raw !== this._raw) { this._raw = raw; const r = JSON.parse(raw); this.setState({ rec: r, saved: false }); if (this.api() && r.id) this.open(r.id); } } catch (e) {} };
-    this._rd = rd; rd(); this._iv = setInterval(rd, 700);
-    try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
+    this.onKeys = (e) => this.globalKey(e);
+    // old GridControl1_ProcessGridKey: Enter on the last column (Temp) of the last row
+    this.onEnterAct = (e) => { if (e.detail && e.detail.name === 'temp') this.tempEnter(); };
+    try { window.addEventListener('keydown', this.onKeys); document.addEventListener('yf-enter', this.onEnterAct); } catch (e) {}
+    this.init().then(() => { if (this.props.mode === 'view' && ed && ed.id) this.openDoc(ed.id); else this.focusId('j-book'); });
   }
-  componentWillUnmount() { clearInterval(this._iv); try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('keydown', this.onKeys); document.removeEventListener('yf-enter', this.onEnterAct); } catch (e) {} }
 
+  /** the form's books (old FillBookList: Bok_TraType 19,35 / 20,34 / 21,22, not provisional, not QD) */
+  books(lk) {
+    const K = this.K();
+    return (lk.books || []).filter((b) => b.voucherType === K.type && b.isActive !== false && !b.provisional && !b.qdBook && (b.legacyType == null || K.books.includes(Number(b.legacyType))));
+  }
   async init() {
-    const api = this.api(); if (!api) return; const K = this.K();
+    const api = this.api(); if (!api) return;
     try {
       const lk = await api.lookups();
-      const byName = new Map(); const byCode = new Map(); const byId = new Map();
-      lk.ledgers.forEach((a) => { byId.set(a.id, a); if (!byName.has(a.name.toLowerCase())) byName.set(a.name.toLowerCase(), a); if (a.code) byCode.set(String(a.code).toLowerCase(), a); });
-      const book = lk.books.find((b) => b.voucherType === K.type && b.isDefault) || lk.books.find((b) => b.voucherType === K.type);
-      const cc = lk.costCenters.find((c) => c.isDefault) || lk.costCenters[0];
-      this.setState({ lk, A: { byName, byCode, byId }, f: { ...this.state.f, bookId: this.state.f.bookId || (book ? String(book.id) : ''), costCenterId: this.state.f.costCenterId || (cc ? String(cc.id) : '') } });
-      if (!this.isView()) { const nx = await api.get('/vouchers/' + K.slug + '/next-number', book ? { bookId: book.id } : undefined); this.setState({ nextNo: nx.number }); }
+      const f0 = this.blank(undefined, lk);
+      this.setState({ lk, f: f0 });
+      const list = this.books(lk); const K = this.K();
+      // the old list keeps BookPositionMst's order (none saved here): the user's own book — the default one, else the most used — first
+      const manual = list.filter((b) => !K.auto.includes(Number(b.legacyType)));
+      let book = manual.find((b) => b.isDefault) || null;
+      if (!book && manual.length > 1) { try { const u = await api.get('/vouchers/' + K.slug + '/book-usage'); const top = (u || []).find((x) => manual.some((b) => b.id === x.id)); if (top) book = manual.find((b) => b.id === top.id); } catch (e) {} }
+      if (!book) book = manual[0] || list[0] || null;
+      const cc = (lk.costCenters || []).find((c) => c.isDefault) || (lk.costCenters || [])[0];
+      this.setState({ f: { ...f0, bookId: book ? String(book.id) : '', costCenterId: cc ? String(cc.id) : '' } });
+      this.number(book ? book.id : null);
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
-  async open(id) {
-    const api = this.api();
-    try { const d = await api.get('/vouchers/' + this.K().slug + '/' + id); this.fill(d); } catch (e) { this.setState({ note: api.message(e), err: true }); }
-  }
-  fill(d) {
-    const s = (v) => (v === null || v === undefined ? '' : String(v));
-    const dmy = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : '');
-    const x = d.extra || {};
-    this.setState({ doc: d,
-      f: { bookId: s(d.bookId), costCenterId: s(d.costCenterId), date: dmy(d.date), partyId: s(d.partyId), secondAccountId: s(x.secondAccountId), creditDays: d.creditDays ? s(d.creditDays) : '', billNo: s(x.billNo || d.refNo), billDate: s(x.billDate) || dmy(d.refDate),
-        partyVchNo: s(x.partyVchNo), partyVchDate: s(x.partyVchDate), crNoteParty: s(x.crNoteParty), brokerId: s(d.brokerId), salesPersonId: s(d.salesPersonId), remark: s(d.narration || d.remark).trim(),
-        gstPct: s(x.gstPct), beforeTax: s(x.beforeTax), hsn: s(x.hsn), cgstPct: s(x.cgstPct), cgst: s(x.cgst), sgstPct: s(x.sgstPct), sgst: s(x.sgst), igstPct: s(x.igstPct), igst: s(x.igst), tcsPct: s(x.tcsPct), tcs: s(x.tcs),
-        tdsAmt: s(x.tdsAmt), tdsAccountId: s(x.tdsAccountId), provisional: s(x.provisional) },
-      lines: d.lines.map((l) => { const e = l.extra || {}; return { id: l.id, accountId: l.accountId, code: '', name: l.accountName || '', debit: l.debit ? s(l.debit) : '', credit: l.credit ? s(l.credit) : '', billNo: s(l.remark2),
-        remark: s(l.remark1 || e.lineRemark), itemId: l.itemId, itemName: s(l.itemName), usdRate: s(e.usdRate), usdAmt: s(e.usdAmt) }; }).concat([this.blankLine()]),
-      adj: (d.allocations || []).map((a) => ({ billId: a.billId, no: a.number, dt: dmy(a.date), amount: s(a.amount), was: Number(a.amount) || 0, net: a.net })) });
-    if (d.partyId) this.loadOpen(d.partyId, d.id);
-  }
-  async loadOpen(partyId, exclude) {
-    const api = this.api(); if (!api || !partyId) return;
-    try {
-      const side = this.kind() === 'cn' ? 'payable' : 'receivable';
-      const [a, b] = await Promise.all([api.get('/accounts/' + partyId + '/open-bills', { side, exclude }), api.get('/accounts/' + partyId + '/open-bills', { side: side === 'payable' ? 'receivable' : 'payable', exclude })]);
-      this.setState({ open: a.concat(b) });
-    } catch (e) {}
-  }
-  setF(k, v) {
-    const f = { ...this.state.f, [k]: v };
-    const n = (x) => Number(String(x || '').replace(/,/g, '')) || 0;
-    if (k === 'gstPct' || k === 'beforeTax') {
-      // like the old form: the tax slab and the amount before tax give CGST / SGST (IGST for another state)
-      const inter = !!f.igstPct && n(f.igstPct) > 0; const g = n(f.gstPct), b = n(f.beforeTax);
-      if (inter) Object.assign(f, { igstPct: String(g), igst: (b * g / 100).toFixed(2), cgstPct: '', cgst: '', sgstPct: '', sgst: '' });
-      else Object.assign(f, { cgstPct: g ? String(g / 2) : '', cgst: g ? (b * g / 200).toFixed(2) : '', sgstPct: g ? String(g / 2) : '', sgst: g ? (b * g / 200).toFixed(2) : '' });
-    }
-    if (k === 'partyId' && v) this.loadOpen(Number(v), this.state.doc ? this.state.doc.id : undefined);
-    this.setState({ f, note: this.state.err ? '' : this.state.note, err: false });
-  }
-  setLine(i, k, v, id) {
-    const lines = this.state.lines.slice(); const l = { ...lines[i], [k]: v }; const A = this.state.A;
-    if (A && (k === 'name' || k === 'code')) {
-      const a = id != null ? A.byId.get(Number(id)) : k === 'name' ? A.byName.get(String(v).trim().toLowerCase()) : A.byCode.get(String(v).trim().toLowerCase());
-      l.accountId = a ? a.id : null; if (a) { l.name = a.name; l.code = a.code || ''; }
-    }
-    if (k === 'itemName') { const its = (this.state.lk && this.state.lk.items) || []; const it = id != null ? its.find((x) => x.id === id) : its.find((x) => x.name.toLowerCase() === String(v).trim().toLowerCase()); l.itemId = it ? it.id : null; if (it) l.itemName = it.name; }
-    if (k === 'debit' && v) l.credit = ''; if (k === 'credit' && v) l.debit = '';
-    if ((k === 'usdRate' || k === 'usdAmt') && l.usdRate && l.usdAmt) { const amt = (Number(l.usdRate) || 0) * (Number(l.usdAmt) || 0); if (amt && !l.debit && !l.credit) l.debit = amt.toFixed(2); }
-    lines[i] = l;
-    const last = lines[lines.length - 1]; if (last.name || last.debit || last.credit) lines.push(this.blankLine());
-    this.setState({ lines, note: this.state.err ? '' : this.state.note, err: false });
-  }
-  /** lists and columns for the dropdowns, built once per lookups (not on every keystroke) */
-  lkx(live, lk) {
-    const k = this._lkx;
-    if (k && k.lk === lk && k.live === live) return k.v;
-    const api = this.api();
-    const v = {
-      // party list as the old software's JounralForm / PartyList layout
-      partyCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
-      personCols: [{ k: 'name', l: 'Name', w: 240 }, { k: 'code', l: 'Code', w: 96 }, { k: 'phone', l: 'Phone', w: 130 }, { k: 'city', l: 'City', w: 120 }],
-      accCols: [{ k: 'name', l: 'Account', w: 300 }, { k: 'code', l: 'Code', w: 100 }, { k: 'groupName', l: 'Group', w: 220 }, { k: 'partyGroupName', l: 'Party Group', w: 200 }, { k: 'city', l: 'City', w: 110 }, { k: 'balance', l: 'Balance', w: 130, a: 'r', f: 'bal' }],
-      itemCols: [{ k: 'name', l: 'Item', w: 220 }, { k: 'code', l: 'Code', w: 120 }, { k: 'hsn', l: 'HSN', w: 90 }, { k: 'gstRate', l: 'GST %', w: 70, a: 'r' }],
-      accounts: live ? lk.ledgers || [] : [],
-      items: live ? lk.items || [] : []
-    };
-    this._lkx = { lk, live, v };
-    return v;
-  }
-  body() {
-    const st = this.state, f = st.f, K = this.K();
-    const iso = (d) => { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; };
-    const n = (v) => (v === '' || v === null || v === undefined ? 0 : Number(String(v).replace(/,/g, '')) || 0);
-    const id = (v) => (v ? Number(v) : null);
-    const fail = (m) => { this.setState({ note: m, err: true }); return null; };
-    if (!iso(f.date)) return fail('Date must be dd-mm-yyyy');
-    if (K.party && !f.partyId) return fail('Select the party');
-    const rows = st.lines.filter((l) => l.name || l.debit || l.credit);
-    const bad = rows.findIndex((l) => !l.accountId); if (bad >= 0) return fail('Line ' + (bad + 1) + ': pick the account from the list');
-    if (!rows.length) return fail('Add at least one account line');
-    const partyLine = rows.find((l) => String(l.accountId) === String(f.partyId));
-    const amount = partyLine ? n(partyLine.debit) || n(partyLine.credit) : Math.max(rows.reduce((a, l) => a + n(l.debit), 0), rows.reduce((a, l) => a + n(l.credit), 0));
-    const keep = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v ?? '').trim()]));
-    return {
-      format: 'journal', bookId: id(f.bookId), costCenterId: id(f.costCenterId), date: iso(f.date), partyId: id(f.partyId), brokerId: id(f.brokerId), salesPersonId: id(f.salesPersonId), creditDays: f.creditDays ? n(f.creditDays) : null,
-      refNo: f.billNo || null, refDate: iso(f.billDate), narration: f.remark || null, amount,
-      extra: keep({ secondAccountId: f.secondAccountId, tdsAccountId: f.tdsAccountId, gstPct: f.gstPct, beforeTax: f.beforeTax, hsn: f.hsn, cgstPct: f.cgstPct, cgst: f.cgst, sgstPct: f.sgstPct, sgst: f.sgst, igstPct: f.igstPct, igst: f.igst,
-        tcsPct: f.tcsPct, tcs: f.tcs, tdsAmt: f.tdsAmt, billNo: f.billNo, billDate: f.billDate, partyVchNo: f.partyVchNo, partyVchDate: f.partyVchDate, crNoteParty: f.crNoteParty, provisional: f.provisional,
-        partyDc: partyLine ? (n(partyLine.debit) ? 'Dr' : 'Cr') : '' }),
-      lines: rows.map((l) => ({ accountId: l.accountId, itemId: l.itemId || null, debit: n(l.debit), credit: n(l.credit), remark1: l.remark || null, remark2: l.billNo || null,
-        extra: Object.fromEntries([['usdRate', l.usdRate], ['usdAmt', l.usdAmt]].filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => [k, String(v)])) })),
-      allocations: st.adj.filter((a) => n(a.amount) > 0).map((a) => ({ billId: a.billId, amount: n(a.amount) }))
-    };
-  }
-  async save() {
-    const api = this.api(); const K = this.K();
-    if (!api) { this.setState({ saved: true, note: 'Saved (design preview)', err: false }); return; }
-    const body = this.body(); if (!body) return;
-    this.setState({ busy: true, note: 'Saving…', err: false });
-    try {
-      const doc = this.state.doc ? await api.put('/vouchers/' + K.slug + '/' + this.state.doc.id, body) : await api.post('/vouchers/' + K.slug, body);
-      api.invalidate();
-      if (this.state.doc) { this.fill(doc); this.setState({ busy: false, saved: true, note: '✓ Updated ' + doc.number, err: false }); return; }
-      try { window.localStorage.setItem('yf-view-' + this.kind(), JSON.stringify({ t: Date.now(), id: doc.id, no: doc.number })); window.localStorage.setItem('yf-flash', '✓ Saved ' + doc.number); } catch (e) {}
-      this.go(K.entry.replace('Entry', 'View') + ((this.props.theme ?? 'dark') === 'light' ? 'Light' : '') + '.dc.html');
-    } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
-  }
-  async remove() {
-    const api = this.api(); const doc = this.state.doc; const K = this.K();
-    if (!doc) { this.setState({ f: { ...this.blank(), bookId: this.state.f.bookId, costCenterId: this.state.f.costCenterId }, lines: [this.blankLine()], adj: [], note: 'Cleared', err: false }); return; }
-    if (!api || !window.confirm('Delete ' + doc.number + '?')) return;
-    this.setState({ busy: true });
-    try { await api.del('/vouchers/' + K.slug + '/' + doc.id); api.invalidate(); this.go(K.list + ((this.props.theme ?? 'dark') === 'light' ? 'Light' : '') + '.dc.html'); }
-    catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  async number(bookId) {
+    const api = this.api(); if (!api) return;
+    this.setState({ nextNo: '' });
+    try { const nx = await api.get('/vouchers/' + this.K().slug + '/next-number', bookId ? { bookId } : undefined); if (!this.state.edit) this.setState({ nextNo: nx.number }); }
+    catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
 
-  /* in the app nothing is shown until the real lists have loaded (the design's sample content never appears) */
+  /* ------------------------------------------------------------------------------------ rows */
+  setRow(i, patch, then) { const rows = this.state.rows.slice(); rows[i] = { ...rows[i], ...patch }; this.setState({ rows, note: this.state.err ? '' : this.state.note, err: false }, then); }
+  totals(rows = this.state.rows) { return { db: r2(rows.reduce((a, r) => a + this.n(r.debit), 0)), cr: r2(rows.reduce((a, r) => a + this.n(r.credit), 0)) }; }
+  /** an account picked on a row (old SetPartyEditValues): one already on another row is not taken; on the first row its
+   *  broker and credit days come with it; the balance shows beside Cr Days (OnPartySelection) */
+  pickAcc(i, x) {
+    if (!x) { this.setRow(i, { accountId: '', allocs: null, billNo: '' }); return; }
+    if (this.state.rows.some((r, j) => j !== i && String(r.accountId) === String(x.id))) return;
+    const r = this.state.rows[i];
+    this.setRow(i, { accountId: String(x.id), ...(String(r.accountId) === String(x.id) ? {} : { allocs: null, billNo: '' }) });
+    const a = this.ledger(x.id);
+    if (i === 0 && a) this.setState({ f: { ...this.state.f, brokerId: a.brokerId ? String(a.brokerId) : '', crDays: a.creditDays != null ? String(a.creditDays) : '0' } });
+    this.setState({ cur: i, bal: a ? Number(a.balance) || 0 : 0 });
+  }
+  /** old RepositoryItemTextEditDb_EditValueChanged / ..Cr_: the other side of the row is cleared; on a note the first
+   *  row's amount goes on the other side of the second row; GridView1_CellValueChanged: the first account of a debit
+   *  note is debited, of a credit note credited */
+  setAmt(i, side, v) {
+    const rows = this.state.rows.slice(); const other = side === 'debit' ? 'credit' : 'debit';
+    rows[i] = { ...rows[i], [side]: v };
+    if (this.n(v) && this.n(rows[i][other])) rows[i][other] = '';
+    if (this.isNote() && i === 0 && rows[1]) rows[1] = { ...rows[1], [other]: v, ...(this.n(v) && this.n(rows[1][side]) ? { [side]: '' } : {}) };
+    this.setState({ rows, note: this.state.err ? '' : this.state.note, err: false }, () => this.calcGst());
+  }
+  amtBlur(i, side) {
+    if (!this.isNote() || i !== 0) return;
+    const r = this.state.rows[0]; const v = this.n(r[side]);
+    if (!(v > 0)) return;
+    if (this.isDN() && side === 'credit') { this.say('First account should be debited.'); this.setRow(0, { credit: '' }); if (this.state.rows[1]) this.setRow(1, { debit: '' }); }
+    else if (!this.isDN() && side === 'debit') { this.say('First account should be credited.'); this.setRow(0, { debit: '' }); if (this.state.rows[1]) this.setRow(1, { credit: '' }); }
+  }
+  addRow() {
+    // old: a new row takes the first row's Remark and Bill No; a note's second row its amount on the other side; a
+    // journal's the difference of the totals
+    const rows = this.state.rows.slice(); const r0 = rows[0] || {}; const nr = { ...this.blankRow(), narr: r0.narr, narrText: r0.narrText, billNo: '' };
+    nr.billNo = r0.billNo ? r0.billNo : '';
+    const t = this.totals(rows);
+    if (this.isNote()) { if (this.isDN()) nr.credit = r0.debit; else nr.debit = r0.credit; }
+    else if (this.n(r0.debit) > 0 && t.db > 0) { if (t.db - t.cr) nr.credit = this.fx(t.db - t.cr); }
+    else if (t.cr - t.db) nr.debit = this.fx(t.cr - t.db);
+    rows.push(nr);
+    this.setState({ rows, cur: rows.length - 1 }, () => this.calcGst());
+    this.focusId('jr-' + nr.key + '-a');
+  }
+  delRow(i) {
+    const r = this.state.rows[i];
+    if (!window.confirm('Are You Sure Want To Delete Selected Item?')) return;
+    let rows = this.state.rows.filter((_, j) => j !== i); if (!rows.length) rows = [this.blankRow()];
+    this.setState({ rows, cur: Math.min(this.state.cur, rows.length - 1) }, () => this.calcGst());
+    void r;
+  }
+  /** old GridControl1_ProcessGridKey, Enter on the last column of the last row */
+  tempEnter() {
+    const rows = this.state.rows; const t = this.totals();
+    if (this.isNote() && rows.length === 2) { this.calcGst(); this.focusId('j-rmk'); return; }
+    if (t.db === t.cr && t.db > 0) { this.focusId('j-rmk'); return; }
+    if (window.confirm('Do You Want To Add New Row?')) this.addRow(); else this.focusId('j-rmk');
+  }
+  /** a remark typed that is not in the Narration Master (old RepositoryItemLookUpEditRemark_KeyDown) */
+  async newNarr(i, text) {
+    const api = this.api(); if (!api) return;
+    if (!window.confirm('Do You Want To Insert Narration?')) return;
+    try {
+      const out = await api.post('/masters/narrations', { name: String(text).toUpperCase() });
+      api.invalidate(); const lk = await api.lookups(); this._lkx = null;
+      const hit = (lk.narrationList || []).find((x) => x.id === out.id) || (lk.narrationList || []).find((x) => x.name === String(text).toUpperCase());
+      this.setState({ lk });
+      if (hit) this.setRow(i, { narr: String(hit.code), narrText: hit.name });
+    } catch (e) { this.fail(api.message(e)); }
+  }
+
+  /* ----------------------------------------------------------- GST (old CalculationForGst and the slab) */
+  sameState() {
+    const lk = this.state.lk || {}; const a = this.ledger((this.state.rows[0] || {}).accountId);
+    const st = a ? a.stateCode || String(a.gstin || '').slice(0, 2) : '';
+    return !!st && String(st) === String(lk.companyStateCode || '');
+  }
+  /** old CalculationForGst: with Σ Debit = Σ Credit the tax is worked back out of the amount */
+  calcGst() {
+    if (!this.isNote()) return;
+    const f = { ...this.state.f }; const t = this.totals();
+    if (!(t.db > 0 && t.db === t.cr) || !this.state.rows.some((r) => r.accountId)) return;
+    const n = (k) => this.n(f[k]);
+    const total = this.sameState() ? n('cgstPct') + n('sgstPct') : n('igstPct');
+    let amt = r2(t.db);
+    if (n('tcsPct') > 0) amt -= r2(amt * n('tcsPct') / 100);
+    const before = r2(amt / ((100 + total) / 100));
+    if (n('cgstPct') > 0) f.cgst = this.fx(before * n('cgstPct') / 100);
+    if (n('sgstPct') > 0) f.sgst = this.fx(before * n('sgstPct') / 100);
+    if (n('igstPct') > 0) f.igst = this.fx(before * n('igstPct') / 100);
+    if (n('tcsPct') > 0) f.tcs = this.fx(amt * n('tcsPct') / 100);
+    f.beforeTax = this.fx(before);
+    this.setState({ f });
+  }
+  /** old ComboBoxEditGstSlab_EditValueChanged: the other side's tax goes to 0 (IGST for a party in the state, else CGST / SGST) */
+  slabChanged(patch) {
+    const f = { ...this.state.f, ...(patch || {}) };
+    if (f.slab !== '' && this.state.rows.some((r) => r.accountId)) {
+      if (this.sameState()) Object.assign(f, { igstPct: '0', igst: '0' });
+      else Object.assign(f, { cgstPct: '0', sgstPct: '0', cgst: '0', sgst: '0' });
+    }
+    this.setState({ f }, () => this.calcGst());
+  }
+  /** old GetGstPerList: the HSN's slab (Tax_Type 1) — else the tax code's — with its rates as on the date */
+  gstPer(hsn, dateIso, code) {
+    const lk = this.state.lk || {}; const all = lk.taxSlabs || [];
+    const s = (hsn && all.find((x) => x.hsnWise && String(x.name).trim() === String(hsn).trim())) || (code && all.find((x) => String(x.code) === String(code))) || null;
+    if (!s) return null;
+    const rates = (s.rates || []).filter((x) => !dateIso || !x.date || x.date <= dateIso).sort((a, b) => (a.date < b.date ? 1 : -1));
+    const r = rates[0] || (s.rates || [])[0]; if (!r) return null;
+    return { c: r.cgst, s: r.sgst, i: r.igst, code: String(s.code) };
+  }
+  /** old DateEditEntry_EditValueChanged: with an HSN and a slab the rates of the new date */
+  dateGst() {
+    const f = this.state.f; if (!this.isNote() || !f.slab || !String(f.hsn || '').trim() || !(this.n(f.slab) > 0)) return;
+    const g = this.gstPer(f.hsn, this.iso(f.date), f.slab); if (!g) return;
+    this.slabChanged({ cgstPct: String(g.c), sgstPct: String(g.s), igstPct: String(g.i), slab: g.code });
+  }
+  /** old FillGstDataFromHsn (a row picked in Hsn Wise Tax Slab) */
+  useHsn(s) {
+    const r = (s.rates || []).filter((x) => !x.date || x.date <= (this.iso(this.state.f.date) || '9999')).sort((a, b) => (a.date < b.date ? 1 : -1))[0] || (s.rates || [])[0] || { cgst: 0, sgst: 0, igst: 0 };
+    this.setState({ hs: null });
+    this.slabChanged({ cgstPct: String(r.cgst), sgstPct: String(r.sgst), igstPct: String(r.igst), hsn: s.name, slab: String(s.code) });
+    this.focusId(this.showSlab() ? 'j-slab' : 'j-bno');
+  }
+  showSlab() { const b = this.book(); return this.isNote() && !!(b && b.isTds); }
+
+  /* ------------------------------------------------------------ Bill Adjustment (old FrmBillAdjustment) */
+  mainGroupOk(acc) {
+    // old: Gr_MainGroup 5 / 6 — an account under CURRENT ASSETS or CURRENT LIABILITIES
+    const lk = this.state.lk || {}; const gs = new Map((lk.accountGroups || []).map((g) => [g.id, g]));
+    let g = acc ? gs.get(acc.groupId) : null; let guard = 0;
+    while (g && g.parentId && gs.get(g.parentId) && guard++ < 20) g = gs.get(g.parentId);
+    const nm = g ? String(g.name || '').trim().toUpperCase() : '';
+    return nm === 'CURRENT ASSETS' || nm === 'CURRENT LIABILITIES';
+  }
+  billKey(i, e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const r = this.state.rows[i];
+      const can = r.accountId && (this.n(r.debit) || this.n(r.credit)) && !(this.isNote() && i === 1) && this.mainGroupOk(this.ledger(r.accountId));
+      if (can) this.openAdj(i); else this.focusId('jr-' + r.key + '-r');
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); const r = this.state.rows[i]; if (r.allocs && r.allocs.length && window.confirm('Remove the bill adjustment of this row?')) this.setRow(i, { allocs: null, billNo: '' }); }
+  }
+  async openAdj(i) {
+    const api = this.api(); const r = this.state.rows[i]; if (!api || !r) return;
+    const edit = this.state.edit;
+    this.setState({ ba: { i, bills: null, sel: {}, ip: {}, dp: {}, q: '', hi: 0 }, note: '', err: false });
+    try {
+      const qy = (side) => ({ side, asOn: this.iso(this.state.f.date) || undefined, ...(edit ? { exclude: edit.id } : {}) });
+      const [a, b] = await Promise.all([api.get('/accounts/' + r.accountId + '/open-bills', qy('receivable')), api.get('/accounts/' + r.accountId + '/open-bills', qy('payable'))]);
+      let bills = a.concat(b).filter((x) => ADJ_TYPES.includes(x.type)).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : String(x.number).localeCompare(String(y.number), 'en', { numeric: true })));
+      const sel = {}; const have = new Set(bills.map((x) => x.id));
+      (r.allocs || []).forEach((al) => { sel[al.billId] = String(Math.abs(al.amount)); if (!have.has(al.billId)) bills = bills.concat([{ id: al.billId, number: al.number, date: al.date, net: al.net || Math.abs(al.amount), pending: Math.abs(al.amount), type: al.type, qty: 0 }]); });
+      const st = this.state.ba; if (!st || st.i !== i) return;
+      this.setState({ ba: { ...st, bills, sel } });
+      setTimeout(() => this.focusId('ba-q'), 60);
+    } catch (e) { this.setState({ ba: null, note: api.message(e), err: true }); }
+  }
+  baRows() {
+    const ba = this.state.ba; if (!ba || !ba.bills) return [];
+    const q = String(ba.q || '').trim().toLowerCase(); if (!q) return ba.bills;
+    return ba.bills.filter((b) => [b.number, this.dmy(b.date), b.bookName, b.brokerName].join(' ').toLowerCase().includes(q));
+  }
+  baTotals() { const ba = this.state.ba; const r = this.state.rows[ba.i] || {}; const amt = this.n(r.debit) || this.n(r.credit); const tot = Object.values(ba.sel).reduce((a, v) => a + this.n(v), 0); return { amt, tot: r2(tot), rem: r2(amt - tot) }; }
+  baToggle(b) {
+    const ba = this.state.ba; if (!ba) return;
+    if (b.locked) { this.say('Bill Is Locked, You Can Not Select It.'); return; }
+    const sel = { ...ba.sel };
+    if (sel[b.id] !== undefined) delete sel[b.id];
+    else { const t = this.baTotals(); const a = Math.min(b.pending, Math.max(0, t.rem)); if (!(a > 0.004)) { this.setState({ note: 'Nothing left to adjust', err: false }); return; } sel[b.id] = a.toFixed(2); }
+    this.setState({ ba: { ...ba, sel } });
+  }
+  /** the sign of a settlement: what the row does to the party against the bill's side (debit note on a sale bill opens it again) */
+  allocSign(i, billType) { const r = this.state.rows[i]; const debit = this.n(r.debit) > 0; const recv = RECV.includes(billType); return recv ? (debit ? -1 : 1) : (debit ? 1 : -1); }
+  baOk() {
+    const ba = this.state.ba; if (!ba || !ba.bills) return;
+    const t = this.baTotals();
+    if (t.tot > t.amt + 0.005) { this.say('Adjusted amount is more than the amount of the row.'); return; }
+    if (Math.abs(t.rem) > 0.005 && t.tot > 0) { if (!window.confirm('Are You Sure Want To Adjust Remaining Amount As On Account?')) { this.say('First You Need To Adjust Remain Amount.'); return; } }
+    const picked = ba.bills.filter((b) => this.n(ba.sel[b.id]) > 0);
+    const allocs = picked.map((b) => ({ billId: b.id, amount: r2(this.allocSign(ba.i, b.type) * this.n(ba.sel[b.id])), number: b.number, date: b.date, net: b.net, type: b.type }));
+    const r = this.state.rows[ba.i];
+    this.setRow(ba.i, { allocs, billNo: allocs.map((a) => a.number).join(',') });
+    this.setState({ ba: null });
+    // old: on a new entry the first ticked bill fills Bill No / Bill Date and the sales person (the bill's, else its
+    // party's); with form setting 44 off the HSN and its rates come from the bill's item
+    if (!this.state.edit && picked.length) {
+      const b0 = picked[0]; const patch = { billNo: b0.number, billDate: this.dmy(b0.date) };
+      if (b0.salesPersonId) patch.salesPersonId = String(b0.salesPersonId);
+      const bk = this.book();
+      if (this.isNote() && !this.rule(44, true) && bk && bk.taxFlag && b0.itemHsn) {
+        patch.hsn = b0.itemHsn;
+        const g = this.gstPer(b0.itemHsn, this.iso(this.state.f.date), '');
+        if (g) Object.assign(patch, { cgstPct: String(g.c), sgstPct: String(g.s), igstPct: String(g.i), ...(this.n(g.code) ? { slab: g.code } : {}) });
+        this.slabChanged(patch);
+      } else this.setState({ f: { ...this.state.f, ...patch } });
+    }
+    this.focusId('jr-' + r.key + '-r');
+  }
+  baKey(e) {
+    const ba = this.state.ba; if (!ba) return; const list = this.baRows();
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const r = this.state.rows[ba.i]; this.setState({ ba: null }); if (r) this.focusId('jr-' + r.key + '-b'); return; }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.baOk(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const hi = Math.max(0, Math.min(Math.min(list.length, 400) - 1, ba.hi + (e.key === 'ArrowDown' ? 1 : -1))); this.setState({ ba: { ...ba, hi } }); return; }
+    if ((e.key === 'Enter' && e.target.id === 'ba-q') || (e.key === ' ' && e.ctrlKey)) { e.preventDefault(); if (list[ba.hi]) this.baToggle(list[ba.hi]); return; }
+    if (e.key === 'Enter') { e.preventDefault(); this.focusId('ba-q'); }
+  }
+
+  /* ------------------------------------------------------------------- T.D.S. Details (FrmTDSEntry) */
+  openTds() {
+    const a = this.ledger((this.state.rows[0] || {}).accountId);
+    // old BtnTdsDetails_Click: the party's PAN first
+    if (a && !String(a.pan || '').trim() && !String(a.gstin || '').trim()) { this.say('Please Enter Pan no For Party : ' + a.name); return; }
+    const t = this.state.tds;
+    this.setState({ td: { ...t, gross: this.state.f.beforeTax, date: t.date || this.state.f.date, msg: '' } });
+    setTimeout(() => this.focusId(t.accountId ? 'td-s' : 'td-a'), 60);
+  }
+  tdsCalc(td) {
+    // old TxtCess_KeyDown: G × T % + its Surcharge % + Cess % on both, to the rupee
+    const g = this.n(td.gross), p = this.n(td.pct); if (!g || !p) return td;
+    const base = g * p / 100; const sur = base * this.n(td.sur) / 100; const cess = (base + sur) * this.n(td.cess) / 100;
+    return { ...td, amt: String(Math.round(base + sur + cess)) };
+  }
+  tdsOk() {
+    const td = this.state.td; if (!td) return;
+    if (this.n(td.amt) > 0 && !td.accountId) { this.setState({ td: { ...td, msg: 'Select the T.D.S. Account' } }); return; }
+    this.setState({ tds: { accountId: td.accountId, sectionId: td.sectionId, pct: td.pct, sur: td.sur, cess: td.cess, amt: td.amt, gross: td.gross, date: td.date }, td: null, f: { ...this.state.f, tdsAmt: String(this.n(td.amt)) } });
+    this.focusId('j-tds');
+  }
+
+  /* ------------------------------------------------------------------------- open / new / delete */
+  async openDoc(id) {
+    const api = this.api(); if (!api) return;
+    try { const d = await api.get('/vouchers/' + this.K().slug + '/' + id); this.fill(d); this.navList().then(() => {}).catch(() => {}); }
+    catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  fill(d) {
+    const x = d.extra || {}; const s = (v) => (v === null || v === undefined ? '' : String(v)); const lk = this.state.lk || {};
+    const narrOf = (code) => { const nr = (lk.narrationList || []).find((n) => String(n.code) === s(code)); return { narr: s(code), narrText: nr ? nr.name : s(code) }; };
+    const allocs = (d.allocations || []).map((a) => ({ billId: a.billId, amount: r2(Number(a.amount)), number: a.number, date: a.date, net: a.net, type: a.type }));
+    let rows;
+    if (this.isNote()) {
+      // a note: the party and the second account (old FillControl: two rows — the party on its side, the second account on the other)
+      const l0 = (d.lines || []).find((l) => String(l.accountId) === s(d.partyId)) || (d.lines || [])[0] || {};
+      const amt = Math.abs(Number(d.amount) || 0).toFixed(2);
+      const n0 = narrOf(l0.remark1); const bill = s(l0.remark2) || allocs.map((a) => a.number).join(',');
+      const r0 = { ...this.blankRow(), accountId: s(d.partyId), ...n0, billNo: bill, itemId: s(l0.itemId), allocs, debit: this.isDN() ? amt : '', credit: this.isDN() ? '' : amt };
+      const r1 = { ...this.blankRow(), accountId: s(x.secondAccountId), ...n0, billNo: bill, debit: this.isDN() ? '' : amt, credit: this.isDN() ? amt : '' };
+      rows = [r0, r1];
+    } else {
+      rows = (d.lines || []).map((l) => ({ ...this.blankRow(), accountId: s(l.accountId), debit: Number(l.debit) ? Number(l.debit).toFixed(2) : '', credit: Number(l.credit) ? Number(l.credit).toFixed(2) : '', billNo: s(l.remark2), ...narrOf(l.remark1), itemId: s(l.itemId) }));
+      if (allocs.length) { const ix = rows.findIndex((r) => this.mainGroupOk(this.ledger(r.accountId))); if (ix >= 0) rows[ix].allocs = allocs; }
+      if (!rows.length) rows = [this.blankRow()];
+    }
+    const f = { ...this.blank(this.dmy(d.date)), bookId: s(d.bookId), costCenterId: s(d.costCenterId), brokerId: s(d.brokerId), salesPersonId: s(d.salesPersonId), crDays: d.creditDays != null ? s(d.creditDays) : '0', remark: s(d.remark || d.narration).trim(),
+      irn: s(d.irn || x.irn), ackNo: s(d.ackNo || x.ackNo), ackDt: s(x.ackDate || x.ackDt), partyVchNo: s(x.partyVchNo), partyVchDt: s(x.partyVchDate), crParty: s(x.crNoteParty), crPartyId: s(x.crNotePartyId),
+      hsn: s(x.hsn), slab: s(x.taxSlab), beforeTax: s(x.beforeTax) || '0', billNo: s(x.billNo || d.refNo), billDate: s(x.billDate) || this.dmy(d.refDate),
+      cgstPct: s(x.cgstPct) || '0', cgst: s(x.cgst) || '0', sgstPct: s(x.sgstPct) || '0', sgst: s(x.sgst) || '0', igstPct: s(x.igstPct) || '0', igst: s(x.igst) || '0', tcsPct: s(x.tcsPct) || '0', tcs: s(x.tcs) || '0', cessPct: s(x.cessPct) || '0', cess: s(x.cess) || '0', tdsAmt: s(x.tdsAmt) || '0' };
+    const tds = { accountId: s(x.tdsAccountId), sectionId: s(x.tdsSectionId), pct: s(x.tdsPct), sur: s(x.tdsSurcharge), cess: s(x.tdsCess), amt: s(x.tdsAmt), gross: s(x.tdsGross || x.beforeTax), date: s(x.tdsDate) };
+    const a0 = this.ledger(rows[0] && rows[0].accountId);
+    this.setState({ edit: d, nextNo: d.number, rows, f, tds, cur: 0, ba: null, note: '', err: false, bookLocked: true, noEdit: false, bal: a0 ? Number(a0.balance) || 0 : null, dock: (d.settledBy || []).length ? 'a' : this.state.dock });
+  }
+  /** old ClearText + GetId: a blank entry in the same book; the date stays (Cancel: today) */
+  newDoc(date) {
+    const f0 = this.state.f;
+    this.setState({ edit: null, rows: [this.blankRow()], tds: this.blankTds(), cur: 0, ba: null, ro: { bt: true, c: true, s: true, i: true }, noEdit: false, bal: null,
+      f: { ...this.blank(date || f0.date), bookId: f0.bookId, costCenterId: f0.costCenterId } });
+    this.number(f0.bookId ? Number(f0.bookId) : null);
+  }
+  async remove() {
+    const api = this.api(); const d = this.state.edit; if (!api || !d) return;
+    const x = d.extra || {};
+    if (x.autoNote === 'Yes' || x.fromVoucherId) { this.say('You Can Not Delete Auto JV Details. Please Remove From Transaction => Journal Entries => Auto DebitNote (Interest) Menu'); return; }
+    if (String(this.state.f.irn || '').trim()) { this.say('E-Invoice Generated, You Can Not Delete It.'); return; }
+    if ((d.settledBy || []).some((s) => ['RECEIPT', 'PAYMENT', 'RECEIPT_RETURN', 'PAYMENT_RETURN'].includes(s.type))) { this.say(this.isDN() ? 'Please Remove Bank Adjustment Against Debit Note' : 'Please Remove Bank Adjustment Against Credit Note'); return; }
+    if (!window.confirm('Are You Sure Want To Delete Voucher ?')) return;
+    this.setState({ busy: true });
+    try {
+      await api.del('/vouchers/' + this.K().slug + '/' + d.id); api.invalidate(); this._nav = null;
+      this.say('Voucher Deleted Successfully With No. :- ' + d.number);
+      this.newDoc(); this.setState({ busy: false, bookLocked: true, note: 'Voucher Deleted Successfully With No. :- ' + d.number, err: false });
+      this.focusId('j-dt');
+    } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+
+  /* --------------------------------------------------------------------------------- save */
+  /** the old Save (BtnSave_Click): its checks, in its order and with its messages; null stops */
+  checks() {
+    const st = this.state; const f = st.f; const api = this.api(); const lk = st.lk || {}; const K = this.K(); const bk = this.book(); const note = this.isNote();
+    const date = this.iso(f.date);
+    if (!date) { this.focusId('j-dt'); return this.fail('Please Enter date'); }
+    const admin = !!(api && api.session && api.session.user && api.session.user.role === 'ADMIN');
+    if (this.rule(344) && !admin && date > (this.iso(this.today()) || date)) { this.focusId('j-dt'); this.say('Future Date Entry Not Allow'); return null; }
+    const gstAmt = this.n(f.cgst) + this.n(f.sgst) + this.n(f.igst) + this.n(f.cess);
+    if (bk && !bk.taxFlag && gstAmt > 0) { this.say('Gst Is Not Applicable On This Book'); return null; }
+    if (note && bk && bk.taxFlag && st.rows[0] && st.rows[0].accountId) {
+      if (this.sameState()) { if (this.n(f.igst) > 0 || this.n(f.igstPct) > 0) { this.say('Can Not Add IGST For Same State Party.'); return null; } }
+      else if (this.n(f.cgst) + this.n(f.sgst) > 0 || this.n(f.cgstPct) + this.n(f.sgstPct) > 0) { this.say('Can Not Add CGST/SGST For Same State Party.'); return null; }
+    }
+    if (bk && bk.remarkReq && String(f.remark || '').trim().length <= 1) { this.focusId('j-rmk'); this.say('Please Add Remark.'); return null; }
+    const d = st.edit; const x = (d && d.extra) || {};
+    if (d && (x.autoNote === 'Yes' || x.fromVoucherId)) { this.say('You Can Not Edit Auto JV Details.'); return null; }
+    if (note && !f.brokerId) { this.focusId('j-brk'); this.say('Please Select Broker.'); return null; }
+    if (bk && K.auto.includes(Number(bk.legacyType))) { this.say('You Can Not Edit Auto JV Details.'); return null; }
+    if (note && String(f.hsn || '').trim() && !(lk.taxSlabs || []).some((s) => String(s.name).trim() === String(f.hsn).trim())) { this.say('This Hsn Is Not Available In Tax Slab Master'); this.focusId('j-hsn'); return null; }
+    const fy = api && api.fy;
+    if (fy && fy.startDate && fy.endDate && (date < fy.startDate.slice(0, 10) || date > fy.endDate.slice(0, 10))) { this.focusId('j-dt'); this.say('Please Enter Date Between ' + this.dmy(fy.startDate) + 'TO' + this.dmy(fy.endDate)); return null; }
+    const rows = st.rows.filter((r) => r.accountId || this.n(r.debit) || this.n(r.credit));
+    const t = this.totals(rows);
+    if (!f.bookId) { this.focusId('j-book'); this.say('Please Select Book'); return null; }
+    if (!(t.db !== 0 && t.cr !== 0 && t.db === t.cr)) { this.say('Debit And Credit Amount Not Match'); return null; }
+    for (const r of rows) {
+      if (!r.accountId) { this.focusId('jr-' + r.key + '-a'); this.say('Please Select Account Name First...'); return null; }
+      const a = this.ledger(r.accountId);
+      if (a && a.status === 'BLOCKED' && this.rule(214)) { this.say('This Party is Block.\nPlease Un-Block this party for transaction.'); return null; }
+      if (this.bookSet('ItemInJV') && !r.itemId) { this.focusId('jr-' + r.key + '-i'); this.say('Please Select Item First...'); return null; }
+    }
+    if (note && rows.length !== 2) { this.say('Debit And Credit Amount Not Match'); return null; }
+    if (note && this.bookSet('AdjustmentEntryCompulsoryReq') && !rows.some((r) => r.allocs && r.allocs.length)) { this.say('Please Select Bill To Adjust ' + (this.isDN() ? 'Debit Note' : 'Credit Note')); return null; }
+    return rows;
+  }
+  bodyOf(rows, withTds) {
+    const st = this.state; const f = st.f; const K = this.K(); const tds = st.tds; const id = (v) => (v ? Number(v) : null);
+    const keep = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v ?? '').trim()]));
+    const allocs = rows.flatMap((r) => (r.allocs || []).map((a) => ({ billId: a.billId, amount: a.amount })));
+    const base = { format: 'journal', bookId: id(f.bookId), ...(f.costCenterId ? { costCenterId: id(f.costCenterId) } : {}), date: this.iso(f.date), brokerId: id(f.brokerId), salesPersonId: id(f.salesPersonId),
+      creditDays: this.n(f.crDays) || null, refNo: f.billNo || null, refDate: this.iso(f.billDate), narration: f.remark || null, remark: f.remark || null, allocations: allocs };
+    const taxes = { hsn: f.hsn, taxSlab: f.slab, beforeTax: f.beforeTax, cgstPct: f.cgstPct, cgst: f.cgst, sgstPct: f.sgstPct, sgst: f.sgst, igstPct: f.igstPct, igst: f.igst, tcsPct: f.tcsPct, tcs: f.tcs, cessPct: f.cessPct, cess: f.cess,
+      billNo: f.billNo, billDate: f.billDate, partyVchNo: f.partyVchNo, partyVchDate: f.partyVchDt, irn: f.irn, ackNo: f.ackNo, ackDate: f.ackDt, crNoteParty: f.crParty, crNotePartyId: f.crPartyId,
+      ...(withTds && this.n(f.tdsAmt) > 0 ? { tdsAmt: f.tdsAmt, tdsAccountId: tds.accountId, tdsSectionId: tds.sectionId, tdsPct: tds.pct, tdsSurcharge: tds.sur, tdsCess: tds.cess, tdsGross: tds.gross, tdsDate: tds.date } : { tdsAmt: '', tdsAccountId: '' }) };
+    if (this.isNote()) {
+      const r0 = rows[0], r1 = rows[1]; const a0 = this.ledger(r0.accountId); const a1 = this.ledger(r1.accountId);
+      const total = this.sameState() ? this.n(f.cgstPct) + this.n(f.sgstPct) : this.n(f.igstPct);
+      return { ...base, partyId: Number(r0.accountId), amount: this.isDN() ? this.n(r0.debit) : this.n(r0.credit), irn: f.irn || null, ackNo: f.ackNo || null,
+        lines: [{ accountId: Number(r0.accountId), itemId: id(r0.itemId), remark1: r0.narr || null, remark2: r0.billNo || null, debit: 0, credit: 0 }],
+        extra: keep({ ...taxes, noteEntry: '1', secondAccountId: r1.accountId, secondAccount: a1 ? a1.name : '', gstPct: total ? String(total) : '', gstTranType: a0 && a0.gstin ? 'CDNR' : 'CDNUR', partyDc: this.isDN() ? 'Dr' : 'Cr' }) };
+    }
+    void K;
+    return { ...base, amount: this.totals(rows).db,
+      lines: rows.map((r) => ({ accountId: Number(r.accountId), itemId: id(r.itemId), debit: this.n(r.debit), credit: this.n(r.credit), remark1: r.narr || null, remark2: r.billNo || null })),
+      extra: keep(taxes) };
+  }
+  async save() {
+    const api = this.api(); if (!api) { this.setState({ note: 'Saved (design preview)' }); return; }
+    if (this.state.busy) return;
+    const rows = this.checks(); if (!rows) return;
+    const K = this.K(); const d = this.state.edit; const f = this.state.f;
+    // old: with T.D.S. on the book and a TDS amount, "Are You Sure Want To Save TDS Entry ?" (its party's PAN first)
+    let withTds = this.n(f.tdsAmt) > 0;
+    if (withTds) {
+      const bk = this.book();
+      if (bk && bk.isTds) {
+        withTds = window.confirm('Are You Sure Want To ' + (d ? 'Edit' : 'Save') + ' TDS Entry ?');
+        const a = this.ledger(rows[0].accountId);
+        if (withTds && a && !String(a.pan || '').trim() && !String(a.gstin || '').trim()) { this.say('Please Enter Pan no For Party : ' + a.name); return; }
+        if (withTds && !this.state.tds.accountId) { this.say('Select the T.D.S. Account in T.D.S. Details'); return; }
+      }
+    }
+    this.setState({ busy: true, note: 'Saveing Data.....', err: false });
+    try {
+      const body = this.bodyOf(rows, withTds);
+      const out = d ? await api.put('/vouchers/' + K.slug + '/' + d.id, body) : await api.post('/vouchers/' + K.slug, body);
+      api.invalidate(); this._nav = null;
+      this.setState({ busy: false });
+      this.say('Voucher Save Successfully With No. :- ' + out.number);
+      if (window.confirm('Do You Want To Print Voucher?')) { try { window.open('/print/' + K.slug + '/' + out.id, '_blank'); } catch (e) {} }
+      // old: ClearText, GetId, the Show Vouchers list again, FocusedAfterSave (Date)
+      this.newDoc(); this.setState({ note: 'Voucher Save Successfully With No. :- ' + out.number, err: false, bookLocked: true });
+      if (this.state.show) setTimeout(() => this.loadShow(), 0);
+      this.focusId(this.book() && this.book().focusOn === 'COSTCENTER' ? 'j-cc' : 'j-dt');
+    } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+
+  /* ---------------------------------------------------- |< < > >|, voucher no, Show Vouchers */
+  async navList() {
+    const api = this.api(); const bookId = String(this.state.f.bookId || ''); if (!api) return [];
+    if (this._nav && this._nav.bookId === bookId && Date.now() - this._nav.t < 60000) return this._nav.list;
+    const r = await api.get('/vouchers/' + this.K().slug, { view: 'nav', bookId: bookId || undefined, pageSize: 100000 });
+    const list = (r.data || []).map((x) => ({ id: x.id, number: x.number, date: String(x.date).slice(0, 10) })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.number).localeCompare(String(b.number), 'en', { numeric: true }) || a.id - b.id));
+    this._nav = { bookId, t: Date.now(), list }; return list;
+  }
+  async navGo(to) {
+    const api = this.api(); if (!api) return;
+    try {
+      const list = await this.navList(); if (!list.length) return;
+      const d = this.state.edit; const cur = d ? list.findIndex((x) => x.id === d.id) : -1;
+      const i = to === 'first' ? 0 : to === 'last' ? list.length - 1 : to === 'prev' ? (cur < 0 ? list.length - 1 : cur - 1) : cur < 0 ? -1 : cur + 1;
+      if (i < 0 || i >= list.length) return;
+      this.openDoc(list[i].id);
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  async findVoucher(no) {
+    const api = this.api(); const q = String(no || '').trim(); if (!api || !q) return false;
+    try {
+      const list = await this.navList();
+      const hit = list.find((x) => String(x.number).toUpperCase() === q.toUpperCase()) || list.find((x) => String(x.number).replace(/^\D+/, '').split('/')[0] === q);
+      if (!hit) { this.fail('Voucher No Not Found.'); return false; }
+      this.setState({ svq: '' }); await this.openDoc(hit.id); return true;
+    } catch (e) { this.setState({ note: api.message(e), err: true }); return false; }
+  }
+  async loadShow() {
+    const api = this.api(); if (!api) return;
+    const sv = this.state.sv || { from: this.state.f.date || this.today(), to: this.state.f.date || this.today() };
+    this.setState({ sv: { ...sv, rows: null } });
+    try {
+      const r = await api.get('/vouchers/' + this.K().slug, { bookId: this.state.f.bookId || undefined, from: this.iso(sv.from), to: this.iso(sv.to), pageSize: 1000 });
+      this.setState({ sv: { ...sv, rows: r.data || [] } });
+    } catch (e) { this.setState({ sv: { ...sv, rows: [] }, note: api.message(e), err: true }); }
+  }
+
+  /** F2 save, Esc Esc close, Alt+S / D / C save / delete / cancel, Alt+H Show Record, Ctrl+L ledger, Ctrl+Home / PgUp / PgDn / End */
+  globalKey(e) {
+    if (this.state.ba) { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) this.baKey(e); return; }
+    if (this.state.hs) { if (e.key === 'Escape') { e.preventDefault(); this.setState({ hs: null }); this.focusId('j-hsn'); } return; }
+    if (this.state.td) { if (e.key === 'Escape' && !document.querySelector('.lkp')) { e.preventDefault(); this.setState({ td: null }); } return; }
+    if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (document.querySelector('.lkp')) return;
+      if (this.state.menu) { this.setState({ menu: false }); return; }
+      e.preventDefault(); this.escN = (this.escN || 0) + 1; if (this.escN >= 2) { this.escN = 0; this.go(this.regPage()); } return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const k = String(e.key || '').toLowerCase();
+      if (k === 'h') { e.preventDefault(); this.go(this.regPage()); return; }
+      if (k === 's') { e.preventDefault(); this.save(); return; }
+      if (k === 'd') { e.preventDefault(); this.remove(); return; }
+      if (k === 'c') { e.preventDefault(); this.cancel(); return; }
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const to = { Home: 'first', PageUp: 'prev', PageDown: 'next', End: 'last' }[e.key]; if (to) { e.preventDefault(); this.navGo(to); return; }
+      const k = String(e.key || '').toLowerCase();
+      if (k === 's') { e.preventDefault(); this.save(); return; }
+      // old Ctrl+L: the ledger of the account in focus
+      if (k === 'l') { const r = this.state.rows[this.state.cur]; if (r && r.accountId) { e.preventDefault(); try { window.localStorage.setItem('yf-ledger', JSON.stringify({ id: Number(r.accountId) })); } catch (err) {} this.go('Ledger' + this.sfx() + '.dc.html'); } }
+    }
+  }
+  cancel() { this.newDoc(this.today()); this.setState({ bookLocked: false, note: '', err: false }); this.focusId('j-no'); }
+  regPage() { return this.K().list + this.sfx() + '.dc.html'; }
+
+  /* ------------------------------------------------------------------- lists (built once per lookups) */
+  lkx(lk) {
+    const c = this._lkx; if (c && c.lk === lk) return c.v;
+    const api = this.api();
+    const persons = (arr) => (arr || []).map((p) => ({ id: String(p.id), name: p.name, code: p.code || '', phone: p.phone || p.mobile || '', city: p.city || '' }));
+    const v = {
+      // old CreateParty: every Party / BOOK account (no transporters, no deleted ones)
+      accounts: (lk.ledgers || []).filter((a) => !a.partyType || ['party', 'book'].includes(String(a.partyType).toLowerCase())),
+      accCols: api ? api.partyCols('default') : [{ k: 'name', l: 'Party Name', w: 260 }],
+      brokers: persons(lk.brokers), salesPersons: persons(lk.salesPersons),
+      personCols: [{ k: 'name', l: 'Name', w: 240 }, { k: 'code', l: 'Code', w: 96 }, { k: 'phone', l: 'Phone', w: 130 }, { k: 'city', l: 'City', w: 120 }],
+      narrations: (lk.narrationList || []).map((x) => ({ id: String(x.code), name: x.name, code: x.code })),
+      narrCols: [{ k: 'name', l: 'Narration', w: 360 }, { k: 'code', l: 'Code', w: 80 }],
+      items: (lk.items || []).map((i) => ({ ...i, id: String(i.id) })), itemCols: [{ k: 'name', l: 'Item', w: 240 }, { k: 'code', l: 'Code', w: 110 }, { k: 'hsn', l: 'HSN', w: 100 }],
+      tdsAccounts: (lk.ledgers || []).filter((a) => String(a.invType || '').toUpperCase() === 'TDS'),
+      tdsSections: (lk.tdsSections || []).map((x) => ({ v: String(x.id), l: x.name, rate: x.rate })),
+      slabs: (lk.taxSlabs || []).slice().sort((a, b) => (Number(a.code) || 0) - (Number(b.code) || 0))
+    };
+    this._lkx = { lk, v }; return v;
+  }
+
   renderVals() {
     const v = this.renderVals0();
     const st = this.state || {};
@@ -356,73 +958,159 @@ class Component extends DCLogic {
     return v;
   }
   renderVals0() {
-    const st = this.state, f = st.f, K = this.K(), kind = this.kind();
-    const theme = this.props.theme ?? 'dark'; const sfx = theme === 'light' ? 'Light' : '';
-    const live = !!this.api() && !!st.lk; const lk = st.lk || {}; const view = this.isView(); const A = st.A;
-    const inr = (v, d) => { const x = Number(v) || 0; const s = Math.abs(x).toFixed(d); let [i, fr] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (x < 0 ? '-' : '') + rest + l3 + (fr ? '.' + fr : ''); };
-    const n = (v) => Number(String(v ?? '').replace(/,/g, '')) || 0;
-    // sample record for the design canvas
-    const S = !live ? { party: 'Ashok Textiles (63)', second: 'Debit note a/c (rate difference)', lines: [['P023108', 'Ashok Textiles (63)', '', '10051', 'GU26200/25-26', '', '50/24 SD CAT'], ['23231', 'CGST payable', '239.31', '', '', '', ''], ['23232', 'SGST payable', '239.31', '', '', '', '']] } : null;
-    const lines = (S ? S.lines.map((r) => ({ code: r[0], name: r[1], debit: r[2], credit: r[3], billNo: r[4], remark: r[5], itemName: r[6], usdRate: '', usdAmt: '' })).concat([this.blankLine()]) : st.lines).map((l, i) => {
-      const on = {}; ['code', 'name', 'debit', 'credit', 'billNo', 'remark', 'itemName', 'usdRate', 'usdAmt'].forEach((k) => { on[k] = (e) => this.setLine(i, k, e.target.value); });
-      const code = l.code || (A && l.accountId && A.byId.get(l.accountId) ? A.byId.get(l.accountId).code || '' : '');
-      const pickAcc = (r) => this.setLine(i, 'name', r ? r.name : '', r ? r.id : null);
-      const pickItem = (r) => this.setLine(i, 'itemName', r ? r.name : '', r ? r.id : null);
-      return { ...l, code, n: String(i + 1), on, pickAcc, pickItem };
+    const st = this.state; const K = this.K(); const theme = this.props.theme ?? 'dark'; const sfx = this.sfx(); const note = this.isNote();
+    const lk = st.lk || {}; const f = st.f; const lkx = this.lkx(lk); const bk = this.book(); const d = st.edit;
+    const set = {};
+    ['costCenterId', 'crDays', 'remark', 'irn', 'ackNo', 'partyVchNo', 'hsn', 'beforeTax', 'billNo', 'cgstPct', 'cgst', 'sgstPct', 'sgst', 'igstPct', 'igst', 'tcs', 'cessPct', 'cess', 'tdsAmt'].forEach((k) => { set[k] = (e) => this.setState({ f: { ...this.state.f, [k]: e.target.value } }); });
+    set.ackDtV = (v) => this.setState({ f: { ...this.state.f, ackDt: v } }); set.partyVchDtV = (v) => this.setState({ f: { ...this.state.f, partyVchDt: v } }); set.billDateV = (v) => this.setState({ f: { ...this.state.f, billDate: v } });
+    const t = this.totals();
+    const grid = st.rows.map((r, i) => {
+      const id = (s) => 'jr-' + r.key + '-' + s;
+      return { n: i + 1, cls: i === st.cur ? 'on' : '', focus: () => { if (this.state.cur !== i) { const a = this.ledger(r.accountId); this.setState({ cur: i, bal: a ? Number(a.balance) || 0 : this.state.bal }); } },
+        idA: id('a'), idD: id('d'), idC: id('c'), idI: id('i'), idB: id('b'), idR: id('r'), idT: id('t'),
+        accountId: r.accountId, pickAcc: (x) => this.pickAcc(i, x),
+        debit: r.debit, credit: r.credit, setDr: (e) => this.setAmt(i, 'debit', e.target.value), setCr: (e) => this.setAmt(i, 'credit', e.target.value), blurDr: () => this.amtBlur(i, 'debit'), blurCr: () => this.amtBlur(i, 'credit'),
+        itemId: r.itemId, pickItem: (x) => this.setRow(i, { itemId: x ? String(x.id) : '' }),
+        billNo: r.billNo, billKey: (e) => this.billKey(i, e), openAdj: () => { const can = r.accountId && (this.n(r.debit) || this.n(r.credit)) && !(note && i === 1) && this.mainGroupOk(this.ledger(r.accountId)); if (can) this.openAdj(i); },
+        narr: r.narr, narrText: r.narrText, pickNarr: (x) => this.setRow(i, { narr: x ? String(x.id) : '', narrText: x ? x.name : '' }), newNarr: (txt) => this.newNarr(i, txt),
+        del: () => this.delRow(i) };
     });
-    const dr = lines.reduce((a, l) => a + n(l.debit), 0), cr = lines.reduce((a, l) => a + n(l.credit), 0);
-    const nLines = lines.filter((l) => l.name || l.debit || l.credit).length;
-    const second = f.secondAccountId && A && A.byId.get(Number(f.secondAccountId));
-    const sel = (l, k, opts, none) => ({ l, v: f[k], isSel: true, isIn: false, isRo: false, isLk: false, opts: (none ? [{ v: '', l: none }] : []).concat(opts), on: (e) => this.setF(k, e.target.value), u: '' });
-    const inp = (l, k, ph, u, dl) => ({ l, v: f[k], isSel: false, isIn: true, isRo: false, isLk: false, ph: ph || (/date|dt\b/i.test(l) ? 'dd-mm-yyyy' : ''), u: u || '', dl: dl || '', opts: [], on: (e) => this.setF(k, e.target.value) });
-    const ro = (l, v, u) => ({ l, v, isSel: false, isIn: false, isRo: true, isLk: false, u: u || '', opts: [], on: () => {} });
-    const lkx = this.lkx(live, lk);
-    // searchable dropdown over a master list (old software's party / account lists)
-    const lkp = (l, k, rows, cols, ph, noun) => ({ l, v: f[k], isSel: false, isIn: false, isRo: false, isLk: true, rows, cols, ph, noun, u: '', opts: [], on: () => {},
-      pick: (r) => this.setF(k, r ? String(r.id) : '') });
-    const O = (arr, lab) => (arr || []).map((x) => ({ v: String(x.id), l: lab ? lab(x) : x.name }));
-    const books = live ? O(lk.books.filter((b) => b.voucherType === K.type)) : [{ v: '', l: K.title.toUpperCase() }];
-    const accPick = (l, k) => (live ? lkp(l, k, lkx.accounts, lkx.accCols, 'Search account', 'account') : ro(l, k === 'secondAccountId' ? S.second : ''));
-    const D = st.doc || {};
-    const groups = [
-      { t: 'Voucher', rows: [sel('Book name', 'bookId', books), live ? sel('Cost center', 'costCenterId', O(lk.costCenters), '—') : ro('Cost center', 'SHIVAM (DIRECT)'), ro('Voucher no.', view ? (D.number || (st.rec || {}).no || 'DBT4212/26-27') : st.nextNo || 'Auto'),
-        inp('Date', 'date'), ...(K.party ? [live ? lkp('Party', 'partyId', lk.parties, lkx.partyCols, 'Select party — type name, code, group, GST…', 'party') : ro('Party', S.party)] : []), accPick(kind === 'jv' ? 'Second account' : 'Expense account', 'secondAccountId'), inp('Cr days', 'creditDays', '', 'days')] },
-      { t: 'Bill & party', rows: [inp('Bill no.', 'billNo'), inp('Bill date', 'billDate'), inp('Party vch no.', 'partyVchNo'), inp('Party vch dt.', 'partyVchDate'), inp('Cr. nt. party name', 'crNoteParty'),
-        live ? lkp('Broker', 'brokerId', lk.brokers, lkx.personCols, 'Direct', 'broker') : ro('Broker', 'AELISH'), live ? lkp('Sales person', 'salesPersonId', lk.salesPersons, lkx.personCols, 'Select person', 'person') : ro('Sales person', 'AELISHBHAI'), inp('Remark', 'remark')] },
-      { t: 'Tax & e-invoice', rows: [inp('Tax slab (GST %)', 'gstPct', '', '%'), inp('Before tax amount', 'beforeTax', '', '₹'), inp('HSN code', 'hsn'), ro('IRN no.', D.irn ? String(D.irn).slice(0, 18) + '…' : '—'), ro('Ack no.', D.ackNo || '—'),
-        ro('Ack dt.', (D.extra || {}).ackDate || '—'), sel('Provisional', 'provisional', [{ v: 'Yes', l: 'Yes — not posted to the ledger' }], 'No')] }
-    ];
-    const T = (a, k) => ({ a, b: f[k], on: (e) => this.setF(k, e.target.value) });
-    const tax = [T('CGST %', 'cgstPct'), T('CGST ₹', 'cgst'), T('SGST / UGST %', 'sgstPct'), T('SGST / UGST ₹', 'sgst'), T('IGST %', 'igstPct'), T('IGST ₹', 'igst'), T('TCS %', 'tcsPct'), T('TCS ₹', 'tcs'), T('TDS amount ₹', 'tdsAmt'),
-      { a: 'TDS account', b: f.tdsAccountId && A && A.byId.get(Number(f.tdsAccountId)) ? A.byId.get(Number(f.tdsAccountId)).name : '', on: () => {} }];
-    if (!live) Object.assign(tax[0], { b: '2.5' }, {}), Object.assign(tax[1], { b: '239.31' }), Object.assign(tax[2], { b: '2.5' }), Object.assign(tax[3], { b: '239.31' });
-    const adj = (live ? st.adj : [{ type: 'Sale bill', no: 'GU26200/25-26', dt: '15-10-2025', amount: '10051', net: 152250 }]).map((a, i) => {
-      const o = (st.open || []).find((x) => x.id === a.billId);
-      return { type: a.type || (o ? (o.type || '').replace(/_/g, ' ').toLowerCase() : 'Bill'), no: a.no, dt: a.dt, pend: o ? inr(o.pending, 2) : '—', amt: a.amount,
-        on: (e) => { const v = this.state.adj.slice(); v[i] = { ...v[i], amount: e.target.value }; this.setState({ adj: v }); } };
-    });
-    const dmy = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : '');
-    const openOpts = (st.open || []).filter((b) => !st.adj.some((a) => a.billId === b.id)).slice(0, 300).map((b) => ({ v: String(b.id), l: b.number + ' · ' + dmy(b.date) + ' · pending ₹ ' + inr(b.pending, 2) }));
-    const addAdj = (e) => { const b = (st.open || []).find((x) => String(x.id) === e.target.value); if (!b) return; this.setState({ adj: st.adj.concat([{ billId: b.id, no: b.number, dt: dmy(b.date), amount: String(b.pending), was: 0 }]) }); };
-    const party = K.party && f.partyId ? lines.find((l) => String(l.accountId) === String(f.partyId)) : null;
-    const amt = live ? (party ? n(party.debit) || n(party.credit) : Math.max(dr, cr)) : 10051;
-    const adjT = (live ? st.adj : [{ amount: '10051' }]).reduce((a, x) => a + n(x.amount), 0);
-    const am = [{ c: 'kv', a: 'Total debit', b: '₹ ' + inr(S ? 478.62 : dr, 2) }, { c: 'kv', a: 'Total credit', b: '₹ ' + inr(S ? 10051 : cr, 2) },
-      { c: 'kv', a: second || S ? 'Posted to ' + (second ? second.name : S.second) : 'Difference', b: second || S ? '₹ ' + inr(S ? 9572.38 : Math.abs(dr - cr), 2) : '₹ ' + inr(dr - cr, 2) },
-      { c: 'kv', a: 'Adjusted against bills', b: '₹ ' + inr(adjT, 2) }, { c: 'kv big', a: K.party ? K.title + ' amount' : 'Voucher amount', b: '₹ ' + inr(amt, 2) }];
-    const tagL = view ? (D.status === 'CANCELLED' ? 'Cancelled' : 'Saved') : 'New';
+    const slabOpts = lkx.slabs.map((s) => ({ v: String(s.code), l: s.name }));
+    // Bill Adjustment
+    let ba = { open: false };
+    if (st.ba) {
+      const B = st.ba; const tt = B.bills ? this.baTotals() : { amt: 0, tot: 0, rem: 0 }; const list = this.baRows(); const today = new Date((this.iso(f.date) || '') + 'T00:00:00').getTime();
+      const selected = (B.bills || []).filter((b) => this.n(B.sel[b.id]) > 0); const prow = st.rows[B.i] || {}; const pp = this.ledger(prow.accountId);
+      ba = { open: true, sub: (pp ? pp.name : '') + ' · Amount ' + this.inr(tt.amt, 2), q: B.q, onQ: (e) => this.setState({ ba: { ...this.state.ba, q: e.target.value, hi: 0 } }), key: (e) => this.baKey(e),
+        rem: this.inr(tt.rem, 2), tot: this.inr(tt.tot, 2), selN: String(selected.length), selAmt: this.inr(selected.reduce((a, b) => a + (Number(b.net) || 0), 0), 2),
+        cols: [{ l: '..', a: '' }].concat(BA_COLS.map((c) => ({ l: c[1], a: c[2] || '' }))),
+        has: !!B.bills && list.length > 0, none: !B.bills || !list.length, msg: !B.bills ? 'Loading pending bills…' : B.q ? 'No bill matches "' + B.q + '"' : 'No pending bills',
+        more: list.length > 400 ? 'Showing 400 of ' + list.length.toLocaleString('en-IN') + ' bills — type in the search box to find others' : '',
+        rows: list.slice(0, 400).map((b, j) => {
+          const on = this.n(B.sel[b.id]) > 0; const adj = B.sel[b.id]; const ramt = this.n(adj);
+          const paid = b.net - b.pending + (on ? ramt : 0); const rem = r2(b.net - paid);
+          const dd = today ? Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5) - (Number(b.creditDays) || 0)) : 0;
+          const ip = B.ip[b.id] !== undefined ? this.n(B.ip[b.id]) : 18; const al = on ? r2(b.pending - ramt) : 0;
+          const pdi = on ? ramt * ip * 0.01 / 365 : 0; const bi = on ? pdi * dd : 0; const wg = on ? (100 + (Number(b.gstPer) || 0)) / 100 * bi : 0; const cdp = this.n(B.dp[b.id]);
+          const val = { no: b.number, dt: this.dmy(b.date), net: this.inr(b.net, 2), paid: this.inr(paid, 2), rem: this.inr(rem, 2), qty: b.qty ? this.inr(b.qty, 3) : '', taxable: this.inr(b.taxable || 0, 2), sgst: this.inr(b.sgst || 0, 2), cgst: this.inr(b.cgst || 0, 2), igst: this.inr(b.igst || 0, 2),
+            brk: b.brokerName || '', diff: this.inr(wg - al, 2), book: b.bookName || '', cdr: this.inr(b.net * cdp / 100, 2), tdisc: b.disc ? this.inr(b.disc, 2) : '', tfr: b.freight ? this.inr(b.freight, 2) : '', cp: b.collectionPersonName || '', avg: b.avgRate ? this.inr(b.avgRate, 2) : '',
+            al: al ? this.inr(al, 2) : '', cr: String(b.creditDays || 0), dd: String(dd), pdi: this.inr(pdi, 2), bi: this.inr(bi, 2), gst: String(b.gstPer || 0), wg: this.inr(wg, 2) };
+          const setMap = (key, v) => { const m = { ...this.state.ba[key] }; if (v === '' || v === undefined) delete m[b.id]; else m[b.id] = v; this.setState({ ba: { ...this.state.ba, [key]: m } }); };
+          const toList = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.focusId('ba-q'); } else this.baKey(e); };
+          const ED = {
+            adj: { id: 'ba-a-' + b.id, ic: 'cin r', al: 'Adj Amount', v: adj ?? '', key: toList,
+              on: (e) => { const v = e.target.value; const ba0 = this.state.ba; const sel = { ...ba0.sel }; if (this.n(v) > 0) sel[b.id] = v; else delete sel[b.id];
+                const tot = Object.values(sel).reduce((a, x) => a + this.n(x), 0); if (tot > tt.amt + 0.005) { delete sel[b.id]; this.setState({ ba: { ...ba0, sel }, note: 'Adjusted amount is more than the amount of the row.', err: true }); return; } this.setState({ ba: { ...ba0, sel } }); } },
+            intp: { id: 'ba-i-' + b.id, ic: 'cin r w5', al: 'Int (%)', v: B.ip[b.id] ?? '18', on: (e) => setMap('ip', e.target.value), key: toList },
+            cdp: { id: 'ba-d-' + b.id, ic: 'cin r w5', al: 'Cal Dis(%)', v: B.dp[b.id] ?? '', on: (e) => setMap('dp', e.target.value), key: toList }
+          };
+          return { no: b.number, on, cls: [b.locked ? 'lk' : '', on ? 'tk' : '', j === B.hi ? 'cur' : ''].join(' ').trim(), pick: () => this.setState({ ba: { ...this.state.ba, hi: j } }), tog: () => this.baToggle(b),
+            cells: BA_COLS.map((c) => (ED[c[0]] ? { ed: true, ro: false, ...ED[c[0]], stop: (e) => e.stopPropagation() } : { ed: false, ro: true, v: val[c[0]] ?? '', a: c[2] || '' })) };
+        }),
+        foot: [{ v: '' }].concat(BA_COLS.map((c) => ({ a: c[2] || '', v: c[0] === 'net' ? this.inr(list.reduce((a, b) => a + (Number(b.net) || 0), 0), 2) : c[0] === 'rem' ? this.inr(list.reduce((a, b) => a + (Number(b.pending) || 0), 0), 2) : c[0] === 'adj' ? this.inr(tt.tot, 2) : c[0] === 'no' ? list.length + ' bills' : '' }))),
+        ok: () => this.baOk(), close: () => this.setState({ ba: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ ba: null }); } };
+    }
+    // Hsn Wise Tax Slab (old FrmItemSelection 'HsnWiseTax': TaxMst Tax_Type 1 with its dated rates)
+    let hs = { open: false };
+    if (st.hs) {
+      const H = st.hs; const q = String(H.q || '').trim().toLowerCase();
+      const rows = lkx.slabs.filter((s) => s.hsnWise).flatMap((s) => (s.rates && s.rates.length ? s.rates : [{}]).map((r) => ({ s, r }))).filter(({ s }) => !q || [s.name, s.desc].join(' ').toLowerCase().includes(q));
+      const hi = Math.min(H.hi || 0, Math.max(0, rows.length - 1));
+      hs = { open: true, q: H.q, has: rows.length > 0, none: !rows.length,
+        onQ: (e) => this.setState({ hs: { ...this.state.hs, q: e.target.value, hi: 0 } }),
+        key: (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.setState({ hs: { ...this.state.hs, hi: Math.max(0, Math.min(rows.length - 1, hi + (e.key === 'ArrowDown' ? 1 : -1))) } }); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (rows[hi]) this.useHsn(rows[hi].s); } },
+        rows: rows.slice(0, 300).map(({ s, r }, j) => ({ cls: j === hi ? 'cur' : '', name: s.name, dt: this.dmy(r.date), desc: s.desc, c: String(r.cgst ?? ''), s: String(r.sgst ?? ''), i: String(r.igst ?? ''), pick: () => this.setState({ hs: { ...this.state.hs, hi: j } }), use: () => this.useHsn(s) })),
+        close: () => { this.setState({ hs: null }); this.focusId('j-hsn'); }, backdrop: (e) => { if (e.target === e.currentTarget) { this.setState({ hs: null }); this.focusId('j-hsn'); } } };
+    }
+    // T.D.S. Details
+    let td = { open: false };
+    if (st.td) {
+      const T = st.td; const upd = (patch, calc) => this.setState({ td: calc ? this.tdsCalc({ ...this.state.td, ...patch }) : { ...this.state.td, ...patch } });
+      td = { open: true, gross: T.gross, accountId: T.accountId, sectionId: T.sectionId, pct: T.pct, sur: T.sur, cess: T.cess, amt: T.amt, date: T.date, msg: T.msg || '',
+        setGross: (e) => upd({ gross: e.target.value }), pickAcc: (x) => upd({ accountId: x ? String(x.id) : '' }),
+        // old LookUpEditTdsSection_EditValueChanged: the section's T.D.S. %, surcharge and cess
+        setSection: (e) => { const v = e.target.value; const s = lkx.tdsSections.find((x) => x.v === v); upd({ sectionId: v, ...(s ? { pct: String(s.rate || 0), sur: '0', cess: '0' } : {}) }); },
+        setPct: (e) => upd({ pct: e.target.value }), setSur: (e) => upd({ sur: e.target.value }), setCess: (e) => upd({ cess: e.target.value }), setAmt: (e) => upd({ amt: e.target.value }), setDate: (v) => upd({ date: v }),
+        cessKey: (e) => { if (e.key === 'Enter') upd({}, true); },
+        ok: () => this.tdsOk(), close: () => this.setState({ td: null }), backdrop: (e) => { if (e.target === e.currentTarget) this.setState({ td: null }); } };
+    }
+    // Show Vouchers (old GridControlShowBills: Voucher No · Date · Account Name · Expense Name · Bill No · Debit · Credit · Remark · Book Name · Is E-Invoice Cancle? · Collection Person)
+    const SV = st.sv || { from: f.date, to: f.date, rows: null };
+    const svRows = (SV.rows || []).map((x) => { const e = x.extra || {}; const amt = Math.abs(Number(x.amount || x.netAmount) || 0); const dn = (e.partyDc || (this.isDN() ? 'Dr' : 'Cr')) === 'Dr';
+      return { no: x.number, dt: this.dmy(x.date), party: x.partyName || '', exp: e.secondAccount || '', bill: e.billNo || x.refNo || '', dr: note && dn ? this.inr(amt, 2) : !note ? this.inr(amt, 2) : '', cr: note && !dn ? this.inr(amt, 2) : !note ? this.inr(amt, 2) : '',
+        rmk: x.remark || x.narration || '', book: x.bookName || '', canc: x.status === 'CANCELLED' ? 'Yes' : '', coll: x.collectionPersonName || '', cls: d && d.id === x.id ? 'cur' : '', open: () => this.openDoc(x.id) }; });
+    // Adjustment Details / History (old GridControlAdjustmentDetails, TxtRecievedAmtDetails)
+    const sb = (d && d.settledBy) || [];
+    const adRows = sb.map((x) => ({ code: String(x.voucherId), t: FT[x.type] || x.type || '', no: d.number, dt: this.dmy(d.date), rdt: this.dmy(x.date), ref: x.number, acc: (this.ledger(d.partyId) || {}).name || '', amt: this.inr(Math.abs(Number(x.amount)), 2), net: this.inr(Math.abs(Number(d.amount) || 0), 2), chq: x.instrumentNo || '', adj: '', ec: '' }));
+    const hist = sb.length ? sb.map((x) => (FT[x.type] || x.type) + ' ' + x.number + ' (' + this.dmy(x.date) + ') : ' + this.inr(Math.abs(Number(x.amount)), 2)).join('\n') + '\nTotal Adjusted : ' + this.inr(sb.reduce((a, x) => a + Math.abs(Number(x.amount)), 0), 2) : '';
+    const cc = (lk.costCenters || []);
+    const ud = d ? d.updatedAt || d.createdAt : null;
+    const showTds = note && !!(bk && bk.isTds);
+    const rowsN = st.rows.filter((r) => r.accountId).length;
+    const lastT = st.rows.length ? 'jr-' + st.rows[st.rows.length - 1].key + '-t' : '';
     return {
-      theme, side: K.side, listHref: K.list + sfx + '.dc.html', newHref: K.entry + sfx + '.dc.html', crumb: view ? K.reg : 'Accounts · ' + K.title, title: view ? (D.number || (st.rec || {}).no || 'DBT4212/26-27') : 'New ' + K.title.toLowerCase(),
-      tagL, tagC: 'tag' + (tagL === 'Cancelled' ? ' t-red' : view ? ' t-blue' : ''), detailsT: K.title + ' details',
-      accOpts: [], lkx,
-      itemOpts: [],
-      groups, lines, tt: { n: nLines + ' lines', dr: inr(dr, 2), cr: inr(cr, 2), diff: second || S ? 'Each line is posted against ' + (second ? second.name : S.second) : Math.abs(dr - cr) < 0.005 ? 'Balanced' : 'Difference ₹ ' + inr(dr - cr, 2) },
-      gridNote: second || S ? 'Lines are posted against the ' + (kind === 'jv' ? 'second' : 'expense') + ' account, as in the old software' : 'Debit and credit must be equal',
-      tax, adj, noAdj: !adj.length, canAdj: !!(live && K.party && f.partyId), openOpts, addAdj, am,
-      remove: () => this.remove(), save: () => this.save(), print: () => { try { const d = this.state.doc; if (d) window.open('/print/' + this.K().slug + '/' + d.id, '_blank'); else this.setState({ note: 'Save the voucher first, then print', err: true }); } catch (e) {} }, busy: !!st.busy,
-      closeL: view ? 'Close' : 'Cancel', saveL: st.busy ? 'Saving…' : view ? (st.saved ? '✓ Updated' : 'Update') : 'Save',
-      shareId: st.doc && st.doc.id && this.kind() !== 'jv' ? String(st.doc.id) : '',
-      note: st.note || (view ? 'Editing ' + (D.number || '') : ''), noteCls: st.err ? 'tag t-red' : 'muted'
+      theme, side: K.side, title: K.title, regHref: this.regPage(), regL: K.reg, tagL: d ? 'Edit' : 'New', tagC: d ? 'tag t-blue' : 'tag',
+      menuOpen: !!st.menu, menuT: () => this.setState({ menu: !this.state.menu }), hrefParty: 'AccountMaster' + sfx + '.dc.html', hrefNarr: 'MasterForm' + sfx + '.dc.html#narrations',
+      nav: { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last') },
+      svq: st.svq, setSvq: (e) => this.setState({ svq: e.target.value }), svKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); this.findVoucher(e.target.value); } },
+      print: () => { if (d) try { window.open('/print/' + K.slug + '/' + d.id, '_blank'); } catch (e) {} }, noPrint: !d,
+      udt: d && ud ? ((d.updatedByName || d.createdByName) ? '[ ' + (d.updatedByName || d.createdByName) + ' ] ' : '') + this.dmy(String(ud).slice(0, 10)) + ' ' + String(ud).slice(11, 16) : '-',
+      showOpen: !!st.show, showT: () => { const on = !this.state.show; this.setState({ show: on }); if (on) setTimeout(() => this.loadShow(), 0); },
+      lkx, f, set, isNote: note, showCc: false, ccOpts: cc.map((c) => ({ v: String(c.id), l: c.name })), r1Cls: 'orow r1',
+      bookOpts: this.books(lk).map((b) => ({ v: String(b.id), l: b.name })), bookLocked: !!st.bookLocked,
+      setBook: (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, bookId: v }, sv: null }); this._nav = null; if (!this.state.edit) this.number(v ? Number(v) : null); if (this.state.show) setTimeout(() => this.loadShow(), 0); },
+      // old LookUpEditBookName_Leave: once chosen the book is read-only until Cancel
+      bookBlur: () => { if (this.state.f.bookId) this.setState({ bookLocked: true }); },
+      docNo: st.noEdit ? st.noTyped || '' : st.nextNo || '', noRo: !st.noEdit,
+      setNo: (e) => this.setState({ noTyped: e.target.value }),
+      // old TxtVouch_KeyDown: F3 lets a voucher no be typed; Enter opens it, then the date
+      noKey: (e) => {
+        if (e.key === 'F3' && !this.state.edit) { e.preventDefault(); this.setState({ noEdit: true, noTyped: '' }); return; }
+        if (e.key === 'Enter' && this.state.noEdit) { e.preventDefault(); const no = this.state.noTyped; this.setState({ noEdit: false }); if (String(no || '').trim()) this.findVoucher(no).then(() => this.focusId('j-dt')); else this.focusId('j-dt'); }
+      },
+      setDate: (v) => { const fy = this.api() && this.api().fy; const iso = this.iso(v);
+        if (iso && fy && fy.startDate && fy.endDate && (iso < fy.startDate.slice(0, 10) || iso > fy.endDate.slice(0, 10))) { this.say('Please Enter Date Between ' + this.dmy(fy.startDate) + 'TO' + this.dmy(fy.endDate)); this.setState({ f: { ...this.state.f, date: this.today() } }); this.focusId('j-dt'); return; }
+        this.setState({ f: { ...this.state.f, date: v } }, () => this.dateGst()); },
+      // old DateEditEntry_KeyDown: + / − a day, T today
+      dateKey: (e) => {
+        const k = e.key; if (k !== '+' && k !== '-' && k !== 't' && k !== 'T') return;
+        const cur = this.iso(this.state.f.date); e.preventDefault(); e.stopPropagation();
+        let dt = cur ? new Date(cur + 'T00:00:00') : new Date();
+        if (k === '+') dt.setDate(dt.getDate() + 1); else if (k === '-') dt.setDate(dt.getDate() - 1); else dt = new Date();
+        const z = (x) => String(x).padStart(2, '0'); this.setState({ f: { ...this.state.f, date: z(dt.getDate()) + '-' + z(dt.getMonth() + 1) + '-' + dt.getFullYear() } }, () => this.dateGst());
+      },
+      pickBroker: (x) => this.setState({ f: { ...this.state.f, brokerId: x ? String(x.id) : '' } }), pickSp: (x) => this.setState({ f: { ...this.state.f, salesPersonId: x ? String(x.id) : '' } }),
+      balL: st.bal == null ? '0.00' : this.inr(Math.abs(st.bal), 2) + (st.bal > 0 ? ' DB' : ' CR'),
+      grid, gridRo: false, showItem: this.bookSet('ItemInJV'), noop: () => {},
+      footN: rowsN + ' row' + (rowsN === 1 ? '' : 's'), dbTot: this.inr(t.db, 2), crTot: this.inr(t.cr, 2),
+      words: t.db > 0 ? inWords(t.db) : '-',
+      lr1Cls: note ? 'lr1' : 'lr1 jv',
+      // old TxtRmk_KeyDown: Enter on an empty last line leaves the remark (IRN No when shown, else Save); otherwise a new line
+      rmkKey: (e) => {
+        if (e.key !== 'Enter' || e.shiftKey || e.altKey) return;
+        const v = String(e.target.value || '');
+        if (v === '' || /\n\s*$/.test(v)) { e.preventDefault(); const nv = v.replace(/\s+$/, ''); if (nv !== v) this.setState({ f: { ...this.state.f, remark: nv } }); if (note) this.focusId('j-irn'); else { const b = document.querySelector('[data-save="1"]'); if (b) b.focus(); } }
+      },
+      showCrParty: note && this.bookSet('OnBehalfPaymentAutoCrNote'), pickCrParty: (x) => this.setState({ f: { ...this.state.f, crPartyId: x ? String(x.id) : '', crParty: x ? x.name : '' } }),
+      // old TxtHsnCode_KeyDown: Enter opens Hsn Wise Tax Slab (books with GST)
+      hsnKey: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (bk && bk.taxFlag) { this.setState({ hs: { q: this.state.f.hsn || '', hi: 0 } }); setTimeout(() => this.focusId('hs-q'), 60); } else this.focusId(this.showSlab() ? 'j-slab' : 'j-bno'); } },
+      showSlab: this.showSlab(), showSlabGap: note && !this.showSlab(), slabOpts, setSlab: (e) => this.slabChanged({ slab: e.target.value }),
+      setTcsPct: (e) => this.setState({ f: { ...this.state.f, tcsPct: e.target.value } }, () => this.calcGst()),
+      roBt: st.ro.bt, roC: st.ro.c, roS: st.ro.s, roI: st.ro.i,
+      // old Txt…_KeyDown: F3 lets the Before Tax / CGST / SGST / IGST amount be typed
+      f3: { bt: (e) => { if (e.key === 'F3') { e.preventDefault(); this.setState({ ro: { ...this.state.ro, bt: false } }); } }, c: (e) => { if (e.key === 'F3') { e.preventDefault(); this.setState({ ro: { ...this.state.ro, c: false } }); } },
+        s: (e) => { if (e.key === 'F3') { e.preventDefault(); this.setState({ ro: { ...this.state.ro, s: false } }); } }, i: (e) => { if (e.key === 'F3') { e.preventDefault(); this.setState({ ro: { ...this.state.ro, i: false } }); } } },
+      showTds, openTds: () => this.openTds(),
+      dk: { a: st.dock === 'a' ? 'on' : '', h: st.dock === 'h' ? 'on' : '' }, dockA: () => this.setState({ dock: this.state.dock === 'a' ? '' : 'a' }), dockH: () => this.setState({ dock: this.state.dock === 'h' ? '' : 'h' }),
+      dockOpenA: st.dock === 'a', dockOpenH: st.dock === 'h', ad: { has: adRows.length > 0, none: !adRows.length, rows: adRows }, hist: hist || '-',
+      sv: { from: SV.from, to: SV.to, setFrom: (v) => { this.setState({ sv: { ...(this.state.sv || {}), from: v, to: (this.state.sv || {}).to || v } }); setTimeout(() => this.loadShow(), 0); }, setTo: (v) => { this.setState({ sv: { ...(this.state.sv || {}), to: v, from: (this.state.sv || {}).from || v } }); setTimeout(() => this.loadShow(), 0); },
+        has: svRows.length > 0, none: !svRows.length, rows: svRows, msg: SV.rows === null ? 'Loading…' : 'No vouchers in these dates' },
+      ba, hs, td,
+      note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save', save: () => this.save(),
+      noDel: !d || !!st.busy, remove: () => this.remove(), cancel: () => this.cancel(),
+      // old Enter: Book Name → Voucher No. → Date → the grid's first Account Name (Broker / Sales Person / Cr Days by mouse
+      // or Tab); the last row's last column asks for a new row; T.D.S. Details' Total T.D.S. → its Save
+      enterMap: JSON.stringify({ 'j-no': 'j-dt', 'j-dt': st.rows.length ? 'jr-' + st.rows[0].key + '-a' : 'j-rmk', ...(lastT ? { [lastT]: '!temp' } : {}), 'td-t': 'td-d' })
     };
   }
 }

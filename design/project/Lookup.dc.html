@@ -73,7 +73,8 @@
  *  value  : selected id;  lk: field shown in the box once chosen (default 'name')
  *  onPick : (row) => void
  *  fid, cls, ph, aria, disabled, noun ('party'), addHref / addLabel (link in the footer), text (shown when
- *  value is not in rows), exit: CSS selector — Enter on this box while it is empty leaves that container
+ *  value is not in rows), onNew: (text) => void — Enter on text that matches nothing hands it to the screen (the old
+ *  ProcessNewValue: e.g. "Do You Want To Insert Narration?"), exit: CSS selector — Enter on this box while it is empty leaves that container
  *  (an empty new line of an item table jumps to the fields after the table)
  * Deleting the text and moving on clears the field (onPick(null)).
  * Under the headings a filter box per column (old auto filter row): a row shows only when each column contains
@@ -240,7 +241,12 @@ class Component extends DCLogic {
       if (st.q !== null && !st.q.trim()) { this.clear(); return; } // text deleted: field left empty, move on
       if (!st.open) return; // the screen moves on to the next field
       const res = this.results();
-      if (!res.length) { e.preventDefault(); return; } // nothing to pick: stay here
+      if (!res.length) { // nothing to pick: stay here — or the screen takes the new text (onNew)
+        e.preventDefault();
+        const t = String(st.q || '').trim();
+        if (t && this.props.onNew) { e.stopPropagation(); this.setState({ open: false, q: null, cf: {} }); this.props.onNew(t); }
+        return;
+      }
       this.pick(res[Math.min(st.hi, res.length - 1)]); // picked; the screen then moves to the next field
       return;
     }

@@ -138,7 +138,8 @@ export const docSchema = z.object({
   /** 'journal': the old software's journal form (account lines with debit / credit), used for journals, debit and credit notes */
   format: z.enum(['journal']).optional().nullable(),
   lines: z.array(lineSchema).default([]),
-  allocations: z.array(z.object({ billId: z.coerce.number().int().positive(), amount: num.positive(),
+  /** receipts / payments: positive; a note entered in the journal form may be negative (a debit note on a sale bill reopens it) */
+  allocations: z.array(z.object({ billId: z.coerce.number().int().positive(), amount: num.refine((v) => v !== 0, 'Amount must not be 0'),
     /** old RecSubBilladjustMst.RecSS_DiffDays: days past the credit days on the receipt date */
     diffDays: z.coerce.number().int().optional().nullable() })).optional(),
   /** receipt / payment: the Add/Less booked on each bill (old Bill Adjustment's Add/Less panel → credit / debit notes) */
@@ -375,11 +376,13 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     // a bank / cash entry with a blocked party is refused only with the old validation rule 214 ("All Transaction
     // Block ON Party Block?") on for its form, as the old FrmBankMst; every other document refuses it
     // (the credit / debit notes a receipt's Add/Less makes follow it: rule 214 on CRNT / DBNT)
-    const autoNote = !!input.extra?.fromVoucherId && (def.type === 'CREDIT_NOTE' || def.type === 'DEBIT_NOTE');
+    // a note entered in the old journal form (noteEntry) is refused, as there, only with rule 214 on DBNT / CRNT too
+    const autoNote = (!!input.extra?.fromVoucherId || isNoteEntry(def, input)) && (def.type === 'CREDIT_NOTE' || def.type === 'DEBIT_NOTE');
     const bankForm = ({ RECEIPT: 'BANKREC', PAYMENT: 'BANKPAY', RECEIPT_RETURN: 'BANKRECRTN', PAYMENT_RETURN: 'BANKPAYRTN', ...(autoNote ? { CREDIT_NOTE: 'CRNT', DEBIT_NOTE: 'DBNT' } : {}) } as Record<string, string>)[def.type as string];
     if (party.status === 'BLOCKED' && (!bankForm || (await ruleOn(ctx, 214, bankForm)))) throw unprocessable(bankForm ? 'This Party is Block.\nPlease Un-Block this party for transaction.' : `${party.name} is blocked — unblock the account first`);
     // like the old software, a trading party may buy and sell; only books / tax / cash ledgers are refused
-    if (def.party !== 'none' && ['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(party.kind)) throw unprocessable(`${party.name} is not a party account`);
+    // (the old journal form's first row may be any account: its list is every Party / BOOK account)
+    if (def.party !== 'none' && !isNoteEntry(def, input) && ['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(party.kind)) throw unprocessable(`${party.name} is not a party account`);
   }
   // as the old purchase bill (CheckPtyInvNo): one supplier invoice number is billed once in a year
   if (def.type === 'PURCHASE_BILL' && party && input.refNo && input.refNo.trim()) {
@@ -407,6 +410,16 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
   const touchedOrders: number[] = [];
   let lines: Record<string, unknown>[] = [];
   const jf = isJournalForm(def, input);
+  if (jf && isNoteEntry(def, input)) {
+    // old ValidatePartyDebiteNoteNo: the party's voucher no is used once by the party in the year
+    const pv = String(input.extra?.partyVchNo ?? '').trim();
+    if (pv && input.partyId) {
+      const dup = (await db.execute(sql`select 1 from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = ${def.type}
+        and party_id = ${input.partyId} and upper(btrim(extra->>'partyVchNo')) = upper(${pv}) ${existingId ? sql`and id <> ${existingId}` : sql``} limit 1`)).rows[0];
+      if (dup) throw conflict('Party Vch No Already Exists');
+    }
+    input = { ...input, lines: await noteEntryLines(ctx, def, input) };
+  }
   if (jf) {
     // old journal form: each line is an account with debit or credit. With a second account (debit / credit
     // notes, most old journals) every line is posted against it, so the lines need not balance by themselves.
@@ -426,7 +439,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     const cr = r2(sum(raw, (l) => Number(l.credit) || 0));
     if (!second && dr !== cr) throw unprocessable(`Debit (${dr}) and credit (${cr}) must be equal, or choose the second account`);
     lines = raw.map((l, i) => ({ lineNo: i + 1, accountId: l.accountId, itemId: l.itemId ?? null, description: l.description ?? null, hsn: l.hsn ?? null,
-      debit: r2(Number(l.debit) || 0), credit: r2(Number(l.credit) || 0), remark1: l.remark1 ?? null, extra: l.extra && Object.keys(l.extra).length ? l.extra : null }));
+      debit: r2(Number(l.debit) || 0), credit: r2(Number(l.credit) || 0), remark1: l.remark1 ?? null, remark2: l.remark2 ?? null, extra: l.extra && Object.keys(l.extra).length ? l.extra : null }));
   } else if (def.lines === 'item') {
     const raw = input.lines.filter((l) => l.itemId || l.accountId || l.description || l.qty || l.amount);
     if (!raw.length) throw unprocessable('Add at least one item');
@@ -589,6 +602,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     const side = def.type === 'RECEIPT' ? 'receivable' : 'payable';
     const kinds = BILL_TYPES[side];
     let req: { billId: number; amount: number; diffDays?: number | null }[] = input.allocations ?? [];
+    if (req.some((x) => !(x.amount > 0))) throw unprocessable('Adjusted amount must be more than 0');
     if (input.autoAdjust && !req.length && party) {
       const open = await openBills(ctx, party.id, side, existingId);
       let left = totals.netAmount;
@@ -624,6 +638,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
   // reversed with negative adjustments, never more than is settled on the bill today
   if ((def.type === 'RECEIPT_RETURN' || def.type === 'PAYMENT_RETURN') && input.allocations?.length) {
     const req = input.allocations;
+    if (req.some((x) => !(x.amount > 0))) throw unprocessable('Amount must be more than 0');
     const bills = await db.select().from(vouchers).where(and(inArray(vouchers.id, req.map((a) => a.billId)), eq(vouchers.companyId, ctx.companyId)));
     const pend = await billPending(ctx, bills.map((b) => b.id), existingId);
     for (const a of req) {
@@ -727,6 +742,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     for (const a of input.allocations) {
       const [b] = await db.select({ id: vouchers.id, number: vouchers.number }).from(vouchers).where(and(eq(vouchers.id, a.billId), eq(vouchers.companyId, ctx.companyId)));
       if (!b) throw unprocessable('Adjusted bill not found');
+      // (a negative one — a debit note on a sale bill, a credit note on a purchase bill — opens the bill again)
       // an adjustment saved earlier stays as it was; a new or bigger one must fit what is still pending
       if (a.amount > (before.get(a.billId) ?? 0) + 0.005 && a.amount > (pend.get(a.billId) ?? 0) + 0.005) throw unprocessable(`${b.number}: only ₹${pend.get(a.billId) ?? 0} is pending`);
     }
@@ -762,7 +778,12 @@ export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 
     select v.id, v.number, v.date, v.due_date as "dueDate", v.net_amount as net, v.tds_amount as tds, v.type,
       v.total_qty as qty, v.credit_days as "creditDays", br.name as "brokerName", bk.name as "bookName", cp.name as "collectionPersonName",
       v.extra->>'avgRate' as "avgRate", (select l.brand from voucher_lines l where l.voucher_id = v.id order by l.line_no limit 1) as brand,
+      -- the bill's sales person (else its party's) and its first line's item and HSN (old GetSalesPersonFromBillCode / GetItemCodeFromBillCode)
+      coalesce(v.sales_person_id, p.sales_person_id) as "salesPersonId",
+      (select l.item_id from voucher_lines l where l.voucher_id = v.id order by l.line_no limit 1) as "itemId",
+      (select l.hsn from voucher_lines l where l.voucher_id = v.id order by l.line_no limit 1) as "itemHsn",
       v.discount_amount as disc, v.freight_amount as freight, v.taxable_amount as taxable, (v.cgst_amount + v.sgst_amount + v.igst_amount) as tax,
+      v.cgst_amount as cgst, v.sgst_amount as sgst, v.igst_amount as igst,
       v.status = 'LOCKED' as locked,
       -- what journals / notes have settled on it (old JVAmt)
       (select coalesce(sum(a.amount), 0) from bill_allocations a where a.bill_id = v.id and a.kind = 'JOURNAL' and a.ledger_period = ${ctx.period}
@@ -777,6 +798,8 @@ export async function openBills(ctx: Ctx, partyId: number, side: 'receivable' | 
     qty: Number(r.qty) || 0, creditDays: Number(r.creditDays) || 0, brokerName: (r.brokerName as string) ?? null, bookName: (r.bookName as string) ?? null,
     collectionPersonName: (r.collectionPersonName as string) ?? null, avgRate: r.avgRate ? Number(r.avgRate) : null, brand: (r.brand as string) ?? null,
     disc: Number(r.disc) || 0, freight: Number(r.freight) || 0, taxable: Number(r.taxable) || 0, tax: Number(r.tax) || 0, locked: r.locked === true, jv: Number(r.jv) || 0,
+    cgst: Number(r.cgst) || 0, sgst: Number(r.sgst) || 0, igst: Number(r.igst) || 0,
+    salesPersonId: r.salesPersonId == null ? null : Number(r.salesPersonId), itemId: r.itemId == null ? null : Number(r.itemId), itemHsn: (r.itemHsn as string) ?? null,
     // old GSTPER: Round(tax ÷ taxable × 100, 0)
     gstPer: Number(r.taxable) > 0 && Number(r.tax) > 0 ? Math.round((Number(r.tax) / Number(r.taxable)) * 100) : 0 }));
   const pend = await billPending(ctx, rows.map((r) => r.id), excludeVoucherId);
@@ -968,7 +991,10 @@ async function clearPostings(db: Tx, voucherId: number) {
 /** settlements made by a document, plus the TDS deducted on a bill (settled on the bill itself) */
 async function insertAllocations(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, allocations: { billId: number; amount: number; diffDays?: number | null }[]) {
   const kind = def.posting === 'receipt' || def.posting === 'payment' ? 'RECEIPT' : def.posting === 'journal' || def.posting === 'note' ? 'JOURNAL' : 'BILL';
-  const rows: (typeof billAllocations.$inferInsert)[] = allocations.map(({ diffDays, ...a }) => ({ ...a, ...(diffDays != null ? { extra: { diffDays } } : {}), kind, date: v.date, companyId: ctx.companyId, voucherId: v.id, partyId: v.partyId, ledgerPeriod: ctx.period }));
+  // a journal has no party of its own: each settlement is the bill's party's (old JVBillAdustMst.JVS_Pcode)
+  const billParty = new Map<number, number | null>();
+  if (!v.partyId && allocations.length) for (const b of await ctx.db.select({ id: vouchers.id, partyId: vouchers.partyId }).from(vouchers).where(inArray(vouchers.id, allocations.map((a) => a.billId)))) billParty.set(b.id, b.partyId);
+  const rows: (typeof billAllocations.$inferInsert)[] = allocations.map(({ diffDays, ...a }) => ({ ...a, ...(diffDays != null ? { extra: { diffDays } } : {}), kind, date: v.date, companyId: ctx.companyId, voucherId: v.id, partyId: v.partyId ?? billParty.get(a.billId) ?? null, ledgerPeriod: ctx.period }));
   if (def.bill && Number(v.tdsAmount) > 0) rows.push({ billId: v.id, amount: Number(v.tdsAmount), kind: 'TDS', date: v.date, companyId: ctx.companyId, voucherId: v.id, partyId: v.partyId, ledgerPeriod: ctx.period });
   if (rows.length) await ctx.db.insert(billAllocations).values(rows);
 }
@@ -1097,6 +1123,55 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
 /** a journal / debit note / credit note entered in the old software's journal form */
 function isJournalForm(def: TypeDef, input: DocIn) {
   return input.format === 'journal' && (def.posting === 'note' || def.posting === 'journal');
+}
+
+/** a debit / credit note entered in the old journal form (FrmJounralVoucher with Ftype DBNT / CRNT): the screen sends its
+ *  two account rows and the tax block; the voucher's rows are made here as the old save made its JVMst rows */
+function isNoteEntry(def: TypeDef, input: DocIn) {
+  return input.format === 'journal' && def.posting === 'note' && input.extra?.noteEntry === '1';
+}
+
+/** an account of the old type (PartyMst P_InvType — CGST, SGST, IGST, TCSREC …): the old GetGSTCode */
+async function accountOfType(ctx: Ctx, invType: string, fallback?: string) {
+  const r = (await ctx.db.execute<{ id: number }>(sql`
+    select id from accounts where company_id = ${ctx.mcId} and upper(coalesce(extra->>'P_InvType', '')) = ${invType} order by id limit 1`)).rows[0];
+  if (r) return Number(r.id);
+  if (fallback) return sysAccount(ctx.db, ctx.mcId, fallback);
+  throw unprocessable(`Create the ${invType} account first`);
+}
+
+/**
+ * The rows of a note entered in the journal form, as the old save wrote JVMst (Jv_DC is the side of the second account):
+ *   the note row       the first grid account (party) — debit note: the party debited, the second account credited
+ *                      (row DC CR); credit note the other way (DB) — for the note amount (JV_Amt)
+ *   CGST / SGST / IGST the tax account (P_InvType CGST / SGST / IGST) against the second account: debit note DB, credit
+ *                      note CR (old GstForJVDBCR / GstForJVCRDB)
+ *   TCS                the TCSREC account (GetGSTCode … TCSREC) on the same side as the taxes
+ *   TDS                the T.D.S. account of T.D.S. Details against the party: debit note CR, credit note DB
+ */
+async function noteEntryLines(ctx: Ctx, def: TypeDef, input: DocIn) {
+  const x = (input.extra ?? {}) as Record<string, string>;
+  const n = (v: unknown) => r2(Number(String(v ?? '').replace(/,/g, '')) || 0);
+  const amt = n(input.amount);
+  if (!input.partyId) throw unprocessable('Please Select Account Name First...');
+  if (!Number(x.secondAccountId)) throw unprocessable('Please Select Account Name First...');
+  if (!(amt > 0)) throw unprocessable('Debit And Credit Amount Not Match');
+  const dn = def.type === 'DEBIT_NOTE';
+  const main = (a: number) => (dn ? { debit: 0, credit: a } : { debit: a, credit: 0 });
+  const tax = (a: number) => (dn ? { debit: a, credit: 0 } : { debit: 0, credit: a });
+  const first = input.lines[0] ?? {};
+  const bill = first.remark2 ?? null;
+  const lines: DocIn['lines'] = [{ accountId: input.partyId, itemId: first.itemId ?? null, description: first.description ?? null, remark1: first.remark1 ?? null, remark2: bill, extra: first.extra ?? undefined, ...main(amt) } as never];
+  for (const [k, t] of [['cgst', 'CGST'], ['sgst', 'SGST'], ['igst', 'IGST']] as const) {
+    const a = n(x[k]);
+    if (a) lines.push({ accountId: await accountOfType(ctx, t, ({ CGST: SYS.CGST_OUT, SGST: SYS.SGST_OUT, IGST: SYS.IGST_OUT } as const)[t]), remark2: bill, ...tax(a) } as never);
+  }
+  if (n(x.tcs)) lines.push({ accountId: await accountOfType(ctx, 'TCSREC', SYS.TCS_RECEIVABLE), remark2: bill, ...tax(n(x.tcs)) } as never);
+  if (n(x.tdsAmt)) {
+    if (!Number(x.tdsAccountId)) throw unprocessable('Select the T.D.S. Account in T.D.S. Details');
+    lines.push({ accountId: Number(x.tdsAccountId), remark2: null, ...(dn ? { debit: 0, credit: n(x.tdsAmt) } : { debit: n(x.tdsAmt), credit: 0 }) } as never);
+  }
+  return lines;
 }
 
 /** saved extra fields stay unless the screen sends a new value; an empty value clears one */

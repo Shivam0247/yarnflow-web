@@ -172,7 +172,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   async function lookupsNow(ctx: Ctx, compact: boolean) {
     const c = ctx.mcId; // masters are shared by the companies of one business
     const acc = await db
-      .select({ id: accounts.id, code: sql<string>`coalesce(${accounts.extra}->>'P_Id', ${accounts.code})`, name: accounts.name, kind: accounts.kind, city: accounts.city, area: accounts.area, address1: accounts.address1, mobile: accounts.mobile, contactPerson: accounts.contactPerson, gstin: accounts.gstin, stateCode: accounts.stateCode, creditDays: accounts.creditDays, creditLimit: accounts.creditLimit, brokerId: accounts.brokerId, brokerageRate: accounts.brokerageRate, brokerageType: accounts.brokerageType, transporterId: accounts.transporterId, salesPersonId: accounts.salesPersonId, collectionPersonId: accounts.collectionPersonId, partyGroupId: accounts.partyGroupId, status: accounts.status, groupId: accounts.groupId, tdsApplicable: accounts.tdsApplicable, tdsRate: accounts.tdsRate, tcsApplicable: accounts.tcsApplicable, partyType: accounts.partyType,
+      .select({ id: accounts.id, code: sql<string>`coalesce(${accounts.extra}->>'P_Id', ${accounts.code})`, name: accounts.name, kind: accounts.kind, city: accounts.city, area: accounts.area, address1: accounts.address1, mobile: accounts.mobile, contactPerson: accounts.contactPerson, gstin: accounts.gstin, pan: accounts.pan, stateCode: accounts.stateCode, creditDays: accounts.creditDays, creditLimit: accounts.creditLimit, brokerId: accounts.brokerId, brokerageRate: accounts.brokerageRate, brokerageType: accounts.brokerageType, transporterId: accounts.transporterId, salesPersonId: accounts.salesPersonId, collectionPersonId: accounts.collectionPersonId, partyGroupId: accounts.partyGroupId, status: accounts.status, groupId: accounts.groupId, tdsApplicable: accounts.tdsApplicable, tdsRate: accounts.tdsRate, tcsApplicable: accounts.tcsApplicable, partyType: accounts.partyType,
         // old PartyMst P_InvType / P_DorC: the accounts of the Bill Adjustment's Add/Less panel and their D / C side
         invType: sql<string | null>`nullif(${accounts.extra}->>'P_InvType', '')`, dorc: sql<string | null>`nullif(${accounts.extra}->>'P_DorC', '')`,
         // the supplier's brand (old PartyMst P_Brand): an order line of a trading order takes it
@@ -291,6 +291,10 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         costCenterCode: String(x.Bok_CostCenter ?? '').split(',').map((t) => t.trim()).find((t) => t && t !== '0') ?? null,
         // old Bok_VatFlg: off, the order form shows no tax summary / net VAT / excise and the tax columns only once the party is known
         taxFlag: x.Bok_VatFlg === undefined ? true : on(x.Bok_VatFlg),
+        // the old journal form's book settings: T.D.S. (Bok_IsTds — Tax Slab, TDS Amount and T.D.S. Details shown),
+        // remark required (Bok_RemarkReq), focus after save (Bok_FocusOn), provisional debit note and QD books (not listed)
+        isTds: on(x.Bok_IsTds), remarkReq: on(x.Bok_RemarkReq), focusOn: String(x.Bok_FocusOn ?? '').trim().toUpperCase() || null,
+        provisional: on(x.Bok_IsProvisionalDebitNt), qdBook: on(x.Bok_IsQdBook),
         // the old book settings of type OTHERSETTING that are on (BookSubMst Bok_RptName): InsuranceCalOnUnitBase,
         // TranspoterFillFromPur, PtyGroupLimitChecking, …
         settings: Object.keys(x.otherSettings && typeof x.otherSettings === 'object' ? (x.otherSettings as Record<string, unknown>) : {}).filter((k) => (x.otherSettings as Record<string, unknown>)[k] === true) };
@@ -318,6 +322,14 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     // Policy No (DescriptionMst SalPolicy)
     const currencies = of('CURRENCY').map((r) => ({ id: Number(r.id), code: (r.code || r.name).trim(), name: r.name }));
     const salePolicies = of('SALPOLICY').map((r) => ({ id: Number(r.id), code: r.legacy_code ?? String(r.id), name: r.name }));
+    // the old Tax Slab Master (TaxMst with its dated rates, TaxSubMst): the journal form's Tax Slab list and, Tax_Type 1,
+    // the HSN-wise slabs of its HSN Code
+    const taxSlabs = of('TAXSLAB').map((r) => {
+      const e = (r.extra ?? {}) as Record<string, unknown>;
+      const rates = (Array.isArray(e.rates) ? e.rates : []) as Record<string, unknown>[];
+      return { code: String(r.code ?? r.legacy_code ?? r.id), name: r.name, hsnWise: String(e.Tax_Type ?? '0') === '1', desc: String(e.Tax_Desc ?? ''),
+        rates: rates.map((x) => ({ date: String(x.date ?? '').slice(0, 10), cgst: Number(x.cgst) || 0, sgst: Number(x.sgst) || 0, igst: Number(x.igst) || 0, cess: Number(x.cess) || 0 })) };
+    });
     const tdsSections = of('TDS').map((r) => ({ id: Number(r.id), code: r.code, name: r.name, rate: Number((r.extra ?? {}).Tds_Per ?? 0) || 0, type: String((r.extra ?? {}).Tds_Type ?? '0') }));
     // the old Lot No list: active lots that are not merged (LotMst Lot_IsActive = 1, Lot_FType <> MERGE), as columns + rows
     const lr = (await db.execute<Record<string, unknown>>(sql`
@@ -330,8 +342,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const ig = (await db.execute<{ id: number }>(sql`
       select id from item_groups where company_id = ${c} and coalesce(extra->>'IG_IsIncludeTax', '') in ('1', 'true', 'True')`)).rows.map((r) => Number(r.id));
     // account groups and their parent (old GroupMst Gr_MainGroup): a list "of group 6" is the parties of 6 and of the groups under it
-    const accountGroups = (await db.execute<{ id: number; parentId: number | null }>(sql`
-      select id, parent_id as "parentId" from account_groups where company_id = ${c} order by id`)).rows.map((r) => ({ id: Number(r.id), parentId: r.parentId == null ? null : Number(r.parentId) }));
+    const accountGroups = (await db.execute<{ id: number; parentId: number | null; name: string }>(sql`
+      select id, parent_id as "parentId", name from account_groups where company_id = ${c} order by id`)).rows.map((r) => ({ id: Number(r.id), parentId: r.parentId == null ? null : Number(r.parentId), name: r.name }));
     // the old validation rules that are on, by the form they apply to (old ValidationMst; e.g. rules.SalOrder = [7, 55, 99 …])
     const vr = ((await db.execute<{ r: Record<string, { on?: boolean; forms?: string[] }> | null }>(sql`
       select extra->'validationRules' as r from companies where id = ${c}`)).rows[0]?.r) ?? {};
@@ -348,7 +360,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const formSettingValues: Record<string, string> = {};
     for (const [k, v] of Object.entries(fsr as Record<string, { on?: boolean; value?: unknown }>)) if (v && v.on && v.value != null && String(v.value).trim() !== '') formSettingValues[k] = String(v.value);
     const itemGroups = (await db.execute<{ id: number; name: string }>(sql`select id, name from item_groups where company_id = ${c} order by name`)).rows.map((r) => ({ id: Number(r.id), name: r.name }));
-    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, formSettingValues, narrationList, bankNames, currencies, salePolicies };
+    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, formSettingValues, narrationList, bankNames, currencies, salePolicies, taxSlabs };
   }
 
   /* ---------------------------------------------------------- vouchers */

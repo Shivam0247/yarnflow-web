@@ -63,3 +63,40 @@ describe('journal form', () => {
     expect(await postingsOf(w.db, pn.id)).toEqual([]);
   });
 });
+
+describe('note entered in the old journal form (noteEntry: the server writes the rows as the old JVMst)', () => {
+  it('debit note: party debited, second account credited, taxes and TDS rows as the old save; Party Vch No used once', async () => {
+    const dn = await w.api.ok(w.api.post('/vouchers/debit-notes', {
+      format: 'journal', date: '2026-07-05', partyId: w.customer.id, amount: 1050, lines: [{ accountId: w.customer.id, remark2: 'B-1' }],
+      extra: { noteEntry: '1', secondAccountId: String(L.disc), cgstPct: '2.5', cgst: '25', sgstPct: '2.5', sgst: '25', beforeTax: '1000', tdsAmt: '100', tdsAccountId: String(L.tds), partyVchNo: 'PV-1' }
+    }));
+    expect(dn.lines.map((l: any) => [l.accountId, l.debit, l.credit])).toEqual([[w.customer.id, 0, 1050], [L.cgst, 25, 0], [L.sgst, 25, 0], [L.tds, 0, 100]]);
+    expect(dn.lines[0].remark2).toBe('B-1');
+    const n = net(await postingsOf(w.db, dn.id));
+    expect(n['Surat Weavers']).toBe(1050 - 100);
+    expect(n['Output CGST']).toBe(-25);
+    expect(n[Object.keys(n).find((k) => /Rate Difference/.test(k))!]).toBe(-1000);
+    expect(Object.values(n).reduce((a, b) => a + b, 0)).toBeCloseTo(0, 2);
+    const dup = await w.api.post('/vouchers/debit-notes', { format: 'journal', date: '2026-07-06', partyId: w.customer.id, amount: 10, lines: [{ accountId: w.customer.id }], extra: { noteEntry: '1', secondAccountId: String(L.disc), partyVchNo: 'pv-1' } });
+    expect(dup.status).toBe(409);
+  });
+
+  it('credit note: party credited; its adjustment of a sale bill settles it, a debit note opens it again (negative)', async () => {
+    const bill = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: '2026-06-02', partyId: w.customer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 10, rate: 180 }] }));
+    const cn = await w.api.ok(w.api.post('/vouchers/credit-notes', {
+      format: 'journal', date: '2026-07-07', partyId: w.customer.id, amount: 210, lines: [{ accountId: w.customer.id }],
+      extra: { noteEntry: '1', secondAccountId: String(L.disc), cgstPct: '2.5', cgst: '5', sgstPct: '2.5', sgst: '5' }, allocations: [{ billId: bill.id, amount: 210 }]
+    }));
+    expect(cn.lines.map((l: any) => [l.accountId, l.debit, l.credit])).toEqual([[w.customer.id, 210, 0], [L.cgst, 0, 5], [L.sgst, 0, 5]]);
+    expect(net(await postingsOf(w.db, cn.id))['Surat Weavers']).toBe(-210);
+    expect((await w.api.ok(w.api.get(`/vouchers/sale-bills/${bill.id}`))).pending).toBe(bill.netAmount - 210);
+    await w.api.ok(w.api.post('/vouchers/debit-notes', {
+      format: 'journal', date: '2026-07-08', partyId: w.customer.id, amount: 50, lines: [{ accountId: w.customer.id }],
+      extra: { noteEntry: '1', secondAccountId: String(L.disc) }, allocations: [{ billId: bill.id, amount: -50 }]
+    }));
+    expect((await w.api.ok(w.api.get(`/vouchers/sale-bills/${bill.id}`))).pending).toBe(bill.netAmount - 210 + 50);
+    // a receipt's adjustment stays positive
+    const bad = await w.api.post('/vouchers/receipts', { date: '2026-07-09', partyId: w.customer.id, bankAccountId: w.bank.id, amount: 10, allocations: [{ billId: bill.id, amount: -10 }] });
+    expect(bad.status).toBe(422);
+  });
+});
