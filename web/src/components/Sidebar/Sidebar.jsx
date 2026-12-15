@@ -34,9 +34,8 @@ class Component extends DCLogic {
       ['ord', 'Order', [['Sales Order Entry', 'SalesOrderEntry', 'so'], ['Sales Order Apporval', 'SalesOrderList', '', 'ordHold'], ['Purchase Order Entry', 'PurchaseOrderEntry', 'po'], ['Purchase Order Apporval', 'PurchaseOrderList', '', 'ordHold']]],
       ['pur', 'Purchase', [['Purchase Bill', 'PurchaseBill', 'pb'], ['Purchase Return Bill', 'PurchaseReturnEntry', 'pr'], ['General Purchase', 'GeneralPurchaseEntry', 'gp'], ['Purchase Bill Import (Excel Base)', 'ImportBills', 'ib']]],
       ['sales', 'Sale', [['Sale Bill', 'Dispatch', 'disp'], ['Sale Return Bill', 'SaleReturnEntry', 'sr'], ['General Sale', 'GeneralSaleEntry', 'gs'], ['Dispatch Schedule (Yarn)', 'DispatchScheduleEntry', 'ds'], ['Multiple Eway Bill Upload', 'EwayBills', 'ewb']]],
-      ['bank', 'Bank', [['Bank Receipt', 'Payments', 'pay', 'r'], ['Bank Receipt Return', 'Payments', '', 'rr'], ['Bank Payment', 'Payments', '', 'p'], ['Bank Payment Return', '', ''], ['Payment Followup Entry', '', '']]],
-      ['cash', 'Cash', [['Cash Receipt', '', ''], ['Cash Payment', '', '']]],
-      ['onacc', 'On Account', [['Bank Receipt', '', ''], ['Bank Payment', '', '']]],
+      ['bank', 'Bank', [['Bank Receipt', 'Payments', 'pay', 'r'], ['Bank Receipt Return', 'Payments', '', 'rr'], ['Bank Payment', 'Payments', '', 'p'], ['Payment Followup Entry', '', '']]],
+      ['cash', 'Cash', [['Cash Receipt', 'Payments', '', 'cr'], ['Cash Payment', 'Payments', '', 'cp']]],
       ['jv', 'Journal Entries', [['Debit Note', 'DebitNoteEntry', 'dn'], ['Credit Note', 'CreditNoteEntry', 'cn'], ['Journal Voucher', 'JournalVoucherEntry', 'jvo'], ['Auto DebitNote (Interest)', '', '']]],
       ['pba', 'Pending Bill Adjustment', [['Pending Bill Adjustment', '', '']]]
     ];

@@ -34,6 +34,8 @@ import CSS from './Payments.css?raw';
  * and saving makes an auto credit / debit note for each row adjusted against its bill (server receiptNotes.ts).
  */
 const SLUG = { r: 'receipts', p: 'payments', rr: 'receipt-returns', c: 'contras' };
+// old Transaction > Cash: Cash Reciept / Cash Payment Voucher — the same form on the cash accounts (FillBankAccountList by Ftype)
+const CASHK = { cr: 'r', cp: 'p' };
 const VT = { r: 'RECEIPT', p: 'PAYMENT', rr: 'RECEIPT_RETURN', c: 'CONTRA' };
 const MODES = ['CASH', 'CHEQUE', 'IMPS', 'NEFT', 'OFFLINE', 'RTGS', 'TRANSFER']; // old DescriptionMst CHEQUEMODE
 const MODE_ENUM = { CASH: 'CASH', CHEQUE: 'CHEQUE', NEFT: 'NEFT', RTGS: 'RTGS', UPI: 'UPI' };
@@ -72,10 +74,10 @@ class Component extends DCLogic {
   componentDidMount() {
     const api = this.api(); if (!api) return;
     let k = 'r'; let ed = null;
-    try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SLUG[want]) k = want; } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
-    this.setState({ kind: k });
+    try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SLUG[want]) k = want; else if (CASHK[want]) { k = CASHK[want]; this._cash = true; } } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
+    this.setState({ kind: k, cashForm: this._cash === true ? true : SLUG[k] && k !== 'c' && !ed ? false : undefined });
     // the Transaction menu picks the form while this page is open (Bank Receipt / Return / Payment)
-    this.onPayKind = (e) => { try { window.localStorage.removeItem('yf-pay-kind'); } catch (x) {} if (e.detail && SLUG[e.detail] && e.detail !== this.state.kind) this.setKind(e.detail); };
+    this.onPayKind = (e) => { try { window.localStorage.removeItem('yf-pay-kind'); } catch (x) {} const d = e.detail; if (CASHK[d]) this.setKind(CASHK[d], true); else if (d && SLUG[d]) this.setKind(d, false); };
     try { window.addEventListener('yf-pay-kind', this.onPayKind); } catch (x) {}
     this.onKeys = (e) => this.globalKey(e);
     // old GridControlAccount_ProcessGridKey (cash forms): Enter past the last row's last column asks for a new row
@@ -102,10 +104,11 @@ class Component extends DCLogic {
   /** the books of this kind with their bank account (old FillBankAccountList by Ftype) */
   booksOf(lk, k) { return (lk.books || []).filter((b) => b.voucherType === VT[k]); }
   /** the bank account first shown: the one of the type's most used book (old LookUpEditBankAc.ItemIndex = 0) */
-  defaultBank(lk, k) {
-    const bs = this.booksOf(lk, k).filter((b) => b.bankAccountId);
+  defaultBank(lk, k, cfArg) {
+    const cf = k === 'c' ? undefined : cfArg !== undefined ? cfArg : this.state.cashForm ?? this._cash;
+    const acc = (lk.banks || []).filter((a) => cf === undefined || (cf ? a.kind === 'CASH' : a.kind !== 'CASH'));
+    const bs = this.booksOf(lk, k).filter((b) => b.bankAccountId && acc.some((a) => a.id === b.bankAccountId));
     const def = bs.find((b) => b.isDefault) || bs[0];
-    const acc = (lk.banks || []);
     return def ? acc.find((a) => a.id === def.bankAccountId) || null : acc[0] || null;
   }
   /** choosing the bank account chooses its book (BookMst Bok_BankAccount) and the voucher no */
@@ -354,6 +357,8 @@ class Component extends DCLogic {
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
   fill(k, d) {
+    // an opened entry shows on its own form: a cash account's on the cash form (old Ftype CASHREC / CASHPAY)
+    { const a = ((this.state.lk || {}).banks || []).find((x) => String(x.id) === String(d.bankAccountId)); if (k !== 'c' && a) this.setState({ cashForm: a.kind === 'CASH' }); }
     const x = d.extra || {}; const s = (v) => (v === null || v === undefined ? '' : String(v));
     const lk = this.state.lk || {};
     let partyId = s(d.partyId); let bank = s(d.bankAccountId); let amount = Math.abs(Number(d.amount || d.netAmount) || 0);
@@ -379,12 +384,13 @@ class Component extends DCLogic {
     if (!keepNote) this.slip(k, f.bookId ? Number(f.bookId) : null, f.bankAccountId);
     if (f.bankAccountId) this.loadBal(f.bankAccountId);
   }
-  setKind(k) {
-    if (k === this.state.kind) return;
-    this.setState({ kind: k, edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null, bankLocked: false, bal: null });
+  setKind(k, cash) {
+    const cf = k === 'c' ? undefined : !!cash;
+    if (k === this.state.kind && cf === this.state.cashForm) return;
+    this.setState({ kind: k, cashForm: cf, edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null, bankLocked: false, bal: null });
     this._nav = null;
     const lk = this.state.lk; if (!lk) return;
-    const bank = this.defaultBank(lk, k);
+    const bank = this.defaultBank(lk, k, cf);
     setTimeout(() => this.setBank(bank ? String(bank.id) : '', k, true), 0);
   }
   async remove() {
@@ -553,11 +559,13 @@ class Component extends DCLogic {
 
   /* ------------------------------------------------------------------- lists (built once per lookups) */
   lkx(lk, k) {
-    const c = this._lkx; if (c && c.lk === lk && c.k === k) return c.v;
+    const c = this._lkx; if (c && c.lk === lk && c.k === k && c.cf === this.state.cashForm) return c.v;
     const api = this.api();
     const books = (lk.books || []).filter((b) => b.voucherType === VT[k] && b.bankAccountId);
     const withBook = new Set(books.map((b) => b.bankAccountId));
-    const banks = (lk.banks || []).filter((a) => withBook.size ? withBook.has(a.id) || (k === 'c' && (a.kind === 'BANK' || a.kind === 'CASH')) : true);
+    const cf = this.state.cashForm;
+    const banks = (lk.banks || []).filter((a) => withBook.size ? withBook.has(a.id) || (k === 'c' && (a.kind === 'BANK' || a.kind === 'CASH')) : true)
+      .filter((a) => k === 'c' || cf === undefined || (cf ? a.kind === 'CASH' : a.kind !== 'CASH'));
     // old CreateParty: every party (P_Type Party) but the bank account itself; contra: the bank / cash accounts
     const parties = k === 'c' ? lk.banks || [] : (lk.ledgers || []).filter((a) => !['BANK', 'CASH', 'TAX', 'SALES', 'PURCHASE'].includes(a.kind) && (!a.partyType || a.partyType === 'Party'));
     const v = {
@@ -571,7 +579,7 @@ class Component extends DCLogic {
       // old RepositoryItemSearchLookUpDis_AC: every account (PartyMst P_Name / P_Code)
       allAccounts: lk.ledgers || [], accCols: [{ k: 'name', l: 'Name', w: 320 }, { k: 'code', l: 'Code', w: 90 }, { k: 'invType', l: 'Type', w: 130 }]
     };
-    this._lkx = { lk, k, v }; return v;
+    this._lkx = { lk, k, cf: this.state.cashForm, v }; return v;
   }
 
   renderVals() {
