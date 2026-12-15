@@ -362,7 +362,7 @@ export function bookSetting(extra: unknown, name: string) {
 }
 
 /** an old validation rule (ValidationMst) on for a form, as kept on the master company (extra.validationRules) */
-async function ruleOn(ctx: Ctx, id: number, form: string) {
+export async function ruleOn(ctx: Ctx, id: number, form: string) {
   const r = (await ctx.db.execute<{ on: boolean | null }>(sql`
     select (extra->'validationRules'->${String(id)}->>'on')::boolean and (extra->'validationRules'->${String(id)}->'forms') ? ${form} as on
     from companies where id = ${ctx.mcId}`)).rows[0];
@@ -585,7 +585,8 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     const amt = r2(Number(input.amount) || Math.max(sum(lines, (l) => Number(l.debit) || 0), sum(lines, (l) => Number(l.credit) || 0)));
     // a debit note of a customer is a bill of its own (old SaleBillRecAmt lists the DBNT): its amount is the bill amount — but not the notes a receipt's Add/Less makes, nor a note
     // that adjusts bills itself
-    const billNote = def.posting === 'note' && !!party && !input.extra?.fromVoucherId && !input.allocations?.length && def.type === 'DEBIT_NOTE' && isBill(def.type, party.kind, 'receivable');
+    // … nor the posting of an Auto DebitNote (Interest): its bill is the interest note made with it (extra.autoNote)
+    const billNote = def.posting === 'note' && !!party && !input.extra?.fromVoucherId && input.extra?.autoNote !== 'Yes' && !input.allocations?.length && def.type === 'DEBIT_NOTE' && isBill(def.type, party.kind, 'receivable');
     totals = { amount: amt, netAmount: billNote ? amt : 0 };
   } else if (def.lines === 'item') {
     // rates that already include GST (extra.rateInclTax = '1'): kept from the saved document unless the screen says otherwise

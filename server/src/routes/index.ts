@@ -19,6 +19,7 @@ import { SHARED_BOOK_TYPES, usableBooks } from '../services/setup.js';
 import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
 import * as ewaymulti from '../services/ewaymulti.js';
+import * as autoDn from '../services/autoDebitNote.js';
 import { printData } from '../services/print.js';
 import * as oldrep from '../services/oldreports.js';
 import { outstandingFilters, outstandingPrint } from '../services/outstandingPrint.js';
@@ -475,6 +476,16 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
 
   /* ------------------------------------------------------- e-way bills */
   // the e-way bill screen (old FrmMultipleEwayBill 'Multiple Eway Bill Upload')
+  // Auto DebitNote (Interest) — the old frmAutoDebitNote
+  app.get('/api/auto-debit-notes/data', read((ctx, req) => autoDn.getData(ctx, q(req))));
+  app.get('/api/auto-debit-notes/defaults', read((ctx, req) => autoDn.defaults(ctx, q(req))));
+  app.get('/api/auto-debit-notes/nav', read((ctx, req) => autoDn.nav(ctx, q(req))));
+  app.get('/api/auto-debit-notes', read((ctx, req) => autoDn.list(ctx, q(req))));
+  app.get('/api/auto-debit-notes/:id', read((ctx, req) => autoDn.open(ctx, idParam(req))));
+  app.post('/api/auto-debit-notes', write((ctx, req) => autoDn.save(ctx, req.body), 201));
+  app.delete('/api/auto-debit-notes/:id', write((ctx, req) => autoDn.remove(ctx, idParam(req))));
+  app.put('/api/auto-debit-notes/:id/tds', write((ctx, req) => autoDn.saveTds(ctx, idParam(req), req.body)));
+  app.delete('/api/auto-debit-notes/:id/tds', write((ctx, req) => autoDn.deleteTds(ctx, idParam(req))));
   app.get('/api/eway-screen/list', read((ctx, req) => ewaymulti.list(ctx, q(req))));
   app.post('/api/eway-screen/update-master', write((ctx, req) => ewaymulti.updateMaster(ctx, req.body)));
   app.post('/api/eway-screen/export-json', read((ctx, req) => ewaymulti.exportJson(ctx, req.body)));

@@ -225,6 +225,13 @@
       "when": 1797700000000,
       "tag": "0031_order_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0032_auto_dn_detail",
+      "breakpoints": true
     }
   ]
 }

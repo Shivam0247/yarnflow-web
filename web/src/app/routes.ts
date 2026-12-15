@@ -51,6 +51,7 @@ export const ROUTES: Record<string, string> = {
   "DebitNoteList": "/accounts/debit-notes",
   "DebitNoteEntry": "/accounts/debit-notes/new",
   "DebitNoteView": "/accounts/debit-notes/view",
+  "AutoDebitNote": "/accounts/auto-debit-note",
   "JournalVoucherList": "/accounts/journals",
   "JournalVoucherEntry": "/accounts/journals/new",
   "JournalVoucherView": "/accounts/journals/view",
@@ -72,6 +73,7 @@ export const ROUTES: Record<string, string> = {
 export const PAGES: { path: string; Component: React.LazyExoticComponent<React.ComponentType> }[] = [
   { path: ROUTES.AccountMaster, Component: lazy(() => import('@/screens/AccountMaster/AccountMaster')) },
   { path: ROUTES.Approvals, Component: lazy(() => import('@/screens/Approvals/Approvals')) },
+  { path: ROUTES.AutoDebitNote, Component: lazy(() => import('@/screens/AutoDebitNote/AutoDebitNote')) },
   { path: ROUTES.BankReco, Component: lazy(() => import('@/screens/BankReco/BankReco')) },
   { path: ROUTES.CreditNoteEntry, Component: lazy(() => import('@/screens/CreditNoteEntry/CreditNoteEntry')) },
   { path: ROUTES.CreditNoteList, Component: lazy(() => import('@/screens/CreditNoteList/CreditNoteList')) },

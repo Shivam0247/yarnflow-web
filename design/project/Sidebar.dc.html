@@ -93,7 +93,7 @@
 </nav>
 </sc-if>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","appr","ewb","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","appr","ewb","adn","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { open: null, col: null }; }
   componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {} }
@@ -123,14 +123,14 @@ class Component extends DCLogic {
       ['sales', 'Sale', [['Sale Bill', 'Dispatch', 'disp'], ['Sale Return Bill', 'SaleReturnEntry', 'sr'], ['General Sale', 'GeneralSaleEntry', 'gs'], ['Dispatch Schedule (Yarn)', 'DispatchScheduleEntry', 'ds'], ['Multiple Eway Bill Upload', 'EwayBills', 'ewb']]],
       ['bank', 'Bank', [['Bank Receipt', 'Payments', 'pay', 'r'], ['Bank Receipt Return', 'Payments', '', 'rr'], ['Bank Payment', 'Payments', '', 'p'], ['Payment Followup Entry', '', '']]],
       ['cash', 'Cash', [['Cash Receipt', 'Payments', '', 'cr'], ['Cash Payment', 'Payments', '', 'cp']]],
-      ['jv', 'Journal Entries', [['Debit Note', 'DebitNoteEntry', 'dn'], ['Credit Note', 'CreditNoteEntry', 'cn'], ['Journal Voucher', 'JournalVoucherEntry', 'jvo'], ['Auto DebitNote (Interest)', '', '']]],
+      ['jv', 'Journal Entries', [['Debit Note', 'DebitNoteEntry', 'dn'], ['Credit Note', 'CreditNoteEntry', 'cn'], ['Journal Voucher', 'JournalVoucherEntry', 'jvo'], ['Auto DebitNote (Interest)', 'AutoDebitNote', 'adn']]],
       ['pba', 'Pending Bill Adjustment', [['Pending Bill Adjustment', '', '']]]
     ];
     const G = {
       sales: [['Sales order register', 'SalesOrderList', 'Ctrl F4', 'so'], ['Dispatch schedule', 'DispatchScheduleList', 'Ctrl F8', 'ds'], ['Sale bills', 'SaleBillList', '', 'disp'], ['E-way bills', 'EwayBills', '', 'ewb'], ['Sale returns', 'SaleReturnList', 'Ctrl ⇧ F8', 'sr'], ['General sale', 'GeneralSaleList', '⇧ F8', 'gs']],
       pur: [['Purchase order register', 'PurchaseOrderList', 'Ctrl F5', 'po'], ['Purchase bills', 'PurchaseBillList', '', 'pb'], ['Purchase returns', 'PurchaseReturnList', 'Ctrl ⇧ F9', 'pr'], ['General purchase', 'GeneralPurchaseList', '⇧ F9', 'gp'], ['Import bills · Excel', 'ImportBills', '', 'ib']],
       bank: [['Bank receipt / payment', 'Payments', 'F6 · F7', 'pay'], ['Receipt register', 'ReceiptRegister', '', 'rc'], ['Payment register', 'PaymentRegister', '', 'py'], ['Receipt return register', 'ReceiptReturnRegister', '', 'rr'], ['Cash receipt / payment', 'Payments', '⇧ F6 · ⇧ F7', ''], ['On-account entries', 'Payments', '', ''], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Cheque book inward', 'Payments', '', ''], ['Payment follow-up', 'Outstanding', '', '']],
-      jv: [['Debit note', 'DebitNoteList', 'Ctrl D', 'dn'], ['Credit note', 'CreditNoteList', 'Ctrl E', 'cn'], ['Journal voucher', 'JournalVoucherList', 'Ctrl J', 'jvo'], ['Interest debit notes', 'Outstanding', '', ''], ['Opening entries', 'Ledger', '', '']],
+      jv: [['Debit note', 'DebitNoteList', 'Ctrl D', 'dn'], ['Credit note', 'CreditNoteList', 'Ctrl E', 'cn'], ['Journal voucher', 'JournalVoucherList', 'Ctrl J', 'jvo'], ['Auto DebitNote (Interest)', 'AutoDebitNote', '', 'adn'], ['Opening entries', 'Ledger', '', '']],
       acc: [['Ledgers', 'Ledger', '', 'led'], ['Outstanding & ageing', 'Outstanding', '', 'out'], ['Outstanding report (old format)', 'OutstandingReport', '', 'osr'], ['Bill adjustment', 'Payments', '', ''], ['Pending bill adjustment', 'Outstanding', '', ''], ['Opening balances', 'Ledger', '', '']],
       inv: [['Stock & godowns', 'Stock', '', 'stock'], ['Sold / Unsold', 'FinalReports', '', 'finr'], ['Purchase stock', 'PurchaseStock', '', 'pstk'], ['Order report', 'OrderReport', '', 'ordr'], ['Stock ledger', 'Stock', '', ''], ['Godown transfer', 'Stock', '', ''], ['Lot & grade changes', 'Stock', '', '']],
       rep: [['Account reports', 'Reports', '', 'rep'], ['Inventory reports', 'Reports', '', ''], ['GST & e-invoice', 'Reports', '', ''], ['E-way bill closure', 'Reports', '', '']]
