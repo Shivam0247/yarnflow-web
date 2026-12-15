@@ -29,6 +29,10 @@ services:
       HOST: 0.0.0.0
       PORT: "4000"
       CORS_ORIGIN: https://${DOMAIN}
+      # live e-invoice / e-way bill filing through the TaxPro GSP (E-way bills page); empty = Export Json only
+      TAXPRO_ASPID: ${TAXPRO_ASPID:-}
+      TAXPRO_PASSWORD: ${TAXPRO_PASSWORD:-}
+      TAXPRO_SANDBOX: ${TAXPRO_SANDBOX:-}
     volumes:
       - ${EXPORT_DIR:-./export}:/export:ro
       - ./reports:/reports

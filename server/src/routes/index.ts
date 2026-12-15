@@ -18,6 +18,7 @@ import * as docs from '../services/documents.js';
 import { SHARED_BOOK_TYPES, usableBooks } from '../services/setup.js';
 import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
+import * as ewaymulti from '../services/ewaymulti.js';
 import { printData } from '../services/print.js';
 import * as oldrep from '../services/oldreports.js';
 import { outstandingFilters, outstandingPrint } from '../services/outstandingPrint.js';
@@ -473,6 +474,15 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   }));
 
   /* ------------------------------------------------------- e-way bills */
+  // the e-way bill screen (old FrmMultipleEwayBill 'Multiple Eway Bill Upload')
+  app.get('/api/eway-screen/list', read((ctx, req) => ewaymulti.list(ctx, q(req))));
+  app.post('/api/eway-screen/update-master', write((ctx, req) => ewaymulti.updateMaster(ctx, req.body)));
+  app.post('/api/eway-screen/export-json', read((ctx, req) => ewaymulti.exportJson(ctx, req.body)));
+  app.post('/api/eway-screen/import-numbers', write((ctx, req) => ewaymulti.importNumbers(ctx, req.body)));
+  app.post('/api/eway-screen/close', write((ctx, req) => ewaymulti.closeEwb(ctx, req.body)));
+  app.post('/api/eway-screen/file', write((ctx, req) => ewaymulti.file(ctx, req.body)));
+  app.get('/api/eway-screen/settings', read((ctx) => ewaymulti.settings(ctx)));
+  app.put('/api/eway-screen/settings', write((ctx, req) => ewaymulti.saveSettings(ctx, req.body)));
   app.get('/api/eway-bills', read(async (ctx, req) => {
     const res = await docs.listDocs(ctx, TYPES.SALE_BILL, { ...q(req), pageSize: Number(q(req).pageSize) || 500 } as never);
     const data = (res.data as Record<string, unknown>[]).filter((r) => r.ewbStatus !== 'NOT_REQUIRED');

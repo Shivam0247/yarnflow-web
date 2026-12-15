@@ -35,7 +35,12 @@ export const simulatedProvider: EwbProvider = {
   }
 };
 
-let provider: EwbProvider = simulatedProvider;
+/** without a live provider nothing is filed: no number is ever made up on a real bill (the simulator is for tests) */
+const notConfigured: EwbProvider = {
+  async generate() { throw unprocessable('E-way bill filing is not set up. Use the E-way bills page (TaxPro), or Export Json and upload it on the portal.'); },
+  async einvoice() { throw unprocessable('E-invoice filing is not set up. Use the E-way bills page (TaxPro), or Export Json and upload it on the portal.'); }
+};
+let provider: EwbProvider = process.env.NODE_ENV === 'test' || process.env.EWB_SIMULATE === '1' ? simulatedProvider : notConfigured;
 export const setEwbProvider = (p: EwbProvider) => (provider = p);
 
 export const generateSchema = z.object({
