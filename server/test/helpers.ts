@@ -5,7 +5,7 @@
  */
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { createDb, type Db } from '../src/db/index.js';
@@ -99,6 +99,10 @@ export async function makeWorld(name = 'Test Yarn') {
     { itemId: item.id, lotNo: 'L1', grade: 'A+', brand: 'Reliance', qty: 5000, pcs: 80, rate: 170 },
     { itemId: item2.id, lotNo: 'M1', grade: 'A', brand: 'Reliance', qty: 2000, pcs: 33, rate: 130 }
   ] }));
+  // the order books approve on save (Bok_OrdAutoApproveReq), so the flows below use their orders straight away; the
+  // approval test switches it off as the company's own books are
+  await db.execute(sql`update books set extra = coalesce(extra, '{}'::jsonb) || '{"Bok_OrdAutoApproveReq":"1"}'::jsonb
+    where voucher_type in ('SALES_ORDER', 'PURCHASE_ORDER')`);
   return { app, db, api, company, fy, admin, g, broker, customer, outCustomer, smallCustomer, supplier, localSupplier, bank, expense, item, item2, service, transporter };
 }
 

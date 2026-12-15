@@ -3,6 +3,7 @@
  * sales order → (approval) → dispatch schedule → sale bill (GST, ledger, stock)
  * → e-way bill / e-invoice → sale return → order status.
  */
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getApp, login, makeUser, makeWorld, postingsOf, stockOf, type World } from './helpers.js';
 
@@ -44,14 +45,18 @@ describe('sales order', () => {
     expect((await w.api.post('/vouchers/sales-orders', soBody(w, { date: '01-10-2026' }))).status).toBe(422);
   });
 
-  it('goes to approval when the credit limit is exceeded; only admins approve', async () => {
+  it('waits on HOLD for Sales Order Apporval when its book does not approve on save; only admins approve', async () => {
+    const setAuto = (on: boolean) => w.db.execute(sql`update books set extra = coalesce(extra, '{}'::jsonb) || ${JSON.stringify({ Bok_OrdAutoApproveReq: on ? '1' : '0' })}::jsonb
+      where voucher_type = 'SALES_ORDER'`);
+    await setAuto(false);
     const so = await w.api.ok(w.api.post('/vouchers/sales-orders', soBody(w, { partyId: w.smallCustomer.id })));
+    await setAuto(true);
     expect(so.status).toBe('PENDING_APPROVAL');
-    expect(so.approvals[0].reason).toMatch(/credit limit/i);
+    expect(so.approvals[0].reason).toMatch(/Sales Order Apporval/);
     const inbox = await w.api.ok(w.api.get('/approvals'));
-    expect(inbox.find((x: any) => x.id === so.id).reasons).toMatch(/credit limit/i);
+    expect(inbox.find((x: any) => x.id === so.id).reasons).toMatch(/Sales Order Apporval/);
 
-    // cannot schedule against an order waiting for approval
+    // a HOLD order is not in the pending list of the dispatch schedule
     const lines = await w.api.ok(w.api.get(`/vouchers/sales-orders/pending-lines?for=dispatch-schedules&partyId=${w.smallCustomer.id}`));
     expect(lines).toHaveLength(0);
 
@@ -64,10 +69,8 @@ describe('sales order', () => {
     expect(ok.approvedById).toBe(w.admin.id);
   });
 
-  it('blocks orders for blocked parties and puts on-hold parties in approval', async () => {
-    const p = await w.api.ok(w.api.post('/masters/accounts', { name: 'Hold Party', groupId: w.g('Surat Debtors'), kind: 'CUSTOMER', status: 'ON_HOLD' }));
-    const so = await w.api.ok(w.api.post('/vouchers/sales-orders', soBody(w, { partyId: p.id })));
-    expect(so.status).toBe('PENDING_APPROVAL');
+  it('blocks orders for blocked parties', async () => {
+    const p = await w.api.ok(w.api.post('/masters/accounts', { name: 'Hold Party', groupId: w.g('Surat Debtors'), kind: 'CUSTOMER' }));
     await w.api.ok(w.api.patch(`/masters/accounts/${p.id}`, { status: 'BLOCKED' }));
     expect((await w.api.post('/vouchers/sales-orders', soBody(w, { partyId: p.id }))).status).toBe(422);
   });

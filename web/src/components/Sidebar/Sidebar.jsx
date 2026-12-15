@@ -31,7 +31,7 @@ class Component extends DCLogic {
     // old FrmMain menu &Transaction, kept to what the company used (old data 2020–2026); an item with no page yet is
     // shown greyed until its screen is made the same as the old one
     const TX = [
-      ['ord', 'Order', [['Sales Order Entry', 'SalesOrderEntry', 'so'], ['Sales Order Apporval', 'Approvals', ''], ['Purchase Order Entry', 'PurchaseOrderEntry', 'po'], ['Purchase Order Apporval', 'Approvals', '']]],
+      ['ord', 'Order', [['Sales Order Entry', 'SalesOrderEntry', 'so'], ['Sales Order Apporval', 'SalesOrderList', '', 'ordHold'], ['Purchase Order Entry', 'PurchaseOrderEntry', 'po'], ['Purchase Order Apporval', 'PurchaseOrderList', '', 'ordHold']]],
       ['pur', 'Purchase', [['Purchase Bill', 'PurchaseBill', 'pb'], ['Purchase Return Bill', 'PurchaseReturnEntry', 'pr'], ['General Purchase', 'GeneralPurchaseEntry', 'gp'], ['Purchase Bill Import (Excel Base)', 'ImportBills', 'ib']]],
       ['sales', 'Sale', [['Sale Bill', 'Dispatch', 'disp'], ['Sale Return Bill', 'SaleReturnEntry', 'sr'], ['General Sale', 'GeneralSaleEntry', 'gs'], ['Dispatch Schedule (Yarn)', 'DispatchScheduleEntry', 'ds'], ['Multiple Eway Bill Upload', 'EwayBills', 'ewb']]],
       ['bank', 'Bank', [['Bank Receipt', 'Payments', 'pay', 'r'], ['Bank Receipt Return', 'Payments', '', 'rr'], ['Bank Payment', 'Payments', '', 'p'], ['Bank Payment Return', '', ''], ['Payment Followup Entry', '', '']]],
@@ -75,7 +75,7 @@ class Component extends DCLogic {
         t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
         items: items.map(([l, page, key, kind]) => ({ l, k: '', h: page ? L(page) : '#', tt: page ? '' : 'Being made the same as the old software',
           s: page ? sub + (key && key === active ? subOn : '') : off,
-          go: (e) => { if (!page) { e.preventDefault(); return; } if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } } })) };
+          go: (e) => { if (!page) { e.preventDefault(); return; } if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } } })) };
     });
     const n = {
       dash: top + (active === 'dash' ? on : ''), desk: top + (active === 'desk' ? on : ''), appr: top + (active === 'appr' ? on : ''),

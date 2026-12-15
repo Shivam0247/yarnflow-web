@@ -411,7 +411,12 @@ class Component extends DCLogic {
     this.setState({ sel: [], selAll: false, excl: [], rel: {} });
     await this.load();
   }
-  componentDidMount() { this.load(); try { const h = window.innerHeight; if (h >= 560 && h <= 1600) { const t = h - 60; const top = Math.round(t * 0.7); this.setState({ top, bot: t - top }); } } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('yf-ord-tab', this.onOrdTab); } catch (e) {} }
+  componentDidMount() {
+    // the Transaction menu's Sales / Purchase Order Apporval: the register on its Hold tab (old 'Sales Order Approval List')
+    const hold = () => { try { if (window.localStorage.getItem('yf-ord-tab') === 'Hold') { window.localStorage.removeItem('yf-ord-tab'); this.setState({ tab: 'Hold' }); } } catch (e) {} };
+    hold(); this.onOrdTab = () => hold(); try { window.addEventListener('yf-ord-tab', this.onOrdTab); } catch (e) {}
+    this.load(); try { const h = window.innerHeight; if (h >= 560 && h <= 1600) { const t = h - 60; const top = Math.round(t * 0.7); this.setState({ top, bot: t - top }); } } catch (e) {} }
 
   go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   cf(base, COLS) {

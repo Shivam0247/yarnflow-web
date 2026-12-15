@@ -146,10 +146,7 @@ describe('analysis reports', () => {
 
   it('pending orders by party / item', async () => {
     const so = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: '2026-10-01', partyId: w.customer.id, expDeliveryDate: '2026-10-10', lines: [{ itemId: w.item.id, qty: 750, rate: 182 }] }));
-    // the party has a bill overdue by more than 30 days → the order waits for approval
-    expect(so.status).toBe('PENDING_APPROVAL');
-    expect(so.approvals[0].reason).toMatch(/overdue/);
-    await w.api.ok(w.api.post(`/vouchers/sales-orders/${so.id}/actions/approve`, { reason: 'Cheque promised' }));
+    expect(so.status).toBe('OPEN'); // the order book approves on save
     const r = await w.api.ok(w.api.get('/reports/pending-orders?type=sales&groupBy=party&asOn=2026-10-31'));
     const g = r.groups.find((x: any) => x.key === 'Surat Weavers');
     expect(g.pending).toBe(750);

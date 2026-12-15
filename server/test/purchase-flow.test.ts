@@ -2,6 +2,7 @@
  * Purchase cycle: purchase order (approval by amount) → purchase bill against
  * the order (TDS 194Q, input GST, stock in) → purchase return → payment.
  */
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getApp, makeWorld, postingsOf, stockOf, type World } from './helpers.js';
 
@@ -14,8 +15,12 @@ afterAll(async () => (await getApp()).close());
 describe('purchase order → bill → return → payment', () => {
   let po: any, pb: any;
 
-  it('needs approval above the company limit', async () => {
+  it('waits for Purchase Order Apporval when its book does not approve on save', async () => {
+    const setAuto = (on: boolean) => w.db.execute(sql`update books set extra = coalesce(extra, '{}'::jsonb) || ${JSON.stringify({ Bok_OrdAutoApproveReq: on ? '1' : '0' })}::jsonb
+      where voucher_type = 'PURCHASE_ORDER'`);
+    await setAuto(false);
     const big = await w.api.ok(w.api.post('/vouchers/purchase-orders', { date: '2026-09-01', partyId: w.supplier.id, lines: [{ itemId: w.item.id, qty: 10000, rate: 165 }] }));
+    await setAuto(true);
     expect(big.status).toBe('PENDING_APPROVAL');
     expect(big.interState).toBe(true); // Silvassa (26) → Surat (24)
     expect(big.igstAmount).toBe(82500);

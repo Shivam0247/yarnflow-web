@@ -96,6 +96,8 @@ export const docSchema = z.object({
   godownId: z.coerce.number().int().positive().optional().nullable(),
   toGodownId: z.coerce.number().int().positive().optional().nullable(),
   bankAccountId: z.coerce.number().int().positive().optional().nullable(),
+  /** the old form (Ftype) a receipt / payment was made in: BANKREC, CASHREC, BANKRECON …; other types take their own */
+  subtype: z.string().trim().max(20).optional().nullable(),
   collectionPerson: optStr,
   collectionPersonId: z.coerce.number().int().positive().optional().nullable(),
   sourceId: z.coerce.number().int().positive().optional().nullable(),
@@ -665,22 +667,13 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
     allocations = req.map((a) => ({ billId: a.billId, amount: -r2(a.amount) }));
   }
 
-  // ---- approval rules
+  // ---- approval rules: as the old order forms, a new sales / purchase order waits on HOLD (Sal_ApproveQuatation 0) until
+  // it is approved in Sales / Purchase Order Apporval, unless its book approves on save (Bok_OrdAutoApproveReq)
   const approvalReasons: string[] = [];
-  if (def.approval === 'credit' && party) {
-    const bal = await accountBalance(ctx, party.id);
-    if (party.status === 'ON_HOLD') approvalReasons.push(`${party.name} is on hold`);
-    if (party.creditLimit > 0 && bal + (totals.netAmount ?? 0) > party.creditLimit) {
-      approvalReasons.push(`Credit limit ₹${party.creditLimit} exceeded (outstanding ₹${bal} + this order ₹${totals.netAmount})`);
-    }
-    const overdue = await db.execute<{ n: string }>(sql`
-      select count(*) as n from vouchers v
-      where v.company_id = ${ctx.companyId} and v.party_id = ${party.id} and v.type in ('SALE_BILL','GENERAL_SALE')
-        and ${billInPeriod(ctx)} and v.due_date < ${addDays(today(), -30)} and ${pendingSql(ctx)} > 1`);
-    if (Number(overdue.rows[0].n) > 0) approvalReasons.push('Party has bills overdue by more than 30 days');
-  }
-  if (def.approval === 'amount' && (totals.netAmount ?? 0) > company.poApprovalLimit) {
-    approvalReasons.push(`Order value ₹${totals.netAmount} is above the approval limit ₹${company.poApprovalLimit}`);
+  if ((def.type === 'SALES_ORDER' || def.type === 'PURCHASE_ORDER') && !existingId) {
+    const bk = input.bookId ? (await db.select({ extra: books.extra }).from(books).where(eq(books.id, input.bookId)))[0] : await defaultBook(db, ctx.companyId, def.type);
+    const auto = ['1', 'true', 'True'].includes(String(((bk?.extra ?? {}) as Record<string, unknown>).Bok_OrdAutoApproveReq ?? ''));
+    if (!auto) approvalReasons.push(def.type === 'SALES_ORDER' ? 'Waiting for Sales Order Apporval' : 'Waiting for Purchase Order Apporval');
   }
 
   const creditDays = input.creditDays ?? party?.creditDays ?? 0;
@@ -1033,6 +1026,27 @@ export async function dependents(db: Tx, voucherId: number) {
   return res.rows.map((r) => ({ id: Number(r.id), type: r.type, number: r.number, date: r.date }));
 }
 
+/** the old Ftype (Sal_Type / Pur_Type / Rec_Type / Jv_Type) every document carries, as the migrated ones do, so the
+ *  old-format registers and reports (which go by it) take what is made here too */
+const OLD_FTYPE: Partial<Record<VoucherType, string>> = {
+  SALES_ORDER: 'SalOrder', PURCHASE_ORDER: 'PurOrder', DISPATCH_SCHEDULE: 'DisSchChallan', SALE_BILL: 'SAL', PURCHASE_BILL: 'PUR', SALE_RETURN: 'SALRTN',
+  PURCHASE_RETURN: 'PURRTN', GENERAL_SALE: 'GENSAL', GENERAL_PURCHASE: 'GENPUR', JOURNAL: 'JOUNRAL', DEBIT_NOTE: 'DBNT', CREDIT_NOTE: 'CRNT',
+  RECEIPT_RETURN: 'BANKRECRTN', PAYMENT_RETURN: 'BANKPAYRTN', INTEREST_DEBIT_NOTE: 'AUTODBNT', PENDING_ADJUSTMENT: 'PENDADJ'
+};
+const CASH_FORMS: Partial<Record<VoucherType, { bank: string; cash: string; allowed: string[] }>> = {
+  RECEIPT: { bank: 'BANKREC', cash: 'CASHREC', allowed: ['BANKREC', 'CASHREC', 'BANKRECON', 'CASHRECON', 'BANKRECOPN'] },
+  PAYMENT: { bank: 'BANKPAY', cash: 'CASHPAY', allowed: ['BANKPAY', 'CASHPAY', 'BANKPAYON', 'CASHPAYON', 'BANKPAYOPN'] }
+};
+async function oldFtype(ctx: Ctx, def: TypeDef, input: { subtype?: string | null; bankAccountId?: number | null }, current?: string | null) {
+  const f = CASH_FORMS[def.type];
+  if (!f) return current ?? OLD_FTYPE[def.type] ?? null;
+  const want = String(input.subtype ?? '').toUpperCase();
+  if (f.allowed.includes(want)) return want;
+  if (current && f.allowed.includes(current)) return current;
+  const acc = input.bankAccountId ? (await ctx.db.select({ kind: accounts.kind }).from(accounts).where(eq(accounts.id, input.bankAccountId)))[0] : null;
+  return acc?.kind === 'CASH' ? f.cash : f.bank;
+}
+
 /* ------------------------------------------------------------- public API */
 /** `pendingApproval`: a bill brought in from the mill's Excel (old Purchase Bill Import, Pur_IsApporval 0): it holds
  *  its stock and stays out of the accounts until it is opened and saved in its form (or approved). */
@@ -1060,7 +1074,7 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown, opts: { pe
   const status = opts.pendingApproval ? 'PENDING_APPROVAL' : def.posting !== 'none' || def.stock !== 0 ? 'POSTED' : p.approvalReasons.length ? 'PENDING_APPROVAL' : 'OPEN';
   const [v] = await ctx.db
     .insert(vouchers)
-    .values({ ...(p.header as object), companyId: ctx.companyId, fyId: ctx.fyId, ledgerPeriod: ctx.period, type: def.type, bookId: book.id, number, seq, status: status as never, createdById: ctx.userId, updatedById: ctx.userId } as never)
+    .values({ ...(p.header as object), subtype: await oldFtype(ctx, def, input), companyId: ctx.companyId, fyId: ctx.fyId, ledgerPeriod: ctx.period, type: def.type, bookId: book.id, number, seq, status: status as never, createdById: ctx.userId, updatedById: ctx.userId } as never)
     .returning();
   const lines = p.lines.length ? await ctx.db.insert(voucherLines).values(p.lines.map((l) => ({ ...l, voucherId: v.id })) as never).returning() : [];
   await post(ctx, def, v, lines);
@@ -1116,7 +1130,7 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   const number = input.number?.trim() || old.number;
   await ctx.db
     .update(vouchers)
-    .set({ ...(p.header as object), extra: mergeExtra(old.extra, p.header.extra), bookId: (p.header.bookId as number) ?? old.bookId, number, status: status as never, updatedById: ctx.userId, updatedAt: new Date(), ...(approvedNow ? { approvedById: ctx.userId, approvedAt: new Date() } : {}) } as never)
+    .set({ ...(p.header as object), subtype: await oldFtype(ctx, def, input, old.subtype), extra: mergeExtra(old.extra, p.header.extra), bookId: (p.header.bookId as number) ?? old.bookId, number, status: status as never, updatedById: ctx.userId, updatedAt: new Date(), ...(approvedNow ? { approvedById: ctx.userId, approvedAt: new Date() } : {}) } as never)
     .where(eq(vouchers.id, id));
   const [v] = await ctx.db.select().from(vouchers).where(eq(vouchers.id, id));
   // a line still in its place (same item) keeps the fields the screen does not show (e.g. the old software's own values)
