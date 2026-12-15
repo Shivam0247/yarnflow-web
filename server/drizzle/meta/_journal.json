@@ -197,6 +197,13 @@
       "when": 1797300000000,
       "tag": "0027_genpur_charged",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797400000000,
+      "tag": "0028_purrtn_links",
+      "breakpoints": true
     }
   ]
 }

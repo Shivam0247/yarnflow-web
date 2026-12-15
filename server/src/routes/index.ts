@@ -422,6 +422,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const to = String(q(req).to ?? '');
     return docs.transporterPurchaseLines(ctx, Number(q(req).partyId) || 0, /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : null, Number(q(req).exceptId) || null);
   }));
+  // the purchase return's 'Purchase Bill List' (old FrmItemSelection PURRTN): the party's purchase lines not returned yet
+  app.get('/api/purchase-returns/bill-lines', read((ctx, req) => docs.purchaseReturnLines(ctx, Number(q(req).partyId) || 0, Number(q(req).exceptId) || null)));
   app.get('/api/vouchers/:slug/pending-lines', read((ctx, req) => {
     const forType = BY_SLUG[q(req).for ?? '']?.type;
     if (!forType) throw badRequest('Pass ?for=<document slug>');

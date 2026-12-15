@@ -480,6 +480,13 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
           if (anyParty) continue;
           // as the old sale return: any line of the party's sale bills, its full weight or more (no check in the old save)
           if (def.type === 'SALE_RETURN') continue;
+          // as the old purchase return: a purchase line goes back once (PurS_PurRtn_Code), up to the weight it was bought at
+          if (def.type === 'PURCHASE_RETURN') {
+            if ((used.get(id) ?? 0) > 0.0005 || (await returnedInOld(db, id, existingId))) throw unprocessable(`A line of ${s.vNumber} is already returned`, { sourceLineId: id });
+            const want = bySource.get(id) ?? 0;
+            if (want > s.qty + 0.0005) throw unprocessable(`Weight ${want} is more than the ${s.qty} bought on ${s.vNumber}`, { sourceLineId: id, pending: s.qty });
+            continue;
+          }
           const want = bySource.get(id) ?? 0;
           const left = r3(s.qty - (used.get(id) ?? 0));
           const allowed = ['SALE_RETURN', 'PURCHASE_RETURN', 'DISPATCH_SCHEDULE'].includes(def.type) ? left + 0.0005 : left * (1 + TOLERANCE) + 0.0005;
@@ -1654,6 +1661,42 @@ export async function transporterPurchaseLines(ctx: Ctx, partyId: number, to: st
         ${exceptId ? sql`and gv.id <> ${exceptId}` : sql``})
     order by v.date, v.id, l.line_no`);
   return r.rows.map((x) => ({ ...x, netAmount: Number(x.netAmount) || 0, weight: Number(x.weight) || 0, pcs: Number(x.pcs) || 0, cops: Number(x.cops) || 0, insurancePct: Number(x.insurancePct) || 0 }));
+}
+
+/**
+ * Old 'Purchase Bill List' of a purchase return (FrmItemSelection, TransactionMode 'PURRTN', a YarnWise book without
+ * Bok_GrnListReq): every line of the party's purchase bills (Pur_Type 'PUR' / 'AUTPUR') of the year that no purchase
+ * return has taken yet (PurS_PurRtn_Code empty — a line is taken by a return line made from it, or, from the old
+ * software, by the return written on it while that one is still there), ordered by bill date. A line once returned is
+ * gone from the list, whatever weight went back.
+ */
+export async function purchaseReturnLines(ctx: Ctx, partyId: number, exceptId: number | null) {
+  if (!partyId) return [];
+  const r = await ctx.db.execute<Record<string, unknown>>(sql`
+    select l.id as "lineId", v.id as "voucherId", v.number, v.date, v.party_id as "partyId", p.name as "partyName", p.legacy_code as "partyCode",
+           l.challan_no as "challanNo", l.challan_date as "challanDate", v.ref_no as "invNo", v.ref_date as "invDate", v.net_amount as "netAmount",
+           v.credit_days as "creditDays", v.vehicle_no as "vehicleNo", v.broker_id as "brokerId", b.name as "bookName",
+           l.item_id as "itemId", i.code as "itemCode", i.name as "itemName", l.brand, l.lot_no as "lotNo", l.grade, l.hsn, l.unit,
+           l.pcs, l.cops, coalesce(l.weight, l.qty) as qty, l.rate, l.gst_rate as "gstRate", l.disc_pct as "discPct", l.remark1, l.godown_id as "godownId"
+    from vouchers v join voucher_lines l on l.voucher_id = v.id
+    left join accounts p on p.id = v.party_id left join items i on i.id = l.item_id left join books b on b.id = v.book_id
+    where v.company_id = ${ctx.companyId} and v.fy_id = ${ctx.fyId} and v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED'
+      and v.party_id = ${partyId} and l.item_id is not null
+      and not exists (select 1 from voucher_lines c join vouchers cv on cv.id = c.voucher_id
+        where c.source_line_id = l.id and cv.type = 'PURCHASE_RETURN' and cv.status <> 'CANCELLED' ${exceptId ? sql`and cv.id <> ${exceptId}` : sql``})
+      and not exists (select 1 from vouchers rv where l.extra->>'purRtnCode' is not null and rv.company_id = v.company_id
+        and rv.type = 'PURCHASE_RETURN' and rv.legacy_code = l.extra->>'purRtnCode' and rv.status <> 'CANCELLED' ${exceptId ? sql`and rv.id <> ${exceptId}` : sql``})
+    order by v.date, v.id, l.line_no`);
+  const n = (x: unknown) => Number(x) || 0;
+  return r.rows.map((x) => ({ ...x, netAmount: n(x.netAmount), qty: n(x.qty), pcs: n(x.pcs), cops: n(x.cops), rate: n(x.rate), gstRate: n(x.gstRate), discPct: n(x.discPct), creditDays: x.creditDays === null ? null : n(x.creditDays) }));
+}
+
+/** a purchase line the old software had already returned (its PurS_PurRtn_Code), the return still being there */
+async function returnedInOld(db: Ctx['db'], lineId: number, exceptId: number | null | undefined) {
+  const r = await db.execute(sql`select 1 from voucher_lines l join vouchers v on v.id = l.voucher_id
+    join vouchers rv on rv.company_id = v.company_id and rv.type = 'PURCHASE_RETURN' and rv.legacy_code = l.extra->>'purRtnCode' and rv.status <> 'CANCELLED'
+    where l.id = ${lineId} ${exceptId ? sql`and rv.id <> ${exceptId}` : sql``} limit 1`);
+  return r.rows.length > 0;
 }
 
 /**
