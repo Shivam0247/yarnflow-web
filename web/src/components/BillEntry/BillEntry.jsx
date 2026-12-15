@@ -41,6 +41,8 @@ const ENTER_MAP = {
     'b-cur': 'b-al', 'b-al': 'b-net', 'b-net': 'b-rm2', 'b-rm2': '@save' }),
   salertn: JSON.stringify({ 'b-bk': 'b-no', 'b-no': 'b-dt', 'b-tcs': 'b-pt', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-sp', 'b-sp': 'b-cd', 'b-cd': GRID_ITEM,
     'b-cur': 'b-al', 'b-al': 'b-net', 'b-net': 'b-rm2', 'b-rm2': '@save' }),
+  genpur: JSON.stringify({ 'b-bk': 'b-no', 'b-adv': 'b-no', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-do', 'b-do': 'b-inv', 'b-inv': 'b-idt', 'b-idt': GRID_ITEM,
+    'b-sp': 'b-cd', 'b-cd': GRID_ITEM, 'b-cp': 'b-rm', 'b-rm': 'b-da', 'b-da': '@save', 'b-al': 'b-net', 'b-net': '@save' }),
   purchase: JSON.stringify({ 'b-bk': 'b-no', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-do', 'b-do': 'b-inv', 'b-inv': 'b-idt', 'b-idt': GRID_ITEM,
     'b-sp': 'b-cd', 'b-cd': GRID_ITEM, 'b-cp': 'b-rm', 'b-rm': '@save', 'b-al': 'b-net', 'b-net': '@save' })
 };
@@ -48,6 +50,9 @@ const K = {
   sale: { slug: 'sale-bills', vt: 'SALE_BILL', reg: 'SaleBillList', regLabel: 'Sale bill register', page: 'Dispatch', openKey: 'yf-open-sb', side: 'receivable', sideKey: 'disp', title: 'Sale Bill', pick: 'Pending Challan List', newT: 'New sale bill' },
   // old FrmPlySaleBill with Ftype 'SALRTN' (Sale Return Bill): the sale form; the party's sale bills are picked from
   // the Sales Bill List (Enter on Party Name, the return books being Bok_SalRtnBasedOn 'BILL')
+  // old FrmPlyPurchaseBill with Ftype 'GENPUR' (General Purchase Bill): the purchase form with Advance Settings and the
+  // Debit Account; a book of type ImportTranPurInGenPur lists the transpoter's purchase bills on Enter on Party Name
+  genpur: { slug: 'general-purchases', vt: 'GENERAL_PURCHASE', reg: 'GeneralPurchaseList', regLabel: 'General purchase register', page: 'GeneralPurchaseView', openKey: 'yf-view-gp', side: 'payable', sideKey: 'gp', title: 'General Purchase Bill', pick: 'Pending Purchase Bill List For Selected Transpoter', newT: 'New general purchase' },
   salertn: { slug: 'sale-returns', vt: 'SALE_RETURN', reg: 'SaleReturnList', regLabel: 'Sale return register', page: 'SaleReturnView', openKey: 'yf-view-sr', side: 'receivable', sideKey: 'sr', title: 'Sale Return Bill', pick: 'Sales Bill List', newT: 'New sale return' },
   purchase: { slug: 'purchase-bills', vt: 'PURCHASE_BILL', reg: 'PurchaseBillList', regLabel: 'Purchase bill register', page: 'PurchaseBill', openKey: 'yf-open-pb', side: 'payable', sideKey: 'pb', title: 'Purchase Bill', pick: 'Pending Purchase Order List', newT: 'New purchase bill' }
 };
@@ -72,6 +77,17 @@ const COLS = {
     ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2], ['boxType', 'Box/Pallet', 'e', 90], ['godownId', 'Godown', 'g', 110], ['bomId', 'B.O.M. Id', 'c'],
     ['amount', 'Amount', 'c', 0, 2]
   ],
+  // the general purchase book's saved layout (PurchaseForm/BOK067): Qty. and Weight apart, Cess, Detention, Other Charges,
+  // Calculate On (never used in the old entries) and the order columns
+  genpur: [
+    ['itemCode', 'Item Code'], ['itemName', 'Item Name', 'item'], ['brand', 'Brand', 'e', 124], ['grade', 'Grade', 'e', 70], ['hsn', 'HSN Code'], ['unit', 'Unit'], ['lrNo', 'L.R. No.', 'e', 110],
+    ['remark1', 'Remark', 'e', 120], ['challanNo', 'Challna No', 'e', 130], ['challanDate', 'Challan Date', 'd', 96], ['lotNo', 'Lot No', 'e', 80], ['pcs', 'Cartoon', 'n', 64, 0], ['cops', 'Cops', 'n', 64, 0],
+    ['qty', 'Qty.', 'n', 96, 3], ['weight', 'Weight', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56], ['disc', 'Dis(Rs)', 'c', 0, 2],
+    ['freightPct', 'Frieght(%)', 'n', 66], ['freightAmt', 'Frieght(Rs)', 'n', 76, 2], ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'], ['igst', 'IGST(Rs)', 'c', 0, 2],
+    ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'], ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2],
+    ['cessP', 'Cess(%)', 'c'], ['cess', 'Cess(Rs)', 'c', 0, 2], ['detention', 'Detention', 'c'], ['otherChrg', 'Other Charges', 'c'], ['calOn', 'Calculate On', 'c'],
+    ['boxType', 'Box/Pallet', 'e', 90], ['orderNo', 'Order Id', 'c'], ['orderRate', 'Order Rate', 'c'], ['amount', 'Amount', 'c', 0, 2]
+  ],
   purchase: [
     ['itemCode', 'Item Code'], ['itemName', 'Item Name', 'item'], ['brand', 'Brand', 'e', 124], ['grade', 'Grade', 'e', 70], ['hsn', 'HSN Code'], ['unit', 'Unit'], ['lrNo', 'L.R. No.', 'e', 110],
     ['remark1', 'Remark', 'e', 120], ['challanNo', 'Challna No', 'e', 130], ['challanDate', 'Challan Date', 'd', 96], ['lotNo', 'Lot No', 'e', 80], ['pcs', 'Cartoon', 'n', 64, 0], ['cops', 'Cops', 'n', 64, 0],
@@ -94,6 +110,12 @@ const PICK_COLS = {
     { k: 'brand', l: 'Brand' }, { k: 'lotNo', l: 'Lot No' }, { k: 'grade', l: 'Grade' }, { k: 'purchaseRef', l: 'Purchase Id' }, { k: 'purchaseInvNo', l: 'Pur Inv No' },
     { k: 'pcs', l: 'Cartoon', a: 'r', t: 'pcs', d: 0 }, { k: 'cops', l: 'Cops', a: 'r', t: 'cops', d: 0 }, { k: 'qtyT', l: 'Sch. Qty', a: 'r', t: 'qty' }, { k: 'usedT', l: 'Billed', a: 'r', t: 'usedQty' },
     { k: 'pendT', l: 'Pending Qty', a: 'r', t: 'pendingQty' }, { k: 'rateT', l: 'Rate', a: 'r' }, { k: 'orderNumber', l: 'Order No' }, { k: 'transporterName', l: 'Transpoter' }, { k: 'vehicleNo', l: 'Vehical No' }
+  ],
+  // old FrmItemSelection ImportTranspoterPurBillInGenPurchase ('Pending Purchase Bill List For Selected Transpoter')
+  genpur: [
+    { k: 'number', l: 'Bill No' }, { k: 'dt', l: 'Bill Date' }, { k: 'partyName', l: 'Party Name' }, { k: 'invNo', l: 'Inv No' }, { k: 'invDt', l: 'Inv Dt' },
+    { k: 'netT', l: 'Net Amount', a: 'r' }, { k: 'brand', l: 'Brand Name' }, { k: 'wtT', l: 'Weight', a: 'r', t: 'weight' }, { k: 'challanNo', l: 'Challan No' }, { k: 'lotNo', l: 'Lot No' },
+    { k: 'bookName', l: 'Book Name' }
   ],
   // old FrmItemSelection SaleBillList ("Sales Bill List - <party>"); Cops is hidden in TRADDING, Order No / Date are
   // blank in its query for a return
@@ -120,8 +142,13 @@ let KEYSEQ = 1;
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { f: this.blank(), rows: [], note: '', err: false, busy: false, pl: null, cs: null }; }
   k() { return K[this.kd()]; }
-  kd() { return this.props.kind === 'purchase' ? 'purchase' : this.props.kind === 'salertn' ? 'salertn' : 'sale'; }
-  isPur() { return this.props.kind === 'purchase'; }
+  kd() { return ['purchase', 'genpur', 'salertn'].includes(this.props.kind) ? this.props.kind : 'sale'; }
+  /** a purchase (the purchase bill, or the general purchase — the same old form) */
+  isPur() { return this.props.kind === 'purchase' || this.props.kind === 'genpur'; }
+  /** a general purchase (old Ftype 'GENPUR') */
+  isGen() { return this.props.kind === 'genpur'; }
+  /** Advance Settings: Reverse Charges (no GST on the bill, as the old entries) */
+  rcm() { return this.isGen() && this.state.f.advSettings === '1'; }
   /** a sale return (old Ftype 'SALRTN') */
   isRet() { return this.props.kind === 'salertn'; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
@@ -130,11 +157,11 @@ class Component extends DCLogic {
   isView() { return this.props.mode === 'view'; }
   today() { const t = new Date(); const z = (n) => String(n).padStart(2, '0'); return z(t.getDate()) + '-' + z(t.getMonth() + 1) + '-' + t.getFullYear(); }
   // old CleareText: a new bill starts today; a purchase bill's Inv. Dt. is today too
-  blank() { return { bookId: '', number: '', date: this.today(), isTcs: '0', partyId: '', deliveryPartyId: '', brokerId: '', salesPersonId: '', creditDays: '', doNo: '', invNo: '', invDate: this.isPur() ? this.today() : '', millId: '', transporterId: '', lrNo: '', lrDate: '', vehicleNo: '', driverName: '', ewbNo: '', collectionPersonId: '', addLess: '', remark: '', qtyNoHsn: false, tdsRate: null,
+  blank() { return { debitAccountId: '', advSettings: '0', tdsAccountId: '', tdsSection: '', bookId: '', number: '', date: this.today(), isTcs: '0', partyId: '', deliveryPartyId: '', brokerId: '', salesPersonId: '', creditDays: '', doNo: '', invNo: '', invDate: this.isPur() ? this.today() : '', millId: '', transporterId: '', lrNo: '', lrDate: '', vehicleNo: '', driverName: '', ewbNo: '', collectionPersonId: '', addLess: '', remark: '', qtyNoHsn: false, tdsRate: null,
     // the rest of the old sale Other Details
     tranDocNo: '', tranDocDate: '', driverLicense: '', orderNo: '', orderDate: '', adjBillNo: '', adjBillDate: '', parcels: '', poNo: '', godownCompanyId: '', haste: '', parcelNo: '',
     policyId: '', currency: '' }; }
-  blankRow() { return { key: KEYSEQ++, godownId: '', bomId: '', itemId: null, itemCode: '', itemName: '', brand: '', grade: '', hsn: '', unit: '', lrNo: '', remark1: '', challanNo: '', challanDate: '', lotNo: '', pcs: '', cops: '', qty: '', rate: '', discPct: '', freightPct: '', freightAmt: '', fBy: 'per', insurancePct: '', insAmt: '', iBy: 'per', gstRate: '', boxType: '', sourceLineId: null, orderNo: '', orderRate: '', purchaseRef: '', purchaseInvNo: '', extra: null }; }
+  blankRow() { return { key: KEYSEQ++, godownId: '', bomId: '', itemId: null, itemCode: '', itemName: '', brand: '', grade: '', hsn: '', unit: '', lrNo: '', remark1: '', challanNo: '', challanDate: '', lotNo: '', pcs: '', cops: '', qty: '', weight: '', rate: '', discPct: '', freightPct: '', freightAmt: '', fBy: 'per', insurancePct: '', insAmt: '', iBy: 'per', gstRate: '', boxType: '', sourceLineId: null, orderNo: '', orderRate: '', purchaseRef: '', purchaseInvNo: '', extra: null }; }
 
   componentDidMount() {
     try { const b = JSON.parse(window.localStorage.getItem('yf-back') || 'null'); if (b && b.href) this.setState({ back: b }); } catch (e) {}
@@ -158,8 +185,8 @@ class Component extends DCLogic {
       const lk = await api.lookups();
       const vt = this.k().vt;
       const book = lk.books.find((b) => b.voucherType === vt && b.isDefault) || lk.books.find((b) => b.voucherType === vt);
-      const f = this.state.f;
-      this.setState({ lk, f: { ...f, bookId: f.bookId || (book ? String(book.id) : '') } });
+      // from the state as it is then (a record opened meanwhile keeps its fields)
+      this.setState((st) => ({ lk, f: { ...st.f, bookId: st.f.bookId || (book ? String(book.id) : '') } }));
       if (!this.isView()) this.peekNumber(book ? book.id : null);
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
@@ -229,7 +256,7 @@ class Component extends DCLogic {
     const rows = (d.lines || []).map((l) => {
       const lx = l.extra || {};
       return { ...this.blankRow(), itemId: l.itemId || null, itemCode: s(l.itemCode), itemName: s(l.itemName || l.description), brand: s(l.brand), grade: s(l.grade), hsn: s(l.hsn), unit: s(l.unit),
-        lrNo: s(l.lrNo), remark1: s(l.remark1), challanNo: s(l.challanNo), challanDate: this.dmy(l.challanDate), lotNo: s(l.lotNo), pcs: nz(l.pcs), cops: nz(l.cops), qty: s(l.qty), rate: s(l.rate),
+        lrNo: s(l.lrNo), remark1: s(l.remark1), challanNo: s(l.challanNo), challanDate: this.dmy(l.challanDate), lotNo: s(l.lotNo), pcs: nz(l.pcs), cops: nz(l.cops), qty: s(l.qty), weight: l.weight === null || l.weight === undefined ? '' : s(l.weight), rate: s(l.rate),
         discPct: nz(l.discPct), gstRate: s(l.gstRate), boxType: s(lx.boxType), godownId: s(l.godownId), bomId: s(lx.bomId),
         // freight / insurance as saved: Rs a unit, or the amount typed (the old grid kept both: amount ÷ weight)
         ...this.byOf('f', l.qty, l.freightPct, l.freightAmount),
@@ -251,7 +278,10 @@ class Component extends DCLogic {
         collectionPersonId: s(d.collectionPersonId), addLess: Number(d.addLess) ? s(d.addLess) : '', remark: s(d.remark), qtyNoHsn: x.qtyNoHsn === '1', tdsRate: d.tdsRate != null ? Number(d.tdsRate) : null,
         tranDocNo: s(x.tranDocNo), tranDocDate: s(x.tranDocDate), driverLicense: s(x.driverLicense), orderNo: this.isPur() ? '' : s(d.refNo), orderDate: this.isPur() ? '' : this.dmy(d.refDate),
         adjBillNo: s(x.adjBillNo), adjBillDate: s(x.adjBillDate), parcels: Number(d.parcels) ? s(d.parcels) : '', poNo: s(x.poNo), godownCompanyId: s(x.godownCompanyId), haste: s(x.haste),
-        parcelNo: s(x.parcelNo), policyId: s(x.policyId), currency: s(d.currency) }
+        parcelNo: s(x.parcelNo), policyId: s(x.policyId), currency: s(d.currency),
+        // general purchase: the debit account of its lines, Reverse Charges (old Pur_AdvSettings / GST type RCM)
+        debitAccountId: s(((d.lines || []).find((l) => l.accountId) || {}).accountId), advSettings: d.reverseCharge || x.gstTranType === 'RCM' ? '1' : '0',
+        tdsAccountId: s(x.tdsAccountId), tdsSection: s(x.tdsSection) }
     });
   }
 
@@ -283,6 +313,8 @@ class Component extends DCLogic {
       parties: pur ? acc.filter((a) => pt(a) !== 'tranparty' && inG(a, g6)) : acc.filter((a) => pt(a) === 'party' && inG(a, g5)),
       delParties: pur ? acc.filter((a) => ['party', 'delparty', 'tranparty'].includes(pt(a))) : acc.filter((a) => (pt(a) === 'party' || pt(a) === 'delparty') && inG(a, g5)),
       suppliers: acc.filter((a) => (pt(a) === 'party' || pt(a) === 'delparty') && g6.has(a.groupId)),
+      // general purchase Debit Account (old LookUpEditDebitAccount: PartyMst Where P_Type <> 'TranParty')
+      debitAccounts: (live ? lk.ledgers || [] : []).filter((a) => String(a.partyType || '').toLowerCase() !== 'tranparty'),
       brokers: live ? lk.brokers || [] : [],
       // old: BrokerMst Brk_Type SALEPERSON, not blocked
       salesPersons: live ? (lk.salesPersons || []).filter((p) => p.role === 'SALES_PERSON' && !p.isBlocked) : [],
@@ -337,7 +369,7 @@ class Component extends DCLogic {
     const disc = r2(basic * n(r.discPct) / 100); const after = basic - disc;
     const freight = r.fBy === 'amt' ? r2(n(r.freightAmt)) : r2(qty * n(r.freightPct));
     const ins = r.iBy === 'amt' ? r2(n(r.insAmt)) : insUnit ? r2(qty * n(r.insurancePct)) : r2(after * n(r.insurancePct) / 100);
-    const taxable = r2(after + freight + ins); const g = n(r.gstRate);
+    const taxable = r2(after + freight + ins); const g = this.rcm() ? 0 : n(r.gstRate);
     const igst = inter ? r2(taxable * g / 100) : 0; const cgst = inter ? 0 : r2(taxable * g / 200);
     const fPer = r.fBy === 'amt' ? (qty ? Math.round(freight / qty * 10000) / 10000 : 0) : n(r.freightPct);
     const iPer = r.iBy === 'amt' ? (insUnit ? (qty ? Math.round(ins / qty * 10000) / 10000 : 0) : (after ? Math.round(ins / after * 1000000) / 10000 : 0)) : n(r.insurancePct);
@@ -351,8 +383,9 @@ class Component extends DCLogic {
     const f = this.state.f;
     if (!f.bookId) { this.fail('Please Select Book'); return; }
     if (!this.iso(f.date)) { this.fail('Please Enter Proper Date'); return; }
-    const pur = this.isPur(); const ret = this.isRet();
+    const pur = this.isPur(); const ret = this.isRet(); const gen = this.isGen();
     if ((pur || ret) && !f.partyId) { this.fail('Please Select Proper Details'); this.focusId('b-pt'); return; }
+    if (gen) { this.openTransLines(); return; }
     this.setState({ pl: { mode: pur ? 'purchase' : ret ? 'salertn' : 'sale', rows: [], q: '', cur: 0, tick: {}, msg: 'Loading…' } });
     this.focusId('pl-q');
     try {
@@ -406,6 +439,7 @@ class Component extends DCLogic {
   /** pending lines picked: rows for the bill and the header from the first one (old FillDataFromChallanNo) */
   pickLines(list) {
     if (this.isRet()) { this.pickBillLines(list); return; }
+    if (this.isGen()) { this.pickTransLines(list); return; }
     const pur = this.isPur(); const L = this.L(); const s = (v) => (v === null || v === undefined ? '' : String(v));
     const f = { ...this.state.f }; const first = list[0];
     if (!pur) {
@@ -455,6 +489,49 @@ class Component extends DCLogic {
     const rows = this.state.rows.filter((r) => r.itemId).concat(made);
     this.setState({ f, rows, pl: null, dirty: true, note: made.length + (made.length === 1 ? ' line' : ' lines') + ' added from the ' + this.k().pick, err: false });
     if (pur) this.focusId('b-dp'); else this.focusId('b-dt');
+  }
+  /** the general purchase book's type (old Bok_CarttonDetail): ImportTranPurInGenPur lists the transpoter's bills */
+  importsTrans() { const b = this.L().bookAt.get(Number(this.state.f.bookId)); return !!(b && b.cartoonType === 'ImportTranPurInGenPur'); }
+  /** old OpenChallanForm on a general purchase of an ImportTranPurInGenPur book: 'Pending Purchase Bill List For Selected
+   *  Transpoter' — the year's purchase bills (to the bill date) carried by the party's transpoter, not charged yet */
+  async openTransLines() {
+    const api = this.api(); const f = this.state.f;
+    if (!api || !f.partyId) return;
+    if (!this.importsTrans()) { this.focusId('b-dp'); return; }
+    this.setState({ pl: { mode: 'genpur', rows: [], q: '', cur: 0, tick: {}, msg: 'Loading…' } });
+    try {
+      const rows = await api.get('/general-purchases/transporter-lines', { partyId: f.partyId, to: this.iso(f.date) || undefined, exceptId: this.state.doc ? this.state.doc.id : undefined });
+      const used = new Set(this.state.rows.map((r) => r.extra && r.extra.genPurLineId).filter(Boolean).map(String));
+      const list = (rows || []).filter((r) => !used.has(String(r.lineId)));
+      if (this.state.pl && this.state.pl.mode === 'genpur') this.setState({ pl: { ...this.state.pl, rows: list, msg: list.length ? '' : 'No pending purchase bill for this transpoter' } });
+    } catch (e) { this.setState({ pl: null, note: api.message(e), err: true }); }
+  }
+  /** the purchase lines picked (old FillDataFromTranspoterLR / the ImportTranPurInGenPur fill): each as a line of the
+   *  book's last item (old 'Please Select Item For Enrty' without one), Qty. = the purchase's weight, rate to type,
+   *  its challan, lot, cops, grade, brand, L.R. and box; the line keeps the purchase line it charges */
+  pickTransLines(list) {
+    const L = this.L(); const s = (v) => (v === null || v === undefined ? '' : String(v)); const nz = (v) => (Number(v) ? String(v) : '');
+    const it = this.genItemId ? L.itemAt.get(this.genItemId) : null;
+    if (!it) { this.setState({ pl: null }); this.fail('Please Select Item For Enrty'); return; }
+    const made = list.map((r) => ({ ...this.blankRow(), itemId: it.id, itemCode: s(it.code), itemName: s(it.name), hsn: s(it.hsn), unit: s(it.unit), gstRate: s(it.gstRate ?? ''),
+      challanNo: s(r.challanNo), challanDate: this.dmy(r.challanDate), pcs: nz(r.pcs), cops: nz(r.cops), lotNo: s(r.lotNo), grade: s(r.grade), brand: s(r.brand), lrNo: s(r.lrNo),
+      boxType: s(r.boxType), qty: s(r3(r.weight)), weight: s(r3(r.weight)), insurancePct: nz(r.insurancePct),
+      extra: { genPurLineId: String(r.lineId), genPurNo: s(r.number) } }));
+    const rows = this.state.rows.filter((r) => r.itemId).concat(made);
+    this.setState({ rows, pl: null, dirty: true, note: made.length + (made.length === 1 ? ' line' : ' lines') + ' added from the Pending Purchase Bill List', err: false });
+    this.focusId('b-dp');
+  }
+  /** general purchase, Enter on Party Name (old UpdatePartyDetailsOnEnter): the party's last debit account, the book's last
+   *  item and the T.D.S. % of its last entry in the book */
+  async genDefaults(partyId) {
+    const api = this.api(); if (!api) return;
+    try {
+      const d = await api.get('/general-purchases/party-defaults', { partyId, bookId: this.state.f.bookId || undefined });
+      this.genItemId = d.itemId || null;
+      if (this.state.doc || String(this.state.f.partyId) !== String(partyId)) return;
+      this.setF({ debitAccountId: d.accountId ? String(d.accountId) : '', tdsAccountId: d.tdsAccountId ? String(d.tdsAccountId) : '', tdsSection: d.tdsSection || '',
+        ...(d.tdsRate !== null && d.tdsRate !== undefined ? { tdsRate: Number(d.tdsRate) } : {}) });
+    } catch (e) {}
   }
   /** sale bill lines picked for a return (old FillDataFromChallanNo, Ftype 'SALRTN'): the bill's credit days (else the
    *  party's), agent and sales person (else the party's), delivery party; transpoter / vehicle from the purchase with the
@@ -532,7 +609,7 @@ class Component extends DCLogic {
     if (e.key === 'Enter' && last && i === this.state.rows.length - 1) {
       e.preventDefault(); e.stopPropagation();
       if (window.confirm('Do You Want To Add New Row?')) this.addRow(i);
-      else this.focusId('b-tr'); // old: VGridControl1.FocusFirst — Other Details
+      else this.focusId(this.isGen() ? 'b-rm' : 'b-tr'); // old: VGridControl1.FocusFirst — Other Details; a general purchase: Remark (TxtRmk)
     }
   }
 
@@ -594,8 +671,8 @@ class Component extends DCLogic {
     return p && p.tdsApplicable ? Number(p.tdsRate) || (b ? Number(b.tdsRate) || 0 : 0) : 0;
   }
   /** an old validation rule (ValidationMst) / form setting (FormSettingMst) that is on for this form (SAL / PUR) */
-  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
-  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isGen() ? 'GENPUR' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isGen() ? 'GENPUR' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
   /** "Please Enter Date Between …" when a date is outside the year, else '' */
   outOfYear(iso, what) {
     const api = this.api(); const fy = api && api.fy ? api.fy : null;
@@ -629,6 +706,11 @@ class Component extends DCLogic {
       if (!pur && party && !party.tcsApplicable) return this.fail('Invalid Tcs Party, Please First Tick In Party Master For Tcs Apply');
       if (pur && this.tdsRateNow() > 0) return this.fail('TCS Can Not Be Apply While You Apply TDS In Bill.');
     }
+    // general purchase (old BtnSave 'GENPUR'): the debit account, not the party itself
+    if (this.isGen()) {
+      if (!f.debitAccountId) return this.fail('Please select debit account');
+      if (String(f.debitAccountId) === String(f.partyId)) return this.fail('Debit Account And Party Name Should Not Be Same, Please Select Diff Debit Account');
+    }
     const rows = this.state.rows.filter((r) => r.itemId || r.qty || r.rate);
     if (!rows.length) return this.fail('Please Select Item');
     const what = pur ? 'Purchase' : 'Sale';
@@ -637,8 +719,9 @@ class Component extends DCLogic {
       if (!r.itemId) return this.fail(at + 'Please Select Item');
       if (!(n(r.qty) > 0)) return this.fail(at + 'Please Check Book Setting Or Enter Qty');
       if (!(n(r.rate) > 0)) return this.fail(at + 'Rate Is Zero Please Enter Proper Rate.');
-      if (!String(r.brand || '').trim()) return this.fail(at + 'Invalid Brand In This ' + what + '., Please Enter Brand.');
-      if (!String(r.grade || '').trim()) return this.fail(at + 'Invalid Grade In This ' + what + '., Please Enter Grade.');
+      // brand / grade: a purchase (old 'PUR' / 'PURRTN'), not a general purchase
+      if (!this.isGen() && !String(r.brand || '').trim()) return this.fail(at + 'Invalid Brand In This ' + what + '., Please Enter Brand.');
+      if (!this.isGen() && !String(r.grade || '').trim()) return this.fail(at + 'Invalid Grade In This ' + what + '., Please Enter Grade.');
       if (r.challanDate && !this.iso(r.challanDate)) return this.fail(at + 'Invalid Challan Date, Please Enter Challan Date.');
       // rule 77: In Tradding In Gen Sal & Purchase Challan Date Req Compulsory
       if (pur && this.rule(77) && !this.iso(r.challanDate)) return this.fail(at + 'Invalid Challan Date, Please Enter Challan Date.');
@@ -657,15 +740,16 @@ class Component extends DCLogic {
       transporterId: id(f.transporterId), lrNo: f.lrNo || null, lrDate: this.iso(f.lrDate), vehicleNo: f.vehicleNo || null, driverName: f.driverName || null, ewbNo: f.ewbNo || null,
       collectionPersonId: id(f.collectionPersonId), isTcs: f.isTcs === '1', addLess: n(f.addLess) || 0, remark: f.remark || null,
       tdsRate: pur ? this.tdsRateNow() : undefined,
+      reverseCharge: this.isGen() ? this.rcm() : undefined,
       parcels: pur ? undefined : n(f.parcels) ?? null, currency: pur || !f.currency ? undefined : f.currency,
-      extra: pur ? undefined : { qtyNoHsn: f.qtyNoHsn ? '1' : '', tranDocNo: f.tranDocNo.trim(), tranDocDate: this.iso(f.tranDocDate) ? f.tranDocDate : '', driverLicense: f.driverLicense.trim(),
+      extra: this.isGen() ? { gstTranType: this.rcm() ? 'RCM' : 'B2B', tdsAccountId: f.tdsAccountId || '', tdsSection: f.tdsSection || '' } : pur ? undefined : { qtyNoHsn: f.qtyNoHsn ? '1' : '', tranDocNo: f.tranDocNo.trim(), tranDocDate: this.iso(f.tranDocDate) ? f.tranDocDate : '', driverLicense: f.driverLicense.trim(),
         adjBillNo: f.adjBillNo.trim(), adjBillDate: this.iso(f.adjBillDate) ? f.adjBillDate : '', poNo: f.poNo.trim(), godownCompanyId: f.godownCompanyId || '', haste: f.haste.trim(),
         parcelNo: f.parcelNo.trim(), policyId: f.policyId || '' },
-      lines: rows.map((r) => { const c = this.calc(r, false, insUnit); return { itemId: r.itemId, brand: r.brand || null, grade: r.grade || null, hsn: r.hsn || null, unit: r.unit || undefined, lotNo: r.lotNo || null,
+      lines: rows.map((r) => { const c = this.calc(r, false, insUnit); return { itemId: r.itemId, ...(this.isGen() ? { accountId: id(f.debitAccountId), weight: n(r.weight) ?? null } : {}), brand: r.brand || null, grade: r.grade || null, hsn: r.hsn || null, unit: r.unit || undefined, lotNo: r.lotNo || null,
         pcs: n(r.pcs) || 0, cops: n(r.cops) || 0, qty: n(r.qty), rate: n(r.rate), discPct: n(r.discPct) || 0,
         // Rs a unit and the amount it comes to (or the amount typed) — the server takes the amount as given
         freightPct: c.fPer || 0, freightAmount: c.freight || 0, insurancePct: c.iPer || 0, insuranceAmount: c.ins || 0,
-        gstRate: n(r.gstRate) ?? undefined, remark1: r.remark1 || null, challanNo: r.challanNo || null, challanDate: this.iso(r.challanDate), lrNo: r.lrNo || null,
+        gstRate: this.rcm() ? 0 : n(r.gstRate) ?? undefined, remark1: r.remark1 || null, challanNo: r.challanNo || null, challanDate: this.iso(r.challanDate), lrNo: r.lrNo || null,
         purchaseRef: r.purchaseRef || null, purchaseInvNo: r.purchaseInvNo || null, sourceLineId: r.sourceLineId || undefined, godownId: id(r.godownId),
         extra: { ...(r.extra && typeof r.extra === 'object' ? Object.fromEntries(Object.entries(r.extra).filter(([, v]) => typeof v === 'string')) : {}), boxType: r.boxType || '', ...(pur ? { orderId: r.orderNo || '', orderRate: r.orderRate ? String(r.orderRate) : '' } : {}) } }; })
     };
@@ -842,11 +926,11 @@ class Component extends DCLogic {
       const mode = st.pl.mode; const cols0 = PICK_COLS[mode];
       const rows = this.plRows(); const cur = Math.min(st.pl.cur || 0, Math.max(0, rows.length - 1));
       const show = rows.slice(0, 500);
-      const fmt = (r) => (mode === 'items' ? r : { ...r, dt: this.dmy(r.date), qtyT: inr(r.qty, 3), usedT: inr(r.usedQty, 3), pendT: inr(r.pendingQty, 3), rateT: inr(r.rate, 2), blankNo: '', blankDt: '' });
+      const fmt = (r) => (mode === 'items' ? r : { ...r, dt: this.dmy(r.date), qtyT: inr(r.qty, 3), usedT: inr(r.usedQty, 3), pendT: inr(r.pendingQty, 3), rateT: inr(r.rate, 2), blankNo: '', blankDt: '', invDt: this.dmy(r.invDate), netT: inr(r.netAmount, 2), wtT: inr(r.weight, 3) });
       const totals = {}; cols0.forEach((c) => { if (c.t) totals[c.k] = rows.reduce((a, r) => a + (Number(r[c.t]) || 0), 0); });
       const nTick = Object.keys(st.pl.tick || {}).length;
       pl = { open: true, title: mode === 'items' ? 'Item List' : mode === 'salertn' ? 'Sales Bill List - ' + (party ? party.name : '') : k.pick,
-        sub: mode === 'items' ? rows.length + ' items' : rows.length + (pur ? ' pending order lines' : mode === 'salertn' ? ' bill lines' : ' pending challans') + (nTick ? ' · ' + nTick + ' ticked' : ''),
+        sub: mode === 'items' ? rows.length + ' items' : rows.length + (mode === 'genpur' ? ' purchase bill lines' : pur ? ' pending order lines' : mode === 'salertn' ? ' bill lines' : ' pending challans') + (nTick ? ' · ' + nTick + ' ticked' : ''),
         q: st.pl.q, onQ: (e) => this.setState({ pl: { ...this.state.pl, q: e.target.value, cur: 0 } }), key: (e) => this.plKey(e),
         help: mode === 'items' ? '↑ ↓ to move · Enter to pick · Esc to close' : '↑ ↓ to move · Ctrl + Space or click to tick more than one · Enter to pick · Esc to close',
         cols: cols0.map((c) => ({ l: c.l, a: c.a || '' })),
@@ -871,7 +955,7 @@ class Component extends DCLogic {
     }
 
     const set = {}; Object.keys(this.blank()).forEach((x) => { set[x] = (e) => this.setF({ [x]: e && e.target ? e.target.value : e }); });
-    const pickTo = {}; ['brokerId', 'salesPersonId', 'millId', 'transporterId', 'deliveryPartyId', 'collectionPersonId', 'godownCompanyId', 'policyId'].forEach((x) => { pickTo[x] = (r) => this.setF({ [x]: r ? String(r.id) : '' }); });
+    const pickTo = {}; ['debitAccountId', 'brokerId', 'salesPersonId', 'millId', 'transporterId', 'deliveryPartyId', 'collectionPersonId', 'godownCompanyId', 'policyId'].forEach((x) => { pickTo[x] = (r) => this.setF({ [x]: r ? String(r.id) : '' }); });
     const veh = f.vehicleNo ? L.vehBy.get(String(f.vehicleNo).trim().toUpperCase()) : null;
     const STL = { POSTED: 'Saved', DRAFT: 'Draft', CANCELLED: 'Cancelled', LOCKED: 'Locked', PENDING_APPROVAL: 'Waiting for approval' };
     const stL = doc ? STL[doc.status] || doc.status : 'New';
@@ -879,13 +963,16 @@ class Component extends DCLogic {
     const src = doc && doc.source ? (doc.source.type === 'DISPATCH_SCHEDULE' ? 'From schedule ' : doc.source.type === 'SALE_BILL' ? 'Against bill ' : 'Against order ') + doc.source.number : '';
     const books = live ? (lk.books || []).filter((b) => b.voucherType === k.vt).map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: pur ? 'YARN PURCHASE A/C NEW' : 'YARN SALES TAX A/C (UMIYA)' }];
     return {
-      theme, isSale: !pur, isPur: pur, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
+      theme, isSale: !pur, isPur: pur, isGen: this.isGen(), b0Cls: 'orow b0' + (this.isGen() ? ' b0g' : ''),
+      // Advance Settings: Reverse Charges (old Pur_AdvSettings) takes the GST off the rows
+      setAdv: (e) => { this.setF({ advSettings: e.target.value }); this.setState({ dirty: true }); }, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
       recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : doc.status === 'PENDING_APPROVAL' ? 'tag t-orange' : 'tag t-green') : 'tag', srcTag: src,
       // old BarBtnPendingApporval: the bills of the book waiting for approval (imported from Excel)
+      showApproval: pur && !this.isGen(),
       pendingApproval: () => { try { window.localStorage.setItem('yf-pb-tab', 'Approval'); } catch (e) {} this.go('PurchaseBillList' + this.sfx() + '.dc.html'); },
       irnTag: doc && doc.irn ? 'E-invoice' : '', isRec, canEinv: !pur && !!doc && !doc.irn && doc.status !== 'CANCELLED',
       // the old return form has no challan list from Bill No / F3 (OpenChallanList skips SALRTN): Enter on Party Name
-      pickTitle: k.pick, openPick: () => this.openPick(), showPick: !ret,
+      pickTitle: k.pick, openPick: () => this.openPick(), showPick: !ret && (!this.isGen() || this.importsTrans()),
       L: { tcs: pur ? 'TCS Applicability' : 'Is TCS ?', disc: pur ? 'Dis.Amt' : 'Dis Amt', gst: pur ? 'Excise' : 'Gst', grand: pur ? 'Grand Total' : 'Gr. Total', tcsAmt: 'TCS Amt', netTax: pur ? 'Net Vat Amt' : 'Net Tax Amt' },
       f, set, pickTo, lkx: L, cr, pl, cols, grid, foot, T, taxSum, ftCls: 'ft ' + (pur ? 'pur' : 'sal'),
       noRows: grid.length === 0, emptyMsg: pur ? 'Select the party, then pick the order from the Pending Purchase Order List (Enter on Party Name or F3)' : ret ? 'Select the party (Enter on Party Name) to pick its bills from the Sales Bill List' : 'Press Enter on Bill No (or F3) to pick from the Pending Challan List',
@@ -917,7 +1004,9 @@ class Component extends DCLogic {
         this.setF(p);
         // old: Enter on Party Name opens the pending order list of a new purchase bill (OpenChallanForm); a sale bill's
         // Pending Challan List opens from Bill No (OpenChallanList), not here
-        if (pur && !this.state.doc && !this.state.rows.some((x) => x.itemId)) setTimeout(() => this.openPick(), 60);
+        // a general purchase: the party's defaults, then (book ImportTranPurInGenPur) the transpoter's pending purchase bills
+        if (this.isGen()) { this.genDefaults(r.id); if (!this.state.doc) setTimeout(() => this.openPick(), 60); }
+        else if (pur && !this.state.doc && !this.state.rows.some((x) => x.itemId)) setTimeout(() => this.openPick(), 60);
         // a return: Enter on Party Name opens the party's Sales Bill List (old LookUpEditParty_KeyDown → OpenChallanForm)
         if (ret && !this.state.doc) setTimeout(() => this.openPick(), 60);
       },
@@ -977,7 +1066,7 @@ class BillEntryView extends Component {
                 </>
               ) : null}
             </div>
-            {v.isPur ? (
+            {v.showApproval ? (
               <>
                 <button className="btn gh" type="button" onClick={v.pendingApproval} data-enter="skip" title="Purchase bills waiting for approval (brought in by Import Excel Data)">
                   Pending Apporval
@@ -1073,7 +1162,7 @@ class BillEntryView extends Component {
                   </div>
                 </>
               ) : null}
-              <div className="orow b0">
+              <div className={v.b0Cls}>
                 <div className="oc">
                   <label htmlFor="b-bk">
                     Book Name
@@ -1088,6 +1177,23 @@ class BillEntryView extends Component {
                     ))}
                   </select>
                 </div>
+                {v.isGen ? (
+                  <>
+                    <div className="oc">
+                      <label htmlFor="b-adv">
+                        Advance Settings
+                      </label>
+                      <select id="b-adv" className="fi" value={v.f?.advSettings} onChange={v.setAdv} style={{"maxWidth":"160px"}}>
+                        <option value="0">
+                          None
+                        </option>
+                        <option value="1">
+                          Reverse Charges
+                        </option>
+                      </select>
+                    </div>
+                  </>
+                ) : null}
                 <div className="oc">
                   <label htmlFor="b-tcs">
                     {v.L?.tcs}
@@ -1820,6 +1926,19 @@ class BillEntryView extends Component {
                 <div className="words">
                   {v.T?.words}
                 </div>
+                {v.isGen ? (
+                  <>
+                    <div className="oc dacc">
+                      <label htmlFor="b-da">
+                        Debit Account
+                      </label>
+                      <div className="fw">
+                        <Lookup fid="b-da" cls="fi" rows={v.lkx?.debitAccounts} cols={v.lkx?.partyCols} value={v.f?.debitAccountId} onPick={v.pickTo?.debitAccountId} ph="Debit account" noun="account" />
+                      </div>
+                    </div>
+                  </>
+                ) : null}
+                {' '}
                 {v.isSale ? (
                   <>
                     <label className="chk">

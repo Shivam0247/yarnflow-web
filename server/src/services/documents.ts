@@ -50,6 +50,8 @@ export const lineSchema = z.object({
   pcs: optNum,
   cops: optNum,
   qty: optNum,
+  /** the line's weight where it is kept apart from the quantity (old Purs_Weight — the general purchase's Qty. and Weight) */
+  weight: optNum,
   rate: optNum,
   discPct: optNum,
   discAmount: optNum,
@@ -520,6 +522,7 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
         pcs: Number(l.pcs) || 0,
         cops: Number(l.cops) || 0,
         qty: r3(Number(l.qty) || 0),
+        weight: l.weight === undefined || l.weight === null ? null : r3(Number(l.weight) || 0),
         rate: Number(l.rate) || 0,
         discPct: Number(l.discPct) || 0,
         discAmount: Number(l.discAmount) || 0,
@@ -560,7 +563,8 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
   // TDS on a purchase: as the old software, a party marked for TDS (Map_PIsTdsReq) is cut at its own rate, else at
   // the rate of the book's TDS section (Bok_IsTds / Bok_TdsSection — 194Q, 0.1 %)
   let tdsRate = 0;
-  if (def.type === 'PURCHASE_BILL') {
+  // … and on a general purchase (old OpenTdsDetails for 'PUR' and 'GENPUR': the T.D.S. of the party's entries)
+  if (def.type === 'PURCHASE_BILL' || def.type === 'GENERAL_PURCHASE') {
     if (input.tdsRate !== undefined && input.tdsRate !== null) tdsRate = Number(input.tdsRate) || 0;
     else if (party?.tdsApplicable) tdsRate = Number(party.tdsRate) || (await bookTdsRate(ctx, def.type, input.bookId, existingId));
   }
@@ -885,7 +889,14 @@ async function post(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, lin
     // TDS deducted on purchase (194Q): party Dr, TDS payable Cr
     if (v.tdsAmount) {
       dr(v.partyId!, v.tdsAmount, `TDS on ${v.number}`);
-      cr(await S(SYS.TDS_PAYABLE), v.tdsAmount, `TDS on ${v.number}`);
+      // a general purchase posts it to its T.D.S. account (old Pur_TDSAccount — the party's last), else TDS payable
+      const vx = (v.extra ?? {}) as Record<string, string>;
+      let tdsAcc = def.type === 'GENERAL_PURCHASE' ? Number(vx.tdsAccountId) || null : null;
+      // an entry from the old software names its T.D.S. account (old Pur_TDSAccount, kept by name)
+      if (def.type === 'GENERAL_PURCHASE' && !tdsAcc && vx.tdsAccount) {
+        tdsAcc = (await db.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.companyId, ctx.mcId), eq(accounts.name, String(vx.tdsAccount)))))[0]?.id ?? null;
+      }
+      cr(tdsAcc ?? (await S(SYS.TDS_PAYABLE)), v.tdsAmount, `TDS on ${v.number}`);
     }
   } else if (v.extra && (v.extra as Record<string, string>).jvFormat === '1') {
     // old journal form, posted as the old software did: with a second account every line goes to its account on the
@@ -1589,6 +1600,60 @@ export interface PendingLine {
   creditDays: number | null; remark: string | null; partyGroup: string | null; refNo: string | null; remark1: string | null; challanNo: string | null; challanDate: string | null;
   purchaseRef: string | null; purchaseInvNo: string | null; lrNo: string | null; boxType: string | null; vLrNo: string | null; lrDate: string | null;
   freightAmount: number; discAmount: number; purchaseCode: string | null; purchase: { transporterId: number | null; vehicleNo: string | null } | null;
+}
+
+/**
+ * Old General Purchase Bill, Enter on Party Name (UpdatePartyDetailsOnEnter / OpenTdsDetails): the party's last debit
+ * account (old 'Select Top 1 AccountCode From GeneralPurchase Where P_Code=… Order By …'), the book's last item (the item
+ * the transpoter's purchase bills are charged with: 'Select Top 1 PurS_Icode … Where Pur_Bkcode=… Order by Pur_Date
+ * Desc') and the T.D.S. % of the party's last entry in the book.
+ */
+export async function generalPurchaseDefaults(ctx: Ctx, partyId: number, bookId: number | null) {
+  const one = async (q: ReturnType<typeof sql>) => (await ctx.db.execute<Record<string, unknown>>(q)).rows[0] ?? null;
+  const acc = await one(sql`select l.account_id as id from vouchers v join voucher_lines l on l.voucher_id = v.id
+    where v.company_id = ${ctx.companyId} and v.type = 'GENERAL_PURCHASE' and v.party_id = ${partyId} and v.status <> 'CANCELLED' and l.account_id is not null
+    order by v.date desc, v.id desc, l.line_no limit 1`);
+  const item = bookId ? await one(sql`select l.item_id as id from vouchers v join voucher_lines l on l.voucher_id = v.id
+    where v.company_id = ${ctx.companyId} and v.type = 'GENERAL_PURCHASE' and v.book_id = ${bookId} and v.status <> 'CANCELLED' and l.item_id is not null
+    order by v.date desc, v.id desc, l.line_no limit 1`) : null;
+  const tds = await one(sql`select v.tds_rate as rate, v.extra->>'tdsSection' as section,
+      (select e.account_id from ledger_entries e where e.voucher_id = v.id and e.credit = v.tds_amount and e.account_id <> v.party_id limit 1) as account
+    from vouchers v
+    where v.company_id = ${ctx.companyId} and v.type = 'GENERAL_PURCHASE' and v.party_id = ${partyId} and v.status <> 'CANCELLED'
+      ${bookId ? sql`and v.book_id = ${bookId}` : sql``} and coalesce(v.tds_amount, 0) <> 0
+    order by v.date desc, v.id desc limit 1`);
+  return { accountId: acc ? Number(acc.id) : null, itemId: item ? Number(item.id) : null, tdsRate: tds ? Number(tds.rate) : null,
+    tdsAccountId: tds && tds.account ? Number(tds.account) : null, tdsSection: tds ? (tds.section as string | null) : null };
+}
+
+/**
+ * Old 'Pending Purchase Bill List For Selected Transpoter' (book ImportTranPurInGenPur): the purchase bills of the year
+ * carried by the party's transpoter (Pur_Transpoter) that no general purchase has charged yet (old PurS_GenPurCode
+ * empty — a line is charged by a general purchase line that names it, or, from the old software, by the general
+ * purchase written on it while that one is still there), line by line.
+ */
+export async function transporterPurchaseLines(ctx: Ctx, partyId: number, to: string | null, exceptId: number | null) {
+  // the transpoter is the one on the party's master (old 'Select P_Transpoter From PartyMst Where P_Code=…'); a party
+  // without one lists the purchase bills that have none; the year's bills up to the bill date (Pur_YearCode, FromPeriod)
+  const tr = (await ctx.db.select({ t: accounts.transporterId }).from(accounts).where(eq(accounts.id, partyId)))[0]?.t ?? null;
+  const r = await ctx.db.execute<Record<string, unknown>>(sql`
+    select l.id as "lineId", v.id as "voucherId", v.number, v.date, p.name as "partyName", v.net_amount as "netAmount",
+           v.ref_no as "invNo", v.ref_date as "invDate", l.brand, coalesce(l.weight, l.qty) as weight, l.challan_no as "challanNo",
+           l.challan_date as "challanDate", l.lot_no as "lotNo", b.name as "bookName", l.pcs, l.cops, l.grade,
+           coalesce(nullif(l.lr_no, ''), v.lr_no) as "lrNo", l.extra->>'boxType' as "boxType", l.insurance_pct as "insurancePct"
+    from vouchers v join voucher_lines l on l.voucher_id = v.id
+    left join accounts p on p.id = v.party_id left join books b on b.id = v.book_id
+    where v.company_id = ${ctx.companyId} and v.fy_id = ${ctx.fyId} and v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED'
+      and ${tr ? sql`v.transporter_id = ${tr}` : sql`v.transporter_id is null`}
+      ${to ? sql`and v.date <= ${to}` : sql``} and l.item_id is not null
+      and not exists (select 1 from voucher_lines g join vouchers gv on gv.id = g.voucher_id
+        where gv.company_id = v.company_id and gv.type = 'GENERAL_PURCHASE' and gv.status <> 'CANCELLED' and g.extra->>'genPurLineId' = l.id::text
+          ${exceptId ? sql`and gv.id <> ${exceptId}` : sql``})
+      and not exists (select 1 from vouchers gv where l.extra->>'genPurCode' is not null and gv.company_id = v.company_id
+        and gv.type = 'GENERAL_PURCHASE' and gv.legacy_code = l.extra->>'genPurCode' and gv.status <> 'CANCELLED'
+        ${exceptId ? sql`and gv.id <> ${exceptId}` : sql``})
+    order by v.date, v.id, l.line_no`);
+  return r.rows.map((x) => ({ ...x, netAmount: Number(x.netAmount) || 0, weight: Number(x.weight) || 0, pcs: Number(x.pcs) || 0, cops: Number(x.cops) || 0, insurancePct: Number(x.insurancePct) || 0 }));
 }
 
 /**

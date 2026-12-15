@@ -293,6 +293,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         taxFlag: x.Bok_VatFlg === undefined ? true : on(x.Bok_VatFlg),
         // the old journal form's book settings: T.D.S. (Bok_IsTds — Tax Slab, TDS Amount and T.D.S. Details shown),
         // remark required (Bok_RemarkReq), focus after save (Bok_FocusOn), provisional debit note and QD books (not listed)
+        // old Bok_CarttonDetail: how the purchase / sale form picks its lines (YarnWise, Carttonwise, ImportTranPurInGenPur …)
+        cartoonType: String(x.Bok_CarttonDetail ?? '').trim() || null,
         isTds: on(x.Bok_IsTds), remarkReq: on(x.Bok_RemarkReq), focusOn: String(x.Bok_FocusOn ?? '').trim().toUpperCase() || null,
         provisional: on(x.Bok_IsProvisionalDebitNt), qdBook: on(x.Bok_IsQdBook),
         // the old book settings of type OTHERSETTING that are on (BookSubMst Bok_RptName): InsuranceCalOnUnitBase,
@@ -412,6 +414,14 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   }));
   app.get('/api/vouchers/:slug/next-slip', read((ctx, req) => docs.nextSlipNo(ctx, typeOf(req), Number(q(req).bookId) || null, Number(q(req).bankAccountId) || 0)));
   /** open lines of this document type that another document can be made from */
+  // old General Purchase Bill (FrmPlyPurchaseBill, Ftype GENPUR): the party's defaults on Enter (its last debit
+  // account, the book's last item, the last T.D.S.) and the transpoter's purchase bills not yet charged
+  // (book ImportTranPurInGenPur: 'Pending Purchase Bill List For Selected Transpoter')
+  app.get('/api/general-purchases/party-defaults', read((ctx, req) => docs.generalPurchaseDefaults(ctx, Number(q(req).partyId) || 0, Number(q(req).bookId) || null)));
+  app.get('/api/general-purchases/transporter-lines', read((ctx, req) => {
+    const to = String(q(req).to ?? '');
+    return docs.transporterPurchaseLines(ctx, Number(q(req).partyId) || 0, /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : null, Number(q(req).exceptId) || null);
+  }));
   app.get('/api/vouchers/:slug/pending-lines', read((ctx, req) => {
     const forType = BY_SLUG[q(req).for ?? '']?.type;
     if (!forType) throw badRequest('Pass ?for=<document slug>');
