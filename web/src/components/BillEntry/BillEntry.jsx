@@ -41,6 +41,9 @@ const ENTER_MAP = {
     'b-cur': 'b-al', 'b-al': 'b-net', 'b-net': 'b-rm2', 'b-rm2': '@save' }),
   salertn: JSON.stringify({ 'b-bk': 'b-no', 'b-no': 'b-dt', 'b-tcs': 'b-pt', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-sp', 'b-sp': 'b-cd', 'b-cd': GRID_ITEM,
     'b-cur': 'b-al', 'b-al': 'b-net', 'b-net': 'b-rm2', 'b-rm2': '@save' }),
+  // old GENSAL: Enter on Bill No sets Inv No to it and goes to the date (TxtBillNo_KeyDown); no pending list on the party
+  gensal: JSON.stringify({ 'b-bk': 'b-no', 'b-adv': 'b-no', 'b-no': 'b-dt', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-do', 'b-do': 'b-inv', 'b-inv': 'b-idt', 'b-idt': GRID_ITEM,
+    'b-sp': 'b-cd', 'b-cd': GRID_ITEM, 'b-cp': 'b-rm', 'b-rm': 'b-da', 'b-da': '@save', 'b-al': 'b-net', 'b-net': '@save' }),
   genpur: JSON.stringify({ 'b-bk': 'b-no', 'b-adv': 'b-no', 'b-dt': 'b-pt', 'b-pt': 'b-dp', 'b-dp': 'b-ag', 'b-ag': 'b-do', 'b-do': 'b-inv', 'b-inv': 'b-idt', 'b-idt': GRID_ITEM,
     'b-sp': 'b-cd', 'b-cd': GRID_ITEM, 'b-cp': 'b-rm', 'b-rm': 'b-da', 'b-da': '@save', 'b-al': 'b-net', 'b-net': '@save' }),
   // old PURRTN: Enter on Bill No sets Inv No to it and goes to the bill date (TxtBillNo_KeyDown)
@@ -56,6 +59,9 @@ const K = {
   // old FrmPlyPurchaseBill with Ftype 'GENPUR' (General Purchase Bill): the purchase form with Advance Settings and the
   // Debit Account; a book of type ImportTranPurInGenPur lists the transpoter's purchase bills on Enter on Party Name
   genpur: { slug: 'general-purchases', vt: 'GENERAL_PURCHASE', reg: 'GeneralPurchaseList', regLabel: 'General purchase register', page: 'GeneralPurchaseView', openKey: 'yf-view-gp', side: 'payable', sideKey: 'gp', title: 'General Purchase Bill', pick: 'Pending Purchase Bill List For Selected Transpoter', newT: 'New general purchase' },
+  // old FrmPlyPurchaseBill with Ftype 'GENSAL' (General Sale Bill): the purchase form with Advance Settings and the
+  // account (captioned Credit Account), Rec. Date captioned Sale Date; the books are GerPurWise
+  gensal: { slug: 'general-sales', vt: 'GENERAL_SALE', reg: 'GeneralSaleList', regLabel: 'General sale register', page: 'GeneralSaleView', openKey: 'yf-view-gs', side: 'receivable', sideKey: 'gs', title: 'General Sale Bill', pick: '', newT: 'New general sale' },
   salertn: { slug: 'sale-returns', vt: 'SALE_RETURN', reg: 'SaleReturnList', regLabel: 'Sale return register', page: 'SaleReturnView', openKey: 'yf-view-sr', side: 'receivable', sideKey: 'sr', title: 'Sale Return Bill', pick: 'Sales Bill List', newT: 'New sale return' },
   // old FrmPlyPurchaseBill with Ftype 'PURRTN' (Purchase Return Bill): the purchase form; Enter on Party Name lists the
   // party's purchase bill lines not returned yet (FrmItemSelection PURRTN, the YarnWise return books)
@@ -93,6 +99,14 @@ const COLS = {
     ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'], ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2],
     ['cessP', 'Cess(%)', 'c'], ['cess', 'Cess(Rs)', 'c', 0, 2], ['detention', 'Detention', 'c'], ['otherChrg', 'Other Charges', 'c'], ['calOn', 'Calculate On', 'c'],
     ['boxType', 'Box/Pallet', 'e', 90], ['orderNo', 'Order Id', 'c'], ['orderRate', 'Order Rate', 'c'], ['amount', 'Amount', 'c', 0, 2]
+  ],
+  // the GerPurWise books have no saved layout: the old GenPurWiseColumnSetting order (Thikness captioned Challna No)
+  gensal: [
+    ['itemCode', 'Item Code'], ['itemName', 'Item Name', 'item'], ['hsn', 'HSN Code', 'e', 90], ['unit', 'Unit'], ['remark1', 'Remark', 'e', 120], ['challanNo', 'Challna No', 'e', 130],
+    ['challanDate', 'Challan Date', 'd', 96], ['qty', 'Qty.', 'n', 96, 3], ['rate', 'Rate', 'n', 86], ['basic', 'Basic Amt', 'c', 0, 2], ['discPct', 'Dis(%)', 'n', 56], ['disc', 'Dis(Rs)', 'c', 0, 2],
+    ['freightPct', 'Frieght(%)', 'n', 66], ['freightAmt', 'Frieght(Rs)', 'n', 76, 2], ['taxable', 'Taxable Amt', 'c', 0, 2], ['igstP', 'IGST(%)', 'c'], ['igst', 'IGST(Rs)', 'c', 0, 2],
+    ['cgstP', 'CGST(%)', 'c'], ['cgst', 'CGST(Rs)', 'c', 0, 2], ['sgstP', 'SGST(%)', 'c'], ['sgst', 'SGST(Rs)', 'c', 0, 2], ['tcsP', 'TCS(%)', 'c'], ['tcs', 'TCS(Rs)', 'c', 0, 2],
+    ['cessP', 'Cess(%)', 'c'], ['cess', 'Cess(Rs)', 'c', 0, 2], ['amount', 'Amount', 'c', 0, 2]
   ],
   // the return book's saved layout (PurchaseForm/BOK24): no Insurance and no Box/Pallet, Cess before TCS, Detention and
   // Other Charges, the order columns (blank on a return)
@@ -166,13 +180,15 @@ let KEYSEQ = 1;
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { f: this.blank(), rows: [], note: '', err: false, busy: false, pl: null, cs: null }; }
   k() { return K[this.kd()]; }
-  kd() { return ['purchase', 'genpur', 'salertn', 'purrtn'].includes(this.props.kind) ? this.props.kind : 'sale'; }
+  kd() { return ['purchase', 'genpur', 'gensal', 'salertn', 'purrtn'].includes(this.props.kind) ? this.props.kind : 'sale'; }
   /** a purchase (the purchase bill, or the general purchase — the same old form) */
-  isPur() { return this.props.kind === 'purchase' || this.props.kind === 'genpur' || this.props.kind === 'purrtn'; }
+  isPur() { return this.props.kind === 'purchase' || this.props.kind === 'genpur' || this.props.kind === 'purrtn' || this.props.kind === 'gensal'; }
+  /** a general sale (old Ftype 'GENSAL'): the purchase form, but a sale — receivable, the party's TCS, no T.D.S. */
+  isGS() { return this.props.kind === 'gensal'; }
   /** a purchase return (old Ftype 'PURRTN') */
   isPRet() { return this.props.kind === 'purrtn'; }
   /** a general purchase (old Ftype 'GENPUR') */
-  isGen() { return this.props.kind === 'genpur'; }
+  isGen() { return this.props.kind === 'genpur' || this.props.kind === 'gensal'; }
   /** Advance Settings: Reverse Charges (no GST on the bill, as the old entries) */
   rcm() { return this.isGen() && this.state.f.advSettings === '1'; }
   /** a sale return (old Ftype 'SALRTN') */
@@ -218,7 +234,7 @@ class Component extends DCLogic {
   }
   async peekNumber(bookId) {
     const api = this.api(); if (!api) return;
-    try { const nx = await api.get('/vouchers/' + this.k().slug + '/next-number', bookId ? { bookId } : undefined); this.setState({ nextNo: nx.number }); if (this.isPRet() && !this.state.doc && (!this.state.f.invNo || this.state.f.invNo === this._autoInv)) { this._autoInv = nx.number; this.setF({ invNo: nx.number }); } } catch (e) {}
+    try { const nx = await api.get('/vouchers/' + this.k().slug + '/next-number', bookId ? { bookId } : undefined); this.setState({ nextNo: nx.number }); if ((this.isPRet() || this.isGS()) && !this.state.doc && (!this.state.f.invNo || this.state.f.invNo === this._autoInv)) { this._autoInv = nx.number; this.setF({ invNo: nx.number }); } } catch (e) {}
   }
   async openRec(rec) {
     const api = this.api(); if (!api || !rec || !rec.id) return;
@@ -411,6 +427,7 @@ class Component extends DCLogic {
     if (!this.iso(f.date)) { this.fail('Please Enter Proper Date'); return; }
     const pur = this.isPur(); const ret = this.isRet(); const gen = this.isGen();
     if ((pur || ret) && !f.partyId) { this.fail('Please Select Proper Details'); this.focusId('b-pt'); return; }
+    if (this.isGS()) return;
     if (gen) { this.openTransLines(); return; }
     if (this.isPRet()) { this.openPurRtnLines(); return; }
     this.setState({ pl: { mode: pur ? 'purchase' : ret ? 'salertn' : 'sale', rows: [], q: '', cur: 0, tick: {}, msg: 'Loading…' } });
@@ -554,7 +571,7 @@ class Component extends DCLogic {
   async genDefaults(partyId) {
     const api = this.api(); if (!api) return;
     try {
-      const d = await api.get('/general-purchases/party-defaults', { partyId, bookId: this.state.f.bookId || undefined });
+      const d = await api.get('/general-purchases/party-defaults', { partyId, bookId: this.state.f.bookId || undefined, type: this.isGS() ? 'sale' : undefined });
       this.genItemId = d.itemId || null;
       if (this.state.doc || String(this.state.f.partyId) !== String(partyId)) return;
       this.setF({ debitAccountId: d.accountId ? String(d.accountId) : '', tdsAccountId: d.tdsAccountId ? String(d.tdsAccountId) : '', tdsSection: d.tdsSection || '',
@@ -707,7 +724,7 @@ class Component extends DCLogic {
     }
     if (!doc && !this.isPur() && !this.isRet()) { this.openPick(); return; }
     // old PURRTN TxtBillNo_KeyDown: the bill no is the return's Inv No too
-    if (this.isPRet() && !doc && (typed || auto)) this.setF({ invNo: typed || auto });
+    if ((this.isPRet() || this.isGS()) && !doc && (typed || auto)) this.setF({ invNo: typed || auto });
     this.focusId('b-dt');
   }
   openOther(b) {
@@ -717,7 +734,7 @@ class Component extends DCLogic {
   /** old CheckPtyInvNo: a supplier invoice already billed opens that bill */
   async checkInv() {
     const api = this.api(); const f = this.state.f;
-    if (!api || !this.isPur() || this.isPRet() || !f.partyId || !String(f.invNo || '').trim()) return;
+    if (!api || !this.isPur() || this.isPRet() || this.isGS() || !f.partyId || !String(f.invNo || '').trim()) return;
     const doc = this.state.doc;
     if (doc && String(doc.refNo || '').trim().toUpperCase() === String(f.invNo).trim().toUpperCase()) return;
     try {
@@ -732,14 +749,14 @@ class Component extends DCLogic {
   /* ---------------------------------------------------------------- save */
   fail(msg) { this.setState({ note: msg, err: true }); return null; }
   tdsRateNow() {
-    if (!this.isPur()) return 0;
+    if (!this.isPur() || this.isGS()) return 0;
     const f = this.state.f; if (f.tdsRate !== null && f.tdsRate !== undefined) return Number(f.tdsRate) || 0;
     const L = this.L(); const p = L.at.get(String(f.partyId)); const b = L.bookAt.get(Number(f.bookId));
     return p && p.tdsApplicable ? Number(p.tdsRate) || (b ? Number(b.tdsRate) || 0 : 0) : 0;
   }
   /** an old validation rule (ValidationMst) / form setting (FormSettingMst) that is on for this form (SAL / PUR) */
-  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
-  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isGS() ? 'GENSAL' : this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isGS() ? 'GENSAL' : this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
   /** "Please Enter Date Between …" when a date is outside the year, else '' */
   outOfYear(iso, what) {
     const api = this.api(); const fy = api && api.fy ? api.fy : null;
@@ -826,7 +843,7 @@ class Component extends DCLogic {
   /** the net amount the rows come to (as the totals below the grid) */
   netNow(rows, insUnit) {
     const f = this.state.f; const inter = this.interState(); const tcsOn = f.isTcs === '1';
-    const party = this.L().at.get(String(f.partyId)); const tcsRate = tcsOn ? (this.isPur() ? 0.1 : this.partyTcsRate(party)) : 0;
+    const party = this.L().at.get(String(f.partyId)); const tcsRate = tcsOn ? (this.isPur() && !this.isGS() ? 0.1 : this.partyTcsRate(party)) : 0;
     let t = 0;
     for (const r of rows) { const c = this.calc(r, inter, insUnit); t += c.amount + (tcsOn ? r2((c.taxable + c.igst + c.cgst + c.sgst) * tcsRate / 100) : 0); }
     return Math.round(r2(t + (Number(String(f.addLess || '').replace(/,/g, '')) || 0)));
@@ -915,7 +932,7 @@ class Component extends DCLogic {
     const addrOf = (a) => (a ? [a.name, [a.address1, a.area, a.city].filter(Boolean).join(', '), a.gstin ? 'GST ' + a.gstin : '', a.mobile ? 'Mo. ' + a.mobile : ''].filter(Boolean).join(' · ') : '—');
 
     // the grid
-    const inter = this.interState(); const tcsOn = f.isTcs === '1'; const tcsRate = tcsOn ? (pur ? 0.1 : this.partyTcsRate(party)) : 0;
+    const inter = this.interState(); const tcsOn = f.isTcs === '1'; const tcsRate = tcsOn ? (pur && !this.isGS() ? 0.1 : this.partyTcsRate(party)) : 0;
     const ret = this.isRet();
     const defs = COLS[this.kd()];
     const tot = { qty: 0, pcs: 0, cops: 0, basic: 0, disc: 0, freight: 0, ins: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0, tcs: 0, amount: 0 };
@@ -1032,7 +1049,7 @@ class Component extends DCLogic {
     const src = doc && doc.source ? (doc.source.type === 'DISPATCH_SCHEDULE' ? 'From schedule ' : doc.source.type === 'SALE_BILL' ? 'Against bill ' : 'Against order ') + doc.source.number : '';
     const books = live ? (lk.books || []).filter((b) => b.voucherType === k.vt).map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: pur ? 'YARN PURCHASE A/C NEW' : 'YARN SALES TAX A/C (UMIYA)' }];
     return {
-      theme, isSale: !pur, isPur: pur, isPurBill: pur && !this.isPRet(), isPRet: this.isPRet(), isGen: this.isGen(), b0Cls: 'orow b0' + (this.isGen() ? ' b0g' : ''),
+      theme, recDateL: this.isGS() ? 'Sale Date' : 'Rec. Date', daL: this.isGS() ? 'Credit Account' : 'Debit Account', isSale: !pur, isPur: pur, isPurBill: pur && !this.isPRet(), isPRet: this.isPRet(), isGen: this.isGen(), b0Cls: 'orow b0' + (this.isGen() ? ' b0g' : ''),
       // Advance Settings: Reverse Charges (old Pur_AdvSettings) takes the GST off the rows
       setAdv: (e) => { this.setF({ advSettings: e.target.value }); this.setState({ dirty: true }); }, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
       recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : doc.status === 'PENDING_APPROVAL' ? 'tag t-orange' : 'tag t-green') : 'tag', srcTag: src,
@@ -1063,6 +1080,8 @@ class Component extends DCLogic {
           // old UpdatePartyDetailsOnEnter: Cr. Days, Agent (when the party has one), Sales Person and Collection Person of the party
           if (r.brokerId) p.brokerId = String(r.brokerId);
           p.salesPersonId = s0(r.salesPersonId); p.collectionPersonId = s0(r.collectionPersonId);
+          // a general sale opens no list: old LookUpEditParty_KeyDown sets Delivery Party to the party (IsGrn = 0)
+          if (this.isGS()) p.deliveryPartyId = String(r.id);
         } else {
           // old LookUpEditParty_EditValueChanged (GetPartyDetails): Credit Days, Agent, Collection Person, Sales Person and —
           // unless the rows came from a challan — Transpoter and Delivery Party of the party
@@ -1074,7 +1093,8 @@ class Component extends DCLogic {
         // old: Enter on Party Name opens the pending order list of a new purchase bill (OpenChallanForm); a sale bill's
         // Pending Challan List opens from Bill No (OpenChallanList), not here
         // a general purchase: the party's defaults, then (book ImportTranPurInGenPur) the transpoter's pending purchase bills
-        if (this.isGen()) { this.genDefaults(r.id); if (!this.state.doc) setTimeout(() => this.openPick(), 60); }
+        if (this.isGS()) this.genDefaults(r.id);
+        else if (this.isGen()) { this.genDefaults(r.id); if (!this.state.doc) setTimeout(() => this.openPick(), 60); }
         // a purchase return: the party's purchase bill lines (old OpenChallanForm in Save mode)
         else if (this.isPRet()) { if (!this.state.doc) setTimeout(() => this.openPick(), 60); }
         else if (pur && !this.state.doc && !this.state.rows.some((x) => x.itemId)) setTimeout(() => this.openPick(), 60);
@@ -1368,10 +1388,10 @@ class BillEntryView extends Component {
                     </div>
                     <div className="oc">
                       <label htmlFor="b-dt">
-                        Rec. Date
+                        {v.recDateL}
                       </label>
                       <div className="fw dtw">
-                        <DateField fid="b-dt" cls="fi" value={v.f?.date} onChange={v.setDate} aria="Rec. Date" />
+                        <DateField fid="b-dt" cls="fi" value={v.f?.date} onChange={v.setDate} aria={v.recDateL} />
                       </div>
                     </div>
                     <div className="oc">
@@ -2101,7 +2121,7 @@ class BillEntryView extends Component {
                   <>
                     <div className="oc dacc">
                       <label htmlFor="b-da">
-                        Debit Account
+                        {v.daL}
                       </label>
                       <div className="fw">
                         <Lookup fid="b-da" cls="fi" rows={v.lkx?.debitAccounts} cols={v.lkx?.partyCols} value={v.f?.debitAccountId} onPick={v.pickTo?.debitAccountId} ph="Debit account" noun="account" />

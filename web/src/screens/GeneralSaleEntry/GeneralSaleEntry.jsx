@@ -3,7 +3,7 @@
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
 import { DCLogic, useTheme } from '@/dc/runtime';
-import VoucherEntry from '@/components/VoucherEntry/VoucherEntry';
+import BillEntry from '@/components/BillEntry/BillEntry';
 
 import CSS from './GeneralSaleEntry.css?raw';
 
@@ -20,7 +20,7 @@ class GeneralSaleEntryView extends Component {
       <>
         <style>{CSS}</style>
       <div style={{"height":"100vh","background":"#141414"}}>
-        <VoucherEntry kind="gs" mode="new" />
+        <BillEntry kind="gensal" mode="" />
       </div>
       </>
     );

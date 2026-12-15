@@ -1615,18 +1615,18 @@ export interface PendingLine {
  * the transpoter's purchase bills are charged with: 'Select Top 1 PurS_Icode … Where Pur_Bkcode=… Order by Pur_Date
  * Desc') and the T.D.S. % of the party's last entry in the book.
  */
-export async function generalPurchaseDefaults(ctx: Ctx, partyId: number, bookId: number | null) {
+export async function generalPurchaseDefaults(ctx: Ctx, partyId: number, bookId: number | null, vtype: 'GENERAL_PURCHASE' | 'GENERAL_SALE' = 'GENERAL_PURCHASE') {
   const one = async (q: ReturnType<typeof sql>) => (await ctx.db.execute<Record<string, unknown>>(q)).rows[0] ?? null;
   const acc = await one(sql`select l.account_id as id from vouchers v join voucher_lines l on l.voucher_id = v.id
-    where v.company_id = ${ctx.companyId} and v.type = 'GENERAL_PURCHASE' and v.party_id = ${partyId} and v.status <> 'CANCELLED' and l.account_id is not null
+    where v.company_id = ${ctx.companyId} and v.type = ${vtype} and v.party_id = ${partyId} and v.status <> 'CANCELLED' and l.account_id is not null
     order by v.date desc, v.id desc, l.line_no limit 1`);
   const item = bookId ? await one(sql`select l.item_id as id from vouchers v join voucher_lines l on l.voucher_id = v.id
-    where v.company_id = ${ctx.companyId} and v.type = 'GENERAL_PURCHASE' and v.book_id = ${bookId} and v.status <> 'CANCELLED' and l.item_id is not null
+    where v.company_id = ${ctx.companyId} and v.type = ${vtype} and v.book_id = ${bookId} and v.status <> 'CANCELLED' and l.item_id is not null
     order by v.date desc, v.id desc, l.line_no limit 1`) : null;
   const tds = await one(sql`select v.tds_rate as rate, v.extra->>'tdsSection' as section,
       (select e.account_id from ledger_entries e where e.voucher_id = v.id and e.credit = v.tds_amount and e.account_id <> v.party_id limit 1) as account
     from vouchers v
-    where v.company_id = ${ctx.companyId} and v.type = 'GENERAL_PURCHASE' and v.party_id = ${partyId} and v.status <> 'CANCELLED'
+    where v.company_id = ${ctx.companyId} and v.type = ${vtype} and v.party_id = ${partyId} and v.status <> 'CANCELLED'
       ${bookId ? sql`and v.book_id = ${bookId}` : sql``} and coalesce(v.tds_amount, 0) <> 0
     order by v.date desc, v.id desc limit 1`);
   return { accountId: acc ? Number(acc.id) : null, itemId: item ? Number(item.id) : null, tdsRate: tds ? Number(tds.rate) : null,

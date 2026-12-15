@@ -418,7 +418,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   // old General Purchase Bill (FrmPlyPurchaseBill, Ftype GENPUR): the party's defaults on Enter (its last debit
   // account, the book's last item, the last T.D.S.) and the transpoter's purchase bills not yet charged
   // (book ImportTranPurInGenPur: 'Pending Purchase Bill List For Selected Transpoter')
-  app.get('/api/general-purchases/party-defaults', read((ctx, req) => docs.generalPurchaseDefaults(ctx, Number(q(req).partyId) || 0, Number(q(req).bookId) || null)));
+  app.get('/api/general-purchases/party-defaults', read((ctx, req) => docs.generalPurchaseDefaults(ctx, Number(q(req).partyId) || 0, Number(q(req).bookId) || null, q(req).type === 'sale' ? 'GENERAL_SALE' : 'GENERAL_PURCHASE')));
   app.get('/api/general-purchases/transporter-lines', read((ctx, req) => {
     const to = String(q(req).to ?? '');
     return docs.transporterPurchaseLines(ctx, Number(q(req).partyId) || 0, /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : null, Number(q(req).exceptId) || null);
