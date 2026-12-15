@@ -74,6 +74,9 @@ class Component extends DCLogic {
     let k = 'r'; let ed = null;
     try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SLUG[want]) k = want; } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
     this.setState({ kind: k });
+    // the Transaction menu picks the form while this page is open (Bank Receipt / Return / Payment)
+    this.onPayKind = (e) => { try { window.localStorage.removeItem('yf-pay-kind'); } catch (x) {} if (e.detail && SLUG[e.detail] && e.detail !== this.state.kind) this.setKind(e.detail); };
+    try { window.addEventListener('yf-pay-kind', this.onPayKind); } catch (x) {}
     this.onKeys = (e) => this.globalKey(e);
     // old GridControlAccount_ProcessGridKey (cash forms): Enter past the last row's last column asks for a new row
     this.onEnterAct = (e) => {
@@ -83,7 +86,7 @@ class Component extends DCLogic {
     try { window.addEventListener('keydown', this.onKeys); document.addEventListener('yf-enter', this.onEnterAct); } catch (e) {}
     this.init(k).then(() => { if (ed && ed.id) this.openDoc(k, ed.id); });
   }
-  componentWillUnmount() { try { window.removeEventListener('keydown', this.onKeys); document.removeEventListener('yf-enter', this.onEnterAct); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('yf-pay-kind', this.onPayKind); } catch (x) {} try { window.removeEventListener('keydown', this.onKeys); document.removeEventListener('yf-enter', this.onEnterAct); } catch (e) {} }
   async init(k) {
     const api = this.api(); if (!api) return;
     try {

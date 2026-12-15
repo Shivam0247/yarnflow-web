@@ -28,6 +28,18 @@ class Component extends DCLogic {
     const on = ' background: var(--s3, #2C2C2C); font-weight: 500;';
     const sub = 'display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: var(--t2, #B5B5B5); text-decoration: none;';
     const subOn = ' background: var(--s3, #2C2C2C); color: var(--t1, #EDEDED); font-weight: 500;';
+    // old FrmMain menu &Transaction, kept to what the company used (old data 2020–2026); an item with no page yet is
+    // shown greyed until its screen is made the same as the old one
+    const TX = [
+      ['ord', 'Order', [['Sales Order Entry', 'SalesOrderEntry', 'so'], ['Sales Order Apporval', 'Approvals', ''], ['Purchase Order Entry', 'PurchaseOrderEntry', 'po'], ['Purchase Order Apporval', 'Approvals', '']]],
+      ['pur', 'Purchase', [['Purchase Bill', 'PurchaseBill', 'pb'], ['Purchase Return Bill', 'PurchaseReturnEntry', 'pr'], ['General Purchase', 'GeneralPurchaseEntry', 'gp'], ['Purchase Bill Import (Excel Base)', 'ImportBills', 'ib']]],
+      ['sales', 'Sale', [['Sale Bill', 'Dispatch', 'disp'], ['Sale Return Bill', 'SaleReturnEntry', 'sr'], ['General Sale', 'GeneralSaleEntry', 'gs'], ['Dispatch Schedule (Yarn)', 'DispatchScheduleEntry', 'ds'], ['Multiple Eway Bill Upload', 'EwayBills', 'ewb']]],
+      ['bank', 'Bank', [['Bank Receipt', 'Payments', 'pay', 'r'], ['Bank Receipt Return', 'Payments', '', 'rr'], ['Bank Payment', 'Payments', '', 'p'], ['Bank Payment Return', '', ''], ['Payment Followup Entry', '', '']]],
+      ['cash', 'Cash', [['Cash Receipt', '', ''], ['Cash Payment', '', '']]],
+      ['onacc', 'On Account', [['Bank Receipt', '', ''], ['Bank Payment', '', '']]],
+      ['jv', 'Journal Entries', [['Debit Note', 'DebitNoteEntry', 'dn'], ['Credit Note', 'CreditNoteEntry', 'cn'], ['Journal Voucher', 'JournalVoucherEntry', 'jvo'], ['Auto DebitNote (Interest)', '', '']]],
+      ['pba', 'Pending Bill Adjustment', [['Pending Bill Adjustment', '', '']]]
+    ];
     const G = {
       sales: [['Sales order register', 'SalesOrderList', 'Ctrl F4', 'so'], ['Dispatch schedule', 'DispatchScheduleList', 'Ctrl F8', 'ds'], ['Sale bills', 'SaleBillList', '', 'disp'], ['E-way bills', 'EwayBills', '', 'ewb'], ['Sale returns', 'SaleReturnList', 'Ctrl ⇧ F8', 'sr'], ['General sale', 'GeneralSaleList', '⇧ F8', 'gs']],
       pur: [['Purchase order register', 'PurchaseOrderList', 'Ctrl F5', 'po'], ['Purchase bills', 'PurchaseBillList', '', 'pb'], ['Purchase returns', 'PurchaseReturnList', 'Ctrl ⇧ F9', 'pr'], ['General purchase', 'GeneralPurchaseList', '⇧ F9', 'gp'], ['Import bills · Excel', 'ImportBills', '', 'ib']],
@@ -39,6 +51,7 @@ class Component extends DCLogic {
     };
     const owner = {};
     Object.keys(G).forEach((g) => G[g].forEach((it) => { if (it[3]) owner[it[3]] = g; }));
+    TX.forEach(([k, , items]) => items.forEach((it) => { if (it[2]) owner[it[2]] = k; }));
     const masterKeys = ['mast', 'acc', 'grp', 'yarn', 'trn'];
     const openSet = this.state.open ?? (owner[active] ? [owner[active]] : []);
     const g = {};
@@ -52,6 +65,17 @@ class Component extends DCLogic {
         t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
         items: G[k].map((it) => ({ l: it[0], h: L(it[1]), k: '', s: sub + (it[3] && it[3] === active ? subOn : '') }))
       };
+    });
+    const off = sub + ' opacity: .45; cursor: default;';
+    const tx = TX.map(([k, label, items]) => {
+      const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
+      return { l: label, o: isOpen,
+        s: top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : ''),
+        c: 'flex: none; color: var(--t3, #8F8F8F); display: inline-block; transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''),
+        t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
+        items: items.map(([l, page, key, kind]) => ({ l, k: '', h: page ? L(page) : '#', tt: page ? '' : 'Being made the same as the old software',
+          s: page ? sub + (key && key === active ? subOn : '') : off,
+          go: (e) => { if (!page) { e.preventDefault(); return; } if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } } })) };
     });
     const n = {
       dash: top + (active === 'dash' ? on : ''), desk: top + (active === 'desk' ? on : ''), appr: top + (active === 'appr' ? on : ''),
@@ -90,7 +114,7 @@ class Component extends DCLogic {
         pick: () => { if (api && ses) { api.switchCompany(comp.id, f.id); reload(); } else this.setState({ fid: f.id, orgOpen: false }); } })),
       signOut: () => { if (api && ses) api.logout(); else this.setState({ orgOpen: false }); }
     };
-    return { org, g, n, h, c, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
+    return { org, g, tx, n, h, c, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
   }
 }
 
@@ -364,142 +388,39 @@ class SidebarView extends Component {
               Manage Desk
             </DcLink>
             <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
-              TRANSACTIONS
+              TRANSACTION
             </div>
-            <button type="button" style={sx(v.g?.sales?.s)} onClick={v.g?.sales?.t} aria-expanded={v.g?.sales?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <circle cx="8" cy="21" r="1" />
-                <circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Sales
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.sales?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.sales?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.sales?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
-            <button type="button" style={sx(v.g?.pur?.s)} onClick={v.g?.pur?.t} aria-expanded={v.g?.pur?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Purchase
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.pur?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.pur?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.pur?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
-            <button type="button" style={sx(v.g?.bank?.s)} onClick={v.g?.bank?.t} aria-expanded={v.g?.bank?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M3 21h18" />
-                <path d="M3 10h18" />
-                <path d="m12 3 9 7H3Z" />
-                <path d="M6 10v8" />
-                <path d="M10 10v8" />
-                <path d="M14 10v8" />
-                <path d="M18 10v8" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                {"Bank & Cash"}
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.bank?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.bank?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.bank?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
-            <button type="button" style={sx(v.g?.jv?.s)} onClick={v.g?.jv?.t} aria-expanded={v.g?.jv?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                <path d="M9 15h6" />
-                <path d="M12 12v6" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                {"Journal & Notes"}
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.jv?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.jv?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.jv?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
+            {(v.tx || []).map((g, $index) => (
+              <Fragment key={$index}>
+                <button type="button" style={sx(g?.s)} onClick={g?.t} aria-expanded={g?.o}>
+                  <span style={{"flex":"1","paddingLeft":"4px"}}>
+                    {g?.l}
+                  </span>
+                  <span style={sx(g?.c)}>
+                    ›
+                  </span>
+                </button>
+                {' '}
+                {g?.o ? (
+                  <>
+                    <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
+                      {(g?.items || []).map((x, $index) => (
+                        <Fragment key={$index}>
+                          <DcLink href={x?.h} style={sx(x?.s)} onClick={x?.go} title={x?.tt}>
+                            <span style={{"flex":"1"}}>
+                              {x?.l}
+                            </span>
+                            <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
+                              {x?.k}
+                            </span>
+                          </DcLink>
+                        </Fragment>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
+              </Fragment>
+            ))}
             <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
               {"ACCOUNTS & STOCK"}
             </div>
