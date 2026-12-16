@@ -61,6 +61,7 @@ export const ROUTES = {
   DebitNoteView: '/accounts/debit-notes/view',
   AutoDebitNote: '/accounts/auto-debit-note',
   PendingAdjustment: '/accounts/pending-bill-adjustment',
+  PaymentFollowup: '/accounts/payment-followup',
   FinalReport: '/reports/final',
   JournalVoucherList: '/accounts/journals',
   JournalVoucherEntry: '/accounts/journals/new',

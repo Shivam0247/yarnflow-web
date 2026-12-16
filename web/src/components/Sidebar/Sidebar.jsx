@@ -37,7 +37,7 @@ class Component extends DCLogic {
       ['pur', 'Purchase', [['Purchase orders', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po'], ['Order approval', 'PurchaseOrderList', '', 'poa', 'ordHold'], ['Purchase bills', 'PurchaseBillList', 'PurchaseBill', 'pb'],
         ['Purchase returns', 'PurchaseReturnList', 'PurchaseReturnEntry', 'pr'], ['General purchase', 'GeneralPurchaseList', 'GeneralPurchaseEntry', 'gp'], ['Import bills (Excel)', 'ImportBills', '', 'ib']]],
       ['bank', 'Bank & cash', [['Bank receipts', 'ReceiptRegister', 'Payments', 'rc', 'r'], ['Bank payments', 'PaymentRegister', 'Payments', 'py', 'p'], ['Receipt returns', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr'],
-        ['Cash receipt', 'Payments', '', '', 'cr'], ['Cash payment', 'Payments', '', '', 'cp'], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Payment follow-up', '', '', '']]],
+        ['Cash receipt', 'Payments', '', '', 'cr'], ['Cash payment', 'Payments', '', '', 'cp'], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Payment follow-up', 'PaymentFollowup', '', 'payfl']]],
       ['jv', 'Journal & notes', [['Debit notes', 'DebitNoteList', 'DebitNoteEntry', 'dn'], ['Credit notes', 'CreditNoteList', 'CreditNoteEntry', 'cn'], ['Journal vouchers', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo'],
         ['Interest debit notes', 'AutoDebitNote', '', 'adn'], ['Pending bill adjustment', 'PendingAdjustment', '', 'padj']]]
     ];

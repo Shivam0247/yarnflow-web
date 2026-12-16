@@ -21,6 +21,7 @@ import * as eway from '../services/eway.js';
 import * as ewaymulti from '../services/ewaymulti.js';
 import * as autoDn from '../services/autoDebitNote.js';
 import * as pendAdj from '../services/pendingAdjust.js';
+import * as payFl from '../services/paymentFollowup.js';
 import * as finalRep from '../services/finalReports.js';
 import { printData } from '../services/print.js';
 import * as oldrep from '../services/oldreports.js';
@@ -504,6 +505,14 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/pending-bill-adjustments', write((ctx, req) => pendAdj.save(ctx, req.body), 201));
   app.put('/api/pending-bill-adjustments/:id', write((ctx, req) => pendAdj.update(ctx, idParam(req), req.body)));
   app.delete('/api/pending-bill-adjustments/:id', write((ctx, req) => pendAdj.remove(ctx, idParam(req))));
+  // Payment Followup List / Entry — the old FrmPaymentFollowupList / FrmPaymentFollowupEntry
+  app.get('/api/payment-followups/list', read((ctx, req) => payFl.list(ctx, q(req))));
+  app.get('/api/payment-followups/meta', read((ctx, req) => payFl.meta(ctx, q(req))));
+  app.get('/api/payment-followups/:id', read((ctx, req) => payFl.open(ctx, idParam(req))));
+  app.post('/api/payment-followups', write((ctx, req) => payFl.save(ctx, req.body), 201));
+  app.put('/api/payment-followups/:id', write((ctx, req) => payFl.update(ctx, idParam(req), req.body)));
+  app.post('/api/payment-followups/:id/open', write((ctx, req) => payFl.reopen(ctx, idParam(req))));
+  app.delete('/api/payment-followups/:id', write((ctx, req) => payFl.remove(ctx, idParam(req))));
   app.get('/api/eway-screen/list', read((ctx, req) => ewaymulti.list(ctx, q(req))));
   app.post('/api/eway-screen/update-master', write((ctx, req) => ewaymulti.updateMaster(ctx, req.body)));
   app.post('/api/eway-screen/export-json', read((ctx, req) => ewaymulti.exportJson(ctx, req.body)));

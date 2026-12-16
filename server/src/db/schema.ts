@@ -172,6 +172,40 @@ export const closingStockValues = pgTable(
   (t) => [uniqueIndex('closing_stock_period').on(t.companyId, t.fromDate, t.toDate)]
 );
 
+/** Payment Followup Entry (old PaymentFollowUpMst, Ftype PAYFOLLOWUP): a call to a party about its payment, the next
+ *  call's date, OPEN until closed */
+export const paymentFollowups = pgTable(
+  'payment_followups',
+  {
+    id: id(),
+    /** the group (master company): follow-ups are seen from every company of it, as the old list was */
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    /** the company it was made in (old Fl_ComCode) */
+    entryCompanyId: integer('entry_company_id'),
+    /** old Fl_Id: the Followup Id, one series */
+    no: integer('no').notNull(),
+    partyId: integer('party_id').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    description: text('description').notNull(),
+    /** Followup User (old Fl_UserCode) */
+    userId: integer('user_id'),
+    nextDays: integer('next_days').notNull().default(0),
+    nextDate: date('next_date', { mode: 'string' }),
+    /** old Fl_CountNo: the party's open follow-ups counted */
+    countNo: integer('count_no').notNull().default(1),
+    /** OPEN | CLOSE */
+    status: varchar('status', { length: 10 }).notNull().default('OPEN'),
+    closeDate: date('close_date', { mode: 'string' }),
+    /** Sale | Purchase (old Fl_FType / IsSales) */
+    side: varchar('side', { length: 10 }),
+    costCenterId: integer('cost_center_id'),
+    createdById: integer('created_by_id'),
+    updatedById: integer('updated_by_id'),
+    ...stamps
+  },
+  (t) => [uniqueIndex('payment_followup_no').on(t.companyId, t.no), index('payment_followup_party').on(t.partyId)]
+);
+
 export const accounts = pgTable(
   'accounts',
   {
