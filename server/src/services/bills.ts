@@ -18,9 +18,11 @@ const notesBy = (id: number) => sql`select n.id from vouchers n where n.type in 
   or split_part(n.legacy_code, '/', 1) in (select d->>'Rec_JV' from vouchers r, jsonb_array_elements(case when jsonb_typeof(r.extra->'deductions') = 'array' then r.extra->'deductions' else '[]'::jsonb end) d
     where r.id = ${id}) and n.company_id = (select company_id from vouchers where id = ${id}))`;
 
-/** amount settled on the bill within this period (pending adjustments are not settlements) */
+/** amount settled on the bill within this period. A Pending Bill Adjustment settles the bill as the old OTHERBILL
+ *  adjustment did; on a copy that carries no amount (the posting of an old auto debit note, whose bill is the interest
+ *  note) it settles nothing */
 export const settledSql = (ctx: P, v = 'v', o: { asOn?: string; excludeVoucherId?: number } = {}) => sql`coalesce((select sum(a.amount) from bill_allocations a
-  where a.bill_id = ${raw(v)}.id and a.ledger_period = ${Number(ctx.period)} and a.kind is distinct from 'PENDING'
+  where a.bill_id = ${raw(v)}.id and a.ledger_period = ${Number(ctx.period)} and (a.kind is distinct from 'PENDING' or ${raw(v)}.net_amount <> 0)
   ${o.asOn ? sql`and a.date <= ${o.asOn}` : sql``} ${o.excludeVoucherId ? sql`and a.voucher_id is distinct from ${o.excludeVoucherId} and a.voucher_id not in (${notesBy(o.excludeVoucherId)})` : sql``}), 0)`;
 
 /** pending amount of the bill within this period */

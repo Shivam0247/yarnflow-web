@@ -39,7 +39,7 @@ class Component extends DCLogic {
       ['bank', 'Bank & cash', [['Bank receipts', 'ReceiptRegister', 'Payments', 'rc', 'r'], ['Bank payments', 'PaymentRegister', 'Payments', 'py', 'p'], ['Receipt returns', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr'],
         ['Cash receipt', 'Payments', '', '', 'cr'], ['Cash payment', 'Payments', '', '', 'cp'], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Payment follow-up', '', '', '']]],
       ['jv', 'Journal & notes', [['Debit notes', 'DebitNoteList', 'DebitNoteEntry', 'dn'], ['Credit notes', 'CreditNoteList', 'CreditNoteEntry', 'cn'], ['Journal vouchers', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo'],
-        ['Interest debit notes', 'AutoDebitNote', '', 'adn'], ['Pending bill adjustment', '', '', '']]]
+        ['Interest debit notes', 'AutoDebitNote', '', 'adn'], ['Pending bill adjustment', 'PendingAdjustment', '', 'padj']]]
     ];
     // the old Account Reports / Inventory Report menus, the reports the company used (old FormPermission and its saved
     // report layouts); a report not yet made the same as the old one is shown greyed

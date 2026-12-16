@@ -20,6 +20,7 @@ import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
 import * as ewaymulti from '../services/ewaymulti.js';
 import * as autoDn from '../services/autoDebitNote.js';
+import * as pendAdj from '../services/pendingAdjust.js';
 import * as finalRep from '../services/finalReports.js';
 import { printData } from '../services/print.js';
 import * as oldrep from '../services/oldreports.js';
@@ -494,6 +495,15 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.delete('/api/auto-debit-notes/:id', write((ctx, req) => autoDn.remove(ctx, idParam(req))));
   app.put('/api/auto-debit-notes/:id/tds', write((ctx, req) => autoDn.saveTds(ctx, idParam(req), req.body)));
   app.delete('/api/auto-debit-notes/:id/tds', write((ctx, req) => autoDn.deleteTds(ctx, idParam(req))));
+  // Pending Bill Adjustment — the old FrmPendingAdjustment (OTHERBILL)
+  app.get('/api/pending-bill-adjustments/meta', read((ctx) => pendAdj.meta(ctx)));
+  app.get('/api/pending-bill-adjustments/bills', read((ctx, req) => pendAdj.bills(ctx, q(req))));
+  app.get('/api/pending-bill-adjustments/nav', read((ctx, req) => pendAdj.nav(ctx, q(req))));
+  app.get('/api/pending-bill-adjustments', read((ctx, req) => pendAdj.list(ctx, q(req))));
+  app.get('/api/pending-bill-adjustments/:id', read((ctx, req) => pendAdj.open(ctx, idParam(req))));
+  app.post('/api/pending-bill-adjustments', write((ctx, req) => pendAdj.save(ctx, req.body), 201));
+  app.put('/api/pending-bill-adjustments/:id', write((ctx, req) => pendAdj.update(ctx, idParam(req), req.body)));
+  app.delete('/api/pending-bill-adjustments/:id', write((ctx, req) => pendAdj.remove(ctx, idParam(req))));
   app.get('/api/eway-screen/list', read((ctx, req) => ewaymulti.list(ctx, q(req))));
   app.post('/api/eway-screen/update-master', write((ctx, req) => ewaymulti.updateMaster(ctx, req.body)));
   app.post('/api/eway-screen/export-json', read((ctx, req) => ewaymulti.exportJson(ctx, req.body)));

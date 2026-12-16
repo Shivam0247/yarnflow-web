@@ -86,7 +86,7 @@ export async function outstandingPrint(ctx: Ctx, q: Record<string, string | unde
         sum(a.amount) filter (where ${recFrom ? sql`a.date >= ${recFrom}` : sql`true`} and ${recTo ? sql`a.date <= ${recTo}` : sql`true`}) as "inRange",
         max(a.date) as "lastRec"
       from bill_allocations a
-      where a.bill_id in (select id from b) and a.ledger_period = ${ctx.period} and a.kind is distinct from 'PENDING' and a.date <= ${recTo ?? to}
+      where a.bill_id in (select id from b) and a.ledger_period = ${ctx.period} and (a.kind is distinct from 'PENDING' or (select x.net_amount from vouchers x where x.id = a.bill_id) <> 0) and a.date <= ${recTo ?? to}
       group by a.bill_id
     )
     select v.id, v.company_id as "companyId", c.short_name as com, v.type, v.subtype, v.number, v.date, v.net_amount as net, v.total_qty as qty,

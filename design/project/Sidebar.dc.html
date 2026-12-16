@@ -97,7 +97,7 @@
 </nav>
 </sc-if>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","appr","ewb","adn","ftb","fpl","fbs","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","appr","ewb","adn","padj","ftb","fpl","fbs","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { open: null, col: null }; }
   componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {} }
@@ -130,7 +130,7 @@ class Component extends DCLogic {
       ['bank', 'Bank & cash', [['Bank receipts', 'ReceiptRegister', 'Payments', 'rc', 'r'], ['Bank payments', 'PaymentRegister', 'Payments', 'py', 'p'], ['Receipt returns', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr'],
         ['Cash receipt', 'Payments', '', '', 'cr'], ['Cash payment', 'Payments', '', '', 'cp'], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Payment follow-up', '', '', '']]],
       ['jv', 'Journal & notes', [['Debit notes', 'DebitNoteList', 'DebitNoteEntry', 'dn'], ['Credit notes', 'CreditNoteList', 'CreditNoteEntry', 'cn'], ['Journal vouchers', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo'],
-        ['Interest debit notes', 'AutoDebitNote', '', 'adn'], ['Pending bill adjustment', '', '', '']]]
+        ['Interest debit notes', 'AutoDebitNote', '', 'adn'], ['Pending bill adjustment', 'PendingAdjustment', '', 'padj']]]
     ];
     // the old Account Reports / Inventory Report menus, the reports the company used (old FormPermission and its saved
     // report layouts); a report not yet made the same as the old one is shown greyed

@@ -163,14 +163,14 @@ export async function loadFy(ctx: Ctx) {
   return fy;
 }
 
-async function assertWritableFy(ctx: Ctx, date: string) {
+export async function assertWritableFy(ctx: Ctx, date: string) {
   const fy = await loadFy(ctx);
   if (fy.isLocked) throw locked(`Financial year ${fy.label} is locked`);
   if (date < fy.startDate || date > fy.endDate) throw unprocessable(`Date must be within FY ${fy.label} (${fy.startDate} to ${fy.endDate})`);
   return fy;
 }
 
-async function nextNumber(ctx: Ctx, bookId: number, fyLabel: string) {
+export async function nextNumber(ctx: Ctx, bookId: number, fyLabel: string) {
   const [book] = await ctx.db.select().from(books).where(eq(books.id, bookId));
   const res = await ctx.db.execute<{ last_number: number }>(sql`
     insert into counters (book_id, fy_id, last_number) values (${bookId}, ${ctx.fyId}, 1)
@@ -1102,6 +1102,8 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   // a schedule's own sale bill is made again after the change (same number), as the old software
   const keepBill = def.type === 'DISPATCH_SCHEDULE' ? await schedule.releaseAutoBill(ctx, id, old.number) : null;
   const deps = (await dependents(ctx.db, id)).filter((d) => !(def.bill && ['RECEIPT', 'PAYMENT'].includes(d.type)));
+  const pend = deps.filter((d) => d.type === 'PENDING_ADJUSTMENT');
+  if (pend.length) throw conflict(`You Can Not Edit ${old.number}. It Was Already Adjust In Pending Bill Adjustment (${pend.map((d) => d.number).join(', ')})`);
   if (deps.length) throw conflict(`${old.number} is already used in ${deps.map((d) => d.number).join(', ')} — change those first`);
 
   // the Add/Less notes it made are made again from what is sent (old: Delete From JVMst Where JV_Reff = …)
@@ -1224,6 +1226,8 @@ export async function deleteDoc(ctx: Ctx, def: TypeDef, id: number) {
   // deleting a schedule deletes the sale bill made with it
   if (def.type === 'DISPATCH_SCHEDULE') await schedule.releaseAutoBill(ctx, id, old.number);
   const deps = await dependents(ctx.db, id);
+  const pend = deps.filter((d) => d.type === 'PENDING_ADJUSTMENT');
+  if (pend.length) throw conflict(`You Can Not Delete ${old.number}. It Was Already Adjust In Pending Bill Adjustment (${pend.map((d) => d.number).join(', ')})`);
   if (deps.length) throw conflict(`${old.number} is used in ${deps.map((d) => d.number).join(', ')} — delete those first`);
   // a receipt / payment takes its Add/Less notes with it (old BtnDelete_Click: Delete From JVMst Where JV_Reff = …)
   if (def.type === 'RECEIPT' || def.type === 'PAYMENT') await releaseNotes(ctx, old);
