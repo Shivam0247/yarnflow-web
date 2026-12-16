@@ -28,29 +28,28 @@ class Component extends DCLogic {
     const on = ' background: var(--s3, #2C2C2C); font-weight: 500;';
     const sub = 'display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: var(--t2, #B5B5B5); text-decoration: none;';
     const subOn = ' background: var(--s3, #2C2C2C); color: var(--t1, #EDEDED); font-weight: 500;';
-    // old FrmMain menu &Transaction, kept to what the company used (old data 2020–2026); an item with no page yet is
-    // shown greyed until its screen is made the same as the old one
+    // the old FrmMain &Transaction menu, every entry the company used, laid out by what is done: each line opens the
+    // register (list) and its + makes a new entry straight away. [label, list page, new-entry page, active key, kind]
+    // (kind: the Bank / Cash form the Payments screen opens on, or the Hold tab of an order register)
     const TX = [
-      ['ord', 'Order', [['Sales Order Entry', 'SalesOrderEntry', 'so'], ['Sales Order Apporval', 'SalesOrderList', '', 'ordHold'], ['Purchase Order Entry', 'PurchaseOrderEntry', 'po'], ['Purchase Order Apporval', 'PurchaseOrderList', '', 'ordHold']]],
-      ['pur', 'Purchase', [['Purchase Bill', 'PurchaseBill', 'pb'], ['Purchase Return Bill', 'PurchaseReturnEntry', 'pr'], ['General Purchase', 'GeneralPurchaseEntry', 'gp'], ['Purchase Bill Import (Excel Base)', 'ImportBills', 'ib']]],
-      ['sales', 'Sale', [['Sale Bill', 'Dispatch', 'disp'], ['Sale Return Bill', 'SaleReturnEntry', 'sr'], ['General Sale', 'GeneralSaleEntry', 'gs'], ['Dispatch Schedule (Yarn)', 'DispatchScheduleEntry', 'ds'], ['Multiple Eway Bill Upload', 'EwayBills', 'ewb']]],
-      ['bank', 'Bank', [['Bank Receipt', 'Payments', 'pay', 'r'], ['Bank Receipt Return', 'Payments', '', 'rr'], ['Bank Payment', 'Payments', '', 'p'], ['Payment Followup Entry', '', '']]],
-      ['cash', 'Cash', [['Cash Receipt', 'Payments', '', 'cr'], ['Cash Payment', 'Payments', '', 'cp']]],
-      ['jv', 'Journal Entries', [['Debit Note', 'DebitNoteEntry', 'dn'], ['Credit Note', 'CreditNoteEntry', 'cn'], ['Journal Voucher', 'JournalVoucherEntry', 'jvo'], ['Auto DebitNote (Interest)', 'AutoDebitNote', 'adn']]],
-      ['pba', 'Pending Bill Adjustment', [['Pending Bill Adjustment', '', '']]]
+      ['sales', 'Sales', [['Sales orders', 'SalesOrderList', 'SalesOrderEntry', 'so'], ['Order approval', 'SalesOrderList', '', 'soa', 'ordHold'], ['Sale bills', 'SaleBillList', 'Dispatch', 'disp'],
+        ['Sale returns', 'SaleReturnList', 'SaleReturnEntry', 'sr'], ['General sale', 'GeneralSaleList', 'GeneralSaleEntry', 'gs'], ['Dispatch schedule', 'DispatchScheduleList', 'DispatchScheduleEntry', 'ds'], ['E-way bills', 'EwayBills', '', 'ewb']]],
+      ['pur', 'Purchase', [['Purchase orders', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po'], ['Order approval', 'PurchaseOrderList', '', 'poa', 'ordHold'], ['Purchase bills', 'PurchaseBillList', 'PurchaseBill', 'pb'],
+        ['Purchase returns', 'PurchaseReturnList', 'PurchaseReturnEntry', 'pr'], ['General purchase', 'GeneralPurchaseList', 'GeneralPurchaseEntry', 'gp'], ['Import bills (Excel)', 'ImportBills', '', 'ib']]],
+      ['bank', 'Bank & cash', [['Bank receipts', 'ReceiptRegister', 'Payments', 'rc', 'r'], ['Bank payments', 'PaymentRegister', 'Payments', 'py', 'p'], ['Receipt returns', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr'],
+        ['Cash receipt', 'Payments', '', '', 'cr'], ['Cash payment', 'Payments', '', '', 'cp'], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Payment follow-up', '', '', '']]],
+      ['jv', 'Journal & notes', [['Debit notes', 'DebitNoteList', 'DebitNoteEntry', 'dn'], ['Credit notes', 'CreditNoteList', 'CreditNoteEntry', 'cn'], ['Journal vouchers', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo'],
+        ['Interest debit notes', 'AutoDebitNote', '', 'adn'], ['Pending bill adjustment', '', '', '']]]
     ];
     const G = {
-      sales: [['Sales order register', 'SalesOrderList', 'Ctrl F4', 'so'], ['Dispatch schedule', 'DispatchScheduleList', 'Ctrl F8', 'ds'], ['Sale bills', 'SaleBillList', '', 'disp'], ['E-way bills', 'EwayBills', '', 'ewb'], ['Sale returns', 'SaleReturnList', 'Ctrl ⇧ F8', 'sr'], ['General sale', 'GeneralSaleList', '⇧ F8', 'gs']],
-      pur: [['Purchase order register', 'PurchaseOrderList', 'Ctrl F5', 'po'], ['Purchase bills', 'PurchaseBillList', '', 'pb'], ['Purchase returns', 'PurchaseReturnList', 'Ctrl ⇧ F9', 'pr'], ['General purchase', 'GeneralPurchaseList', '⇧ F9', 'gp'], ['Import bills · Excel', 'ImportBills', '', 'ib']],
-      bank: [['Bank receipt / payment', 'Payments', 'F6 · F7', 'pay'], ['Receipt register', 'ReceiptRegister', '', 'rc'], ['Payment register', 'PaymentRegister', '', 'py'], ['Receipt return register', 'ReceiptReturnRegister', '', 'rr'], ['Cash receipt / payment', 'Payments', '⇧ F6 · ⇧ F7', ''], ['On-account entries', 'Payments', '', ''], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Cheque book inward', 'Payments', '', ''], ['Payment follow-up', 'Outstanding', '', '']],
-      jv: [['Debit note', 'DebitNoteList', 'Ctrl D', 'dn'], ['Credit note', 'CreditNoteList', 'Ctrl E', 'cn'], ['Journal voucher', 'JournalVoucherList', 'Ctrl J', 'jvo'], ['Auto DebitNote (Interest)', 'AutoDebitNote', '', 'adn'], ['Opening entries', 'Ledger', '', '']],
-      acc: [['Ledgers', 'Ledger', '', 'led'], ['Outstanding & ageing', 'Outstanding', '', 'out'], ['Outstanding report (old format)', 'OutstandingReport', '', 'osr'], ['Bill adjustment', 'Payments', '', ''], ['Pending bill adjustment', 'Outstanding', '', ''], ['Opening balances', 'Ledger', '', '']],
+      acc: [['Ledgers', 'Ledger', '', 'led'], ['Outstanding & ageing', 'Outstanding', '', 'out'], ['Outstanding report (old format)', 'OutstandingReport', '', 'osr'], ['Opening balances', 'Ledger', '', '']],
       inv: [['Stock & godowns', 'Stock', '', 'stock'], ['Sold / Unsold', 'FinalReports', '', 'finr'], ['Purchase stock', 'PurchaseStock', '', 'pstk'], ['Order report', 'OrderReport', '', 'ordr'], ['Stock ledger', 'Stock', '', ''], ['Godown transfer', 'Stock', '', ''], ['Lot & grade changes', 'Stock', '', '']],
       rep: [['Account reports', 'Reports', '', 'rep'], ['Inventory reports', 'Reports', '', ''], ['GST & e-invoice', 'Reports', '', ''], ['E-way bill closure', 'Reports', '', '']]
     };
     const owner = {};
     Object.keys(G).forEach((g) => G[g].forEach((it) => { if (it[3]) owner[it[3]] = g; }));
-    TX.forEach(([k, , items]) => items.forEach((it) => { if (it[2]) owner[it[2]] = k; }));
+    TX.forEach(([k, , items]) => items.forEach((it) => { if (it[3]) owner[it[3]] = k; }));
+    owner.pay = 'bank';
     const masterKeys = ['mast', 'acc', 'grp', 'yarn', 'trn'];
     const openSet = this.state.open ?? (owner[active] ? [owner[active]] : []);
     const g = {};
@@ -65,16 +64,22 @@ class Component extends DCLogic {
         items: G[k].map((it) => ({ l: it[0], h: L(it[1]), k: '', s: sub + (it[3] && it[3] === active ? subOn : '') }))
       };
     });
-    const off = sub + ' opacity: .45; cursor: default;';
+    const off = sub + ' opacity: .5; cursor: default;';
+    const pick = (kind) => { if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } };
     const tx = TX.map(([k, label, items]) => {
       const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
-      return { l: label, o: isOpen,
+      return { l: label, o: isOpen, i_sales: k === 'sales', i_pur: k === 'pur', i_bank: k === 'bank', i_jv: k === 'jv',
         s: top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : ''),
-        c: 'flex: none; color: var(--t3, #8F8F8F); display: inline-block; transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''),
+        c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''),
         t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
-        items: items.map(([l, page, key, kind]) => ({ l, k: '', h: page ? L(page) : '#', tt: page ? '' : 'Being made the same as the old software',
-          s: page ? sub + (key && key === active ? subOn : '') : off,
-          go: (e) => { if (!page) { e.preventDefault(); return; } if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } } })) };
+        items: items.map(([l, page, nPage, key, kind]) => {
+          // a line with no register of its own (Cash receipt …) opens its entry form on the form it is for
+          const listKind = nPage ? (kind === 'ordHold' ? kind : '') : kind;
+          return { l, h: page ? L(page) : '#', soon: !page, tt: page ? '' : 'Being made the same as the old software',
+            s: (page ? sub + (key && key === this.props.active ? subOn : '') : off) + ' flex: 1; min-width: 0;',
+            go: (e) => { if (!page) { e.preventDefault(); return; } pick(listKind); },
+            nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.replace(/s$/, '').toLowerCase(), ngo: () => pick(kind && kind !== 'ordHold' ? kind : '') };
+        }) };
     });
     const n = {
       dash: top + (active === 'dash' ? on : ''), desk: top + (active === 'desk' ? on : ''), appr: top + (active === 'appr' ? on : ''),
@@ -387,17 +392,56 @@ class SidebarView extends Component {
               Manage Desk
             </DcLink>
             <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
-              TRANSACTION
+              TRANSACTIONS
             </div>
             {(v.tx || []).map((g, $index) => (
               <Fragment key={$index}>
                 <button type="button" style={sx(g?.s)} onClick={g?.t} aria-expanded={g?.o}>
-                  <span style={{"flex":"1","paddingLeft":"4px"}}>
+                  {g?.i_sales ? (
+                    <>
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                        <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+                        <circle cx="8" cy="21" r="1" />
+                        <circle cx="19" cy="21" r="1" />
+                      </svg>
+                    </>
+                  ) : null}
+                  {g?.i_pur ? (
+                    <>
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                        <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                      </svg>
+                    </>
+                  ) : null}
+                  {g?.i_bank ? (
+                    <>
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                        <path d="M3 21h18" />
+                        <path d="M3 10h18" />
+                        <path d="m12 3 9 7H3Z" />
+                        <path d="M6 10v8" />
+                        <path d="M10 10v8" />
+                        <path d="M14 10v8" />
+                        <path d="M18 10v8" />
+                      </svg>
+                    </>
+                  ) : null}
+                  {g?.i_jv ? (
+                    <>
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                        <path d="M9 15h6" />
+                        <path d="M12 12v6" />
+                      </svg>
+                    </>
+                  ) : null}
+                  <span style={{"flex":"1"}}>
                     {g?.l}
                   </span>
-                  <span style={sx(g?.c)}>
-                    ›
-                  </span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(g?.c)}>
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
                 </button>
                 {' '}
                 {g?.o ? (
@@ -405,14 +449,27 @@ class SidebarView extends Component {
                     <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
                       {(g?.items || []).map((x, $index) => (
                         <Fragment key={$index}>
-                          <DcLink href={x?.h} style={sx(x?.s)} onClick={x?.go} title={x?.tt}>
-                            <span style={{"flex":"1"}}>
-                              {x?.l}
-                            </span>
-                            <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                              {x?.k}
-                            </span>
-                          </DcLink>
+                          <div style={{"display":"flex","alignItems":"center","gap":"2px"}}>
+                            <DcLink href={x?.h} style={sx(x?.s)} onClick={x?.go} title={x?.tt}>
+                              <span style={{"flex":"1","overflow":"hidden","textOverflow":"ellipsis","whiteSpace":"nowrap"}}>
+                                {x?.l}
+                              </span>
+                              {x?.soon ? (
+                                <>
+                                  <span style={{"fontSize":"10.5px","color":"var(--t3, #8F8F8F)"}}>
+                                    soon
+                                  </span>
+                                </>
+                              ) : null}
+                            </DcLink>
+                            {x?.nw ? (
+                              <>
+                                <DcLink href={x?.nh} onClick={x?.ngo} title={x?.nt} aria-label={x?.nt} style={{"flex":"none","width":"26px","height":"26px","display":"grid","placeItems":"center","borderRadius":"6px","color":"var(--t3, #8F8F8F)","textDecoration":"none","fontSize":"16px","lineHeight":"1"}}>
+                                  +
+                                </DcLink>
+                              </>
+                            ) : null}
+                          </div>
                         </Fragment>
                       ))}
                     </div>
@@ -420,196 +477,196 @@ class SidebarView extends Component {
                 ) : null}
               </Fragment>
             ))}
-            <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
-              {"ACCOUNTS & STOCK"}
-            </div>
-            <button type="button" style={sx(v.g?.acc?.s)} onClick={v.g?.acc?.t} aria-expanded={v.g?.acc?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Accounts
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.acc?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.acc?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.acc?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
-            <button type="button" style={sx(v.g?.inv?.s)} onClick={v.g?.inv?.t} aria-expanded={v.g?.inv?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="m7.5 4.27 9 5.15" />
-                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                <path d="m3.3 7 8.7 5 8.7-5" />
-                <path d="M12 22V12" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Inventory
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.inv?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.inv?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.inv?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
-            <button type="button" style={sx(v.g?.rep?.s)} onClick={v.g?.rep?.t} aria-expanded={v.g?.rep?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M3 3v18h18" />
-                <path d="M18 17V9" />
-                <path d="M13 17V5" />
-                <path d="M8 17v-3" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                {"Reports & GST"}
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.rep?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.rep?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.rep?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
-              MESSAGES
-            </div>
-            <DcLink href={v.h?.wa} style={sx(v.n?.wa)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-                <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                WhatsApp
-              </span>
-              <span style={sx(v.n?.waBadge)}>
-                {v.waN}
-              </span>
-            </DcLink>
-            {' '}
-            <DcLink href={v.h?.mail} style={sx(v.n?.mail)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <rect width="20" height="16" x="2" y="4" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Email
-              </span>
-            </DcLink>
-            {' '}
-            <DcLink href={v.h?.mast} style={sx(v.n?.mast)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <rect width="7" height="7" x="3" y="3" rx="1" />
-                <rect width="7" height="7" x="14" y="3" rx="1" />
-                <rect width="7" height="7" x="14" y="14" rx="1" />
-                <rect width="7" height="7" x="3" y="14" rx="1" />
-              </svg>
-              Masters
-              <span style={{"marginLeft":"auto","fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                38
-              </span>
-            </DcLink>
-            <div style={{"flex":"1","minHeight":"20px"}} />
-            <button type="button" onClick={v.toggleTheme} title="Switch between dark and light mode" style={sx(`${v.n?.set ?? ""} width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit`)}>
-              {v.isDark ? (
-                <>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                  </svg>
-                </>
-              ) : null}
-              {v.isLight ? (
-                <>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                  </svg>
-                </>
-              ) : null}
-              {v.themeLabel}
-            </button>
-            {' '}
-            <DcLink href="#" style={sx(v.n?.set)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M20 7h-9" />
-                <path d="M14 17H5" />
-                <circle cx="17" cy="17" r="3" />
-                <circle cx="7" cy="7" r="3" />
-              </svg>
-              {"Tools & Settings"}
-            </DcLink>
-            {' '}
-            <DcLink href="#" style={sx(v.n?.help)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <path d="M12 17h.01" />
-              </svg>
-              {"Help & Support"}
-            </DcLink>
-            {' '}
-            <button type="button" onClick={v.collapse} title="Collapse menu" style={{"display":"flex","alignItems":"center","gap":"10px","height":"36px","padding":"0 10px","borderRadius":"8px","background":"transparent","border":"0","color":"var(--t1, #EDEDED)","font":"inherit","cursor":"pointer","textAlign":"left"}}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"color":"var(--t2, #B5B5B5)"}}>
-                <path d="M3 19V5" />
-                <path d="m13 6-6 6 6 6" />
-                <path d="M7 12h14" />
-              </svg>
-              Collapse
-            </button>
           </nav>
         </>
       ) : null}
+      <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
+        {"ACCOUNTS & STOCK"}
+      </div>
+      <button type="button" style={sx(v.g?.acc?.s)} onClick={v.g?.acc?.t} aria-expanded={v.g?.acc?.o}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        </svg>
+        <span style={{"flex":"1"}}>
+          Accounts
+        </span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.acc?.c)}>
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
+      {' '}
+      {v.g?.acc?.o ? (
+        <>
+          <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
+            {(v.g?.acc?.items || []).map((x, $index) => (
+              <Fragment key={$index}>
+                <DcLink href={x?.h} style={sx(x?.s)}>
+                  <span style={{"flex":"1"}}>
+                    {x?.l}
+                  </span>
+                  <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
+                    {x?.k}
+                  </span>
+                </DcLink>
+              </Fragment>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {' '}
+      <button type="button" style={sx(v.g?.inv?.s)} onClick={v.g?.inv?.t} aria-expanded={v.g?.inv?.o}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <path d="m7.5 4.27 9 5.15" />
+          <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+          <path d="m3.3 7 8.7 5 8.7-5" />
+          <path d="M12 22V12" />
+        </svg>
+        <span style={{"flex":"1"}}>
+          Inventory
+        </span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.inv?.c)}>
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
+      {' '}
+      {v.g?.inv?.o ? (
+        <>
+          <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
+            {(v.g?.inv?.items || []).map((x, $index) => (
+              <Fragment key={$index}>
+                <DcLink href={x?.h} style={sx(x?.s)}>
+                  <span style={{"flex":"1"}}>
+                    {x?.l}
+                  </span>
+                  <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
+                    {x?.k}
+                  </span>
+                </DcLink>
+              </Fragment>
+            ))}
+          </div>
+        </>
+      ) : null}
+      {' '}
+      <button type="button" style={sx(v.g?.rep?.s)} onClick={v.g?.rep?.t} aria-expanded={v.g?.rep?.o}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <path d="M3 3v18h18" />
+          <path d="M18 17V9" />
+          <path d="M13 17V5" />
+          <path d="M8 17v-3" />
+        </svg>
+        <span style={{"flex":"1"}}>
+          {"Reports & GST"}
+        </span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.rep?.c)}>
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </button>
+      {' '}
+      {v.g?.rep?.o ? (
+        <>
+          <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
+            {(v.g?.rep?.items || []).map((x, $index) => (
+              <Fragment key={$index}>
+                <DcLink href={x?.h} style={sx(x?.s)}>
+                  <span style={{"flex":"1"}}>
+                    {x?.l}
+                  </span>
+                  <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
+                    {x?.k}
+                  </span>
+                </DcLink>
+              </Fragment>
+            ))}
+          </div>
+        </>
+      ) : null}
+      <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
+        MESSAGES
+      </div>
+      <DcLink href={v.h?.wa} style={sx(v.n?.wa)}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+          <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+        </svg>
+        <span style={{"flex":"1"}}>
+          WhatsApp
+        </span>
+        <span style={sx(v.n?.waBadge)}>
+          {v.waN}
+        </span>
+      </DcLink>
+      {' '}
+      <DcLink href={v.h?.mail} style={sx(v.n?.mail)}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <rect width="20" height="16" x="2" y="4" rx="2" />
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+        </svg>
+        <span style={{"flex":"1"}}>
+          Email
+        </span>
+      </DcLink>
+      {' '}
+      <DcLink href={v.h?.mast} style={sx(v.n?.mast)}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <rect width="7" height="7" x="3" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="3" rx="1" />
+          <rect width="7" height="7" x="14" y="14" rx="1" />
+          <rect width="7" height="7" x="3" y="14" rx="1" />
+        </svg>
+        Masters
+        <span style={{"marginLeft":"auto","fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
+          38
+        </span>
+      </DcLink>
+      <div style={{"flex":"1","minHeight":"20px"}} />
+      <button type="button" onClick={v.toggleTheme} title="Switch between dark and light mode" style={sx(`${v.n?.set ?? ""} width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit`)}>
+        {v.isDark ? (
+          <>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </>
+        ) : null}
+        {v.isLight ? (
+          <>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </>
+        ) : null}
+        {v.themeLabel}
+      </button>
+      {' '}
+      <DcLink href="#" style={sx(v.n?.set)}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <path d="M20 7h-9" />
+          <path d="M14 17H5" />
+          <circle cx="17" cy="17" r="3" />
+          <circle cx="7" cy="7" r="3" />
+        </svg>
+        {"Tools & Settings"}
+      </DcLink>
+      {' '}
+      <DcLink href="#" style={sx(v.n?.help)}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+          <circle cx="12" cy="12" r="10" />
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+          <path d="M12 17h.01" />
+        </svg>
+        {"Help & Support"}
+      </DcLink>
+      {' '}
+      <button type="button" onClick={v.collapse} title="Collapse menu" style={{"display":"flex","alignItems":"center","gap":"10px","height":"36px","padding":"0 10px","borderRadius":"8px","background":"transparent","border":"0","color":"var(--t1, #EDEDED)","font":"inherit","cursor":"pointer","textAlign":"left"}}>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"color":"var(--t2, #B5B5B5)"}}>
+          <path d="M3 19V5" />
+          <path d="m13 6-6 6 6 6" />
+          <path d="M7 12h14" />
+        </svg>
+        Collapse
+      </button>
       </>
     );
   }

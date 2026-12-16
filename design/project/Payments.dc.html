@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>YarnFlow · Bank Reciept Voucher</title>
+<title>YarnFlow · Bank Receipt Voucher</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -318,7 +318,7 @@ textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-hei
 </table></div></div>
 <div class="dsum"><span>Totale Amount<b>{{ba.pn.total}}</b></span><span>Totale Adjust Amount<b>{{ba.pn.tot}}</b></span><span class="{{ba.pn.remCls}}">Remain Amount<b>{{ba.pn.rem}}</b></span><sc-if value="{{ba.pn.hasTds}}" hint-placeholder-val="{{false}}"><span>T.D.S.<b>{{ba.pn.tds}}</b></span></sc-if>
 <label class="chk"><input type="checkbox" checked="{{ba.pn.noa}}" onChange="{{ba.pn.togNoa}}" data-enter="skip"> Not On Account?</label></div>
-<div class="pnote">Note:-If you have Recieved Interest Cheque Then First Adjust It Against Sale Bill And Then Create Debite Note Againt Sale Bill</div>
+<div class="pnote">Note: if you have received an interest cheque, first adjust it against the sale bill, then create the debit note against the sale bill.</div>
 <div class="df"><span class="muted">{{ba.pn.msg}}</span><span style="flex: 1"></span><button class="btn gh" type="button" onClick="{{ba.pn.addRow}}" data-enter="skip">+ Row</button><button class="btn gh" type="button" onClick="{{ba.pn.close}}" data-enter="skip">Close <kbd>Esc</kbd></button><button id="pn-ok" class="btn pr" type="button" onClick="{{ba.pn.ok}}">Add &amp; OK</button></div>
 </div>
 </div>
@@ -364,7 +364,7 @@ const BA_COLS = {
     ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'],
     ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']]
 };
-const TITLES = { r: 'Bank Reciept Voucher', p: 'Bank Payment Voucher', rr: 'Bank Reciept Return Voucher', c: 'Contra Voucher', cr: 'Cash Reciept Voucher', cp: 'Cash Payment Voucher' };
+const TITLES = { r: 'Bank Receipt Voucher', p: 'Bank Payment Voucher', rr: 'Bank Receipt Return Voucher', c: 'Contra Voucher', cr: 'Cash Receipt Voucher', cp: 'Cash Payment Voucher' };
 const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
 let KEYSEQ = 1;
 class Component extends DCLogic {

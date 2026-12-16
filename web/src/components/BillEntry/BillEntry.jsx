@@ -1160,7 +1160,7 @@ class BillEntryView extends Component {
             {v.showApproval ? (
               <>
                 <button className="btn gh" type="button" onClick={v.pendingApproval} data-enter="skip" title="Purchase bills waiting for approval (brought in by Import Excel Data)">
-                  Pending Apporval
+                  Pending Approval
                 </button>
               </>
             ) : null}

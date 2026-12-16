@@ -137,7 +137,7 @@ class Component extends DCLogic {
   /* ---------------------------------------------------------------- Save / open / delete */
   async save() {
     const api = this.api(); if (!api) return; const st = this.state; const f = st.f;
-    if (st.openId) return this.say('You Can not edit Auto Debite Note...', true);
+    if (st.openId) return this.say('A saved interest debit note cannot be edited. Delete it and make it again.', true);
     if (!String(f.hsn || '').trim()) return this.say('HSN Code is Blank. Please Enter HSN Code.', true);
     if (!st.book.provisional && !(this.n(f.tax) > 0)) return this.say('Please Enter GST Details.', true);
     if (!f.lpcAccountId) return this.say('Please Select LPC Account', true);
@@ -299,7 +299,7 @@ class Component extends DCLogic {
       },
       hasNote: !!st.note, note: st.note, noteCls: st.err ? 'tag t-red' : 'muted',
       heads: COLS.map((c) => ({ l: c[1], c: ['n', 'i', 'q', 'e'].includes(c[2]) ? 'r' : '' })), rows, foot, flt,
-      dlg: st.dlg, recTitle: 'Auto DebitNote (Interest) Record List',
+      dlg: st.dlg, recTitle: 'Interest debit notes',
       rl: { from: st.rl.from || f.from, to: st.rl.to || f.to, setFrom: (v) => this.setState({ rl: { ...this.state.rl, from: v } }), setTo: (v) => this.setState({ rl: { ...this.state.rl, to: v } }), load: () => this.records(),
         rows: (st.rl.rows || []).map((x) => ({ number: x.number, date: this.dmy(x.date), party: x.party, amount: inr(x.amount), open: () => this.openNote(x.id) })), count: (st.rl.rows || []).length + ' voucher(s)', close: () => this.setState({ dlg: {} }) },
       td: { gross: td.gross || '', accountId: td.accountId || '', sectionId: td.sectionId || '', pct: td.pct || '', sur: td.sur || '', cess: td.cess || '', amt: td.amt || '', msg: td.msg || '',
@@ -332,7 +332,7 @@ class AutoDebitNoteView extends Component {
                 /
               </span>
               <span>
-                Auto DebitNote (Interest)
+                Interest debit notes
               </span>
             </div>
           </header>
@@ -500,7 +500,7 @@ class AutoDebitNoteView extends Component {
                 </label>
                 <label>
                   <input type="checkbox" checked={v.f?.onlyReceipt} onChange={v.set?.onlyReceipt} />
-                  {" Only Reciept"}
+                  {" Only receipts"}
                 </label>
               </div>
             </div>

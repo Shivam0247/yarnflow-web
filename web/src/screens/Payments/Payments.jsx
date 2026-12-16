@@ -48,7 +48,7 @@ const BA_COLS = {
     ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'],
     ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']]
 };
-const TITLES = { r: 'Bank Reciept Voucher', p: 'Bank Payment Voucher', rr: 'Bank Reciept Return Voucher', c: 'Contra Voucher', cr: 'Cash Reciept Voucher', cp: 'Cash Payment Voucher' };
+const TITLES = { r: 'Bank Receipt Voucher', p: 'Bank Payment Voucher', rr: 'Bank Receipt Return Voucher', c: 'Contra Voucher', cr: 'Cash Receipt Voucher', cp: 'Cash Payment Voucher' };
 const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
 let KEYSEQ = 1;
 class Component extends DCLogic {
@@ -1626,7 +1626,7 @@ class PaymentsView extends Component {
                       </label>
                     </div>
                     <div className="pnote">
-                      Note:-If you have Recieved Interest Cheque Then First Adjust It Against Sale Bill And Then Create Debite Note Againt Sale Bill
+                      Note: if you have received an interest cheque, first adjust it against the sale bill, then create the debit note against the sale bill.
                     </div>
                     <div className="df">
                       <span className="muted">

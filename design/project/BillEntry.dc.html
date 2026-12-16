@@ -176,7 +176,7 @@ textarea.fi{height:auto;min-height:96px;padding:6px 9px;resize:vertical;line-hei
 <div class="main {{bootCls}}">
 <header class="hdr">
 <div class="bc"><a class="m" href="{{regHref}}">{{regLabel}}</a><span class="m">/</span><span>{{recTitle}}</span><span class="{{recTagC}}">{{recTag}}</span><sc-if value="{{srcTag}}" hint-placeholder-val="{{false}}"><span class="tag t-blue">{{srcTag}}</span></sc-if><sc-if value="{{irnTag}}" hint-placeholder-val="{{false}}"><span class="tag t-green">{{irnTag}}</span></sc-if></div>
-<sc-if value="{{showApproval}}" hint-placeholder-val="{{false}}"><button class="btn gh" type="button" onClick="{{pendingApproval}}" data-enter="skip" title="Purchase bills waiting for approval (brought in by Import Excel Data)">Pending Apporval</button></sc-if>
+<sc-if value="{{showApproval}}" hint-placeholder-val="{{false}}"><button class="btn gh" type="button" onClick="{{pendingApproval}}" data-enter="skip" title="Purchase bills waiting for approval (brought in by Import Excel Data)">Pending Approval</button></sc-if>
 <sc-if value="{{showPick}}" hint-placeholder-val="{{true}}"><button class="btn gh" type="button" onClick="{{openPick}}" data-enter="skip" title="{{pickTitle}} (F3)">{{pickTitle}} <kbd>F3</kbd></button></sc-if>
 <div class="rnav" role="group" aria-label="Records of this book">
 <button class="nb" type="button" onClick="{{nav.first}}" disabled="{{nav.off}}" title="First of this book (Ctrl+Home)" aria-label="First" data-enter="skip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14M18 6l-7 6 7 6"/></svg></button>
