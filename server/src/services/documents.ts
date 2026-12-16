@@ -1092,6 +1092,19 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown, opts: { pe
   return { ...(await getDoc(ctx, def, v.id)), ...(autoBill ? { autoBill } : {}) };
 }
 
+/** old FrmOrderGst: an order with a dispatch challan (sales) / a purchase bill (purchase) against it is not edited or deleted */
+function orderUsed(def: TypeDef, number: string, deps: { type: VoucherType; number: string }[], what: 'Edit' | 'Delete') {
+  if (def.type === 'SALES_ORDER') {
+    const d = deps.find((x) => x.type === 'DISPATCH_SCHEDULE' || x.type === 'SALE_BILL');
+    if (d) return `Dispatch Challan Found Agints this Order. Order No: ${number} - Challan No : ${d.number}. So, You can not ${what} this Order No`;
+  }
+  if (def.type === 'PURCHASE_ORDER') {
+    const d = deps.find((x) => x.type === 'PURCHASE_BILL' || x.type === 'GENERAL_PURCHASE');
+    if (d) return `Purchase Found Agints this Order. Order No: ${number} - Purchase Bill No : ${d.number}. So, You can not ${what} this Order No`;
+  }
+  return null;
+}
+
 export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown) {
   requireRole(ctx, def.write, `edit a ${def.label.toLowerCase()}`);
   const input = docSchema.parse(raw);
@@ -1102,6 +1115,7 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   // a schedule's own sale bill is made again after the change (same number), as the old software
   const keepBill = def.type === 'DISPATCH_SCHEDULE' ? await schedule.releaseAutoBill(ctx, id, old.number) : null;
   const deps = (await dependents(ctx.db, id)).filter((d) => !(def.bill && ['RECEIPT', 'PAYMENT'].includes(d.type)));
+  const ou = orderUsed(def, old.number, deps, 'Edit'); if (ou) throw conflict(ou);
   const pend = deps.filter((d) => d.type === 'PENDING_ADJUSTMENT');
   if (pend.length) throw conflict(`You Can Not Edit ${old.number}. It Was Already Adjust In Pending Bill Adjustment (${pend.map((d) => d.number).join(', ')})`);
   if (deps.length) throw conflict(`${old.number} is already used in ${deps.map((d) => d.number).join(', ')} — change those first`);
@@ -1226,6 +1240,7 @@ export async function deleteDoc(ctx: Ctx, def: TypeDef, id: number) {
   // deleting a schedule deletes the sale bill made with it
   if (def.type === 'DISPATCH_SCHEDULE') await schedule.releaseAutoBill(ctx, id, old.number);
   const deps = await dependents(ctx.db, id);
+  const ou = orderUsed(def, old.number, deps, 'Delete'); if (ou) throw conflict(ou);
   const pend = deps.filter((d) => d.type === 'PENDING_ADJUSTMENT');
   if (pend.length) throw conflict(`You Can Not Delete ${old.number}. It Was Already Adjust In Pending Bill Adjustment (${pend.map((d) => d.number).join(', ')})`);
   if (deps.length) throw conflict(`${old.number} is used in ${deps.map((d) => d.number).join(', ')} — delete those first`);

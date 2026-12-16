@@ -72,6 +72,10 @@ describe('dispatch schedule from order and purchase stock', () => {
     expect(st.rows.find((r: any) => r.lineId === stockLine.lineId).pendingQty).toBe(500);
     const orders = await w.api.ok(w.api.get('/dispatch-schedule/orders?to=2026-10-02'));
     expect(orders.rows.find((r: any) => r.lineId === orderLine.lineId).pending).toBe(100);
+    // old FrmOrderGst: the order with a challan against it is not deleted, with the old message
+    const del = await w.api.del(`/vouchers/sales-orders/${so.id}`);
+    expect(del.status).toBe(409);
+    expect(JSON.stringify(del.body)).toContain(`Dispatch Challan Found Agints this Order. Order No: ${so.number} - Challan No : ${ds.number}. So, You can not Delete this Order No`);
   });
 
   it('a change makes the bill again under the same number; delete removes both', async () => {
