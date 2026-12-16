@@ -60,6 +60,7 @@ export const ROUTES = {
   DebitNoteEntry: '/accounts/debit-notes/new',
   DebitNoteView: '/accounts/debit-notes/view',
   AutoDebitNote: '/accounts/auto-debit-note',
+  FinalReport: '/reports/final',
   JournalVoucherList: '/accounts/journals',
   JournalVoucherEntry: '/accounts/journals/new',
   JournalVoucherView: '/accounts/journals/view',

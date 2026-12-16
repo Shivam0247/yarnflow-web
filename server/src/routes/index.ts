@@ -20,6 +20,7 @@ import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
 import * as ewaymulti from '../services/ewaymulti.js';
 import * as autoDn from '../services/autoDebitNote.js';
+import * as finalRep from '../services/finalReports.js';
 import { printData } from '../services/print.js';
 import * as oldrep from '../services/oldreports.js';
 import { outstandingFilters, outstandingPrint } from '../services/outstandingPrint.js';
@@ -476,6 +477,13 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
 
   /* ------------------------------------------------------- e-way bills */
   // the e-way bill screen (old FrmMultipleEwayBill 'Multiple Eway Bill Upload')
+  // Final Report — Trail Balance, Profit & Loss, Balance Sheet (old Account Reports › Final Report)
+  app.get('/api/final-report/defaults', read((ctx) => finalRep.defaults(ctx)));
+  app.get('/api/final-report/closing', read((ctx, req) => finalRep.closingBalance(ctx, q(req))));
+  app.get('/api/final-report/trail-balance', read((ctx, req) => finalRep.trailBalance(ctx, q(req))));
+  app.get('/api/final-report/monthly', read((ctx, req) => finalRep.monthly(ctx, q(req))));
+  app.post('/api/final-report/profit-loss', write((ctx, req) => finalRep.profitLoss(ctx, req.body)));
+  app.post('/api/final-report/balance-sheet', write((ctx, req) => finalRep.balanceSheet(ctx, req.body)));
   // Auto DebitNote (Interest) — the old frmAutoDebitNote
   app.get('/api/auto-debit-notes/data', read((ctx, req) => autoDn.getData(ctx, q(req))));
   app.get('/api/auto-debit-notes/defaults', read((ctx, req) => autoDn.defaults(ctx, q(req))));

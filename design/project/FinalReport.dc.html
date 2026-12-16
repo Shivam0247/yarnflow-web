@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YarnFlow · Final Report</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.dark{--bg:#141414;--sb:#1B1B1B;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;--hd:#4B4B4B;color-scheme:dark}
+.light{--bg:#F4F3F0;--sb:#ECEBE7;--s1:#EEEDE9;--s2:#E7E6E1;--s3:#DEDCD6;--bd:#E1DFD9;--bd2:#D2CFC8;--t1:#1C1B19;--t2:#4A4844;--t3:#625F59;--ib:#1C1B19;--it:#FFFFFF;--hd:#8A8780;color-scheme:light}
+.app{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--bg);color:var(--t1);position:relative}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+.sbw{flex:1 1 236px;max-width:100%;background:var(--sb);border-right:1px solid var(--bd);transition:flex-basis .18s ease,width .18s ease}
+.sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
+.main{flex:999 1 600px;min-width:0;display:flex;flex-direction:column}
+.hdr{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap;margin-right:52px}
+.bc{display:flex;align-items:center;gap:8px;font-size:17px;flex:1 1 auto;min-width:0;white-space:nowrap}
+.bc .m{color:var(--t3)}
+.tabs{display:flex;gap:4px;background:var(--s1);padding:3px;border-radius:9px}
+.tabs button{height:30px;padding:0 14px;border-radius:7px;border:0;background:transparent;color:var(--t2);cursor:pointer;font-size:13px;font-weight:500}
+.tabs button.on{background:var(--s3);color:var(--t1)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 12px;border-radius:8px;border:0;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;background:var(--s2);color:var(--t1)}
+.btn:hover{background:var(--s3)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.pr{background:var(--ib);color:var(--it)}
+.inp{height:30px;border-radius:7px;border:1px solid transparent;background:var(--s2);padding:0 9px;font-size:13px;color:var(--t1);min-width:0;width:100%}
+.inp:focus{outline:0;border-color:var(--bd2)}
+.inp.r{text-align:right;font-variant-numeric:tabular-nums}
+.bar{margin-right:52px;display:flex;align-items:flex-end;gap:10px 14px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--bd)}
+.bar .f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--t3);min-width:0}
+.bar .f.d{width:130px}.bar .f.w{width:170px}
+.bar .ck{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--t1);height:30px;white-space:nowrap;cursor:pointer}
+.bar .rg{display:flex;gap:10px;align-items:center;height:30px;font-size:13px;color:var(--t1)}
+.bar .rg label{display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.bar .sp{flex:1 1 auto}
+.cos{position:relative}
+.cos .pop{position:absolute;top:34px;left:0;z-index:30;background:var(--s1);border:1px solid var(--bd2);border-radius:9px;padding:6px;min-width:280px;max-height:320px;overflow:auto;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.cos .pop label{display:flex;gap:8px;align-items:center;padding:5px 6px;border-radius:6px;font-size:13px;color:var(--t1);cursor:pointer}
+.cos .pop label:hover{background:var(--s2)}
+.note2{padding:8px 20px 0;font-size:13px;margin-right:52px;color:var(--t3)}
+.note2.err{color:#F87171}
+.eg{overflow:auto;flex:1 1 auto;padding:8px 20px 8px;margin-right:52px;min-height:300px}
+.eg table{border-collapse:collapse;font-size:13px;white-space:nowrap;min-width:100%}
+.eg th{position:sticky;top:0;background:var(--s2);color:var(--t2);font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);z-index:2}
+.eg td{padding:4px 8px;border-bottom:1px solid var(--bd);height:28px}
+.eg .r{text-align:right;font-variant-numeric:tabular-nums}
+.eg tr.gh td{background:var(--s1);font-weight:600;cursor:pointer}
+.eg tr.gh td .car{display:inline-block;width:14px;color:var(--t3)}
+.eg td.hd{background:var(--hd);color:#fff;font-weight:600}
+.eg td.tot{font-weight:700;text-align:right}
+.eg td.big{font-weight:700}
+.eg td.lk{cursor:pointer}
+.eg td.lk:hover{text-decoration:underline}
+.eg tr.acc:hover td{background:var(--s1)}
+.eg tr.acc.on td{background:var(--s2)}
+.eg tfoot td{position:sticky;bottom:0;background:var(--s2);font-weight:700;border-top:1px solid var(--bd2);z-index:2}
+.sum{display:flex;gap:18px;flex-wrap:wrap;padding:8px 20px 12px;margin-right:52px;border-top:1px solid var(--bd);font-size:13px;color:var(--t2)}
+.sum b{color:var(--t1);font-variant-numeric:tabular-nums}
+.sum .bad b{color:#F87171}
+.dlgw{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:60}
+.dlg2{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:18px;min-width:460px;max-width:min(720px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:10px}
+.dlg2 .lst{overflow:auto;border:1px solid var(--bd);border-radius:8px}
+.dlg2 table{border-collapse:collapse;width:100%;font-size:13px}
+.dlg2 th{position:sticky;top:0;background:var(--s2);text-align:left;padding:6px 8px;font-weight:600;color:var(--t2)}
+.dlg2 td{padding:5px 8px;border-bottom:1px solid var(--bd)}
+.dlg2 .r{text-align:right;font-variant-numeric:tabular-nums}
+.aiw{flex:none;position:sticky;top:0;height:100vh;align-self:flex-start;z-index:20}
+@media (max-width:760px){.aiw{display:none}}
+@media print{.sbw,.aiw,.bar,.hdr .tabs,.noprint{display:none!important}.main{height:auto!important}.eg{overflow:visible;margin:0}.eg th,.eg tfoot td{position:static}}
+.main.booting{position:relative;min-height:70vh;--boot-top:150px}
+.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:var(--boot-top,0);bottom:0;background:var(--bg);z-index:20;display:flex;justify-content:center;padding-top:84px;color:var(--t3,#8F8F8F);font-size:14px}
+</style>
+</helmet>
+<div class="app {{theme}}">
+<div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="{{side}}" hint-size="236px,1000px"></dc-import></div>
+<div class="main {{bootCls}}" style="height: 100vh">
+<header class="hdr"><div class="bc"><span class="m">Final report</span><span class="m">/</span><span>{{title}}</span></div>
+<div class="tabs" role="tablist"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" class="{{t.c}}" aria-selected="{{t.on}}" onClick="{{t.go}}">{{t.l}}</button></sc-for></div></header>
+<div class="bar">
+<div class="f d"><span>From</span><dc-import name="DateField" fid="fr-from" cls="inp" value="{{f.from}}" on-change="{{set.from}}" aria="From"></dc-import></div>
+<div class="f d"><span>To</span><dc-import name="DateField" fid="fr-to" cls="inp" value="{{f.to}}" on-change="{{set.to}}" aria="To"></dc-import></div>
+<sc-if value="{{showClosing}}" hint-placeholder-val="{{false}}"><div class="f w"><span>Closing Balance</span><input class="inp r" type="text" inputmode="decimal" aria-label="Closing Balance" value="{{f.closing}}" onChange="{{set.closing}}"></div></sc-if>
+<div class="f w cos"><span>Company</span><button class="inp" type="button" style="text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap" onClick="{{cos.toggle}}" aria-label="Company">{{cos.label}}</button>
+<sc-if value="{{cos.open}}" hint-placeholder-val="{{false}}"><div class="pop"><sc-for list="{{cos.list}}" as="c" hint-placeholder-count="3"><label><input type="checkbox" checked="{{c.on}}" onChange="{{c.pick}}">{{c.name}}</label></sc-for></div></sc-if></div>
+<sc-if value="{{isTb}}" hint-placeholder-val="{{true}}"><label class="ck"><input type="checkbox" checked="{{f.nonZero}}" onChange="{{set.nonZero}}"> Display Only Non Zero Bal.</label><label class="ck"><input type="checkbox" checked="{{f.tbGroup}}" onChange="{{set.tbGroup}}"> Group Summary</label></sc-if>
+<sc-if value="{{isPl}}" hint-placeholder-val="{{false}}"><div class="rg"><label><input type="radio" name="plr" checked="{{plR0}}" onChange="{{set.r0}}"> Trading</label><label><input type="radio" name="plr" checked="{{plR1}}" onChange="{{set.r1}}"> Profit &amp; Loss</label><label><input type="radio" name="plr" checked="{{plR2}}" onChange="{{set.r2}}"> Both</label></div><label class="ck"><input type="checkbox" checked="{{f.ratio}}" onChange="{{set.ratio}}"> Profit / Loss Ratio (%)</label></sc-if>
+<sc-if value="{{isBs}}" hint-placeholder-val="{{false}}"><label class="ck"><input type="checkbox" checked="{{f.onlyOpening}}" onChange="{{set.onlyOpening}}"> Only Opening Balance</label></sc-if>
+<sc-if value="{{isPlBs}}" hint-placeholder-val="{{false}}"><label class="ck"><input type="checkbox" checked="{{f.groupSummary}}" onChange="{{set.groupSummary}}"> Only Group Summary</label><label class="ck"><input type="checkbox" checked="{{f.headWise}}" onChange="{{set.headWise}}"> Account Head Wise CR/DB?</label><label class="ck"><input type="checkbox" checked="{{f.words}}" onChange="{{set.words}}"> With Db/Cr Words Amount Req?</label></sc-if>
+<span class="sp"></span>
+<button class="btn pr" type="button" onClick="{{act.refresh}}" disabled="{{busy}}">Refresh</button>
+<sc-if value="{{isTb}}" hint-placeholder-val="{{true}}"><button class="btn" type="button" onClick="{{act.monthly}}" title="Monthly Details of the selected account">Monthly Details</button></sc-if>
+<button class="btn" type="button" onClick="{{act.print}}">Print</button>
+<button class="btn" type="button" onClick="{{act.excel}}">Export To Excel</button>
+</div>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{false}}"><div class="{{noteCls}}" role="status">{{note}}</div></sc-if>
+<sc-if value="{{isTb}}" hint-placeholder-val="{{true}}"><div class="eg"><table>
+<thead><tr><sc-for list="{{tbHeads}}" as="h" hint-placeholder-count="9"><th class="{{h.c}}">{{h.l}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{tbRows}}" as="r" hint-placeholder-count="10"><tr class="{{r.rc}}" onClick="{{r.click}}" onDoubleClick="{{r.dbl}}"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="9"><td class="{{c.c}}"><sc-if value="{{c.car}}" hint-placeholder-val="{{false}}"><span class="car">{{c.car}}</span></sc-if>{{c.v}}</td></sc-for></tr></sc-for></tbody>
+<tfoot><tr><sc-for list="{{tbFoot}}" as="t" hint-placeholder-count="9"><td class="{{t.c}}">{{t.v}}</td></sc-for></tr></tfoot>
+</table></div>
+<div class="sum"><span class="{{d.oc}}">Opening Diff. <b>{{d.o}}</b></span><span class="{{d.dcc}}">Debit-Credit Diff <b>{{d.dc}}</b></span><span class="{{d.cc}}">Closing Diff. <b>{{d.c}}</b></span><span>{{d.n}}</span></div></sc-if>
+<sc-if value="{{isPlBs}}" hint-placeholder-val="{{false}}"><div class="eg"><table style="table-layout: fixed; width: 100%">
+<colgroup><col style="width: 34%"><col style="width: 16%"><col style="width: 34%"><col style="width: 16%"></colgroup>
+<thead><tr><th>Description</th><th class="r">{{h1}}</th><th>Description</th><th class="r">{{h2}}</th></tr></thead>
+<tbody><sc-for list="{{tRows}}" as="r" hint-placeholder-count="12"><tr><td class="{{r.c1}}" onDoubleClick="{{r.o1}}" title="{{r.t1}}">{{r.p1}}</td><td class="{{r.c2}}">{{r.db}}</td><td class="{{r.c3}}" onDoubleClick="{{r.o2}}" title="{{r.t2}}">{{r.p2}}</td><td class="{{r.c4}}">{{r.cr}}</td></tr></sc-for></tbody>
+</table></div>
+<div class="sum"><span>{{resLine}}</span></div></sc-if>
+</div>
+<sc-if value="{{dlg.monthly}}" hint-placeholder-val="{{false}}"><div class="dlgw"><div class="dlg2" role="dialog" aria-label="Monthly Details"><b>Monthly Details · {{mo.account}}</b>
+<div class="lst"><table><thead><tr><th>Month</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead><tbody>
+<tr><td>Opening</td><td></td><td></td><td class="r">{{mo.opening}}</td></tr>
+<sc-for list="{{mo.rows}}" as="x" hint-placeholder-count="6"><tr><td>{{x.m}}</td><td class="r">{{x.db}}</td><td class="r">{{x.cr}}</td><td class="r">{{x.bal}}</td></tr></sc-for></tbody></table></div>
+<div style="display: flex; justify-content: flex-end"><button class="btn" type="button" onClick="{{mo.close}}">Close</button></div></div></div></sc-if>
+<div class="aiw"><dc-import name="Assistant" theme="{{theme}}" page="finrep" hint-size="52px,960px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"$preview":{"width":1440,"height":1000}}'>
+// old Account Reports › Final Report: Trail Balance, Profit & Loss, Balance Sheet (FrmFinalReportSelection → Trailbalance).
+// The selection's From / To (and Closing Balance for P&L and Balance Sheet) sit on the report itself; Refresh runs it.
+const MODES = [['tb', 'Trial Balance', 'ftb'], ['pl', 'Profit & Loss', 'fpl'], ['bs', 'Balance Sheet', 'fbs']];
+// Trail Balance columns in the old order: [key, caption, kind]
+const TB = [['group', 'Group Name', 't'], ['name', 'Party Name', 't'], ['openDb', 'Opening Db.', 'n'], ['openCr', 'Opening Cr.', 'n'], ['db', 'Debit Bal.', 'n'], ['cr', 'Credit Bal.', 'n'],
+  ['closeDb', 'Closing Db.', 'n'], ['closeCr', 'Closing Cr.', 'n'], ['address', 'Address', 't'], ['area', 'Area', 't'], ['city', 'City', 't'], ['state', 'State', 't'], ['mobile', 'Mobile No', 't'], ['gstin', 'GST No.', 't'], ['pan', 'Pan No.', 't']];
+const NUM = ['openDb', 'openCr', 'db', 'cr', 'closeDb', 'closeCr'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'tb', f: { from: '', to: '', closing: '0', nonZero: false, tbGroup: false, report: 2, ratio: false, onlyOpening: false, groupSummary: false, headWise: false, words: false }, cos: [], pick: [], cosOpen: false, data: {}, busy: false, note: '', err: false, shut: {}, sel: null, dlg: {}, mo: null }; }
+  api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  iso(v) { const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(String(v || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; }
+  dmy(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+  go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
+  async componentDidMount() {
+    let mode = 'tb'; try { const m = window.localStorage.getItem('yf-final'); if (m) { window.localStorage.removeItem('yf-final'); if (MODES.some((x) => x[0] === m)) mode = m; } } catch (e) {}
+    this.onMode = (e) => { try { window.localStorage.removeItem('yf-final'); } catch (x) {} const m = e && e.detail; if (MODES.some((x) => x[0] === m)) this.setMode(m); };
+    try { window.addEventListener('yf-final', this.onMode); } catch (e) {}
+    const api = this.api(); this.setState({ mode }); if (!api) return;
+    try {
+      const d = await api.get('/final-report/defaults');
+      this.setState({ cos: d.companies, pick: [d.companyId], f: { ...this.state.f, from: this.dmy(d.from), to: this.dmy(d.to) } }, () => this.run());
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  componentWillUnmount() { try { window.removeEventListener('yf-final', this.onMode); } catch (e) {} }
+  setMode(m) { this.setState({ mode: m, sel: null, note: '', err: false }, () => this.run()); }
+  /** the Closing Balance typed for exactly this period (old GetClosingBal) */
+  async closing() {
+    const api = this.api(); const f = this.state.f; const from = this.iso(f.from), to = this.iso(f.to); if (!api || !from || !to) return;
+    try { const r = await api.get('/final-report/closing', { from, to }); this.setState({ f: { ...this.state.f, closing: String(r.amount || 0) } }); } catch (e) {}
+  }
+  async run() {
+    const api = this.api(); if (!api) return; const st = this.state; const f = st.f;
+    const from = this.iso(f.from), to = this.iso(f.to);
+    if (!from || !to) return this.setState({ note: 'Please Enter Proper Date', err: true });
+    if (!st.pick.length) return this.setState({ note: 'Please Select Atleast 1 Company Name', err: true });
+    const companies = st.pick.join(',');
+    this.setState({ busy: true, note: 'Loading…', err: false });
+    try {
+      let data;
+      if (st.mode === 'tb') data = await api.get('/final-report/trail-balance', { from, to, companies, nonZero: f.nonZero ? '1' : '0' });
+      else {
+        if (!st.closingRead) { await this.closing(); this.setState({ closingRead: true }); }
+        const c = Number(String(this.state.f.closing).replace(/,/g, '')) || 0;
+        const body = { from, to, companies, closing: c, groupSummary: f.groupSummary, headWise: f.headWise, words: f.words };
+        data = st.mode === 'pl' ? await api.post('/final-report/profit-loss', { ...body, report: f.report, ratio: f.ratio }) : await api.post('/final-report/balance-sheet', { ...body, onlyOpening: f.onlyOpening });
+      }
+      this.setState({ data: { ...this.state.data, [st.mode]: data }, busy: false, note: '', shut: {} });
+    } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+  openLedger(id) { if (!id) return; const f = this.state.f; try { window.localStorage.setItem('yf-ledger', JSON.stringify({ id, from: this.iso(f.from), to: this.iso(f.to) })); } catch (e) {} this.go('Ledger' + this.sfx() + '.dc.html'); }
+  openStock() { this.go('Stock' + this.sfx() + '.dc.html'); }
+  sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
+  async monthly() {
+    const api = this.api(); const id = this.state.sel; const f = this.state.f;
+    if (!id) return this.setState({ note: 'Select an account in the list first', err: true });
+    try { const r = await api.get('/final-report/monthly', { accountId: id, from: this.iso(f.from), to: this.iso(f.to), companies: this.state.pick.join(',') }); this.setState({ mo: r, dlg: { monthly: true } }); }
+    catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  async excel() {
+    const XLSX = await import('@e965/xlsx'); const st = this.state; const d = st.data[st.mode]; if (!d) return;
+    let aoa;
+    if (st.mode === 'tb') aoa = [TB.map((c) => c[1])].concat(d.rows.map((r) => TB.map(([k]) => r[k]))).concat([TB.map(([k], i) => (i === 0 ? 'Total' : NUM.includes(k) ? d.total[k] : ''))]);
+    else aoa = [['Description', st.mode === 'bs' ? 'Credit Amount' : 'Debit Amount', 'Description', st.mode === 'bs' ? 'Debit Amount' : 'Credit Amount']].concat(d.rows.map((r) => [r.p1 ?? '', r.db ?? '', r.p2 ?? '', r.cr ?? '']));
+    const ws = XLSX.utils.aoa_to_sheet(aoa); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, MODES.find((m) => m[0] === st.mode)[1].slice(0, 30));
+    XLSX.writeFile(wb, MODES.find((m) => m[0] === st.mode)[1].replace(/[^A-Za-z]+/g, '') + '_' + this.iso(st.f.from) + '_' + this.iso(st.f.to) + '.xlsx');
+  }
+  renderVals() {
+    const st = this.state; const theme = this.props.theme ?? 'dark'; const api = this.api(); const f = st.f; const mode = st.mode;
+    const inr = (x) => { const v = Number(x) || 0; if (!v) return '0.00'; const s0 = Math.abs(v).toFixed(2); let [i, fr] = s0.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + '.' + fr; };
+    const upd = (k, rerun) => (e) => { const v = e && e.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e; this.setState({ f: { ...this.state.f, [k]: v } }, rerun ? () => this.run() : undefined); };
+    const d = st.data[mode];
+    const title = MODES.find((m) => m[0] === mode)[1];
+    const out = {
+      theme, side: MODES.find((m) => m[0] === mode)[2], bootCls: api && !st.data.tb && !st.data.pl && !st.data.bs && !st.err ? 'booting' : '', title,
+      tabs: MODES.map(([k, l]) => ({ l, c: k === mode ? 'on' : '', on: k === mode, go: () => this.setMode(k) })),
+      f, busy: st.busy, isTb: mode === 'tb', isPl: mode === 'pl', isBs: mode === 'bs', isPlBs: mode !== 'tb', showClosing: mode !== 'tb',
+      plR0: Number(f.report) === 0, plR1: Number(f.report) === 1, plR2: Number(f.report) === 2,
+      set: { from: (v) => this.setState({ f: { ...this.state.f, from: v }, closingRead: false }), to: (v) => this.setState({ f: { ...this.state.f, to: v }, closingRead: false }), closing: upd('closing'),
+        nonZero: upd('nonZero', true), tbGroup: () => this.setState({ f: { ...f, tbGroup: !f.tbGroup }, shut: {} }), ratio: upd('ratio', true), onlyOpening: upd('onlyOpening', true),
+        groupSummary: upd('groupSummary', true), headWise: upd('headWise', true), words: upd('words', true),
+        r0: () => this.setState({ f: { ...f, report: 0 } }, () => this.run()), r1: () => this.setState({ f: { ...f, report: 1 } }, () => this.run()), r2: () => this.setState({ f: { ...f, report: 2 } }, () => this.run()) },
+      cos: { open: st.cosOpen, toggle: () => this.setState({ cosOpen: !st.cosOpen }),
+        label: st.pick.length === st.cos.length && st.cos.length > 1 ? 'All companies' : st.cos.filter((c) => st.pick.includes(c.id)).map((c) => c.name).join(', ') || 'Select',
+        list: st.cos.map((c) => ({ name: c.name, on: st.pick.includes(c.id), pick: () => this.setState({ pick: st.pick.includes(c.id) ? st.pick.filter((x) => x !== c.id) : st.pick.concat(c.id) }) })) },
+      act: { refresh: () => { this.setState({ cosOpen: false }); this.run(); }, print: () => { try { window.print(); } catch (e) {} }, excel: () => this.excel(), monthly: () => this.monthly() },
+      hasNote: !!st.note, note: st.note, noteCls: 'note2' + (st.err ? ' err' : ''),
+      dlg: st.dlg, mo: { account: st.mo ? st.mo.account : '', opening: st.mo ? inr(st.mo.opening) + ' ' + st.mo.openingDc : '', rows: st.mo ? st.mo.months.map((x) => ({ m: x.month.split('-').reverse().join('-'), db: inr(x.db), cr: inr(x.cr), bal: inr(x.balance) + ' ' + x.dc })) : [], close: () => this.setState({ dlg: {} }) },
+      tbHeads: TB.map(([k, l]) => ({ l, c: NUM.includes(k) ? 'r' : '' })), tbRows: [], tbFoot: [], d: { o: '', dc: '', c: '', n: '' },
+      h1: mode === 'bs' ? 'Credit Amount' : 'Debit Amount', h2: mode === 'bs' ? 'Debit Amount' : 'Credit Amount', tRows: [], resLine: ''
+    };
+    if (mode === 'tb' && d) {
+      // grouped by Group Name with the group's sums (old GroupIndex on Gname); Group Summary shows the groups only
+      const groups = []; const at = {};
+      for (const r of d.rows) { if (!(r.group in at)) { at[r.group] = groups.length; groups.push({ name: r.group, rows: [] }); } groups[at[r.group]].rows.push(r); }
+      const rows = [];
+      for (const g of groups) {
+        const shut = f.tbGroup ? !st.shut[g.name] : !!st.shut[g.name];
+        const sums = {}; NUM.forEach((k) => { sums[k] = g.rows.reduce((s, r) => s + r[k], 0); });
+        rows.push({ rc: 'gh', click: () => this.setState({ shut: { ...this.state.shut, [g.name]: !this.state.shut[g.name] } }), dbl: () => {},
+          cells: TB.map(([k], i) => ({ v: i === 0 ? g.name + ' (' + g.rows.length + ')' : NUM.includes(k) ? inr(sums[k]) : '', car: i === 0 ? (shut ? '▸' : '▾') : '', c: NUM.includes(k) ? 'r' : '' })) });
+        if (shut) continue;
+        for (const r of g.rows) rows.push({ rc: 'acc' + (st.sel === r.id ? ' on' : ''), click: () => this.setState({ sel: r.id }), dbl: () => (r.stock ? this.openStock() : this.openLedger(r.id)),
+          cells: TB.map(([k]) => ({ v: NUM.includes(k) ? inr(r[k]) : k === 'group' ? '' : r[k], c: NUM.includes(k) ? 'r' : k === 'name' ? 'lk' : '' })) });
+      }
+      out.tbRows = rows;
+      out.tbFoot = TB.map(([k], i) => ({ v: i === 0 ? 'Total' : NUM.includes(k) ? inr(d.total[k]) : '', c: NUM.includes(k) ? 'r' : '' }));
+      const bad = (x) => (Math.abs(x) > 0.004 ? 'bad' : '');
+      out.d = { o: inr(d.diff.opening), oc: bad(d.diff.opening), dc: inr(d.diff.debitCredit), dcc: bad(d.diff.debitCredit), c: inr(d.diff.closing), cc: bad(d.diff.closing), n: d.rows.length + ' accounts · double-click an account for its ledger' };
+    }
+    if (mode !== 'tb' && d) {
+      // old GridView1_RowCellStyle: a group's name grey and bold (GD on the left, GC on the right — the other way in the Balance Sheet), "Total :-" bold and right
+      const bs = mode === 'bs';
+      const hd1 = (ft) => ft === 'GDGC' || ft === (bs ? 'GC' : 'GD'); const hd2 = (ft) => ft === 'GDGC' || ft === (bs ? 'GD' : 'GC');
+      const tot = (s) => !!s && s.toLowerCase().startsWith('total :-');
+      const big = (s) => !!s && /^(GROSS|NET|PROFIT|LOSS)/.test(s);
+      out.tRows = d.rows.map((r) => ({
+        p1: r.p1 ?? '', db: r.db ?? '', p2: r.p2 ?? '', cr: r.cr ?? '',
+        c1: (hd1(r.ftype) && !(bs && f.groupSummary) ? 'hd' : tot(r.p1) ? 'tot' : big(r.p1) ? 'big' : '') + (r.dbId ? ' lk' : ''), c2: 'r' + (tot(r.p1) || big(r.p1) ? ' big' : ''),
+        c3: (hd2(r.ftype) && !(bs && f.groupSummary) ? 'hd' : tot(r.p2) ? 'tot' : big(r.p2) ? 'big' : '') + (r.crId ? ' lk' : ''), c4: 'r' + (tot(r.p2) || big(r.p2) ? ' big' : ''),
+        o1: () => (r.stockDb ? this.openStock() : this.openLedger(r.dbId)), o2: () => (r.stockCr ? this.openStock() : this.openLedger(r.crId)),
+        t1: r.dbId ? 'Double-click for the ledger' : '', t2: r.crId ? 'Double-click for the ledger' : ''
+      }));
+      out.resLine = mode === 'pl'
+        ? [d.gross ? d.gross.kind + ' ' + inr(d.gross.amount) : '', d.net ? d.net.kind + ' ' + inr(d.net.amount) : ''].filter(Boolean).join(' · ')
+        : (d.result ? d.result.kind + ' ' + inr(d.result.amount) + ' · ' : '') + 'Total Debit ' + inr(d.totalDebit) + ' · Total Credit ' + inr(d.totalCredit);
+    }
+    return out;
+  }
+}
+</script>
+</body>
+</html>

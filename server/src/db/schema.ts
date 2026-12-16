@@ -146,9 +146,30 @@ export const accountGroups = pgTable(
     showInOutstanding: boolean('show_in_outstanding').notNull().default(false),
     isSystem: boolean('is_system').notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
+    /** old GroupMst GR_GPNP: BALANCE SHEET / GROSS EXPENSE / GROSS INCOME / NET EXPENSE / NET INCOME ('' — in none) */
+    plClass: varchar('pl_class', { length: 20 }),
+    /** old Gr_DefType: D / C */
+    defType: varchar('def_type', { length: 1 }),
+    /** old GR_Position: the order of the Balance Sheet / Profit & Loss */
+    position: integer('position'),
     ...stamps
   },
   (t) => [uniqueIndex('group_company_name').on(t.companyId, t.name)]
+);
+
+/** the Closing Balance (closing stock) typed for a Profit & Loss / Balance Sheet of a period (old ClosingBalProfitLossMst) */
+export const closingStockValues = pgTable(
+  'closing_stock_values',
+  {
+    id: id(),
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    fromDate: date('from_date', { mode: 'string' }).notNull(),
+    toDate: date('to_date', { mode: 'string' }).notNull(),
+    amount: exact('amount').notNull().default(0),
+    updatedById: integer('updated_by_id'),
+    ...stamps
+  },
+  (t) => [uniqueIndex('closing_stock_period').on(t.companyId, t.fromDate, t.toDate)]
 );
 
 export const accounts = pgTable(

@@ -193,11 +193,13 @@ class Component extends DCLogic {
   async componentDidMount() {
     const api = this.api(); if (!api) return;
     try {
-      const lk = await api.lookups(); let id = null;
-      try { const p = JSON.parse(window.localStorage.getItem('yf-ledger') || 'null'); if (p && p.id) id = p.id; } catch (e) {}
+      const lk = await api.lookups(); let id = null; let pf = null, pt = null;
+      // a report that opens the ledger (Trail Balance …) passes its dates: the ledger opens on them (old OpenCommonLedger)
+      try { const p = JSON.parse(window.localStorage.getItem('yf-ledger') || 'null'); if (p && p.id) { id = p.id; pf = p.from || null; pt = p.to || null; } } catch (e) {}
       if (!id) id = (lk.customers.slice().sort((a, b) => b.balance - a.balance)[0] || lk.ledgers[0] || {}).id;
-      const fy = api.fy || {}; this.setState({ lk, from: fy.startDate ? fy.startDate.split('-').reverse().join('-') : '', to: fy.endDate ? fy.endDate.split('-').reverse().join('-') : '' });
-      if (id) this.open(id);
+      const fy = api.fy || {}; const dm = (x) => (x ? x.split('-').reverse().join('-') : '');
+      this.setState({ lk, from: dm(pf || fy.startDate), to: dm(pt || fy.endDate) });
+      if (id) this.open(id, dm(pf || fy.startDate), dm(pt || fy.endDate));
     } catch (e) { this.setState({ err: api.message(e) }); }
   }
   async open(id, from, to) {
