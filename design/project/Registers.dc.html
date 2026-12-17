@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YarnFlow · Registers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.dark{--bg:#141414;--sb:#1B1B1B;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;--gh:#1f2937;color-scheme:dark}
+.light{--bg:#F4F3F0;--sb:#ECEBE7;--s1:#EEEDE9;--s2:#E7E6E1;--s3:#DEDCD6;--bd:#E1DFD9;--bd2:#D2CFC8;--t1:#1C1B19;--t2:#4A4844;--t3:#625F59;--ib:#1C1B19;--it:#FFFFFF;--gh:#E3ECF7;color-scheme:light}
+.app{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--bg);color:var(--t1);position:relative}
+button,input,select{font:inherit;color:inherit}
+.sbw{flex:1 1 236px;max-width:100%;background:var(--sb);border-right:1px solid var(--bd);transition:flex-basis .18s ease,width .18s ease}
+.sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
+.main{flex:999 1 600px;min-width:0;display:flex;flex-direction:column;height:100vh}
+.hdr{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap;margin-right:52px}
+.bc{display:flex;align-items:center;gap:8px;font-size:17px;flex:1 1 auto;min-width:0;white-space:nowrap}
+.bc .m{color:var(--t3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 12px;border-radius:8px;border:0;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;background:var(--s2);color:var(--t1)}
+.btn:hover{background:var(--s3)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.pr{background:var(--ib);color:var(--it)}
+.inp{height:32px;border-radius:7px;border:1px solid transparent;background:var(--s2);padding:0 9px;font-size:13px;color:var(--t1);min-width:0;width:100%}
+.inp:focus{outline:0;border-color:var(--bd2)}
+.top{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--bd);margin-right:52px}
+.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t3);min-width:0}
+.f.w{width:140px}.f.fm{width:280px}.f.ch{width:200px}.f.rt{width:90px}.f.co{width:220px}
+.cos{display:flex;gap:10px;flex-wrap:wrap;align-items:center;height:32px}
+.cos label{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--t1);cursor:pointer;white-space:nowrap}
+.bar2{display:flex;gap:8px;align-items:center;padding:8px 20px;margin-right:52px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.bar2 .srch{width:240px}
+.bar2 .mu{color:var(--t3);font-size:12.5px}
+.bar2 .sp{flex:1}
+.note2{padding:6px 20px;font-size:13px;margin-right:52px}
+.tag{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500}
+.t-red{background:rgba(239,68,68,.15);color:#F87171}.light .t-red{color:#B91C1C}
+.t-mu{background:var(--s2);color:var(--t2)}
+.eg{overflow:auto;flex:1 1 auto;padding:0 20px 8px;margin-right:52px}
+.eg table{border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+.eg th{position:sticky;top:0;background:var(--s2);color:var(--t2);font-weight:600;text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);z-index:2;cursor:pointer;user-select:none}
+.eg td{padding:4px 8px;border-bottom:1px solid var(--bd);height:28px;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+.eg .r{text-align:right;font-variant-numeric:tabular-nums}
+.eg tr.gh td{background:var(--gh);font-weight:600}
+.eg tr.gt td{font-weight:600;border-bottom:1px solid var(--bd2)}
+.eg tfoot td{position:sticky;bottom:0;background:var(--s2);font-weight:700;border-top:1px solid var(--bd2);z-index:2}
+.empty{padding:40px 20px;color:var(--t3);text-align:center}
+.ptitle{display:none}
+.aiw{flex:none;position:sticky;top:0;height:100vh;align-self:flex-start;z-index:20}
+@media (max-width:900px){.aiw{display:none}}
+@media print{.sbw,.aiw,.top,.bar2,.hdr,.note2 .t-red{display:none!important}.main{height:auto}.eg{overflow:visible;margin:0;padding:0}.eg table{font-size:9pt}.eg th,.eg tfoot td{position:static}.ptitle{display:block;padding:0 0 8px;font:600 13pt Arial}.app{background:#fff;color:#000}}
+.main.booting{position:relative;min-height:70vh;--boot-top:150px}
+.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:var(--boot-top,0);bottom:0;background:var(--bg);z-index:20;display:flex;justify-content:center;padding-top:84px;color:var(--t3,#8F8F8F);font-size:14px}
+</style>
+</helmet>
+<div class="app {{theme}}">
+<div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="{{side}}" hint-size="236px,1000px"></dc-import></div>
+<div class="main {{bootCls}}">
+<header class="hdr"><div class="bc"><span class="m">Reports</span><span class="m">/</span><span>{{title}}</span></div>
+<select class="inp" style="width: 260px" aria-label="Register" value="{{key}}" onChange="{{set.key}}"><sc-for list="{{regOpts}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></header>
+<div class="top">
+<div class="f w"><span>From</span><dc-import name="DateField" fid="rg-from" cls="inp" value="{{from}}" on-change="{{set.from}}" aria="From"></dc-import></div>
+<div class="f w"><span>To</span><dc-import name="DateField" fid="rg-to" cls="inp" value="{{to}}" on-change="{{set.to}}" aria="To"></dc-import></div>
+<sc-if value="{{hasChoice}}" hint-placeholder-val="{{true}}"><div class="f ch"><span>Choice</span><select class="inp" aria-label="Choice" value="{{choice}}" onChange="{{set.choice}}"><sc-for list="{{choiceOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></div></sc-if>
+<div class="f fm"><span>Report format</span><select class="inp" aria-label="Report format" value="{{format}}" onChange="{{set.format}}"><sc-for list="{{fmtOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.t}}</option></sc-for></select></div>
+<sc-if value="{{hasRate}}" hint-placeholder-val="{{false}}"><div class="f rt"><span>Interest %</span><input class="inp" type="text" inputmode="decimal" aria-label="Interest %" value="{{rate}}" onChange="{{set.rate}}"></div></sc-if>
+<div class="f"><span>Company</span><div class="cos"><sc-for list="{{coRows}}" as="c" hint-placeholder-count="2"><label><input type="checkbox" checked="{{c.on}}" onChange="{{c.tog}}">{{c.name}}</label></sc-for></div></div>
+<button class="btn pr" type="button" onClick="{{act.show}}" disabled="{{busy}}">Show</button>
+</div>
+<div class="bar2">
+<input class="inp srch" type="search" placeholder="Search in the result" aria-label="Search in the result" value="{{q}}" onInput="{{set.q}}">
+<span class="mu">{{count}}</span><span class="sp"></span>
+<sc-if value="{{hasGroupCol}}" hint-placeholder-val="{{false}}"><label class="mu" style="display: flex; gap: 6px; align-items: center"><input type="checkbox" checked="{{grouped}}" onChange="{{set.grouped}}"> Group with sub-totals</label></sc-if>
+<button class="btn" type="button" onClick="{{act.excel}}" disabled="{{noRows}}">Export to Excel</button>
+<button class="btn" type="button" onClick="{{act.print}}" disabled="{{noRows}}">Print</button>
+</div>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{false}}"><div class="note2" role="status"><span class="{{noteCls}}">{{note}}</span></div></sc-if>
+<div class="eg">
+<div class="ptitle">{{ptitle}}</div>
+<sc-if value="{{noRows}}" hint-placeholder-val="{{false}}"><div class="empty">{{emptyMsg}}</div></sc-if>
+<sc-if value="{{hasRows}}" hint-placeholder-val="{{true}}"><table>
+<thead><tr><sc-for list="{{heads}}" as="h" hint-placeholder-count="10"><th class="{{h.c}}" onClick="{{h.sort}}">{{h.l}}</th></sc-for></tr></thead>
+<tbody><sc-for list="{{rows}}" as="r" hint-placeholder-count="12"><tr class="{{r.rc}}"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="10"><td class="{{c.c}}" title="{{c.v}}">{{c.v}}</td></sc-for></tr></sc-for></tbody>
+<tfoot><tr><sc-for list="{{foot}}" as="t" hint-placeholder-count="10"><td class="{{t.c}}">{{t.v}}</td></sc-for></tr></tfoot>
+</table></sc-if>
+</div>
+</div>
+<div class="aiw"><dc-import name="Assistant" theme="{{theme}}" page="regs" hint-size="52px,960px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"$preview":{"width":1440,"height":1000}}'>
+// The old Report Selection registers (Registers, Outstanding, Stock, Order & dispatch, MIS): From / To, the old Choice
+// and Report format (built-in formats, then the team's saved formats of that register from the old software), the
+// companies; Show gives the grid with group sub-totals and totals, search, sort, Excel and print.
+const SIDE = { all: 'rall', salpur: 'rsp', journal: 'rjv', bank: 'rbank', cash: 'rcash', interest: 'rint', ccod: 'rccod', tds: 'rtds', monthly: 'rmon', gst: 'rgst',
+  osbill: 'obill', osfifo: 'ofifo', osfifom: 'ofifom', osparty: 'oparty', osaging: 'oaging', stkled: 'sled', stkgrp: 'sgrp', trdstk: 'tstk', stkpivot: 'spiv', soreg: 'isor', poreg: 'ipor', dispreg: 'idsp', mis: 'mis' };
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { meta: null, key: 'salpur', format: '', choice: '', from: '', to: '', rate: '18', cos: {}, data: null, q: '', grouped: true, sort: null, note: '', err: false, busy: false }; }
+  api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
+  iso(v) { const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(String(v || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; }
+  dmy(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+  async componentDidMount() {
+    const api = this.api(); if (!api) return;
+    let key = 'salpur'; try { const m = window.localStorage.getItem('yf-reg'); if (m) { window.localStorage.removeItem('yf-reg'); key = m; } } catch (e) {}
+    this.onKey = (e) => { try { window.localStorage.removeItem('yf-reg'); } catch (x) {} if (e && e.detail) this.setKey(e.detail); };
+    try { window.addEventListener('yf-reg', this.onKey); } catch (e) {}
+    try {
+      const meta = await api.get('/registers/meta');
+      const fy = api.fy || {}; const t = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+      const end = fy.endDate && fy.endDate < t ? fy.endDate : t;
+      const cos = {}; cos[String(api.session.companyId || (meta.companies[0] || {}).id)] = true;
+      this.setState({ meta, cos, from: this.dmy((end.slice(0, 7) + '-01')), to: this.dmy(end) }, () => this.setKey(key));
+    } catch (e) { this.setState({ note: api.message(e), err: true }); }
+  }
+  componentWillUnmount() { try { window.removeEventListener('yf-reg', this.onKey); } catch (e) {} }
+  reg(key) { const m = this.state.meta; return m ? m.registers.find((r) => r.key === (key || this.state.key)) : null; }
+  setKey(key) {
+    const r = this.reg(key) || this.reg('salpur'); if (!r) return;
+    const fy = (this.api() && this.api().fy) || {};
+    // outstanding / stock / interest are "as on To": From is the year's start
+    const asOn = /^(os|stk|trd|interest)/.test(r.key);
+    const patch = { key: r.key, format: r.formats[0] || (r.savedFormats[0] ? 's:' + r.savedFormats[0].regId : ''), choice: r.choices ? r.choices[0][0] : '', data: null, note: '', err: false, sort: null, q: '' };
+    if (asOn && fy.startDate) patch.from = this.dmy(fy.startDate);
+    this.setState(patch);
+  }
+  async show() {
+    const api = this.api(); const st = this.state; if (!api) return;
+    const from = this.iso(st.from), to = this.iso(st.to);
+    if (!from || !to) return this.setState({ note: 'Please Enter Date', err: true });
+    const cos = Object.keys(st.cos).filter((k) => st.cos[k]);
+    if (!cos.length) return this.setState({ note: 'Please Select Company', err: true });
+    this.setState({ busy: true, note: 'Loading…', err: false });
+    try {
+      let data;
+      if (String(st.format).startsWith('s:')) {
+        // a saved format of the old software (RegisterReportsMst) with its own columns, captions and sums
+        const d = await api.get('/saved-queries/' + st.format.slice(2) + '/data', { from, to, companies: cos.join(',') });
+        const cols = d.cols.filter((c) => c.show).sort((a, b) => a.seq - b.seq).map((c) => ({ k: c.field, l: c.cap, t: c.dec === 0 ? 'i' : (c.dec != null || c.sum) && typeof (d.rows[0] || {})[c.field] === 'number' ? (c.dec === 3 ? 'q' : 'n') : (/date|dt$/i.test(c.field) ? 'd' : undefined), sum: /sum/i.test(String(c.sum || '')) }));
+        data = { cols, rows: d.rows, name: d.name, format: d.name };
+      } else {
+        data = await api.get('/registers/run', { key: st.key, format: st.format, choice: st.choice || undefined, from, to, companies: cos.join(','), rate: st.rate || undefined });
+      }
+      this.setState({ data, busy: false, note: data.note || '', err: false, sort: null });
+    } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+  fmt(v, t) {
+    if (v === null || v === undefined || v === '') return '';
+    if (t === 'd') return this.dmy(v) || String(v);
+    if (t === 'n') { const x = Number(v) || 0; return x.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    if (t === 'q') { const x = Number(v) || 0; return x.toLocaleString('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }); }
+    if (t === 'p') { const x = Number(v) || 0; return x.toLocaleString('en-IN', { maximumFractionDigits: 4 }); }
+    if (t === 'i') return String(Math.round(Number(v) || 0));
+    return String(v);
+  }
+  view() {
+    const st = this.state; const d = st.data; if (!d) return [];
+    const q = st.q.trim().toLowerCase();
+    let rows = q ? d.rows.filter((r) => d.cols.some((c) => String(r[c.k] ?? '').toLowerCase().includes(q))) : d.rows.slice();
+    if (st.sort) { const { k, dir } = st.sort; rows.sort((a, b) => { const x = a[k], y = b[k]; const nx = typeof x === 'number' && typeof y === 'number'; return (nx ? x - y : String(x ?? '').localeCompare(String(y ?? ''))) * dir; }); }
+    return rows;
+  }
+  excel() {
+    const st = this.state; const d = st.data; if (!d) return;
+    const rows = this.view();
+    import('@e965/xlsx').then((XLSX) => {
+      const aoa = [d.cols.map((c) => c.l)].concat(rows.map((r) => d.cols.map((c) => (c.t === 'd' ? this.dmy(r[c.k]) : r[c.k] ?? ''))));
+      aoa.push(d.cols.map((c, i) => (i === 0 ? 'Total' : c.sum ? rows.reduce((a, r) => a + (Number(r[c.k]) || 0), 0) : '')));
+      const ws = XLSX.utils.aoa_to_sheet(aoa); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Register');
+      XLSX.writeFile(wb, (d.format || 'Register').replace(/[^A-Za-z0-9 ()-]/g, '') + '.xlsx');
+    });
+  }
+  renderVals() {
+    const st = this.state; const theme = this.props.theme ?? 'dark'; const api = this.api();
+    const meta = st.meta || { companies: [], registers: [] };
+    const r = this.reg() || { key: st.key, name: 'Registers', formats: [], savedFormats: [] };
+    const d = st.data; const rows = this.view();
+    const cols = d ? d.cols : [];
+    const sumCols = cols.filter((c) => c.sum);
+    const groupKey = d && d.group && cols.some((c) => c.k === d.group) ? d.group : null;
+    const out = [];
+    const cap = 4000; let shown = 0;
+    const cellsOf = (x) => cols.map((c) => ({ v: this.fmt(x[c.k], c.t), c: ['n', 'q', 'p', 'i'].includes(c.t) ? 'r' : '' }));
+    if (groupKey && st.grouped && !st.sort) {
+      let cur = null; let acc = null; let cnt = 0;
+      const close = () => { if (cur === null) return; out.push({ rc: 'gt', cells: cols.map((c, i) => ({ v: i === 0 ? 'Total of ' + cur + ' (' + cnt + ')' : c.sum ? this.fmt(acc[c.k], c.t) : '', c: c.sum ? 'r' : '' })) }); };
+      for (const x of rows) {
+        const g = String(x[groupKey] ?? '');
+        if (g !== cur) { close(); cur = g; cnt = 0; acc = {}; if (shown < cap) out.push({ rc: 'gh', cells: cols.map((c, i) => ({ v: i === 0 ? g : '', c: '' })) }); }
+        cnt++; sumCols.forEach((c) => { acc[c.k] = (acc[c.k] || 0) + (Number(x[c.k]) || 0); });
+        if (shown < cap) { out.push({ rc: '', cells: cellsOf(x) }); shown++; }
+      }
+      close();
+    } else for (const x of rows) { if (shown >= cap) break; out.push({ rc: '', cells: cellsOf(x) }); shown++; }
+    const foot = cols.map((c, i) => ({ v: i === 0 ? 'Total (' + rows.length + ')' : c.sum ? this.fmt(rows.reduce((a, x) => a + (Number(x[c.k]) || 0), 0), c.t) : '', c: c.sum ? 'r' : '' }));
+    const fmtOpts = r.formats.map((f) => ({ v: f, t: f })).concat((r.savedFormats || []).map((s) => ({ v: 's:' + s.regId, t: '★ ' + s.name })));
+    return {
+      theme, bootCls: api && !st.meta && !st.err ? 'booting' : '', side: SIDE[r.key] || 'rsp', title: r.name, key: r.key,
+      regOpts: meta.registers.map((x) => ({ v: x.key, t: x.name })),
+      from: st.from, to: st.to, format: st.format, fmtOpts, rate: st.rate, hasRate: !!r.rate,
+      hasChoice: !!r.choices && !String(st.format).startsWith('s:'), choice: st.choice, choiceOpts: (r.choices || []).map((c) => ({ v: c[0], t: c[1] })),
+      coRows: meta.companies.map((c) => ({ name: c.short || c.name, on: !!st.cos[c.id], tog: () => { const m = { ...this.state.cos }; m[c.id] = !m[c.id]; this.setState({ cos: m }); } })),
+      busy: !!st.busy, q: st.q, grouped: st.grouped, hasGroupCol: !!groupKey,
+      count: d ? rows.length + ' rows' + (rows.length > shown ? ' · first ' + shown + ' shown (Excel has all)' : '') : '',
+      hasNote: !!st.note, note: st.note, noteCls: st.err ? 'tag t-red' : 'tag t-mu',
+      noRows: !d || !rows.length, hasRows: !!d && rows.length > 0, emptyMsg: d ? 'Nothing for this selection.' : 'Choose the format and press Show.',
+      ptitle: d ? (d.name || r.name) + ' — ' + (d.format || '') + ' — ' + st.from + ' to ' + st.to : '',
+      heads: cols.map((c) => ({ l: c.l + (st.sort && st.sort.k === c.k ? (st.sort.dir > 0 ? ' ▲' : ' ▼') : ''), c: ['n', 'q', 'p', 'i'].includes(c.t) ? 'r' : '', sort: () => this.setState({ sort: st.sort && st.sort.k === c.k ? (st.sort.dir > 0 ? { k: c.k, dir: -1 } : null) : { k: c.k, dir: 1 } }) })),
+      rows: out, foot,
+      set: {
+        key: (e) => this.setKey(e.target.value), from: (v) => this.setState({ from: v }), to: (v) => this.setState({ to: v }),
+        format: (e) => this.setState({ format: e.target.value, data: null }), choice: (e) => this.setState({ choice: e.target.value, data: null }), rate: (e) => this.setState({ rate: e.target.value }),
+        q: (e) => this.setState({ q: e.target.value }), grouped: () => this.setState({ grouped: !st.grouped })
+      },
+      act: { show: () => this.show(), excel: () => this.excel(), print: () => window.print() }
+    };
+  }
+}
+</script>
+</body>
+</html>
