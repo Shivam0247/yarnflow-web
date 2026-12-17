@@ -410,6 +410,16 @@ export async function updateMaster(ctx: Ctx, def: MasterDef, id: number, raw: un
   // a schema wrapped in a pre-processing step (persons: "mobile" → phone) is made partial underneath it
   const sch = def.schema as unknown as { partial?: () => z.ZodTypeAny; _def: { schema: z.AnyZodObject; effect: { type: string; transform: (v: unknown, c: z.RefinementCtx) => unknown } } };
   const partial = sch.partial ? sch.partial() : z.preprocess(sch._def.effect.transform, sch._def.schema.partial());
+  // a value kept from the old software (e.g. a pincode " 394221", an email "0", two mobiles "7777987460 / 8866660")
+  // is not checked again when it is sent back unchanged; anything typed new is checked
+  if (raw && typeof raw === 'object') {
+    const r = { ...(raw as Record<string, unknown>) };
+    for (const k of ['gstin', 'pan', 'pincode', 'ifsc', 'mobile', 'email', 'stateCode', 'hsn', 'phone', 'driverMobile']) {
+      const was = existing[k];
+      if (k in r && was !== null && was !== undefined && String(r[k] ?? '').trim().toUpperCase() === String(was).trim().toUpperCase()) delete r[k];
+    }
+    raw = r;
+  }
   let data = partial.parse(raw) as Record<string, unknown>;
   if (def.slug === 'accounts') data = deriveAccount(data);
   if (existing.isSystem && ('nature' in data || 'groupId' in data || 'kind' in data)) {
