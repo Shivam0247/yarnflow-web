@@ -206,6 +206,23 @@ export const paymentFollowups = pgTable(
   (t) => [uniqueIndex('payment_followup_no').on(t.companyId, t.no), index('payment_followup_party').on(t.partyId)]
 );
 
+/** Transaction Lock (old TrnLockMst): no entry of a book whose transaction type (old Bok_TraType) is locked can be
+ *  inserted, updated or deleted between the start and end date in the company */
+export const transactionLocks = pgTable(
+  'transaction_locks',
+  {
+    id: id(),
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    startDate: date('start_date', { mode: 'string' }).notNull(),
+    endDate: date('end_date', { mode: 'string' }).notNull(),
+    /** old BookListMst Book_Id (src/services/tranTypes.ts) */
+    tranType: integer('tran_type').notNull(),
+    createdById: integer('created_by_id'),
+    ...stamps
+  },
+  (t) => [uniqueIndex('transaction_lock_key').on(t.companyId, t.startDate, t.endDate, t.tranType)]
+);
+
 export const accounts = pgTable(
   'accounts',
   {

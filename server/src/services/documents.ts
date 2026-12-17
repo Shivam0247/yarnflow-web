@@ -25,6 +25,7 @@ import { enqueueFor } from './whatsapp.js';
 import { enqueueEmailFor } from './email.js';
 import { clearDashboardCache } from './reports.js';
 import * as schedule from './schedule.js';
+import { assertNotLocked } from './transactionLock.js';
 import { deductionSchema, deductionsOf, makeNotes, releaseNotes } from './receiptNotes.js';
 
 /** over-delivery allowed against an order / schedule (yarn weights vary) */
@@ -165,7 +166,7 @@ export async function loadFy(ctx: Ctx) {
 
 export async function assertWritableFy(ctx: Ctx, date: string) {
   const fy = await loadFy(ctx);
-  if (fy.isLocked) throw locked(`Financial year ${fy.label} is locked`);
+  if (fy.isLocked) throw locked(`Year End Is Done For Period ${fy.label} Due To Can Not Edit`);
   if (date < fy.startDate || date > fy.endDate) throw unprocessable(`Date must be within FY ${fy.label} (${fy.startDate} to ${fy.endDate})`);
   return fy;
 }
@@ -1061,6 +1062,7 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown, opts: { pe
     ? (await ctx.db.select().from(books).where(and(eq(books.id, p.header.bookId as number), usableBooks(ctx.companyId, ctx.mcId), eq(books.voucherType, def.type))))[0]
     : await defaultBook(ctx.db, ctx.companyId, def.type);
   if (!book) throw unprocessable('Book does not belong to this document type');
+  await assertNotLocked(ctx, book.id, def.type, input.date);
 
   let number = input.number?.trim();
   let seq = 0;
@@ -1111,6 +1113,8 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   const old = await mustGet(ctx, def, id);
   await assertWritableFy(ctx, old.date);
   await assertWritableFy(ctx, input.date);
+  await assertNotLocked(ctx, old.bookId, def.type, old.date);
+  await assertNotLocked(ctx, input.bookId ?? old.bookId, def.type, input.date);
   if (['CANCELLED', 'LOCKED'].includes(old.status)) throw conflict(`${old.number} is ${old.status.toLowerCase()} and cannot be edited`);
   // a schedule's own sale bill is made again after the change (same number), as the old software
   const keepBill = def.type === 'DISPATCH_SCHEDULE' ? await schedule.releaseAutoBill(ctx, id, old.number) : null;
@@ -1236,6 +1240,7 @@ export async function deleteDoc(ctx: Ctx, def: TypeDef, id: number) {
   requireRole(ctx, def.write, `delete a ${def.label.toLowerCase()}`);
   const old = await mustGet(ctx, def, id);
   await assertWritableFy(ctx, old.date);
+  await assertNotLocked(ctx, old.bookId, def.type, old.date);
   if (old.status === 'LOCKED') throw conflict(`${old.number} is locked`);
   // deleting a schedule deletes the sale bill made with it
   if (def.type === 'DISPATCH_SCHEDULE') await schedule.releaseAutoBill(ctx, id, old.number);

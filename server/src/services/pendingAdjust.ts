@@ -13,6 +13,7 @@ import { conflict, notFound, unprocessable } from '../lib/errors.js';
 import { billInPeriod, pendingSql } from './bills.js';
 import { requireRole, type Ctx } from './context.js';
 import { assertWritableFy, audit, loadFy, nextNumber } from './documents.js';
+import { assertNotLocked } from './transactionLock.js';
 import { usableBooks } from './setup.js';
 
 /** the old Type list and the bills each one adjusts */
@@ -71,6 +72,7 @@ async function write(ctx: Ctx, raw: unknown, id?: number) {
   const q = saveSchema.parse(raw);
   const book = await bookOk(ctx, q.bookId);
   const fy = await assertWritableFy(ctx, q.date);
+  await assertNotLocked(ctx, book.id, 'PENDING_ADJUSTMENT', q.date);
   const kinds = ADJ_TYPES[q.type]; if (!kinds) throw unprocessable('Please Select Type');
   const [p] = await ctx.db.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.id, q.partyId), eq(accounts.companyId, ctx.mcId)));
   if (!p) throw unprocessable('Please Select Party');
@@ -103,7 +105,11 @@ async function write(ctx: Ctx, raw: unknown, id?: number) {
   return { id: vid!, number: v.number, message: `Bill Save Successfully With No. : - ${v.number}` };
 }
 export const save = (ctx: Ctx, raw: unknown) => write(ctx, raw);
-export async function update(ctx: Ctx, id: number, raw: unknown) { await mine(ctx, id); return write(ctx, raw, id); }
+export async function update(ctx: Ctx, id: number, raw: unknown) {
+  const v = await mine(ctx, id); const d = String(v.date).slice(0, 10);
+  await assertWritableFy(ctx, d); await assertNotLocked(ctx, v.bookId, 'PENDING_ADJUSTMENT', d);
+  return write(ctx, raw, id);
+}
 
 async function mine(ctx: Ctx, id: number) {
   const [v] = await ctx.db.select().from(vouchers).where(and(eq(vouchers.id, id), eq(vouchers.companyId, ctx.companyId), eq(vouchers.type, 'PENDING_ADJUSTMENT')));
@@ -138,6 +144,8 @@ export async function open(ctx: Ctx, id: number) {
 export async function remove(ctx: Ctx, id: number) {
   requireRole(ctx, [...WRITE], 'delete a pending bill adjustment');
   const v = await mine(ctx, id);
+  await assertWritableFy(ctx, String(v.date).slice(0, 10));
+  await assertNotLocked(ctx, v.bookId, 'PENDING_ADJUSTMENT', String(v.date).slice(0, 10));
   await ctx.db.delete(billAllocations).where(eq(billAllocations.voucherId, id));
   await ctx.db.delete(vouchers).where(eq(vouchers.id, id));
   await audit(ctx, 'pending-adjustments', id, 'DELETE', `Pending bill adjustment ${v.number} deleted`, { number: v.number });

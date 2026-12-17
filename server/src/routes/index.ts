@@ -12,6 +12,7 @@ import { badRequest, notFound } from '../lib/errors.js';
 import * as admin from '../services/admin.js';
 import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
+import * as tranLock from '../services/transactionLock.js';
 import * as bankPrints from '../services/bankPrints.js';
 import * as importBills from '../services/importBills.js';
 import * as docs from '../services/documents.js';
@@ -544,6 +545,10 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/eway-bills/:id/einvoice', write((ctx, req) => eway.generateEinvoice(ctx, idParam(req))));
 
   /* ------------------------------------------------------------ accounts */
+  app.get('/api/transaction-locks', read((ctx) => tranLock.list(ctx)));
+  app.get('/api/transaction-locks/detail', read((ctx, req) => tranLock.detail(ctx, q(req) as never)));
+  app.put('/api/transaction-locks', write((ctx, req) => tranLock.save(ctx, req.body)));
+  app.delete('/api/transaction-locks', write((ctx, req) => tranLock.remove(ctx, q(req) as never)));
   app.get('/api/bank-reco', read((ctx, req) => bankreco.bankEntries(ctx, q(req) as never)));
   app.put('/api/bank-reco', write((ctx, req) => bankreco.setCleared(ctx, req.body)));
   app.post('/api/bank-reco/auto-match', read((ctx, req) => bankreco.autoMatch(ctx, req.body)));

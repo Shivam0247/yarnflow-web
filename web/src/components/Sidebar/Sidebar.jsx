@@ -55,6 +55,7 @@ class Component extends DCLogic {
     const G = {
       acc: [['Outstanding & ageing', 'Outstanding', '', 'out'], ['Opening balances', 'Ledger', '', '']],
       inv: [['Stock & godowns', 'Stock', '', 'stock'], ['Purchase stock', 'PurchaseStock', '', 'pstk'], ['Order report', 'OrderReport', '', 'ordr'], ['Stock ledger', 'Stock', '', ''], ['Godown transfer', 'Stock', '', ''], ['Lot & grade changes', 'Stock', '', '']],
+      util: [['Transaction lock', 'TransactionLock', '', 'tlock']],
       rep: [['Account reports', 'Reports', '', 'rep'], ['Inventory reports', 'Reports', '', ''], ['GST & e-invoice', 'Reports', '', ''], ['E-way bill closure', 'Reports', '', '']]
     };
     const owner = {};
@@ -674,6 +675,38 @@ class SidebarView extends Component {
               <>
                 <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
                   {(v.g?.rep?.items || []).map((x, $index) => (
+                    <Fragment key={$index}>
+                      <DcLink href={x?.h} style={sx(x?.s)}>
+                        <span style={{"flex":"1"}}>
+                          {x?.l}
+                        </span>
+                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
+                          {x?.k}
+                        </span>
+                      </DcLink>
+                    </Fragment>
+                  ))}
+                </div>
+              </>
+            ) : null}
+            {' '}
+            <button type="button" style={sx(v.g?.util?.s)} onClick={v.g?.util?.t} aria-expanded={v.g?.util?.o}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                <rect width="18" height="11" x="3" y="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <span style={{"flex":"1"}}>
+                Utility
+              </span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.util?.c)}>
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+            {' '}
+            {v.g?.util?.o ? (
+              <>
+                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
+                  {(v.g?.util?.items || []).map((x, $index) => (
                     <Fragment key={$index}>
                       <DcLink href={x?.h} style={sx(x?.s)}>
                         <span style={{"flex":"1"}}>

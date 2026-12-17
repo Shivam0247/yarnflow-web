@@ -54,6 +54,7 @@ export const ROUTES: Record<string, string> = {
   "AutoDebitNote": "/accounts/auto-debit-note",
   "PendingAdjustment": "/accounts/pending-bill-adjustment",
   "PaymentFollowup": "/accounts/payment-followup",
+  "TransactionLock": "/utility/transaction-lock",
   "LedgerReports": "/reports/ledgers",
   "Registers": "/reports/registers",
   "FinalReport": "/reports/final",
@@ -144,6 +145,7 @@ export const PAGES: { path: string; Component: React.LazyExoticComponent<React.C
   { path: ROUTES.SalesOrderList, Component: lazy(() => import('@/screens/SalesOrderList/SalesOrderList')) },
   { path: ROUTES.SalesOrderView, Component: lazy(() => import('@/screens/SalesOrderView/SalesOrderView')) },
   { path: ROUTES.Stock, Component: lazy(() => import('@/screens/Stock/Stock')) },
+  { path: ROUTES.TransactionLock, Component: lazy(() => import('@/screens/TransactionLock/TransactionLock')) },
   { path: ROUTES.TransporterMaster, Component: lazy(() => import('@/screens/TransporterMaster/TransporterMaster')) },
   { path: ROUTES.WhatsApp, Component: lazy(() => import('@/screens/WhatsApp/WhatsApp')) },
   { path: ROUTES.YarnMaster, Component: lazy(() => import('@/screens/YarnMaster/YarnMaster')) }
