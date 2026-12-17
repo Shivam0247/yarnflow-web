@@ -63,6 +63,7 @@ export const ROUTES = {
   PendingAdjustment: '/accounts/pending-bill-adjustment',
   PaymentFollowup: '/accounts/payment-followup',
   TransactionLock: '/utility/transaction-lock',
+  YearEnd: '/utility/year-end',
   LedgerReports: '/reports/ledgers',
   Registers: '/reports/registers',
   FinalReport: '/reports/final',

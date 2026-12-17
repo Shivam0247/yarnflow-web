@@ -260,6 +260,13 @@
       "when": 1798170000000,
       "tag": "0036_transaction_locks",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798260000000,
+      "tag": "0037_year_end_map",
+      "breakpoints": true
     }
   ]
 }

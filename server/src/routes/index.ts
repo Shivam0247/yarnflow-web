@@ -13,6 +13,7 @@ import * as admin from '../services/admin.js';
 import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
 import * as tranLock from '../services/transactionLock.js';
+import * as yearEnd from '../services/yearEnd.js';
 import * as bankPrints from '../services/bankPrints.js';
 import * as importBills from '../services/importBills.js';
 import * as docs from '../services/documents.js';
@@ -545,6 +546,10 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/eway-bills/:id/einvoice', write((ctx, req) => eway.generateEinvoice(ctx, idParam(req))));
 
   /* ------------------------------------------------------------ accounts */
+  app.get('/api/year-end', read((ctx, req) => yearEnd.meta(ctx, q(req) as never)));
+  app.post('/api/year-end/run', write((ctx, req) => yearEnd.run(ctx, req.body)));
+  app.post('/api/year-end/revert', write((ctx, req) => yearEnd.revert(ctx, req.body)));
+  app.post('/api/year-end/stock-jv', write((ctx, req) => yearEnd.stockJv(ctx, req.body)));
   app.get('/api/transaction-locks', read((ctx) => tranLock.list(ctx)));
   app.get('/api/transaction-locks/detail', read((ctx, req) => tranLock.detail(ctx, q(req) as never)));
   app.put('/api/transaction-locks', write((ctx, req) => tranLock.save(ctx, req.body)));

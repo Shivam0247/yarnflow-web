@@ -55,7 +55,7 @@ class Component extends DCLogic {
     const G = {
       acc: [['Outstanding & ageing', 'Outstanding', '', 'out'], ['Opening balances', 'Ledger', '', '']],
       inv: [['Stock & godowns', 'Stock', '', 'stock'], ['Purchase stock', 'PurchaseStock', '', 'pstk'], ['Order report', 'OrderReport', '', 'ordr'], ['Stock ledger', 'Stock', '', ''], ['Godown transfer', 'Stock', '', ''], ['Lot & grade changes', 'Stock', '', '']],
-      util: [['Transaction lock', 'TransactionLock', '', 'tlock']],
+      util: [['Transaction lock', 'TransactionLock', '', 'tlock'], ['Year end process', 'YearEnd', '', 'yend']],
       rep: [['Account reports', 'Reports', '', 'rep'], ['Inventory reports', 'Reports', '', ''], ['GST & e-invoice', 'Reports', '', ''], ['E-way bill closure', 'Reports', '', '']]
     };
     const owner = {};

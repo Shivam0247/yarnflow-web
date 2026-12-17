@@ -99,7 +99,7 @@
 </nav>
 </sc-if>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","tlock","appr","ewb","adn","padj","payfl","lmul","lgrp","lcon","rall","rsp","rjv","rbank","rcash","rint","rccod","rtds","rmon","rgst","obill","ofifo","ofifom","oparty","oaging","sled","sgrp","tstk","spiv","ppstk","mis","isor","ipor","iost","idsp","ftb","fpl","fbs","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","tlock","yend","appr","ewb","adn","padj","payfl","lmul","lgrp","lcon","rall","rsp","rjv","rbank","rcash","rint","rccod","rtds","rmon","rgst","obill","ofifo","ofifom","oparty","oaging","sled","sgrp","tstk","spiv","ppstk","mis","isor","ipor","iost","idsp","ftb","fpl","fbs","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { open: null, col: null }; }
   componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {} }
@@ -148,7 +148,7 @@ class Component extends DCLogic {
     const G = {
       acc: [['Outstanding & ageing', 'Outstanding', '', 'out'], ['Opening balances', 'Ledger', '', '']],
       inv: [['Stock & godowns', 'Stock', '', 'stock'], ['Purchase stock', 'PurchaseStock', '', 'pstk'], ['Order report', 'OrderReport', '', 'ordr'], ['Stock ledger', 'Stock', '', ''], ['Godown transfer', 'Stock', '', ''], ['Lot & grade changes', 'Stock', '', '']],
-      util: [['Transaction lock', 'TransactionLock', '', 'tlock']],
+      util: [['Transaction lock', 'TransactionLock', '', 'tlock'], ['Year end process', 'YearEnd', '', 'yend']],
       rep: [['Account reports', 'Reports', '', 'rep'], ['Inventory reports', 'Reports', '', ''], ['GST & e-invoice', 'Reports', '', ''], ['E-way bill closure', 'Reports', '', '']]
     };
     const owner = {};
