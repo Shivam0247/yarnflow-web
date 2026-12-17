@@ -84,3 +84,41 @@ export async function shareOutstanding(ctx: Ctx, b: { qs?: string; channel?: str
   if (!done.length) throw badRequest(`No ${b.channel === 'email' ? 'email address' : 'WhatsApp number'} for ${missing.join(', ')}`);
   return { ok: true, sent: done, missing };
 }
+
+/**
+ * A report sent on WhatsApp / email from its screen (old Wh_FType REPORT: the register exported to PDF and sent to the
+ * numbers typed, with a caption): the print page of the report goes as a PDF.
+ */
+export async function shareReport(ctx: Ctx, b: { path?: string; caption?: string; mobiles?: string; channel?: string; to?: string }) {
+  const path = S(b.path);
+  if (!/^\/print\/[a-z-]+(\/[A-Za-z0-9_-]+)?(\?[^\s]*)?$/.test(path) || path.includes('..')) throw badRequest('This report cannot be sent');
+  const caption = S(b.caption).trim().slice(0, 200) || 'Report - ' + today();
+  if (b.channel === 'email') {
+    const addr = emailsOf(b.to);
+    if (!addr) throw badRequest('Enter the email address');
+    await ctx.db.execute(sql`insert into email_messages (company_id, form_type, bill_no, to_email, subject, body, attachments, status, user_id)
+      values (${ctx.companyId}, 'REPORT', ${caption.slice(0, 60)}, ${addr}, ${caption}, ${'Please find the report attached.'},
+        ${JSON.stringify([{ link: path, filename: caption.replace(/[\\/:*?"<>|]+/g, '_') + '.pdf' }])}::jsonb, 'PENDING', ${ctx.userId})`);
+    return { ok: true, sent: [addr] };
+  }
+  const nums = [...new Set(S(b.mobiles).split(/[,;\s]+/).map((x) => waNumber(x)).filter((x): x is string => !!x))];
+  if (!nums.length) throw badRequest('Enter the WhatsApp number (10 digits)');
+  const co = (await ctx.db.execute<Row>(sql`select coalesce(legal_name, name) as n from companies where id = ${ctx.companyId}`)).rows[0];
+  await insertWa(ctx, nums.map((mobile) => ({ formType: 'REPORT', msgType: 'PDF' as const, voucherId: null as never, billNo: caption.slice(0, 60), mobile, caption, attachment: path,
+    data: { head: { P_LegName: co?.n, CompanyName: co?.n }, items: [] } })));
+  return { ok: true, sent: nums.map((x) => '+' + x) };
+}
+
+/** a typed message to typed numbers (old FrmWhatsUp, Wh_FType MANUAL) */
+export async function shareManual(ctx: Ctx, b: { mobiles?: string; body?: string }) {
+  const body = S(b.body).replace(/\r/g, '').trim().slice(0, 4000);
+  if (!body) throw badRequest('Type the message');
+  const nums = [...new Set(S(b.mobiles).split(/[,;\s]+/).map((x) => waNumber(x)).filter((x): x is string => !!x))];
+  if (!nums.length) throw badRequest('Enter the WhatsApp number (10 digits)');
+  // the official API sends only approved templates to a person who has not written in the last 24 hours
+  if ((await sendMode(ctx)) === 'cloud') throw badRequest('A typed message goes only through the office-PC (linked) WhatsApp sender; the official API sends approved templates only');
+  for (const mobile of nums)
+    await ctx.db.execute(sql`insert into whatsapp_messages (company_id, form_type, msg_type, voucher_id, bill_no, mobile, body, caption, attachment, status, user_id, is_manual)
+      values (${ctx.companyId}, 'MANUAL', 'TEXT', null, ${'Manual'}, ${mobile}, ${body}, ${'Manual'}, null, 'PENDING', ${ctx.userId}, true)`);
+  return { ok: true, sent: nums.map((x) => '+' + x) };
+}

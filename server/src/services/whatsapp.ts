@@ -23,7 +23,11 @@ function stamp(v: unknown) {
 }
 /** first mobile number of a party, as 91XXXXXXXXXX */
 export function waNumber(m: unknown) {
-  const first = String(m ?? '').split(/[,/;\s]+/).map((x) => x.replace(/\D/g, '')).find((x) => x.length >= 10);
+  // "98250 11122" is one number; "9825011122 9099077151" is two (the first is taken)
+  const first = String(m ?? '').split(/[,/;]+/).map((part) => {
+    const tok = part.trim().split(/\s+/).map((x) => x.replace(/\D/g, '')).find((x) => x.length >= 10);
+    return tok ?? part.replace(/\D/g, '');
+  }).find((x) => x.length >= 10);
   if (!first) return null;
   const ten = first.slice(-10);
   return '91' + ten;
@@ -152,6 +156,30 @@ export async function enqueueFor(ctx: Ctx, voucherId: number) {
     });
   } catch {
     /* a message problem never blocks saving the document */
+  }
+}
+
+/**
+ * Party Master message (old Wh_FType PARTY_MASTER): a new party with a mobile gets the welcome text of the old
+ * template ("… truly appreciate you for begin our valued petron …"); never stops the save.
+ */
+export async function enqueuePartyWelcome(ctx: Ctx, accountId: number) {
+  try {
+    const t = await template(ctx, 'PARTY_MASTER');
+    if (!t || !t.isActive || !t.body.trim()) return;
+    const a = (await ctx.db.execute<Row>(sql`select a.name, coalesce(nullif(a.extra->>'P_OMobile', ''), a.mobile) as mobile, a.extra, a.gstin, a.address1, a.city
+      from accounts a where a.id = ${accountId}`)).rows[0];
+    if (!a) return;
+    const co = (await ctx.db.execute<Row>(sql`select name, coalesce(legal_name, name) as legal from companies where id = ${ctx.companyId}`)).rows[0];
+    const head: Row = { CompanyName: co?.name, P_LegName: co?.legal, P_Name: a.name, P_GSTNo: a.gstin ?? '', P_Add: a.address1 ?? '', UCreatedt: stamp(null) };
+    const msgs: Msg[] = [{ formType: 'PARTY_MASTER', msgType: 'TEXT', voucherId: null as never, billNo: String(a.name).slice(0, 60), mobile: waNumber(a.mobile), caption: 'Party Master',
+      body: fillTemplate(t.body, head).replace(/\r/g, ''), data: { head, items: [] } }];
+    const list: (Omit<Msg, 'msgType'> & { msgType: string; meta?: unknown })[] = (await sendMode(ctx)) === 'cloud' ? toCloud(msgs) : msgs;
+    for (const m of list)
+      await ctx.db.execute(sql`insert into whatsapp_messages (company_id, form_type, msg_type, voucher_id, bill_no, mobile, body, caption, attachment, status, user_id, meta)
+        values (${ctx.companyId}, ${m.formType}, ${m.msgType}, null, ${m.billNo}, ${m.mobile}, ${m.body ?? null}, ${m.caption ?? null}, null, ${m.mobile ? 'PENDING' : 'NO MOBILE'}, ${ctx.userId}, ${m.meta ? JSON.stringify(m.meta) : null}::jsonb)`);
+  } catch {
+    /* a message problem never blocks saving the party */
   }
 }
 

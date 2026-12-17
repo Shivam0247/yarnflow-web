@@ -16,7 +16,7 @@ import CSS from './Registers.css?raw';
 const SIDE = { all: 'rall', salpur: 'rsp', journal: 'rjv', bank: 'rbank', cash: 'rcash', interest: 'rint', ccod: 'rccod', tds: 'rtds', monthly: 'rmon', gst: 'rgst',
   osbill: 'obill', osfifo: 'ofifo', osfifom: 'ofifom', osparty: 'oparty', osaging: 'oaging', stkled: 'sled', stkgrp: 'sgrp', trdstk: 'tstk', stkpivot: 'spiv', soreg: 'isor', poreg: 'ipor', dispreg: 'idsp', mis: 'mis' };
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { meta: null, key: 'salpur', format: '', choice: '', from: '', to: '', rate: '18', cos: {}, data: null, q: '', grouped: true, sort: null, note: '', err: false, busy: false }; }
+  constructor(p) { super(p); this.state = { meta: null, key: 'salpur', format: '', choice: '', from: '', to: '', rate: '18', cos: {}, data: null, q: '', grouped: true, sort: null, note: '', err: false, busy: false, wa: { open: false, mobiles: '', caption: '' }, lastQs: '' }; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   iso(v) { const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(String(v || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; }
   dmy(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
@@ -51,6 +51,11 @@ class Component extends DCLogic {
     const cos = Object.keys(st.cos).filter((k) => st.cos[k]);
     if (!cos.length) return this.setState({ note: 'Please Select Company', err: true });
     this.setState({ busy: true, note: 'Loading…', err: false });
+    // the same register as a print page (sent as a PDF on WhatsApp)
+    const pq = new URLSearchParams({ key: st.key, format: st.format, from, to, companies: cos.join(',') });
+    if (st.choice && !String(st.format).startsWith('s:')) pq.set('choice', st.choice);
+    if (st.rate) pq.set('rate', st.rate);
+    this.setState({ lastQs: pq.toString() });
     try {
       let data;
       if (String(st.format).startsWith('s:')) {
@@ -132,7 +137,12 @@ class Component extends DCLogic {
         format: (e) => this.setState({ format: e.target.value, data: null }), choice: (e) => this.setState({ choice: e.target.value, data: null }), rate: (e) => this.setState({ rate: e.target.value }),
         q: (e) => this.setState({ q: e.target.value }), grouped: () => this.setState({ grouped: !st.grouped })
       },
-      act: { show: () => this.show(), excel: () => this.excel(), print: () => window.print() }
+      act: { show: () => this.show(), excel: () => this.excel(), print: () => window.print(), wa: () => this.setState({ wa: { open: true, mobiles: st.wa.mobiles, caption: st.wa.caption || ((d && (d.format || d.name)) || r.name) } }) },
+      wa: { open: !!st.wa.open, mobiles: st.wa.mobiles, caption: st.wa.caption,
+        setM: (e) => this.setState({ wa: { ...this.state.wa, mobiles: e.target.value } }), setC: (e) => this.setState({ wa: { ...this.state.wa, caption: e.target.value } }),
+        close: () => this.setState({ wa: { ...this.state.wa, open: false } }),
+        send: async () => { const a = this.api(); if (!a) return; try { const res = await a.post('/share/report', { path: '/print/registers?' + this.state.lastQs, caption: this.state.wa.caption, mobiles: this.state.wa.mobiles });
+          this.setState({ wa: { ...this.state.wa, open: false }, note: 'Queued on WhatsApp to ' + res.sent.join(', '), err: false }); } catch (e) { this.setState({ note: a.message(e), err: true }); } } }
     };
   }
 }
@@ -269,7 +279,33 @@ class RegistersView extends Component {
             <button className="btn" type="button" onClick={v.act?.print} disabled={v.noRows}>
               Print
             </button>
+            {' '}
+            <button className="btn" type="button" onClick={v.act?.wa} disabled={v.noRows}>
+              WhatsApp
+            </button>
           </div>
+          {v.wa?.open ? (
+            <>
+              <div className="bar2" style={{"gap":"8px"}}>
+                <span className="mu">
+                  Send this register as PDF on WhatsApp
+                </span>
+                {' '}
+                <input className="inp" type="text" aria-label="WhatsApp numbers" placeholder="Mobile no. (more than one with commas)" value={v.wa?.mobiles} onChange={v.wa?.setM} style={{"width":"280px"}} />
+                {' '}
+                <input className="inp" type="text" aria-label="Caption" placeholder="Caption" value={v.wa?.caption} onChange={v.wa?.setC} style={{"width":"260px"}} />
+                {' '}
+                <button className="btn pr" type="button" onClick={v.wa?.send}>
+                  Send
+                </button>
+                {' '}
+                <button className="btn" type="button" onClick={v.wa?.close}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : null}
+          {' '}
           {v.hasNote ? (
             <>
               <div className="note2" role="status">

@@ -36,6 +36,9 @@ export const TEMPLATES: Tpl[] = [
   { name: 'yf_bank_payment', label: 'Bank payment', doc: false,
     body: `Dt. & Tm. : {{1}}\nCompany Name : {{2}}\nMsg : {{3}}\nAc: {{4}}\nInv.: {{5}}\nChq: {{6}}\nDt: {{7}} Amt: {{8}}\n\nBest Regards. {{9}}\n${PHONE}`,
     example: ['23-11-2026 12:49:33 PM', 'SHREE UMIYA YARN PVT.LTD', 'Payment Made Through RTGS', 'RELIANCE INDUSTRIES LTD', '2690070904,2690070905', '000456', '21-11-2026', '450000.00', 'SHREE UMIYA YARN PVT.LTD'] },
+  { name: 'yf_party_welcome', label: 'New party (Party Master)', doc: false,
+    body: '{{1}} truly appreciate you for begin our valued petron.\nWe strive to honor the trust you have placed in us, rest assured that we will continue to\nprovide you our very best services ahead in future.\nBest Regards. {{2}}',
+    example: ['SHREE UMIYA YARN PVT.LTD', 'SHREE UMIYA YARN PVT.LTD'] },
   { name: 'yf_document', label: 'Document PDF (debit / credit note, party outstanding)', doc: true,
     body: `Document: {{1}}\n\nBest Regards. {{2}}\n${PHONE}`,
     example: ['Vch.No. - 3688 - OMKAR FILAMENTS(DEALER) - 16-11-2026', 'SHREE UMIYA YARN PVT.LTD'] }
@@ -63,6 +66,8 @@ function paramsOf(name: string, h: Row, items: Row[]): string[] {
     case 'yf_sale_order':
       return [h.Sal_Date, h.Billno, h.PARTYGROUPNAME, h.P_Name, h.P_GSTNo, h.P_Add, h.DelP_Add, h.P_ContPerName, h.PartyMobileNo, h.Sal_Crdays, h.ISBLOCK, h.Rmk, h.BrokerName, h.Staggering,
         h.PARTYGROUPOS, h.PARTYGROUPMAXOSDAYS, h.PARTYGROUPPENDINGQTY, join([['Brand', 'Brand'], ['I_Name', 'Denier'], ['LotNo', 'Lot'], ['Grade', 'Grade'], ['SalS_Qty', 'Qty'], ['SalS_Rate', 'Rate']])].map((x) => blank(x));
+    case 'yf_party_welcome':
+      return [h.CompanyName, h.CompanyName].map((x) => blank(x));
     case 'yf_bank_receipt':
       return [h.UCreatedt, h.CompanyName, h.P_Name, h.RecS_BillNo, h.PCheckNo, h.Ch_Date, h.RecS_Amount, h.CompanyName].map((x) => blank(x));
     case 'yf_bank_payment':
@@ -85,7 +90,7 @@ export function toCloud(msgs: Msg[]) {
     const h = m.data?.head ?? {}, items = m.data?.items ?? [];
     let name = '', pdf: Msg | undefined;
     if (m.msgType === 'TEXT') {
-      name = { SAL: 'yf_sale_bill', SALRTN: 'yf_sale_return', SalOrder: 'yf_sale_order', BANKREC: 'yf_bank_receipt', BANKPAY: 'yf_bank_payment' }[m.formType] ?? '';
+      name = { SAL: 'yf_sale_bill', SALRTN: 'yf_sale_return', SalOrder: 'yf_sale_order', BANKREC: 'yf_bank_receipt', BANKPAY: 'yf_bank_payment', PARTY_MASTER: 'yf_party_welcome' }[m.formType] ?? '';
       if (TPL[name]?.doc) pdf = msgs.find((x) => x.msgType === 'PDF' && x.mobile === m.mobile && x.attachment?.startsWith('/print/' + (m.formType === 'SAL' ? 'sale-bills' : 'sale-returns')));
       if (TPL[name]?.doc && !pdf) pdf = { ...m, msgType: 'PDF', caption: `Bill - ${h.Billno} - ${h.P_Name} - ${h.Sal_Date}`, attachment: `/print/${m.formType === 'SAL' ? 'sale-bills' : 'sale-returns'}/${m.voucherId}` };
     }

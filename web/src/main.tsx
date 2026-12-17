@@ -13,6 +13,7 @@ const ReportPage = lazy(() => import('@/print/ReportPage'));
 const OutstandingPrint = lazy(() => import('@/print/OutstandingPrint'));
 const GridPrint = lazy(() => import('@/print/GridPrint'));
 const LedgerPrint = lazy(() => import('@/print/LedgerPrint'));
+const RegisterPrint = lazy(() => import('@/print/RegisterPrint'));
 const SlipPrint = lazy(() => import('@/print/BankPrints').then((m) => ({ default: m.SlipPrint })));
 const ChequePrint = lazy(() => import('@/print/BankPrints').then((m) => ({ default: m.ChequePrint })));
 
@@ -66,6 +67,7 @@ const router = createBrowserRouter([
       ...PAGES.map(({ path, Component }) => ({ path, element: <Component /> })),
       { path: '/print/outstanding', element: <OutstandingPrint /> },
       { path: '/print/ledgers', element: <LedgerPrint /> },
+      { path: '/print/registers', element: <RegisterPrint /> },
       { path: '/print/bank-slip', element: <SlipPrint /> },
       { path: '/print/cheques', element: <ChequePrint /> },
       { path: '/print/grid/:kind', element: <GridPrint /> },

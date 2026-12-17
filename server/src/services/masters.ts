@@ -4,6 +4,7 @@
  * One generic CRUD driven by a zod schema per master.
  */
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { enqueuePartyWelcome } from './whatsapp.js';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
@@ -398,6 +399,8 @@ export async function createMaster(ctx: Ctx, def: MasterDef, raw: unknown) {
   if (data.isDefault) await clearDefault(ctx, def, data);
   const [row] = await ctx.db.insert(def.table).values({ ...(PERSON_ROLES[def.slug] && !data.role ? { role: PERSON_ROLES[def.slug][0] } : {}), ...(VALUE_KINDS[def.slug] ? { kind: VALUE_KINDS[def.slug] } : {}), ...data, companyId: cid(ctx, def) } as never).returning();
   await audit(ctx, def.slug, (row as { id: number }).id, 'CREATE', `${def.label} ${(data.name ?? data.number ?? data.code) as string} created`);
+  // old Party Master: a new party gets the welcome WhatsApp (template PARTY_MASTER)
+  if (def.slug === 'accounts' && ['CUSTOMER', 'SUPPLIER'].includes(String(data.kind))) await enqueuePartyWelcome(ctx, (row as { id: number }).id);
   return getMaster(ctx, def, (row as { id: number }).id);
 }
 

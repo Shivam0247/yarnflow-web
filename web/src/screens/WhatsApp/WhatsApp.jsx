@@ -11,7 +11,7 @@ import CSS from './WhatsApp.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { filter: 'PENDING', form: '', q: '', from: '', to: '', selId: null, tpl: false, tsel: null, edit: {} }; this.tok = 0; }
+  constructor(p) { super(p); this.state = { filter: 'PENDING', form: '', q: '', from: '', to: '', selId: null, tpl: false, tsel: null, edit: {}, nm: { open: false, mobiles: '', body: '', done: '' } }; this.tok = 0; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   componentDidMount() { this.load(); this.loadSet(); this.iv = setInterval(() => { if (!this.state.tpl && !this.state.set) this.load(); }, 15000); }
   async loadSet() { const api = this.api(); if (!api) return; try { const s = await api.get('/whatsapp/settings'); this.setState({ cfg: s, form0: s }); } catch (e) {} }
@@ -34,10 +34,19 @@ class Component extends DCLogic {
       this.setState({ done: (status === 'SENT' ? '✓ Marked sent ' : 'Skipped ') + (m.billNo || ''), selId: next ? next.id : null }); await this.load(); }
     catch (e) { this.setState({ done: api.message(e) }); }
   }
+  async sendManual() {
+    const api = typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; if (!api) return;
+    const nm = this.state.nm;
+    try { const r = await api.post('/share/manual', { mobiles: nm.mobiles, body: nm.body }); this.setState({ nm: { open: true, mobiles: '', body: '', done: 'Queued to ' + r.sent.join(', ') } }); try { this.load && this.load(); } catch (e) {} }
+    catch (e) { this.setState({ nm: { ...this.state.nm, done: api.message(e) } }); }
+  }
   renderVals() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const cfg = st.cfg || {};
-    const FORMS = [['', 'All messages'], ['SAL', 'Sale bill'], ['SalOrder', 'Sale order'], ['BANKREC', 'Bank receipt'], ['BANKPAY', 'Bank payment'], ['DBNT', 'Debit note'], ['CRNT', 'Credit note'], ['SALRTN', 'Sale return'], ['PARTY_MASTER', 'New party']];
-    const LBL = Object.fromEntries(FORMS); const SHORT = { SAL: 'SB', SalOrder: 'SO', BANKREC: 'BR', BANKPAY: 'BP', DBNT: 'DN', CRNT: 'CN', SALRTN: 'SR' };
+    const nmS = st.nm || { open: false, mobiles: '', body: '', done: '' };
+    const nm = { open: !!nmS.open, mobiles: nmS.mobiles, body: nmS.body, done: nmS.done, toggle: () => this.setState({ nm: { ...nmS, open: !nmS.open, done: '' } }),
+      setM: (e) => this.setState({ nm: { ...this.state.nm, mobiles: e.target.value } }), setB: (e) => this.setState({ nm: { ...this.state.nm, body: e.target.value } }), send: () => this.sendManual() };
+    const FORMS = [['', 'All messages'], ['SAL', 'Sale bill'], ['SalOrder', 'Sale order'], ['BANKREC', 'Bank receipt'], ['BANKPAY', 'Bank payment'], ['DBNT', 'Debit note'], ['CRNT', 'Credit note'], ['SALRTN', 'Sale return'], ['PARTY_MASTER', 'New party'], ['OUTSTANDING', 'Outstanding'], ['REPORT', 'Report'], ['MANUAL', 'Manual message']];
+    const LBL = Object.fromEntries(FORMS); const SHORT = { SAL: 'SB', SalOrder: 'SO', BANKREC: 'BR', BANKPAY: 'BP', DBNT: 'DN', CRNT: 'CN', SALRTN: 'SR', PARTY_MASTER: 'PM', OUTSTANDING: 'OS', REPORT: 'RP', MANUAL: 'MM' };
     const tone = (s) => s === 'SENT' || s === 'DELIVERED' || s === 'READ' ? 't-green' : s === 'PENDING' ? 't-orange' : s === 'NO MOBILE' || s === 'FAILED' ? 't-red' : 't-gray';
     const pad = (n) => String(n).padStart(2, '0');
     const when = (t) => { if (!t) return ''; const d = new Date(t); return pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -51,7 +60,7 @@ class Component extends DCLogic {
     const tpls = (st.tpls || []).map((t) => ({ ...t, ...(st.edit[t.formType] || {}) }));
     const tSel = tpls.find((t) => t.formType === st.tsel) || tpls[0] || null;
     const setT = (k, v) => tSel && this.setState({ edit: { ...st.edit, [tSel.formType]: { ...(st.edit[tSel.formType] || {}), [k]: v } }, tdone: '' });
-    return {
+    return { nm,
       theme, pendingN: c.PENDING || 0, q: st.q,
       setQ: (e) => { const v = e.target.value; this.setState({ q: v }); clearTimeout(this.qt); this.qt = setTimeout(() => this.load(), 300); },
       tplBtn: st.tpl ? 'btn pr' : 'btn', toggleTpl: () => { const on = !st.tpl; this.setState({ tpl: on, set: false }); if (on && !st.tpls) this.loadTpl(); },
@@ -131,7 +140,29 @@ class WhatsAppView extends Component {
                 </Fragment>
               ))}
             </select>
+            {' '}
+            <button className="btn" type="button" onClick={v.nm?.toggle}>
+              New message
+            </button>
           </header>
+          {v.nm?.open ? (
+            <>
+              <div style={{"display":"flex","gap":"8px","alignItems":"flex-start","padding":"10px 16px","borderBottom":"1px solid var(--bd, #333)","flexWrap":"wrap"}}>
+                <input className="inp" type="text" aria-label="Mobile numbers" placeholder="Mobile no. (more than one with commas)" value={v.nm?.mobiles} onChange={v.nm?.setM} style={{"width":"260px"}} />
+                {' '}
+                <textarea className="inp" aria-label="Message" placeholder="Message" rows="3" value={v.nm?.body} onChange={v.nm?.setB} style={{"flex":"1","minWidth":"320px","height":"auto","padding":"6px 10px","fontFamily":"inherit"}} />
+                {' '}
+                <button className="btn pr" type="button" onClick={v.nm?.send}>
+                  Send
+                </button>
+                {' '}
+                <span className="muted" style={{"fontSize":"13px","alignSelf":"center"}}>
+                  {v.nm?.done}
+                </span>
+              </div>
+            </>
+          ) : null}
+          {' '}
           {v.showList ? (
             <>
               <div className="split">

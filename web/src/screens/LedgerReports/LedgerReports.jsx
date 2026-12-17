@@ -16,7 +16,7 @@ import CSS from './LedgerReports.css?raw';
 // every account of the ticked groups; account confirmation takes either.
 const MODES = [['multiple', 'Multiple ledger', 'lmul'], ['group', 'Group wise ledger', 'lgrp'], ['confirm', 'Account confirmation', 'lcon']];
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { lk: null, meta: null, mode: 'multiple', format: '', from: '', to: '', cos: {}, grs: {}, acs: {}, gq: '', aq: '', onlyTxn: false, opening: true, note: '' }; }
+  constructor(p) { super(p); this.state = { lk: null, meta: null, mode: 'multiple', format: '', from: '', to: '', cos: {}, grs: {}, acs: {}, gq: '', aq: '', onlyTxn: false, opening: true, note: '', ok: '', wa: { open: false, mobiles: '', caption: '' } }; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   iso(v) { const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(String(v || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; }
   dmy(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
@@ -38,7 +38,14 @@ class Component extends DCLogic {
     const lk = this.state.lk; if (!lk) return [];
     return (lk.ledgers || []).map((a) => ({ id: a.id, name: a.name, groupId: a.groupId, group: a.groupName || '', city: a.city || '' }));
   }
-  preview() {
+  preview() { const qs = this.qs(); if (qs) { try { window.open('/print/ledgers?' + qs, '_blank'); } catch (e) {} } }
+  async sendWa() {
+    const api = this.api(); const qs = this.qs(); if (!api || !qs) return;
+    try { const r = await api.post('/share/report', { path: '/print/ledgers?' + qs, caption: this.state.wa.caption, mobiles: this.state.wa.mobiles });
+      this.setState({ wa: { ...this.state.wa, open: false }, ok: 'Queued on WhatsApp to ' + r.sent.join(', ') }); }
+    catch (e) { this.setState({ note: api.message(e) }); }
+  }
+  qs() {
     const st = this.state; const from = this.iso(st.from), to = this.iso(st.to);
     if (!from || !to) return this.setState({ note: 'Please Enter Date' });
     const cos = Object.keys(st.cos).filter((k) => st.cos[k]);
@@ -51,8 +58,7 @@ class Component extends DCLogic {
     this.setState({ note: '' });
     const p = { format: st.format, from, to, companies: cos.join(','), onlyTxn: st.onlyTxn ? '1' : '0', opening: st.opening ? '1' : '0' };
     if (grs.length) p.groups = grs.join(','); if (acs.length) p.accounts = acs.join(',');
-    const qs = Object.keys(p).map((k) => k + '=' + encodeURIComponent(p[k])).join('&');
-    try { window.open('/print/ledgers?' + qs, '_blank'); } catch (e) {}
+    return Object.keys(p).map((k) => k + '=' + encodeURIComponent(p[k])).join('&');
   }
   renderVals() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const api = this.api();
@@ -83,8 +89,11 @@ class Component extends DCLogic {
         onlyTxn: () => this.setState({ onlyTxn: !st.onlyTxn }), opening: () => this.setState({ opening: !st.opening }),
         gq: (e) => this.setState({ gq: e.target.value }), aq: (e) => this.setState({ aq: e.target.value })
       },
+      wa: { open: !!st.wa.open, mobiles: st.wa.mobiles, caption: st.wa.caption, setM: (e) => this.setState({ wa: { ...this.state.wa, mobiles: e.target.value } }),
+        setC: (e) => this.setState({ wa: { ...this.state.wa, caption: e.target.value } }), close: () => this.setState({ wa: { ...this.state.wa, open: false } }), send: () => this.sendWa() },
+      hasOk: !!st.ok, ok: st.ok,
       act: {
-        preview: () => this.preview(),
+        preview: () => this.preview(), wa: () => this.setState({ wa: { ...st.wa, open: true, caption: st.wa.caption || st.format }, ok: '' }),
         coAll: () => this.setState({ cos: Object.fromEntries(meta.companies.map((c) => [c.id, true])) }), coNone: () => this.setState({ cos: {} }),
         grAll: () => this.setState({ grs: { ...st.grs, ...Object.fromEntries(grs.map((g) => [g.id, true])) } }), grNone: () => this.setState({ grs: {} }),
         acAll: () => this.setState({ acs: { ...st.acs, ...Object.fromEntries(acs.map((a) => [a.id, true])) } }), acNone: () => this.setState({ acs: {} })
@@ -173,7 +182,43 @@ class LedgerReportsView extends Component {
             <button className="btn pr" type="button" onClick={v.act?.preview}>
               Preview
             </button>
+            {' '}
+            <button className="btn" type="button" onClick={v.act?.wa}>
+              WhatsApp
+            </button>
           </div>
+          {v.wa?.open ? (
+            <>
+              <div className="top">
+                <span style={{"fontSize":"13px"}}>
+                  Send the preview as PDF on WhatsApp
+                </span>
+                {' '}
+                <input className="inp" type="text" aria-label="WhatsApp numbers" placeholder="Mobile no. (more than one with commas)" value={v.wa?.mobiles} onChange={v.wa?.setM} style={{"width":"280px"}} />
+                {' '}
+                <input className="inp" type="text" aria-label="Caption" placeholder="Caption" value={v.wa?.caption} onChange={v.wa?.setC} style={{"width":"260px"}} />
+                {' '}
+                <button className="btn pr" type="button" onClick={v.wa?.send}>
+                  Send
+                </button>
+                {' '}
+                <button className="btn" type="button" onClick={v.wa?.close}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : null}
+          {' '}
+          {v.hasOk ? (
+            <>
+              <div className="note2" role="status">
+                <span className="tag">
+                  {v.ok}
+                </span>
+              </div>
+            </>
+          ) : null}
+          {' '}
           {v.hasNote ? (
             <>
               <div className="note2" role="status">

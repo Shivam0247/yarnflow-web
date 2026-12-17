@@ -70,7 +70,14 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 <div class="bc"><span>WhatsApp log</span><span class="tag t-orange">{{pendingN}} to send</span><span class="{{senderCls}}" title="{{senderTip}}">{{senderTxt}}</span></div>
 <input class="inp" type="search" placeholder="Bill no, mobile or text" aria-label="Search messages" style="width: 240px" value="{{q}}" onChange="{{setQ}}">
 <select class="stsel" aria-label="Filter" value="{{tabSel}}" onChange="{{pickTab}}"><sc-for list="{{filters}}" as="t" hint-placeholder-count="5"><option value="{{t.k}}">{{t.ol}}</option></sc-for></select>
+<button class="btn" type="button" onClick="{{nm.toggle}}">New message</button>
 </header>
+<sc-if value="{{nm.open}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 8px; align-items: flex-start; padding: 10px 16px; border-bottom: 1px solid var(--bd, #333); flex-wrap: wrap">
+<input class="inp" type="text" aria-label="Mobile numbers" placeholder="Mobile no. (more than one with commas)" value="{{nm.mobiles}}" onChange="{{nm.setM}}" style="width: 260px">
+<textarea class="inp" aria-label="Message" placeholder="Message" rows="3" value="{{nm.body}}" onChange="{{nm.setB}}" style="flex: 1; min-width: 320px; height: auto; padding: 6px 10px; font-family: inherit"></textarea>
+<button class="btn pr" type="button" onClick="{{nm.send}}">Send</button>
+<span class="muted" style="font-size: 13px; align-self: center">{{nm.done}}</span>
+</div></sc-if>
 <sc-if value="{{showList}}">
 <div class="split">
 <div class="lp">
@@ -162,7 +169,7 @@ textarea.inp{height:84px;padding:8px 10px;width:100%;resize:vertical}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"$preview":{"width":1440,"height":960}}'>
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { filter: 'PENDING', form: '', q: '', from: '', to: '', selId: null, tpl: false, tsel: null, edit: {} }; this.tok = 0; }
+  constructor(p) { super(p); this.state = { filter: 'PENDING', form: '', q: '', from: '', to: '', selId: null, tpl: false, tsel: null, edit: {}, nm: { open: false, mobiles: '', body: '', done: '' } }; this.tok = 0; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   componentDidMount() { this.load(); this.loadSet(); this.iv = setInterval(() => { if (!this.state.tpl && !this.state.set) this.load(); }, 15000); }
   async loadSet() { const api = this.api(); if (!api) return; try { const s = await api.get('/whatsapp/settings'); this.setState({ cfg: s, form0: s }); } catch (e) {} }
@@ -185,10 +192,19 @@ class Component extends DCLogic {
       this.setState({ done: (status === 'SENT' ? '✓ Marked sent ' : 'Skipped ') + (m.billNo || ''), selId: next ? next.id : null }); await this.load(); }
     catch (e) { this.setState({ done: api.message(e) }); }
   }
+  async sendManual() {
+    const api = typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; if (!api) return;
+    const nm = this.state.nm;
+    try { const r = await api.post('/share/manual', { mobiles: nm.mobiles, body: nm.body }); this.setState({ nm: { open: true, mobiles: '', body: '', done: 'Queued to ' + r.sent.join(', ') } }); try { this.load && this.load(); } catch (e) {} }
+    catch (e) { this.setState({ nm: { ...this.state.nm, done: api.message(e) } }); }
+  }
   renderVals() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const cfg = st.cfg || {};
-    const FORMS = [['', 'All messages'], ['SAL', 'Sale bill'], ['SalOrder', 'Sale order'], ['BANKREC', 'Bank receipt'], ['BANKPAY', 'Bank payment'], ['DBNT', 'Debit note'], ['CRNT', 'Credit note'], ['SALRTN', 'Sale return'], ['PARTY_MASTER', 'New party']];
-    const LBL = Object.fromEntries(FORMS); const SHORT = { SAL: 'SB', SalOrder: 'SO', BANKREC: 'BR', BANKPAY: 'BP', DBNT: 'DN', CRNT: 'CN', SALRTN: 'SR' };
+    const nmS = st.nm || { open: false, mobiles: '', body: '', done: '' };
+    const nm = { open: !!nmS.open, mobiles: nmS.mobiles, body: nmS.body, done: nmS.done, toggle: () => this.setState({ nm: { ...nmS, open: !nmS.open, done: '' } }),
+      setM: (e) => this.setState({ nm: { ...this.state.nm, mobiles: e.target.value } }), setB: (e) => this.setState({ nm: { ...this.state.nm, body: e.target.value } }), send: () => this.sendManual() };
+    const FORMS = [['', 'All messages'], ['SAL', 'Sale bill'], ['SalOrder', 'Sale order'], ['BANKREC', 'Bank receipt'], ['BANKPAY', 'Bank payment'], ['DBNT', 'Debit note'], ['CRNT', 'Credit note'], ['SALRTN', 'Sale return'], ['PARTY_MASTER', 'New party'], ['OUTSTANDING', 'Outstanding'], ['REPORT', 'Report'], ['MANUAL', 'Manual message']];
+    const LBL = Object.fromEntries(FORMS); const SHORT = { SAL: 'SB', SalOrder: 'SO', BANKREC: 'BR', BANKPAY: 'BP', DBNT: 'DN', CRNT: 'CN', SALRTN: 'SR', PARTY_MASTER: 'PM', OUTSTANDING: 'OS', REPORT: 'RP', MANUAL: 'MM' };
     const tone = (s) => s === 'SENT' || s === 'DELIVERED' || s === 'READ' ? 't-green' : s === 'PENDING' ? 't-orange' : s === 'NO MOBILE' || s === 'FAILED' ? 't-red' : 't-gray';
     const pad = (n) => String(n).padStart(2, '0');
     const when = (t) => { if (!t) return ''; const d = new Date(t); return pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -202,7 +218,7 @@ class Component extends DCLogic {
     const tpls = (st.tpls || []).map((t) => ({ ...t, ...(st.edit[t.formType] || {}) }));
     const tSel = tpls.find((t) => t.formType === st.tsel) || tpls[0] || null;
     const setT = (k, v) => tSel && this.setState({ edit: { ...st.edit, [tSel.formType]: { ...(st.edit[tSel.formType] || {}), [k]: v } }, tdone: '' });
-    return {
+    return { nm,
       theme, pendingN: c.PENDING || 0, q: st.q,
       setQ: (e) => { const v = e.target.value; this.setState({ q: v }); clearTimeout(this.qt); this.qt = setTimeout(() => this.load(), 300); },
       tplBtn: st.tpl ? 'btn pr' : 'btn', toggleTpl: () => { const on = !st.tpl; this.setState({ tpl: on, set: false }); if (on && !st.tpls) this.loadTpl(); },

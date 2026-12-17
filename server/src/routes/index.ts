@@ -690,6 +690,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   // share buttons on documents and the outstanding report
   app.post('/api/share/whatsapp/:id', write((ctx, req) => share.whatsappDoc(ctx, idParam(req))));
   app.post('/api/share/email/:id', write((ctx, req) => share.emailDoc(ctx, idParam(req), (req.body as { to?: string })?.to)));
+  app.post('/api/share/manual', write((ctx, req) => share.shareManual(ctx, (req.body ?? {}) as never)));
+  app.post('/api/share/report', write((ctx, req) => share.shareReport(ctx, (req.body ?? {}) as never)));
   app.post('/api/share/outstanding', write((ctx, req) => share.shareOutstanding(ctx, (req.body ?? {}) as never)));
   app.get('/api/email/messages', read((ctx, req) => mail.listEmails(ctx, q(req))));
   app.post('/api/email/messages/:id/retry', write((ctx, req) => mail.setStatus(ctx, idParam(req), 'PENDING')));
