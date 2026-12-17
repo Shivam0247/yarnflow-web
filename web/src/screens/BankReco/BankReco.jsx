@@ -2,7 +2,7 @@
 // BankReco — converted 1:1 from the YarnFlow design (BankReco.dc.html).
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
-import { DCLogic, useTheme } from '@/dc/runtime';
+import { DCLogic, useTheme, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import DateRange from '@/components/DateRange/DateRange';
 import Sidebar from '@/components/Sidebar/Sidebar';
@@ -11,7 +11,58 @@ import Sidebar from '@/components/Sidebar/Sidebar';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { f: { bankId: '', from: '', to: '', show: 'pending', cd: '' }, data: null, cd: {}, on: {}, note: '', err: false, busy: false }; }
+  constructor(p) { super(p); this.state = { f: { bankId: '', from: '', to: '', show: 'pending', cd: '' }, data: null, cd: {}, on: {}, note: '', err: false, busy: false, auto: { open: false, woc: false, oam: false, lines: null, res: null } }; }
+  addDays(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // old FrmBankReco: on unsaved changes switching the view asks "Want To Save ?"
+  async guard() { if (!Object.keys(this.state.cd).length) return; let yes = false; try { yes = window.confirm('Want To Save ?'); } catch (e) {} if (yes) await this.save(true); }
+  excelDate(v, X) {
+    if (v == null || v === '') return null;
+    if (typeof v === 'number') { const d = X.SSF.parse_date_code(v); return d ? d.y + '-' + String(d.m).padStart(2, '0') + '-' + String(d.d).padStart(2, '0') : null; }
+    const s = String(v).trim(); let m = /^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{2,4})/.exec(s);
+    if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
+    m = /^(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ,]+(\d{2,4})/.exec(s);
+    if (m) { const mo = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(m[2].toLowerCase()) + 1; if (mo) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + String(mo).padStart(2, '0') + '-' + m[1].padStart(2, '0'); } }
+    m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? m[0] : null;
+  }
+  async readStatement(file) {
+    const X = await import('@e965/xlsx'); const wb = X.read(await file.arrayBuffer(), { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]]; const aoa = X.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    // find the header row: the first row naming a date and a withdrawal/debit or deposit/credit column
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+    let h = -1, col = {};
+    for (let i = 0; i < Math.min(aoa.length, 60); i++) {
+      const r = aoa[i].map(norm); const find = (...ks) => r.findIndex((c) => ks.some((k) => c === k || c.startsWith(k)));
+      const c = { date: find('txndate', 'transactiondate', 'trandate', 'date', 'valuedate'), chq: find('chequeno', 'chqno', 'chq', 'cheque', 'refno', 'chqrefno', 'instrument', 'reference'),
+        desc: find('narration', 'description', 'particulars', 'remarks', 'details'), dr: find('withdrawal', 'debit', 'dr', 'withdrawalamt'), cr: find('deposit', 'credit', 'cr', 'depositamt'), amt: find('amount'), drcr: find('drcr', 'type', 'crdr') };
+      if (c.date >= 0 && (c.dr >= 0 || c.cr >= 0 || c.amt >= 0)) { h = i; col = c; break; }
+    }
+    if (h < 0) throw new Error('Could not find the header row (Date and Withdrawal / Deposit columns) in ' + file.name);
+    const num = (v) => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')); return isFinite(n) ? n : 0; };
+    const lines = [];
+    for (let i = h + 1; i < aoa.length; i++) {
+      const r = aoa[i]; const date = this.excelDate(r[col.date], X); if (!date) continue;
+      let dr = col.dr >= 0 ? num(r[col.dr]) : 0, cr = col.cr >= 0 ? num(r[col.cr]) : 0;
+      if (col.dr < 0 && col.cr < 0 && col.amt >= 0) { const a = num(r[col.amt]); const t = String(col.drcr >= 0 ? r[col.drcr] : '').toUpperCase(); if (t.startsWith('D')) dr = Math.abs(a); else if (t.startsWith('C')) cr = Math.abs(a); else if (a < 0) dr = -a; else cr = a; }
+      if (!dr && !cr) continue;
+      lines.push({ date, chq: col.chq >= 0 ? String(r[col.chq] || '').trim().slice(0, 40) : '', desc: col.desc >= 0 ? String(r[col.desc] || '').trim().slice(0, 300) : '', dr: Math.abs(dr), cr: Math.abs(cr) });
+    }
+    return lines;
+  }
+  async autoMatch() {
+    const api = this.api(); const st = this.state; const a = st.auto; if (!api) return;
+    if (!a.lines || !a.lines.length) { this.setState({ note: 'Choose the bank statement Excel first', err: true }); return; }
+    const dates = a.lines.map((l) => l.date).sort(); this.setState({ busy: true, note: 'Matching ' + a.lines.length + ' statement lines…', err: false });
+    try { const res = await api.post('/bank-reco/auto-match', { bankId: Number(st.f.bankId), from: dates[0], to: dates[dates.length - 1], withoutCheque: a.woc, onlyAmount: a.oam, lines: a.lines });
+      this.setState({ busy: false, note: '', auto: { ...this.state.auto, res } }); }
+    catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
+  }
+  async exportExcel() {
+    const st = this.state; if (!st.data) return; const X = await import('@e965/xlsx');
+    const head = ['Date', 'Voucher No', 'Description', 'Bank Name', 'Cheque No', 'Clearing Date', 'Slip No', 'Type', 'Deposit', 'Withdrawal', 'Remark'];
+    const body = st.data.rows.map((r) => [this.dmy(r.date), r.number, r.party || '', r.partyBank || '', r.chequeNo || '', st.cd[r.id] !== undefined ? st.cd[r.id] : (r.clearedDate || ''), r.slipNo || '', r.type, r.deposit || 0, r.withdrawal || 0, r.remark || '']);
+    const ws = X.utils.aoa_to_sheet([head, ...body]); const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'BankReco');
+    X.writeFile(wb, 'BankReco_' + String(st.f.from).replace(/-/g, '') + '_' + String(st.f.to).replace(/-/g, '') + '.xlsx');
+  }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   dmy(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : ''; }
   iso(d) { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
@@ -42,19 +93,19 @@ class Component extends DCLogic {
       this.setState({ data, cd: {}, on: {}, busy: false, note: '' });
     } catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
-  async save() {
+  async save(noReload) {
     const api = this.api(); const st = this.state; if (!api || !st.data) return;
     const entries = Object.keys(st.cd).map((id) => ({ id: Number(id), clearedDate: String(st.cd[id] || '').trim() || null }));
-    if (!entries.length) { this.setState({ note: 'Nothing changed', err: false }); return; }
+    if (!entries.length) { this.setState({ note: 'Please Select Clearing Date', err: true }); return; }
     const bad = entries.find((e) => e.clearedDate && !this.iso(e.clearedDate)); if (bad) { this.setState({ note: 'Clearing date must be dd-mm-yyyy', err: true }); return; }
     this.setState({ busy: true, note: 'Saving…' });
-    try { const r = await api.put('/bank-reco', { entries }); await this.load(); this.setState({ note: '✓ Saved ' + r.updated + ' entries', err: false }); }
+    try { const r = await api.put('/bank-reco', { entries }); this.setState({ cd: {} }); if (!noReload) await this.load(); this.setState({ busy: false, note: '✓ Save Sucess (' + r.updated + ' entries)', err: false }); }
     catch (e) { this.setState({ busy: false, note: api.message(e), err: true }); }
   }
   renderVals() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const live = !!this.api() && !!st.lk; const lk = st.lk || {};
     const inr = (n, d) => { const v = Number(n) || 0; const s = Math.abs(v).toFixed(d); let [i, f] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (v < 0 ? '-' : '') + rest + l3 + (f ? '.' + f : ''); };
-    const set = {}; ['bankId', 'from', 'to', 'show', 'cd'].forEach((k) => { set[k] = (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, [k]: v } }, () => { if (k === 'bankId' || k === 'show') this.load(); }); }; });
+    const set = {}; ['bankId', 'from', 'to', 'show', 'cd'].forEach((k) => { set[k] = (e) => { const v = e.target.value; const go = async () => { if (k === 'bankId' || k === 'show') await this.guard(); this.setState({ f: { ...this.state.f, [k]: v } }, () => { if (k === 'bankId' || k === 'show') this.load(); }); }; go(); }; });
     set.range = ({ from, to }) => this.setState({ f: { ...this.state.f, from, to } });
     const T = { RECEIPT: 'Receipt', PAYMENT: 'Payment', RECEIPT_RETURN: 'Rec. return', PAYMENT_RETURN: 'Pay. return', CONTRA: 'Contra', JOURNAL: 'Journal', DEBIT_NOTE: 'Debit note', CREDIT_NOTE: 'Credit note' };
     const src = live && st.data ? st.data.rows : [
@@ -62,17 +113,32 @@ class Component extends DCLogic {
       { id: 2, number: 'SPC2340/26-27', date: '2026-11-23', party: 'CHINCO TEXTILE INDUSTRIES', partyBank: '', chequeNo: '2311261', clearedDate: '', slipNo: '772', type: 'PAYMENT', deposit: 0, withdrawal: 319816, remark: '' }];
     const rows = src.map((r) => { const cd = st.cd[r.id] !== undefined ? st.cd[r.id] : (r.clearedDate || ''); const on = !!st.on[r.id];
       return { dt: this.dmy(r.date), no: r.number, desc: r.party || r.remark || '—', pb: r.partyBank || '—', chq: r.chequeNo || '—', cd, slip: r.slipNo || '—', type: T[r.type] || r.type, dep: r.deposit ? inr(r.deposit, 2) : '', wd: r.withdrawal ? inr(r.withdrawal, 2) : '', rmk: r.remark || '', on,
-        tog: () => this.setState({ on: { ...this.state.on, [r.id]: !on } }), setCd: (e) => this.setState({ cd: { ...this.state.cd, [r.id]: e.target.value } }) }; });
+        tog: () => { const c = { ...this.state.cd };
+          if (!on) { const f11 = String(this.state.f.cd || '').trim(); const fi = this.iso(f11);
+            const d = fi || this.addDays(String(r.date).slice(0, 10), 2);
+            if (d < String(r.date).slice(0, 10)) { this.setState({ note: 'Date should be grater than recieve date.', err: true }); return; }
+            if (!r.clearedDate || fi) c[r.id] = this.dmy(d);
+          } else c[r.id] = '';
+          this.setState({ on: { ...this.state.on, [r.id]: !on }, cd: c }); }, setCd: (e) => this.setState({ cd: { ...this.state.cd, [r.id]: e.target.value } }) }; });
     const ticked = src.filter((r) => st.on[r.id]);
     const b = live && st.data ? st.data.balance : { book: 2364512.4, unclearedDeposits: 159778, unclearedWithdrawals: 319816, bank: 2524550.4 };
     const tot = live && st.data ? st.data.totals : { deposit: 159778, withdrawal: 319816 };
     return {
-      theme, f: st.f, set, banks: live ? (lk.banks || []).map((a) => ({ v: String(a.id), l: a.name })) : [{ v: '', l: 'THE SURAT PEOPLES CO OP BANK LTD.' }], rows, empty: rows.length === 0, emptyL: st.busy ? 'Loading…' : 'Every entry in this period is cleared',
+      theme, f: st.f, set, banks: live ? (lk.banks || []).map((a) => ({ v: String(a.id), l: a.name })) : [{ v: '', l: 'THE SURAT PEOPLES CO OP BANK LTD.' }], rows, empty: rows.length === 0, emptyL: st.busy ? 'Loading…' : (st.f.show === 'cleared' ? 'No cleared entry in this period' : 'Every entry in this period is cleared'),
       allOn: rows.length > 0 && ticked.length === rows.length, togAll: () => { const on = {}; if (ticked.length !== rows.length) src.forEach((r) => { on[r.id] = true; }); this.setState({ on }); },
       applyCd: () => { const d = String(st.f.cd || '').trim(); if (d && !this.iso(d)) { this.setState({ note: 'Clearing date must be dd-mm-yyyy', err: true }); return; } const cd = { ...st.cd }; ticked.forEach((r) => { cd[r.id] = d; }); this.setState({ cd, note: ticked.length ? ticked.length + ' entries set — press Save (F2)' : 'Tick the entries first', err: !ticked.length }); },
-      show: () => this.load(), save: () => this.save(), print: () => { try { window.print(); } catch (e) {} }, busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save (F2)',
+      show: async () => { await this.guard(); this.load(); }, excel: () => this.exportExcel(), togAuto: () => this.setState({ auto: { ...st.auto, open: !st.auto.open } }),
+      auto: (() => { const a = st.auto; const res = a.res; const C = { Matched: 'background: rgba(80,160,255,.12)', 'Already Reco': 'background: rgba(255,120,150,.14)', 'Not Found': '' };
+        return { open: !!a.open, woc: !!a.woc, oam: !!a.oam, has: !!res, nMatched: res ? res.matched : 0,
+          summary: res ? res.matched + ' matched · ' + res.already + ' already reco · ' + res.notFound + ' not found' : (a.lines ? a.lines.length + ' statement lines read' : ''),
+          rows: res ? res.rows.map((m) => ({ row: m.row, dt: this.dmy(m.date), chq: m.chq || '', desc: m.desc || '', dr: m.dr ? inr(m.dr, 2) : '', cr: m.cr ? inr(m.cr, 2) : '', status: m.status, no: m.number || '', vdt: m.vDate ? this.dmy(m.vDate) : '', party: m.party || '', cd: m.status === 'Not Found' ? '' : m.clearedDate, bg: C[m.status] })) : [],
+          togWoc: () => this.setState({ auto: { ...a, woc: !a.woc, res: null } }), togOam: () => this.setState({ auto: { ...a, oam: !a.oam, res: null } }),
+          file: async (e) => { const fl = e.target.files && e.target.files[0]; if (!fl) return; try { const lines = await this.readStatement(fl); this.setState({ auto: { ...this.state.auto, lines, res: null }, note: lines.length + ' lines read from ' + fl.name, err: false }); } catch (er) { this.setState({ note: er.message || String(er), err: true }); } },
+          match: () => this.autoMatch(),
+          apply: () => { if (!res) return; const c = { ...this.state.cd }; let n = 0; res.rows.forEach((m) => { if (m.status === 'Matched') { c[m.voucherId] = m.clearedDate; n++; } }); this.setState({ cd: c, note: n + ' entries set from the statement — press Save (F2)', err: false }); } }; })(),
+      save: () => this.save(), print: () => { try { window.print(); } catch (e) {} }, busy: !!st.busy, saveL: st.busy ? 'Saving…' : 'Save (F2)',
       count: rows.length + ' entries', slipTot: inr(ticked.reduce((a, r) => a + r.deposit - r.withdrawal, 0), 2), tot: { dep: inr(tot.deposit, 2), wd: inr(tot.withdrawal, 2) },
-      toL: st.f.to || '—', bal: [{ c: 'kv', a: 'Balance as per books', b: '₹ ' + inr(Math.abs(b.book), 2) + (b.book < 0 ? ' Cr' : ' Dr') }, { c: 'kv', a: 'Deposits not yet cleared', b: '− ₹ ' + inr(b.unclearedDeposits, 2) }, { c: 'kv', a: 'Withdrawals not yet cleared', b: '+ ₹ ' + inr(b.unclearedWithdrawals, 2) }, { c: 'kv big', a: 'Balance as per bank (clearing balance)', b: '₹ ' + inr(Math.abs(b.bank), 2) + (b.bank < 0 ? ' Cr' : ' Dr') }],
+      toL: st.f.to || '—', bal: [{ c: 'kv', a: 'Bank Balance As Per Ledger As On ' + (st.f.to || ''), b: '₹ ' + inr(Math.abs(b.book), 2) + (b.book < 0 ? ' Cr' : ' Dr') }, { c: 'kv', a: 'Cheque Deposit But Not Cleared', b: '− ₹ ' + inr(b.unclearedDeposits, 2) }, { c: 'kv', a: 'Cheque Issued But Not Cleared', b: '+ ₹ ' + inr(b.unclearedWithdrawals, 2) }, { c: 'kv big', a: 'As Per Bank Statement Bank Balance As On ' + (st.f.to || ''), b: '₹ ' + inr(Math.abs(b.bank), 2) + (b.bank < 0 ? ' Cr' : ' Dr') }],
       note: st.note, noteCls: st.err ? 'tag t-red' : 'muted'
     };
   }
@@ -150,10 +216,16 @@ class BankRecoView extends Component {
                   </label>
                   <select className="inp" aria-label="Show" value={v.f?.show} onChange={v.set?.show}>
                     <option value="pending">
-                      Not cleared
+                      UnCleared entry
+                    </option>
+                    <option value="cleared">
+                      Cleared entry
                     </option>
                     <option value="all">
-                      All entries
+                      All entry
+                    </option>
+                    <option value="statement">
+                      Reconciliation statement
                     </option>
                   </select>
                 </div>
@@ -170,7 +242,138 @@ class BankRecoView extends Component {
                 <button className="btn" type="button" onClick={v.show}>
                   Show (F5)
                 </button>
+                {' '}
+                <button className="btn" type="button" onClick={v.excel}>
+                  Excel
+                </button>
+                {' '}
+                <button className="btn" type="button" onClick={v.togAuto}>
+                  Auto reco from bank statement (Excel)
+                </button>
               </div>
+              {v.auto?.open ? (
+                <>
+                  <div className="box" style={{"marginBottom":"12px"}}>
+                    <h3>
+                      Bank statement auto reco
+                    </h3>
+                    <div className="muted" style={{"fontSize":"13px","marginBottom":"8px"}}>
+                      Choose the bank statement Excel (columns Date, Cheque / Ref no., Withdrawal (Dr), Deposit (Cr), Narration). Each statement line is matched to this bank's entry of the same amount on the same side and the same cheque no.; the statement date becomes the clearing date. Nothing is saved until you press Save (F2).
+                    </div>
+                    <div style={{"display":"flex","gap":"14px","flexWrap":"wrap","alignItems":"center"}}>
+                      <input type="file" accept=".xls,.xlsx,.csv" aria-label="Bank statement file" onChange={v.auto?.file} />
+                      {' '}
+                      <label style={{"fontSize":"13px"}}>
+                        <input type="checkbox" checked={v.auto?.woc} onChange={v.auto?.togWoc} />
+                        {" Without cheque no. reco match"}
+                      </label>
+                      {' '}
+                      <label style={{"fontSize":"13px"}}>
+                        <input type="checkbox" checked={v.auto?.oam} onChange={v.auto?.togOam} />
+                        {" Only amount match"}
+                      </label>
+                      {' '}
+                      <button className="btn" type="button" onClick={v.auto?.match}>
+                        Match
+                      </button>
+                      {' '}
+                      <button className="btn pr" type="button" onClick={v.auto?.apply}>
+                        {"Apply "}{v.auto?.nMatched}{" matches"}
+                      </button>
+                      {' '}
+                      <span className="muted" style={{"fontSize":"13px"}}>
+                        {v.auto?.summary}
+                      </span>
+                    </div>
+                    {v.auto?.has ? (
+                      <>
+                        <div className="tw" style={{"marginTop":"10px","maxHeight":"320px"}}>
+                          <table className="it">
+                            <thead>
+                              <tr>
+                                <th>
+                                  #
+                                </th>
+                                <th>
+                                  Stmt date
+                                </th>
+                                <th>
+                                  Cheque / ref
+                                </th>
+                                <th>
+                                  Narration
+                                </th>
+                                <th className="r">
+                                  Withdrawal
+                                </th>
+                                <th className="r">
+                                  Deposit
+                                </th>
+                                <th>
+                                  Status
+                                </th>
+                                <th>
+                                  Voucher no.
+                                </th>
+                                <th>
+                                  Voucher date
+                                </th>
+                                <th>
+                                  Party
+                                </th>
+                                <th>
+                                  Clearing date
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {(v.auto?.rows || []).map((m, $index) => (
+                                <Fragment key={$index}>
+                                  <tr style={sx(m?.bg)}>
+                                    <td>
+                                      {m?.row}
+                                    </td>
+                                    <td className="t2">
+                                      {m?.dt}
+                                    </td>
+                                    <td className="t2">
+                                      {m?.chq}
+                                    </td>
+                                    <td>
+                                      {m?.desc}
+                                    </td>
+                                    <td className="r">
+                                      {m?.dr}
+                                    </td>
+                                    <td className="r">
+                                      {m?.cr}
+                                    </td>
+                                    <td>
+                                      {m?.status}
+                                    </td>
+                                    <td>
+                                      {m?.no}
+                                    </td>
+                                    <td className="t2">
+                                      {m?.vdt}
+                                    </td>
+                                    <td>
+                                      {m?.party}
+                                    </td>
+                                    <td className="t2">
+                                      {m?.cd}
+                                    </td>
+                                  </tr>
+                                </Fragment>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
               <div className="tw">
                 <table className="it">
                   <thead>

@@ -546,6 +546,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   /* ------------------------------------------------------------ accounts */
   app.get('/api/bank-reco', read((ctx, req) => bankreco.bankEntries(ctx, q(req) as never)));
   app.put('/api/bank-reco', write((ctx, req) => bankreco.setCleared(ctx, req.body)));
+  app.post('/api/bank-reco/auto-match', read((ctx, req) => bankreco.autoMatch(ctx, req.body)));
   // old GetSelectedPartyBank: the party's bank on its latest receipt in this company (Top 1 RecS_PbnkAc Order By Rec_VchDt Desc)
   // old GetSelectedPartyBank: Select Top 1 RecS_PbnkAc From RecMst/RecSubMst Where RecS_Pcode = party And ComCode = company
   // Order By Rec_VchDt Desc — the party's latest bank / cash entry of any kind (receipt, payment, returns, contra), so a
