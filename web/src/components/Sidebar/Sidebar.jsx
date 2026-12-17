@@ -45,7 +45,7 @@ class Component extends DCLogic {
     // report layouts); a report not yet made the same as the old one is shown greyed
     const RX = [
       ['r-final', 'Final report', [['Trial balance', 'FinalReport', '', 'ftb', 'final:tb'], ['Profit & loss', 'FinalReport', '', 'fpl', 'final:pl'], ['Balance sheet', 'FinalReport', '', 'fbs', 'final:bs'], ['Other reports', 'FinalReports', '', 'finr']]],
-      ['r-ledger', 'Account ledger', [['Ledger', 'Ledger', '', 'led'], ['Multiple ledger', '', '', ''], ['Group wise ledger', '', '', ''], ['Account confirmation ledger', '', '', '']]],
+      ['r-ledger', 'Account ledger', [['Ledger', 'Ledger', '', 'led'], ['Multiple ledger', 'LedgerReports', '', 'lmul', 'lrep:multiple'], ['Group wise ledger', 'LedgerReports', '', 'lgrp', 'lrep:group'], ['Account confirmation ledger', 'LedgerReports', '', 'lcon', 'lrep:confirm']]],
       ['r-reg', 'Registers', [['All register', '', '', ''], ['Sales purchase register', '', '', ''], ['Journals register', '', '', ''], ['Bank register', '', '', ''], ['Cash register', '', '', ''], ['Interest calculation register', '', '', ''], ['Bank CC/OD report', '', '', ''], ['TDS/TCS register', '', '', ''], ['Monthly/yearly register', '', '', ''], ['All GST register', '', '', '']]],
       ['r-out', 'Outstanding', [['Outstanding', 'OutstandingReport', '', 'osr'], ['Outstanding bill wise', '', '', ''], ['FIFO outstanding', '', '', ''], ['FIFO monthly outstanding', '', '', ''], ['Party wise summary', '', '', ''], ['Aging wise outstanding', '', '', '']]],
       ['r-stock', 'Stock', [['Stock ledger item wise', '', '', ''], ['Item group wise summary', '', '', ''], ['Trading stock', '', '', ''], ['Stock pivot', '', '', ''], ['Purchase pending stock', '', '', '']]],
@@ -76,7 +76,7 @@ class Component extends DCLogic {
       };
     });
     const off = sub + ' opacity: .5; cursor: default;';
-    const pick = (kind) => { if (kind && kind.indexOf('final:') === 0) { const m = kind.slice(6); try { window.localStorage.setItem('yf-final', m); window.dispatchEvent(new CustomEvent('yf-final', { detail: m })); } catch (x) {} return; } if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } };
+    const pick = (kind) => { if (kind && kind.indexOf('lrep:') === 0) { const m = kind.slice(5); try { window.localStorage.setItem('yf-lrep', m); window.dispatchEvent(new CustomEvent('yf-lrep', { detail: m })); } catch (x) {} return; } if (kind && kind.indexOf('final:') === 0) { const m = kind.slice(6); try { window.localStorage.setItem('yf-final', m); window.dispatchEvent(new CustomEvent('yf-final', { detail: m })); } catch (x) {} return; } if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } };
     const mk = (LIST) => LIST.map(([k, label, items]) => {
       const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
       return { l: label, o: isOpen, i_sales: k === 'sales', i_pur: k === 'pur', i_bank: k === 'bank', i_jv: k === 'jv',

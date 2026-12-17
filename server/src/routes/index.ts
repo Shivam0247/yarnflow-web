@@ -22,6 +22,7 @@ import * as ewaymulti from '../services/ewaymulti.js';
 import * as autoDn from '../services/autoDebitNote.js';
 import * as pendAdj from '../services/pendingAdjust.js';
 import * as payFl from '../services/paymentFollowup.js';
+import * as ledRep from '../services/ledgerReports.js';
 import * as finalRep from '../services/finalReports.js';
 import { printData } from '../services/print.js';
 import * as oldrep from '../services/oldreports.js';
@@ -513,6 +514,10 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.put('/api/payment-followups/:id', write((ctx, req) => payFl.update(ctx, idParam(req), req.body)));
   app.post('/api/payment-followups/:id/open', write((ctx, req) => payFl.reopen(ctx, idParam(req))));
   app.delete('/api/payment-followups/:id', write((ctx, req) => payFl.remove(ctx, idParam(req))));
+  // Account ledger reports — Multiple / Group wise / Account confirmation ledger (old Report Selection)
+  app.get('/api/ledger-reports/meta', read((ctx) => ledRep.meta(ctx)));
+  app.get('/api/ledger-reports/data', read((ctx, req) => ledRep.data(ctx, q(req))));
+  app.get('/api/ledger-reports/tds194q', read((ctx, req) => ledRep.tds194q(ctx, q(req))));
   app.get('/api/eway-screen/list', read((ctx, req) => ewaymulti.list(ctx, q(req))));
   app.post('/api/eway-screen/update-master', write((ctx, req) => ewaymulti.updateMaster(ctx, req.body)));
   app.post('/api/eway-screen/export-json', read((ctx, req) => ewaymulti.exportJson(ctx, req.body)));

@@ -1,0 +1,43 @@
+/* LedgerReports styles — identical to the design. Injected only while this screen is mounted. */
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.dark{--bg:#141414;--sb:#1B1B1B;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+.light{--bg:#F4F3F0;--sb:#ECEBE7;--s1:#EEEDE9;--s2:#E7E6E1;--s3:#DEDCD6;--bd:#E1DFD9;--bd2:#D2CFC8;--t1:#1C1B19;--t2:#4A4844;--t3:#625F59;--ib:#1C1B19;--it:#FFFFFF;color-scheme:light}
+.app{display:flex;flex-wrap:wrap;min-height:100vh;background:var(--bg);color:var(--t1);position:relative}
+button,input,select{font:inherit;color:inherit}
+.sbw{flex:1 1 236px;max-width:100%;background:var(--sb);border-right:1px solid var(--bd);transition:flex-basis .18s ease,width .18s ease}
+.sbw:has(.sbc){flex:0 0 64px!important;width:64px!important;max-width:64px!important;min-width:64px!important}
+.main{flex:999 1 600px;min-width:0;display:flex;flex-direction:column;height:100vh}
+.hdr{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap;margin-right:52px}
+.bc{display:flex;align-items:center;gap:8px;font-size:17px;flex:1 1 auto;min-width:0;white-space:nowrap}
+.bc .m{color:var(--t3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 12px;border-radius:8px;border:0;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap;background:var(--s2);color:var(--t1)}
+.btn:hover{background:var(--s3)}
+.btn.pr{background:var(--ib);color:var(--it)}
+.btn.sm{height:28px;padding:0 9px;font-size:12.5px}
+.seg{display:inline-flex;background:var(--s2);border-radius:8px;padding:2px;gap:2px;flex-wrap:wrap}
+.seg button{height:28px;border:0;background:transparent;border-radius:6px;padding:0 12px;font-size:13px;cursor:pointer;color:var(--t2)}
+.seg button.on{background:var(--bg);color:var(--t1);font-weight:600}
+.inp{height:32px;border-radius:7px;border:1px solid transparent;background:var(--s2);padding:0 9px;font-size:13px;color:var(--t1);min-width:0;width:100%}
+.inp:focus{outline:0;border-color:var(--bd2)}
+.top{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--bd);margin-right:52px}
+.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--t3);min-width:0}
+.f.w{width:150px}.f.fm{width:300px}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap;color:var(--t1);height:32px}
+.cols{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(220px,1fr) minmax(320px,1.6fr);gap:14px;padding:14px 20px;flex:1 1 auto;min-height:0;margin-right:52px}
+.box{border:1px solid var(--bd);border-radius:10px;display:flex;flex-direction:column;min-height:0;background:var(--s1)}
+.box .bh{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--bd);font-weight:600;font-size:13px}
+.box .bh .ct{margin-left:auto;font-weight:400;color:var(--t3);font-size:12px}
+.box .bs{padding:6px 10px;border-bottom:1px solid var(--bd)}
+.box .bl{overflow:auto;flex:1 1 auto;min-height:120px}
+.box label{display:flex;align-items:center;gap:8px;padding:4px 10px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.box label:hover{background:var(--s2)}
+.box label .mu{color:var(--t3);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.box .ba{display:flex;gap:6px;padding:6px 10px;border-top:1px solid var(--bd)}
+.note2{padding:6px 20px;font-size:13px;margin-right:52px}
+.tag{display:inline-flex;align-items:center;min-height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500}
+.t-red{background:rgba(239,68,68,.15);color:#F87171}.light .t-red{color:#B91C1C}
+.aiw{flex:none;position:sticky;top:0;height:100vh;align-self:flex-start;z-index:20}
+@media (max-width:900px){.cols{grid-template-columns:1fr}.aiw{display:none}}
+.main.booting{position:relative;min-height:70vh;--boot-top:150px}
+.main.booting::after{content:'Loading your data…';position:absolute;left:0;right:0;top:var(--boot-top,0);bottom:0;background:var(--bg);z-index:20;display:flex;justify-content:center;padding-top:84px;color:var(--t3,#8F8F8F);font-size:14px}
