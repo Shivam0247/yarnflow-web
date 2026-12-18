@@ -267,6 +267,13 @@
       "when": 1798260000000,
       "tag": "0037_year_end_map",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798350000000,
+      "tag": "0038_trading_speed",
+      "breakpoints": true
     }
   ]
 }

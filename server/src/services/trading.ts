@@ -76,13 +76,13 @@ export function pendingSalesOrderLinesSql(ctx: Ctx, f: Filters) {
         ${scope(ctx, f)}
     ), d as materialized (
       select l.extra->>'orderCode' as oc, sum(l.qty) as q, sum(l.pcs) as b, count(*) as n from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' and l.extra ? 'orderCode' group by 1
+      where v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' and l.extra ? 'orderCode' and l.extra->>'orderCode' = any(array(select oc from o)) group by 1
     ), s as materialized (
       select l.extra->>'orderCode' as oc, l.item_id, sum(l.qty) as w, sum(l.pcs) as b, count(*) as n from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'SALE_BILL' and v.status <> 'CANCELLED' and l.extra ? 'orderCode' and not coalesce(l.extra, '{}'::jsonb) ? 'disptCode' group by 1, 2
+      where v.type = 'SALE_BILL' and v.status <> 'CANCELLED' and l.extra ? 'orderCode' and l.extra->>'orderCode' = any(array(select oc from o)) and not coalesce(l.extra, '{}'::jsonb) ? 'disptCode' group by 1, 2
     ), nw as materialized (  -- new dispatches / bills made from an order line
       select l.source_line_id as oid, sum(l.qty) as q, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type in ('DISPATCH_SCHEDULE', 'SALE_BILL') and v.status <> 'CANCELLED' and l.source_line_id is not null and not coalesce(l.extra, '{}'::jsonb) ? 'orderCode' group by 1
+      where v.type in ('DISPATCH_SCHEDULE', 'SALE_BILL') and v.status <> 'CANCELLED' and l.source_line_id = any(array(select id from o)) and not coalesce(l.extra, '{}'::jsonb) ? 'orderCode' group by 1
     )
     select o.id, o."voucherId", o.item_id as "itemId", o.brand, o.qty as "ordQty", o.pcs as "ordPcs", o.ot,
       case when o.ot = '1' then o.pcs - (coalesce(d.b, 0) * coalesce(s.n, 1) + coalesce(s.b, 0) * coalesce(d.n, 1) + coalesce(nw.b, 0))
@@ -104,10 +104,10 @@ export function pendingPurchaseOrderLinesSql(ctx: Ctx, f: Filters) {
         ${scope(ctx, f)}
     ), p as materialized (
       select l.extra->>'poCode' as oc, l.item_id, sum(l.pcs) as b, sum(coalesce((l.extra->>'stockQty')::numeric, l.qty)) as w from voucher_lines l
-      where l.extra ? 'poCode' group by 1, 2
+      where l.extra ? 'poCode' and l.extra->>'poCode' = any(array(select oc from o)) group by 1, 2
     ), nw as materialized (
       select l.source_line_id as oid, sum(l.qty) as w, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
-      where v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED' and l.source_line_id is not null and not coalesce(l.extra, '{}'::jsonb) ? 'poCode' group by 1
+      where v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED' and l.source_line_id = any(array(select id from o)) and not coalesce(l.extra, '{}'::jsonb) ? 'poCode' group by 1
     )
     select o.id, o."voucherId", o.item_id as "itemId", o.brand, o.qty as "ordQty", o.pcs as "ordPcs", o.ot,
       case when o.ot = '1' then coalesce(p.b, 0) + coalesce(nw.b, 0) else coalesce(p.w, 0) + coalesce(nw.w, 0) end as "purQty",
@@ -120,10 +120,13 @@ function pendingPurchaseOrderSql(ctx: Ctx, f: Filters, byBrand = false) {
 
 /** Final Reports → SOLD UNSOLD */
 export async function soldUnsold(ctx: Ctx, f: Filters) {
-  const stock = await ctx.db.execute<Row>(sql`select x."itemId", sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f)}) x group by 1`);
-  const so = await ctx.db.execute<Row>(pendingSalesOrderSql(ctx, f));
-  const po = await ctx.db.execute<Row>(pendingPurchaseOrderSql(ctx, { ...f, costCenters: undefined }));
-  const items = await ctx.db.execute<Row>(sql`select id, legacy_code as code, name from items where company_id = ${ctx.mcId}`);
+  // independent queries: run together
+  const [stock, so, po, items] = await Promise.all([
+    ctx.db.execute<Row>(sql`select x."itemId", sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f)}) x group by 1`),
+    ctx.db.execute<Row>(pendingSalesOrderSql(ctx, f)),
+    ctx.db.execute<Row>(pendingPurchaseOrderSql(ctx, { ...f, costCenters: undefined })),
+    ctx.db.execute<Row>(sql`select id, legacy_code as code, name from items where company_id = ${ctx.mcId}`)
+  ]);
   const m = new Map<number, { stock: number; so: number; po: number }>();
   const at = (id: unknown) => { const k = Number(id); if (!m.has(k)) m.set(k, { stock: 0, so: 0, po: 0 }); return m.get(k)!; };
   for (const r of stock.rows) at(r.itemId).stock += N(r.q);
@@ -144,11 +147,13 @@ export async function soldUnsold(ctx: Ctx, f: Filters) {
 /** Sold / Unsold per item + brand with locked stock (saved report "Brandwise Sold-UnSold Report") */
 export async function soldUnsoldByBrand(ctx: Ctx, f: Filters) {
   const B = sql.raw(`upper(btrim(coalesce(x.brand, '')))`);
-  const stock = await ctx.db.execute<Row>(sql`select x."itemId", ${B} as brand, sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f)}) x group by 1, 2`);
-  const lock = await ctx.db.execute<Row>(sql`select x."itemId", ${B} as brand, sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f, 'lock')}) x group by 1, 2`);
-  const so = await ctx.db.execute<Row>(pendingSalesOrderSql(ctx, f, true));
-  const po = await ctx.db.execute<Row>(pendingPurchaseOrderSql(ctx, { ...f, costCenters: undefined }, true));
-  const items = await ctx.db.execute<Row>(sql`select id, name from items where company_id = ${ctx.mcId}`);
+  const [stock, lock, so, po, items] = await Promise.all([
+    ctx.db.execute<Row>(sql`select x."itemId", ${B} as brand, sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f)}) x group by 1, 2`),
+    ctx.db.execute<Row>(sql`select x."itemId", ${B} as brand, sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f, 'lock')}) x group by 1, 2`),
+    ctx.db.execute<Row>(pendingSalesOrderSql(ctx, f, true)),
+    ctx.db.execute<Row>(pendingPurchaseOrderSql(ctx, { ...f, costCenters: undefined }, true)),
+    ctx.db.execute<Row>(sql`select id, name from items where company_id = ${ctx.mcId}`)
+  ]);
   const names = new Map(items.rows.map((r) => [Number(r.id), String(r.name ?? '').trim()]));
   const m = new Map<string, { itemId: number; brand: string; stock: number; lock: number; so: number; po: number }>();
   const at = (r: Row) => { const k = r.itemId + '|' + r.brand; if (!m.has(k)) m.set(k, { itemId: Number(r.itemId), brand: String(r.brand ?? ''), stock: 0, lock: 0, so: 0, po: 0 }); return m.get(k)!; };
