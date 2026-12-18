@@ -213,13 +213,16 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     order by p.name, v.date, v.id`);
   // the old OutStandingView also lists, on the supplier side, the debit notes (rate difference) and purchase returns
   // not yet adjusted, as minus amounts (DBNT on a creditor: -JV amount; PURRTN: -net)
+  // a supplier debit note's value: what it took off the supplier's account (its party debit in the books)
+  // (the note's amount, as the old Jv_Amt; a note made here without one: its party debit in the books)
+  const dnValue = sql`coalesce(nullif(v.amount, 0), (select sum(e.debit - e.credit) from ledger_entries e where e.voucher_id = v.id and e.account_id = v.party_id), 0)`;
   const minus = side !== 'payable' ? { rows: [] as Row[] } : await ctx.db.execute(sql`
-    select v.id, v.type, v.number, v.date, v.due_date as "dueDate", case when v.type = 'PURCHASE_RETURN' then v.net_amount else v.amount end as net, v.tds_amount as tds, v.party_id as "partyId",
+    select v.id, v.type, v.number, v.date, v.due_date as "dueDate", case when v.type = 'PURCHASE_RETURN' then v.net_amount else ${dnValue} end as net, v.tds_amount as tds, v.party_id as "partyId",
       v.total_qty as qty, p.name as "partyName", p.city, p.area, p.state, p.mobile, p.credit_limit as "creditLimit", p.credit_days as "creditDays",
       p.interest_rate as "interestRate", g.id as "groupId", g.name as "groupName", pg.name as "partyGroupName",
       coalesce(b.name, pb.name) as "brokerName", coalesce(sp.name, psp.name) as "salesPersonName", cp.name as "collectionPersonName",
       -(case when v.type = 'PURCHASE_RETURN' then v.net_amount + ${settledSql(ctx, 'v', { asOn })}
-        else v.amount - ${settledSql(ctx, 'v', { asOn })} - coalesce((select sum(a.amount) from bill_allocations a where a.voucher_id = v.id and a.ledger_period = ${ctx.period} and (a.date is null or a.date <= ${asOn})), 0) end) as pending
+        else ${dnValue} - ${settledSql(ctx, 'v', { asOn })} - coalesce((select sum(a.amount) from bill_allocations a where a.voucher_id = v.id and a.ledger_period = ${ctx.period} and (a.date is null or a.date <= ${asOn})), 0) end) as pending
     from vouchers v join accounts p on p.id = v.party_id join account_groups g on g.id = p.group_id
       left join persons pg on pg.id = p.party_group_id
       left join persons b on b.id = v.broker_id left join persons pb on pb.id = p.broker_id
