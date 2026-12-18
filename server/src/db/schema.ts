@@ -25,7 +25,8 @@ import {
   text,
   timestamp,
   uniqueIndex,
-  varchar
+  varchar,
+  primaryKey
 } from 'drizzle-orm/pg-core';
 
 const exact = (name: string) => numeric(name, { mode: 'number' });
@@ -208,6 +209,22 @@ export const paymentFollowups = pgTable(
 
 /** Transaction Lock (old TrnLockMst): no entry of a book whose transaction type (old Bok_TraType) is locked can be
  *  inserted, updated or deleted between the start and end date in the company */
+/** User rights per menu, as the old FormPermission (form_code = old FormMst id, src/services/forms.ts) */
+export const userPermissions = pgTable(
+  'user_permissions',
+  {
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    formCode: integer('form_code').notNull(),
+    canShow: boolean('can_show').notNull().default(false),
+    canAdd: boolean('can_add').notNull().default(false),
+    canEdit: boolean('can_edit').notNull().default(false),
+    canDelete: boolean('can_delete').notNull().default(false),
+    canPrint: boolean('can_print').notNull().default(false),
+    canApprove: boolean('can_approve').notNull().default(false)
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.formCode] })]
+);
+
 export const transactionLocks = pgTable(
   'transaction_locks',
   {

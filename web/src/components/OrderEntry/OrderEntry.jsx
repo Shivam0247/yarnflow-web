@@ -52,6 +52,29 @@ class Component extends DCLogic {
     this.state = { f: this.blank(), lines: [this.blankLine()], disc: DISC0.map((d) => d.slice()), terms: {}, note: '', err: false, busy: false, cur: -1, gp: null, pd: null, tm: null };
   }
   K() { return KINDS[this.props.kind === 'purchase' ? 'purchase' : 'sale']; }
+  /* old FrmOrderGst → Update Broker / Sale Person / Crdays To All Transaction (password, then Transaction From – To) */
+  uaVals(isRec, doc) {
+    const u = this.state.ua; const f = this.state.f || {}; const api = typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null;
+    const T = { broker: ['Update Broker', 'Broker'], salesPerson: ['Update Salesperson', 'Sales person'], creditDays: ['Update Credit Days', 'Credit days'] };
+    const lk = this.state.lk || {};
+    const nm = (l, id) => { const x = (l || []).find((y) => String(y.id) === String(id)); return x ? x.name : ''; };
+    const val = (k) => k === 'broker' ? f.brokerId : k === 'salesPerson' ? f.salesPersonId : f.creditDays;
+    const shown = (k) => k === 'broker' ? nm(lk.brokers, f.brokerId) : k === 'salesPerson' ? nm(lk.salesPersons, f.salesPersonId) : String(f.creditDays || '');
+    return { can: isRec && this.props.kind !== 'purchase' && !!api, open: !!u, title: u ? T[u.k][0] : '', btn: u ? T[u.k][0] : '', from: u ? u.from : '', to: u ? u.to : '', pw: u ? u.pw : '', err: u ? u.err : '',
+      what: u ? T[u.k][1] + ' "' + shown(u.k) + '" goes to order ' + (doc ? doc.number : '') + ' and every challan and bill made from it in these dates.' : '',
+      pick: (e) => { const k = e.target.value; if (!k) return; e.target.value = '';
+        const v = val(k); const miss = { broker: 'Please Select Broker', salesPerson: 'Please Select Sales Perosn', creditDays: 'Please Enter CrDays' }[k];
+        if (!v || (k === 'creditDays' && !(Number(v) > 0))) { this.setState({ note: miss, err: true }); return; }
+        const t = this.today(); this.setState({ ua: { k, from: t, to: t, pw: '', err: '' } }); },
+      setFrom: (e) => this.setState({ ua: { ...this.state.ua, from: e.target.value } }), setTo: (e) => this.setState({ ua: { ...this.state.ua, to: e.target.value } }), setPw: (e) => this.setState({ ua: { ...this.state.ua, pw: e.target.value } }),
+      close: () => this.setState({ ua: null }),
+      ok: async () => { const uu = this.state.ua; const iso = (d) => { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; };
+        if (!iso(uu.from) || !iso(uu.to)) { this.setState({ ua: { ...uu, err: 'Enter the dates as dd-mm-yyyy' } }); return; }
+        let ok = false; try { ok = window.confirm('Are You Sure Want To Update In All Transaction ?'); } catch (er) {} if (!ok) return;
+        try { const r = await api.post('/vouchers/sales-orders/' + doc.id + '/update-all', { field: uu.k, value: Number(val(uu.k)), from: iso(uu.from), to: iso(uu.to), password: uu.pw });
+          this.setState({ ua: null, note: r.message + ' (' + r.documents + ' challans / bills)', err: false }); }
+        catch (er) { this.setState({ ua: { ...uu, err: api.message(er) } }); } } };
+  }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   sfx() { return (this.props.theme ?? 'dark') === 'light' ? 'Light' : ''; }
@@ -781,6 +804,7 @@ class Component extends DCLogic {
       })(),
       noKey: (e) => this.noKey(e), setOrdMode: (e) => this.setF({ ordModeSet: e.target.value }), sideKey: isRec ? K.side[0] : K.side[1], aiPage: K.ai,
       regHref: K.listPage + sfx + '.dc.html', regLabel: isRec ? K.reg : K.regNew, backHref: BK ? BK.href : K.listPage + sfx + '.dc.html',
+      ua: this.uaVals(isRec, doc),
       recTitle: isRec ? recNo : 'New order', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', recNo, isRec,
       shareId: isRec && doc && doc.id ? String(doc.id) : '',
       noL: K.noL, dtL: K.dtL, numberShown: f.number || recNo, setNumber: (e) => this.setF({ number: e.target.value }),
@@ -1891,6 +1915,25 @@ class OrderEntryView extends Component {
               </>
             ) : null}
             {' '}
+            {v.ua?.can ? (
+              <>
+                <select className="btn" aria-label="Update to all transaction" value="" onChange={v.ua?.pick} data-enter="skip" style={{"maxWidth":"230px"}}>
+                  <option value="">
+                    Update To All Transaction…
+                  </option>
+                  <option value="broker">
+                    Update Broker To All Transaction
+                  </option>
+                  <option value="salesPerson">
+                    Update Sale Person To All Transaction
+                  </option>
+                  <option value="creditDays">
+                    Update Crdays To All Transaction
+                  </option>
+                </select>
+              </>
+            ) : null}
+            {' '}
             <button className="btn pr" type="button" onClick={v.save} disabled={v.busy} data-save="1">
               {v.saveLabel}
             </button>
@@ -1907,6 +1950,45 @@ class OrderEntryView extends Component {
               Close
             </DcLink>
           </div>
+          {v.ua?.open ? (
+            <>
+              <div style={{"position":"fixed","inset":"0","background":"rgba(0,0,0,.45)","display":"flex","alignItems":"center","justifyContent":"center","zIndex":"60"}}>
+                <div role="dialog" aria-label={v.ua?.title} style={{"background":"var(--s1, #1E1E1E)","border":"1px solid var(--bd2, #383838)","borderRadius":"12px","padding":"18px","width":"420px","display":"flex","flexDirection":"column","gap":"10px"}}>
+                  <div style={{"fontWeight":"600"}}>
+                    {v.ua?.title}
+                  </div>
+                  <div style={{"fontSize":"13px"}} className="muted">
+                    {v.ua?.what}
+                  </div>
+                  <div style={{"display":"flex","gap":"8px"}}>
+                    <label style={{"display":"flex","flexDirection":"column","gap":"4px","fontSize":"12.5px","flex":"1"}}>
+                      Transaction From :
+                      <input className="fi" type="text" aria-label="Transaction From" value={v.ua?.from} onChange={v.ua?.setFrom} />
+                    </label>
+                    <label style={{"display":"flex","flexDirection":"column","gap":"4px","fontSize":"12.5px","flex":"1"}}>
+                      Transaction To :
+                      <input className="fi" type="text" aria-label="Transaction To" value={v.ua?.to} onChange={v.ua?.setTo} />
+                    </label>
+                  </div>
+                  <label style={{"display":"flex","flexDirection":"column","gap":"4px","fontSize":"12.5px"}}>
+                    Password
+                    <input className="fi" type="password" aria-label="Password" value={v.ua?.pw} onChange={v.ua?.setPw} autoComplete="current-password" />
+                  </label>
+                  <div style={{"fontSize":"13px","color":"#EF4444"}}>
+                    {v.ua?.err}
+                  </div>
+                  <div style={{"display":"flex","gap":"8px","justifyContent":"flex-end"}}>
+                    <button className="btn gh" type="button" onClick={v.ua?.close} data-enter="skip">
+                      Cancel
+                    </button>
+                    <button className="btn pr" type="button" onClick={v.ua?.ok} data-enter="skip">
+                      {v.ua?.btn}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : null}
           <div className="addr">
             <span>
               {"Party: "}

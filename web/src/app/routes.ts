@@ -56,6 +56,8 @@ export const ROUTES: Record<string, string> = {
   "PaymentFollowup": "/accounts/payment-followup",
   "TransactionLock": "/utility/transaction-lock",
   "YearEnd": "/utility/year-end",
+  "AdjustmentModule": "/accounts/adjustment-module",
+  "Settings": "/settings",
   "LedgerReports": "/reports/ledgers",
   "Registers": "/reports/registers",
   "FinalReport": "/reports/final",
@@ -79,6 +81,7 @@ export const ROUTES: Record<string, string> = {
 
 export const PAGES: { path: string; Component: React.LazyExoticComponent<React.ComponentType> }[] = [
   { path: ROUTES.AccountMaster, Component: lazy(() => import('@/screens/AccountMaster/AccountMaster')) },
+  { path: ROUTES.AdjustmentModule, Component: lazy(() => import('@/screens/AdjustmentModule/AdjustmentModule')) },
   { path: ROUTES.Approvals, Component: lazy(() => import('@/screens/Approvals/Approvals')) },
   { path: ROUTES.AutoDebitNote, Component: lazy(() => import('@/screens/AutoDebitNote/AutoDebitNote')) },
   { path: ROUTES.BankReco, Component: lazy(() => import('@/screens/BankReco/BankReco')) },
@@ -145,6 +148,7 @@ export const PAGES: { path: string; Component: React.LazyExoticComponent<React.C
   { path: ROUTES.SalesOrderEntry, Component: lazy(() => import('@/screens/SalesOrderEntry/SalesOrderEntry')) },
   { path: ROUTES.SalesOrderList, Component: lazy(() => import('@/screens/SalesOrderList/SalesOrderList')) },
   { path: ROUTES.SalesOrderView, Component: lazy(() => import('@/screens/SalesOrderView/SalesOrderView')) },
+  { path: ROUTES.Settings, Component: lazy(() => import('@/screens/Settings/Settings')) },
   { path: ROUTES.Stock, Component: lazy(() => import('@/screens/Stock/Stock')) },
   { path: ROUTES.TransactionLock, Component: lazy(() => import('@/screens/TransactionLock/TransactionLock')) },
   { path: ROUTES.TransporterMaster, Component: lazy(() => import('@/screens/TransporterMaster/TransporterMaster')) },

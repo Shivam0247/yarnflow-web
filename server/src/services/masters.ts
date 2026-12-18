@@ -5,6 +5,7 @@
  */
 import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { enqueuePartyWelcome } from './whatsapp.js';
+import { assertRight, MASTER_FORM } from './rights.js';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import {
@@ -392,6 +393,7 @@ function deriveAccount(data: Record<string, unknown>) {
 
 export async function createMaster(ctx: Ctx, def: MasterDef, raw: unknown) {
   requireRole(ctx, def.write, `add a ${def.label.toLowerCase()}`);
+  await assertRight(ctx, MASTER_FORM[def.slug], 'add');
   let data = def.schema.parse(raw) as Record<string, unknown>;
   if (def.slug === 'accounts') data = deriveAccount(data);
   await checkRefs(ctx, def, data);
@@ -406,6 +408,7 @@ export async function createMaster(ctx: Ctx, def: MasterDef, raw: unknown) {
 
 export async function updateMaster(ctx: Ctx, def: MasterDef, id: number, raw: unknown) {
   requireRole(ctx, def.write, `edit a ${def.label.toLowerCase()}`);
+  await assertRight(ctx, MASTER_FORM[def.slug], 'edit');
   const existing = (await getMaster(ctx, def, id)) as Record<string, unknown>;
   // a schema wrapped in a pre-processing step (persons: "mobile" → phone) is made partial underneath it
   const sch = def.schema as unknown as { partial?: () => z.ZodTypeAny; _def: { schema: z.AnyZodObject; effect: { type: string; transform: (v: unknown, c: z.RefinementCtx) => unknown } } };
@@ -480,6 +483,7 @@ const VALUE_USAGE: Record<string, (name: string, c: number) => SQL> = {
 
 export async function deleteMaster(ctx: Ctx, def: MasterDef, id: number) {
   requireRole(ctx, def.write, `delete a ${def.label.toLowerCase()}`);
+  await assertRight(ctx, MASTER_FORM[def.slug], 'delete');
   const existing = (await getMaster(ctx, def, id)) as Record<string, unknown>;
   if (existing.isSystem) throw conflict('System records cannot be deleted');
   for (const q of USAGE[PERSON_ROLES[def.slug] ? 'persons' : def.slug] ?? []) {
@@ -494,4 +498,35 @@ export async function deleteMaster(ctx: Ctx, def: MasterDef, id: number) {
   await ctx.db.delete(t).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), cid(ctx, def))));
   await audit(ctx, def.slug, id, 'DELETE', `${def.label} ${(existing.name ?? existing.number ?? existing.code) as string} deleted`);
   return { ok: true };
+}
+
+/**
+ * Update Data To Selected Party (old FrmPartyMstDataUpdate): the fields filled are written to every selected party;
+ * the others are left as they are. Logged per party as the old PartyMaster update.
+ */
+const BULK: Record<string, string> = {
+  groupId: 'group_id', partyGroupId: 'party_group_id', brokerId: 'broker_id', collectionPersonId: 'collection_person_id', salesPersonId: 'sales_person_id',
+  transporterId: 'transporter_id', area: 'area', city: 'city', state: 'state', stateCode: 'state_code', mobile: 'mobile'
+};
+export async function bulkUpdateAccounts(ctx: Ctx, raw: unknown) {
+  requireRole(ctx, ['ADMIN', 'ACCOUNTANT'], 'update parties');
+  await assertRight(ctx, 1, 'edit');
+  const q = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1, 'Select the parties').max(20000), set: z.record(z.string(), z.string().max(160)) }).parse(raw);
+  const cols: SQL[] = [];
+  const names: string[] = [];
+  for (const [k, v] of Object.entries(q.set)) {
+    const val = v.trim(); if (!val) continue;
+    if (k === 'x:P_Country') { cols.push(sql`extra = coalesce(extra, '{}'::jsonb) || jsonb_build_object('P_Country', ${val}::text)`); names.push('Country'); continue; }
+    const c = BULK[k]; if (!c) throw unprocessable(`${k} can not be updated here`);
+    if (c.endsWith('_id')) { const n = Number(val); if (!Number.isInteger(n) || n <= 0) throw unprocessable(`${k} is not valid`); cols.push(sql`${sql.raw(c)} = ${n}`); }
+    else if (c === 'state_code') { if (!/^[0-9]{2}$/.test(val)) throw unprocessable('GST State code must be 2 digits'); cols.push(sql`state_code = ${val}`); }
+    else if (c === 'mobile') { if (!/^[0-9 +\-]{6,20}$/.test(val)) throw unprocessable('Mobile number looks wrong'); cols.push(sql`mobile = ${val}`); }
+    else cols.push(sql`${sql.raw(c)} = ${val}`);
+    names.push(k);
+  }
+  if (!cols.length) throw unprocessable('Fill at least one field');
+  const r = await ctx.db.execute<{ id: number; name: string }>(sql`update accounts set ${sql.join(cols, sql`, `)}, updated_at = now()
+    where company_id = ${ctx.mcId} and id in (${sql.join(q.ids.map((i) => sql`${i}`), sql`, `)}) returning id, name`);
+  for (const a of r.rows) await audit(ctx, 'accounts', Number(a.id), 'UPDATE', `Party ${a.name} updated (Update Data To Selected Party: ${names.join(', ')})`);
+  return { updated: r.rows.length };
 }

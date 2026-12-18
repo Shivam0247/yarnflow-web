@@ -32,32 +32,35 @@ class Component extends DCLogic {
     // register (list) and its + makes a new entry straight away. [label, list page, new-entry page, active key, kind]
     // (kind: the Bank / Cash form the Payments screen opens on, or the Hold tab of an order register)
     const TX = [
-      ['sales', 'Sales', [['Sales orders', 'SalesOrderList', 'SalesOrderEntry', 'so'], ['Order approval', 'SalesOrderList', '', 'soa', 'ordHold'], ['Sale bills', 'SaleBillList', 'Dispatch', 'disp'],
-        ['Sale returns', 'SaleReturnList', 'SaleReturnEntry', 'sr'], ['General sale', 'GeneralSaleList', 'GeneralSaleEntry', 'gs'], ['Dispatch schedule', 'DispatchScheduleList', 'DispatchScheduleEntry', 'ds'], ['E-way bills', 'EwayBills', '', 'ewb']]],
-      ['pur', 'Purchase', [['Purchase orders', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po'], ['Order approval', 'PurchaseOrderList', '', 'poa', 'ordHold'], ['Purchase bills', 'PurchaseBillList', 'PurchaseBill', 'pb'],
-        ['Purchase returns', 'PurchaseReturnList', 'PurchaseReturnEntry', 'pr'], ['General purchase', 'GeneralPurchaseList', 'GeneralPurchaseEntry', 'gp'], ['Import bills (Excel)', 'ImportBills', '', 'ib']]],
-      ['bank', 'Bank & cash', [['Bank receipts', 'ReceiptRegister', 'Payments', 'rc', 'r'], ['Bank payments', 'PaymentRegister', 'Payments', 'py', 'p'], ['Receipt returns', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr'],
-        ['Cash receipt', 'Payments', '', '', 'cr'], ['Cash payment', 'Payments', '', '', 'cp'], ['Bank reconciliation', 'BankReco', '', 'breco'], ['Payment follow-up', 'PaymentFollowup', '', 'payfl']]],
-      ['jv', 'Journal & notes', [['Debit notes', 'DebitNoteList', 'DebitNoteEntry', 'dn'], ['Credit notes', 'CreditNoteList', 'CreditNoteEntry', 'cn'], ['Journal vouchers', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo'],
-        ['Interest debit notes', 'AutoDebitNote', '', 'adn'], ['Pending bill adjustment', 'PendingAdjustment', '', 'padj']]]
+      ['sales', 'Sale', [['Sales Order Entry', 'SalesOrderList', 'SalesOrderEntry', 'so', '', 86], ['Sales Order Approval', 'SalesOrderList', '', 'soa', 'ordHold', 87], ['Sale Bill', 'SaleBillList', 'Dispatch', 'disp', '', 18],
+        ['Sale Return Bill', 'SaleReturnList', 'SaleReturnEntry', 'sr', '', 19], ['Sales General', 'GeneralSaleList', 'GeneralSaleEntry', 'gs', '', 52], ['Dispatch Schedule (Trading)', 'DispatchScheduleList', 'DispatchScheduleEntry', 'ds', '', 288], ['E-Invoice', 'EwayBills', '', 'ewb', '', 338]]],
+      ['pur', 'Purchase', [['Purchase Order Entry', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po', '', 88], ['Purchase Order Approval', 'PurchaseOrderList', '', 'poa', 'ordHold', 89], ['Purchase Bill', 'PurchaseBillList', 'PurchaseBill', 'pb', '', 16],
+        ['Purchase Return Bill', 'PurchaseReturnList', 'PurchaseReturnEntry', 'pr', '', 17], ['Purchase General', 'GeneralPurchaseList', 'GeneralPurchaseEntry', 'gp', '', 51], ['Purchase Bill Import (Excel Base)', 'ImportBills', '', 'ib', '', 286]]],
+      ['bank', 'Bank', [['Bank Receipt Voucher', 'ReceiptRegister', 'Payments', 'rc', 'r', 20], ['Bank Payment Voucher', 'PaymentRegister', 'Payments', 'py', 'p', 21], ['Bank Receipt Return Voucher', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr', 22],
+        ['Bank Payment Return Voucher', 'Payments', '', '', 'pr', 23], ['Bank Reconsilation', 'BankReco', '', 'breco', '', 134], ['Bank Reco Excel Base', 'BankReco', '', '', 'recoauto', 313],
+        ['Bank Receipt Reco Opening', 'Payments', '', '', 'ropn', 256], ['Bank Payment Reco Opening', 'Payments', '', '', 'popn', 255]]],
+      ['cash', 'Cash', [['Cash Receipt Voucher', 'Payments', '', '', 'cr', 24], ['Cash Payment Voucher', 'Payments', '', '', 'cp', 25]]],
+      ['onacc', 'On Account', [['Bank Receipt', 'Payments', '', '', 'ron', 290], ['Bank Payment', 'Payments', '', '', 'pon', 291], ['Cash Receipt', 'Payments', '', '', 'cron', 292], ['Cash Payment', 'Payments', '', '', 'cpon', 293],
+        ['Adjustment Module', 'AdjustmentModule', '', 'adjm', '', 294]]],
+      ['jv', 'Journal Entries', [['Journal Voucher', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo', '', 26], ['Debit Note', 'DebitNoteList', 'DebitNoteEntry', 'dn', '', 28], ['Credit Note', 'CreditNoteList', 'CreditNoteEntry', 'cn', '', 29],
+        ['AutoDebitNote', 'AutoDebitNote', '', 'adn', '', 322], ['Pending Adjustment', 'PendingAdjustment', '', 'padj', '', 453], ['Payment Followup Entry', 'PaymentFollowup', '', 'payfl', '', 620]]]
     ];
-    // the old Account Reports / Inventory Report menus, the reports the company used (old FormPermission and its saved
-    // report layouts); a report not yet made the same as the old one is shown greyed
+    // the old Account Reports / Inventory Report menus, as the old software named them
     const RX = [
-      ['r-final', 'Final report', [['Trial balance', 'FinalReport', '', 'ftb', 'final:tb'], ['Profit & loss', 'FinalReport', '', 'fpl', 'final:pl'], ['Balance sheet', 'FinalReport', '', 'fbs', 'final:bs'], ['Other reports', 'FinalReports', '', 'finr']]],
-      ['r-ledger', 'Account ledger', [['Ledger', 'Ledger', '', 'led'], ['Multiple ledger', 'LedgerReports', '', 'lmul', 'lrep:multiple'], ['Group wise ledger', 'LedgerReports', '', 'lgrp', 'lrep:group'], ['Account confirmation ledger', 'LedgerReports', '', 'lcon', 'lrep:confirm']]],
-      ['r-reg', 'Registers', [['All register', 'Registers', '', 'rall', 'reg:all'], ['Sales purchase register', 'Registers', '', 'rsp', 'reg:salpur'], ['Journals register', 'Registers', '', 'rjv', 'reg:journal'], ['Bank register', 'Registers', '', 'rbank', 'reg:bank'], ['Cash register', 'Registers', '', 'rcash', 'reg:cash'], ['Interest calculation register', 'Registers', '', 'rint', 'reg:interest'], ['Bank CC/OD report', 'Registers', '', 'rccod', 'reg:ccod'], ['TDS/TCS register', 'Registers', '', 'rtds', 'reg:tds'], ['Monthly/yearly register', 'Registers', '', 'rmon', 'reg:monthly'], ['All GST register', 'Registers', '', 'rgst', 'reg:gst']]],
-      ['r-out', 'Outstanding', [['Outstanding', 'OutstandingReport', '', 'osr'], ['Outstanding bill wise', 'Registers', '', 'obill', 'reg:osbill'], ['FIFO outstanding', 'Registers', '', 'ofifo', 'reg:osfifo'], ['FIFO monthly outstanding', 'Registers', '', 'ofifom', 'reg:osfifom'], ['Party wise summary', 'Registers', '', 'oparty', 'reg:osparty'], ['Aging wise outstanding', 'Registers', '', 'oaging', 'reg:osaging']]],
-      ['r-stock', 'Stock', [['Stock ledger item wise', 'Registers', '', 'sled', 'reg:stkled'], ['Item group wise summary', 'Registers', '', 'sgrp', 'reg:stkgrp'], ['Trading stock', 'Registers', '', 'tstk', 'reg:trdstk'], ['Stock pivot', 'Registers', '', 'spiv', 'reg:stkpivot'], ['Purchase pending stock', 'PurchaseStock', '', 'pstk']]],
-      ['r-other', 'Bank reco & MIS', [['Bank reconciliation', 'BankReco', '', 'breco'], ['MIS report', 'Registers', '', 'mis', 'reg:mis']]],
-      ['r-inv', 'Order & dispatch', [['Sales order register', 'Registers', '', 'isor', 'reg:soreg'], ['Purchase order register', 'Registers', '', 'ipor', 'reg:poreg'], ['Order status report', 'OrderReport', '', 'ordr'], ['Dispatch register', 'Registers', '', 'idsp', 'reg:dispreg']]]
+      ['r-final', 'Final Report', [['Trial Balance', 'FinalReport', '', 'ftb', 'final:tb', 110], ['Profit & Loss', 'FinalReport', '', 'fpl', 'final:pl', 111], ['Balance Sheet', 'FinalReport', '', 'fbs', 'final:bs', 112], ['Other reports', 'FinalReports', '', 'finr', '', 109], ['Account Reports', 'Reports', '', 'rep', '', 108], ['Outstanding & Ageing', 'Outstanding', '', 'out', '', 128]]],
+      ['r-ledger', 'Account Ledger', [['Ledger', 'Ledger', '', 'led', '', 114], ['Multiple Ledger', 'LedgerReports', '', 'lmul', 'lrep:multiple', 115], ['Group Wise Ledger', 'LedgerReports', '', 'lgrp', 'lrep:group', 116], ['Account Confirmation Ledger', 'LedgerReports', '', 'lcon', 'lrep:confirm', 117]]],
+      ['r-reg', 'Registers', [['All Register', 'Registers', '', 'rall', 'reg:all', 300], ['Sales Purchase Register', 'Registers', '', 'rsp', 'reg:salpur', 119], ['Journals Register', 'Registers', '', 'rjv', 'reg:journal', 120], ['Bank Register', 'Registers', '', 'rbank', 'reg:bank', 121], ['Cash Register', 'Registers', '', 'rcash', 'reg:cash', 122], ['Interest Calculation Register', 'Registers', '', 'rint', 'reg:interest', 124], ['Bank CC/OD Report', 'Registers', '', 'rccod', 'reg:ccod', 125], ['Tds / Tcs Register', 'Registers', '', 'rtds', 'reg:tds', 126], ['Monthly/Yearly Register', 'Registers', '', 'rmon', 'reg:monthly', 362], ['All GST Register', 'Registers', '', 'rgst', 'reg:gst', 267]]],
+      ['r-out', 'Outstanding', [['Outstanding', 'OutstandingReport', '', 'osr', '', 129], ['OutStanding Bill Wise', 'Registers', '', 'obill', 'reg:osbill', 130], ['FIFO Outstanding', 'Registers', '', 'ofifo', 'reg:osfifo', 131], ['FIFO Monthly Outstanding', 'Registers', '', 'ofifom', 'reg:osfifom', 259], ['Party Wise Summary', 'Registers', '', 'oparty', 'reg:osparty', 262], ['Aging Wise Outstanding', 'Registers', '', 'oaging', 'reg:osaging', 275]]],
+      ['r-stock', 'Stock', [['Stock Ledger', 'Registers', '', 'sled', 'reg:stkled', 268], ['Stock Ledger Item Wise', 'Registers', '', 'sledi', 'reg:stkled', 301], ['Item Group Wise Summary', 'Registers', '', 'sgrp', 'reg:stkgrp', 302], ['Trading Stock', 'Registers', '', 'tstk', 'reg:trdstk', 590], ['Stock Pivot', 'Registers', '', 'spiv', 'reg:stkpivot', 137], ['Purchase Pending Stock', 'PurchaseStock', '', 'pstk', '', 312]]],
+      ['r-other', 'Bank Reco & MIS', [['Bank Reconsilation', 'BankReco', '', 'breco', '', 134], ['MISReport', 'Registers', '', 'mis', 'reg:mis', 138]]],
+      ['r-inv', 'Inventory Report', [['Sales Order Register', 'Registers', '', 'isor', 'reg:soreg', 215], ['Purchase Order Register', 'Registers', '', 'ipor', 'reg:poreg', 264], ['Order Report', 'OrderReport', '', 'ordr', '', 261], ['Dispatch Report', 'Registers', '', 'idsp', 'reg:dispreg', 220], ['Trading Report', 'ManageDesk', '', '', '', 311], ['Stock Register (Godown / Lot)', 'Stock', '', 'stock', '', 191]]]
     ];
     const G = {
-      acc: [['Outstanding & ageing', 'Outstanding', '', 'out'], ['Opening balances', 'Ledger', '', '']],
-      inv: [['Stock & godowns', 'Stock', '', 'stock'], ['Purchase stock', 'PurchaseStock', '', 'pstk'], ['Order report', 'OrderReport', '', 'ordr'], ['Stock ledger', 'Stock', '', ''], ['Godown transfer', 'Stock', '', ''], ['Lot & grade changes', 'Stock', '', '']],
-      util: [['Transaction lock', 'TransactionLock', '', 'tlock'], ['Year end process', 'YearEnd', '', 'yend']],
-      rep: [['Account reports', 'Reports', '', 'rep'], ['Inventory reports', 'Reports', '', ''], ['GST & e-invoice', 'Reports', '', ''], ['E-way bill closure', 'Reports', '', '']]
+      util: [['Transaction Lock', 'TransactionLock', '', 'tlock'], ['Year End Process', 'YearEnd', '', 'yend', 361], ['SMS Template', 'WhatsApp', '', '', 339], ['Tools & Settings', 'Settings', '', 'set', 56]]
     };
+    // old user rights (FormPermission Show): a user with rights set sees only the menus given
+    const rts = (() => { try { const a = window.YF_API; return a && a.session && a.user ? a.user.rights || null : null; } catch (e) { return null; } })();
+    const canSee = (code) => !code || !rts || String(rts[code] || '').indexOf('S') >= 0;
     const owner = {};
     Object.keys(G).forEach((g) => G[g].forEach((it) => { if (it[3]) owner[it[3]] = g; }));
     TX.concat(RX).forEach(([k, , items]) => items.forEach((it) => { if (it[3]) owner[it[3]] = k; }));
@@ -73,18 +76,18 @@ class Component extends DCLogic {
         s: top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : ''),
         c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''),
         t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
-        items: G[k].map((it) => ({ l: it[0], h: L(it[1]), k: '', s: sub + (it[3] && it[3] === active ? subOn : '') }))
+        items: G[k].filter((it) => canSee(it[4])).map((it) => ({ l: it[0], h: L(it[1]), k: '', s: sub + (it[3] && it[3] === active ? subOn : '') }))
       };
     });
     const off = sub + ' opacity: .5; cursor: default;';
-    const pick = (kind) => { if (kind && kind.indexOf('reg:') === 0) { const m = kind.slice(4); try { window.localStorage.setItem('yf-reg', m); window.dispatchEvent(new CustomEvent('yf-reg', { detail: m })); } catch (x) {} return; } if (kind && kind.indexOf('lrep:') === 0) { const m = kind.slice(5); try { window.localStorage.setItem('yf-lrep', m); window.dispatchEvent(new CustomEvent('yf-lrep', { detail: m })); } catch (x) {} return; } if (kind && kind.indexOf('final:') === 0) { const m = kind.slice(6); try { window.localStorage.setItem('yf-final', m); window.dispatchEvent(new CustomEvent('yf-final', { detail: m })); } catch (x) {} return; } if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } };
+    const pick = (kind) => { if (kind === 'recoauto') { try { window.localStorage.setItem('yf-reco-auto', '1'); window.dispatchEvent(new CustomEvent('yf-reco-auto')); } catch (x) {} return; } if (kind && kind.indexOf('reg:') === 0) { const m = kind.slice(4); try { window.localStorage.setItem('yf-reg', m); window.dispatchEvent(new CustomEvent('yf-reg', { detail: m })); } catch (x) {} return; } if (kind && kind.indexOf('lrep:') === 0) { const m = kind.slice(5); try { window.localStorage.setItem('yf-lrep', m); window.dispatchEvent(new CustomEvent('yf-lrep', { detail: m })); } catch (x) {} return; } if (kind && kind.indexOf('final:') === 0) { const m = kind.slice(6); try { window.localStorage.setItem('yf-final', m); window.dispatchEvent(new CustomEvent('yf-final', { detail: m })); } catch (x) {} return; } if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } };
     const mk = (LIST) => LIST.map(([k, label, items]) => {
       const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
-      return { l: label, o: isOpen, i_sales: k === 'sales', i_pur: k === 'pur', i_bank: k === 'bank', i_jv: k === 'jv',
+      return { l: label, o: isOpen, i_sales: k === 'sales', i_pur: k === 'pur', i_bank: k === 'bank' || k === 'cash' || k === 'onacc', i_jv: k === 'jv',
         s: top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : ''),
         c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''),
         t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
-        items: items.map(([l, page, nPage, key, kind]) => {
+        items: items.filter((it) => canSee(it[5])).map(([l, page, nPage, key, kind]) => {
           // a line with no register of its own (Cash receipt …) opens its entry form on the form it is for
           const listKind = nPage ? (kind === 'ordHold' ? kind : '') : kind;
           return { l, h: page ? L(page) : '#', soon: !page, tt: page ? '' : 'Being made the same as the old software',
@@ -97,15 +100,17 @@ class Component extends DCLogic {
     const rx = mk(RX).map((g) => ({ ...g, i_rep: true }));
     const n = {
       dash: top + (active === 'dash' ? on : ''), desk: top + (active === 'desk' ? on : ''), appr: top + (active === 'appr' ? on : ''),
-      mast: top + (masterKeys.indexOf(active) >= 0 ? on : ''), set: top, help: top,
+      mast: top + (masterKeys.indexOf(active) >= 0 ? on : ''), set: top + (active === 'set' ? on : ''), help: top,
       wa: top + (active === 'wa' ? on : ''), mail: top + (active === 'mail' ? on : ''), waBadge: 'font-size: 11px; color: var(--t3, #8F8F8F)'
     };
-    const h = { dash: L('Main'), desk: L('ManageDesk'), appr: L('Approvals'), mast: L('Masters'), wa: L('WhatsApp'), mail: L('Email') };
+    const h = { dash: L('Main'), desk: L('ManageDesk'), appr: L('Approvals'), mast: L('Masters'), wa: L('WhatsApp'), mail: L('Email'), set: L('Settings') };
     const col = !!this.state.col;
     const cb = 'width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 0; padding: 0; background: transparent; color: var(--t2, #B5B5B5); cursor: pointer; text-decoration: none;';
     const cOn = ' background: var(--s3, #2C2C2C); color: var(--t1, #EDEDED);';
     const c = { btn: cb, dash: cb + (active === 'dash' ? cOn : ''), mast: cb + (masterKeys.indexOf(active) >= 0 ? cOn : ''), wa: cb + (active === 'wa' ? cOn : ''), mail: cb + (active === 'mail' ? cOn : '') };
-    ['sales', 'pur', 'bank', 'jv', 'acc', 'inv', 'rep'].forEach((k) => { c[k] = cb + (owner[active] === k ? cOn : ''); c[k + 'Go'] = () => this.setCol(false, k); });
+    ['sales', 'pur', 'bank', 'jv'].forEach((k) => { c[k] = cb + (owner[active] === k ? cOn : ''); c[k + 'Go'] = () => this.setCol(false, k); });
+    // the rail's report buttons open the old report groups
+    [['acc', 'r-ledger'], ['inv', 'r-stock'], ['rep', 'r-reg']].forEach(([k, grp]) => { c[k] = cb + (owner[active] === grp ? cOn : ''); c[k + 'Go'] = () => this.setCol(false, grp); });
     const isLight = (this.props.theme ?? 'dark') === 'light';
     // company / FY / user — live from the session in the app, sample data on the design canvas
     const api = typeof window !== 'undefined' ? window.YF_API : null;
@@ -166,7 +171,7 @@ class SidebarView extends Component {
             {' '}
             <span style={{"width":"24px","height":"1px","background":"var(--bd2, #383838)","margin":"6px 0"}} />
             {' '}
-            <button type="button" onClick={v.c?.salesGo} title="Sales" aria-label="Sales" style={sx(v.c?.sales)}>
+            <button type="button" onClick={v.c?.salesGo} title="Sale" aria-label="Sale" style={sx(v.c?.sales)}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="8" cy="21" r="1" />
                 <circle cx="19" cy="21" r="1" />
@@ -180,7 +185,7 @@ class SidebarView extends Component {
               </svg>
             </button>
             {' '}
-            <button type="button" onClick={v.c?.bankGo} title="Bank & Cash" aria-label="Bank & Cash" style={sx(v.c?.bank)}>
+            <button type="button" onClick={v.c?.bankGo} title="Bank" aria-label="Bank" style={sx(v.c?.bank)}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 21h18" />
                 <path d="M3 10h18" />
@@ -192,7 +197,7 @@ class SidebarView extends Component {
               </svg>
             </button>
             {' '}
-            <button type="button" onClick={v.c?.jvGo} title="Journal & Notes" aria-label="Journal & Notes" style={sx(v.c?.jv)}>
+            <button type="button" onClick={v.c?.jvGo} title="Journal Entries" aria-label="Journal Entries" style={sx(v.c?.jv)}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
                 <path d="M14 2v4a2 2 0 0 0 2 2h4" />
@@ -203,14 +208,14 @@ class SidebarView extends Component {
             {' '}
             <span style={{"width":"24px","height":"1px","background":"var(--bd2, #383838)","margin":"6px 0"}} />
             {' '}
-            <button type="button" onClick={v.c?.accGo} title="Accounts" aria-label="Accounts" style={sx(v.c?.acc)}>
+            <button type="button" onClick={v.c?.accGo} title="Account Ledger" aria-label="Account Ledger" style={sx(v.c?.acc)}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
                 <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
               </svg>
             </button>
             {' '}
-            <button type="button" onClick={v.c?.invGo} title="Inventory" aria-label="Inventory" style={sx(v.c?.inv)}>
+            <button type="button" onClick={v.c?.invGo} title="Stock" aria-label="Stock" style={sx(v.c?.inv)}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="m7.5 4.27 9 5.15" />
                 <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
@@ -219,7 +224,7 @@ class SidebarView extends Component {
               </svg>
             </button>
             {' '}
-            <button type="button" onClick={v.c?.repGo} title="Reports & GST" aria-label="Reports & GST" style={sx(v.c?.rep)}>
+            <button type="button" onClick={v.c?.repGo} title="Registers" aria-label="Registers" style={sx(v.c?.rep)}>
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 3v18h18" />
                 <path d="M18 17V9" />
@@ -590,106 +595,6 @@ class SidebarView extends Component {
             <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
               MORE
             </div>
-            <button type="button" style={sx(v.g?.acc?.s)} onClick={v.g?.acc?.t} aria-expanded={v.g?.acc?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Accounts
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.acc?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.acc?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.acc?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
-            <button type="button" style={sx(v.g?.inv?.s)} onClick={v.g?.inv?.t} aria-expanded={v.g?.inv?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="m7.5 4.27 9 5.15" />
-                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                <path d="m3.3 7 8.7 5 8.7-5" />
-                <path d="M12 22V12" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Inventory
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.inv?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.inv?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.inv?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
-            <button type="button" style={sx(v.g?.rep?.s)} onClick={v.g?.rep?.t} aria-expanded={v.g?.rep?.o}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M3 3v18h18" />
-                <path d="M18 17V9" />
-                <path d="M13 17V5" />
-                <path d="M8 17v-3" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                {"Reports & GST"}
-              </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(v.g?.rep?.c)}>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
-            </button>
-            {' '}
-            {v.g?.rep?.o ? (
-              <>
-                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                  {(v.g?.rep?.items || []).map((x, $index) => (
-                    <Fragment key={$index}>
-                      <DcLink href={x?.h} style={sx(x?.s)}>
-                        <span style={{"flex":"1"}}>
-                          {x?.l}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {x?.k}
-                        </span>
-                      </DcLink>
-                    </Fragment>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            {' '}
             <button type="button" style={sx(v.g?.util?.s)} onClick={v.g?.util?.t} aria-expanded={v.g?.util?.o}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
                 <rect width="18" height="11" x="3" y="11" rx="2" />
@@ -779,7 +684,7 @@ class SidebarView extends Component {
               {v.themeLabel}
             </button>
             {' '}
-            <DcLink href="#" style={sx(v.n?.set)}>
+            <DcLink href={v.h?.set} style={sx(v.n?.set)}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
                 <path d="M20 7h-9" />
                 <path d="M14 17H5" />

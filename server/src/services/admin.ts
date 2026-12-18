@@ -1,5 +1,6 @@
 /** Users, companies, financial years. */
 import bcrypt from 'bcryptjs';
+import { rightsOf } from './rights.js';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/index.js';
@@ -23,7 +24,7 @@ export async function profile(db: Tx, userId: number) {
   const [u] = await db.select().from(users).where(eq(users.id, userId));
   if (!u || !u.isActive) throw unauthorized('Account disabled');
   const comps = await accessibleCompanies(db, userId);
-  return { id: u.id, name: u.name, email: u.email, mobile: u.mobile, role: u.role as Role, companies: comps };
+  return { id: u.id, name: u.name, email: u.email, mobile: u.mobile, role: u.role as Role, companies: comps, rights: u.role === 'ADMIN' ? null : await rightsOf(db, u.id) };
 }
 
 export async function accessibleCompanies(db: Tx, userId: number) {
@@ -140,7 +141,11 @@ export async function getCompany(ctx: Ctx) {
 
 export async function updateCompany(ctx: Ctx, raw: unknown) {
   requireRole(ctx, ['ADMIN'], 'edit company settings');
-  const d = companySchema.partial().parse(raw);
+  // a value kept from the old software (GSTIN / PAN / pincode in the old format) is not checked again when unchanged
+  const cur = (await getCompany(ctx)) as Record<string, unknown>;
+  const r = { ...((raw ?? {}) as Record<string, unknown>) };
+  for (const k of ['gstin', 'pan', 'pincode', 'stateCode', 'email']) if (k in r && cur[k] != null && String(r[k] ?? '').trim().toUpperCase() === String(cur[k]).trim().toUpperCase()) delete r[k];
+  const d = companySchema.partial().parse(r);
   await ctx.db.update(companies).set({ ...d, updatedAt: new Date() }).where(eq(companies.id, ctx.companyId));
   return getCompany(ctx);
 }

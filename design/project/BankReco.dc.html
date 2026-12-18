@@ -251,11 +251,13 @@ class Component extends DCLogic {
   dmy(iso) { return iso ? String(iso).slice(0, 10).split('-').reverse().join('-') : ''; }
   iso(d) { const m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(d || '').trim()); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : null; }
   componentDidMount() {
+    const auto = () => { try { if (window.localStorage.getItem('yf-reco-auto') === '1') { window.localStorage.removeItem('yf-reco-auto'); this.setState({ auto: { ...this.state.auto, open: true } }); } } catch (e) {} };
+    this._auto = auto; auto(); try { window.addEventListener('yf-reco-auto', auto); } catch (e) {}
     this.init();
     this._key = (e) => { if (e.key === 'F2') { e.preventDefault(); this.save(); } if (e.key === 'F5') { e.preventDefault(); this.load(); } };
     try { window.addEventListener('keydown', this._key); } catch (e) {}
   }
-  componentWillUnmount() { try { window.removeEventListener('keydown', this._key); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener("keydown", this._key); window.removeEventListener("yf-reco-auto", this._auto); } catch (e) {} }
   async init() {
     const api = this.api(); if (!api) return;
     try {

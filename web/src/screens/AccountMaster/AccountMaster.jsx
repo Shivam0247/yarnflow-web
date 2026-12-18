@@ -10,7 +10,7 @@ import CSS from './AccountMaster.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { type: 'All', modal: null, fq: '', fg: '', fc: '', fgr: '', sk: '', lim: 50, fm: null }; }
+  constructor(p) { super(p); this.state = { type: 'All', modal: null, fq: '', fg: '', fc: '', fgr: '', sk: '', lim: 50, fm: null, sel: {}, up: null }; }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
   /* ---- generic master form (spec → sections of fields) ---- */
   fmOpen(title, vals, id) { this.setState({ fm: { title, v: { ...vals }, id: id || null, note: '', err: false, busy: false } }); }
@@ -116,6 +116,7 @@ class Component extends DCLogic {
     const lk = st.lk || {}; const nm = (l) => new Map((l || []).map((x) => [x.id, x.name])); if (!this._nm || this._nmk !== lk) { this._nmk = lk; this._nm = { br: nm(lk.brokers), pg: nm(lk.partyGroups), p: nm((lk.salesPersons || []).concat(lk.collectionPersons || [])) }; } const N = this._nm;
     const rows = vis.slice(0, st.lim).map((r) => { const s = ST[SK[r.status] || 'a']; return { i: r.name.replace(/^(Shree|Shri|The)\s+/i, '').charAt(0), n: r.name, g: r.groupName || '—', c: r.city || '—',
       code: r.partyCode || r.code || '', ad: [r.address1, r.address2].filter(Boolean).join(', '), br: N.br.get(r.brokerId) || '', pg: N.pg.get(r.partyGroupId) || '', cp: r.contactPerson || '', sp: N.p.get(r.salesPersonId) || '', col: N.p.get(r.collectionPersonId) || '', ar: r.area || '', cd: r.creditDays ? String(r.creditDays) : '', gst: r.gstin || '—', m: r.mobile || '—', cl: r.creditLimit ? inr(r.creditLimit) : '—', b: inr(r.balance) + ' ' + (r.balanceType === 'DR' ? 'Dr' : 'Cr'), s: s[0], sc: '--c: ' + s[1],
+      on: !!st.sel[r.id], tog: () => { const s = { ...this.state.sel }; if (s[r.id]) delete s[r.id]; else s[r.id] = true; this.setState({ sel: s }); },
       edit: () => this.edit(r), led: () => { try { window.localStorage.setItem('yf-ledger', JSON.stringify({ id: r.id })); } catch (e) {} } }; });
     const cnt = { All: st.rows.length }; st.rows.forEach((r) => { const t = typeOf(r); cnt[t] = (cnt[t] || 0) + 1; });
     const types = ['All', 'Customers', 'Mills', 'Delivery parties', 'Brokers', 'Transporters', 'Banks', 'Expenses', 'Others'];
@@ -124,7 +125,28 @@ class Component extends DCLogic {
       count: rows.length + ' of ' + inr(vis.length) + ' accounts' + (st.toast ? ' · ' + st.toast : ''), groups: [...new Set(st.rows.map((r) => r.groupName).filter(Boolean))].sort(),
       open: () => this.fmOpen('New account', this.blank()), close: () => this.setState({ fm: null }), more: vis.length > st.lim, loadMore: () => this.setState({ lim: st.lim + 50 }),
       exportCsv: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'Accounts.csv'; a.click(); } catch (e) {} },
-      importCsv: () => this.importCsv() };
+      importCsv: () => this.importCsv(), allOn: vis.length > 0 && vis.every((r) => st.sel[r.id]),
+      togAll: () => { const s = {}; if (!(vis.length > 0 && vis.every((r) => st.sel[r.id]))) vis.forEach((r) => { s[r.id] = true; }); this.setState({ sel: s }); },
+      up: this.upVals(vis) };
+  }
+  /* old FrmPartyMstDataUpdate: the fields filled are written to every selected party ("Are You Sure Want To Update ?") */
+  upVals() {
+    const st = this.state; const lk = st.lk || {}; const ids = Object.keys(st.sel).map(Number); const u = st.up;
+    const O = (l) => [{ v: '', l: '— no change —' }].concat((l || []).map((x) => ({ v: String(x.id), l: x.name })));
+    const F = [['groupId', 'Group Name', O((st.grps || []).map((g) => ({ id: g.id, name: g.name })))], ['partyGroupId', 'Party Group', O(lk.partyGroups)], ['brokerId', 'Broker', O(lk.brokers)],
+      ['collectionPersonId', 'Collection Person', O(lk.collectionPersons)], ['salesPersonId', 'Sales Person', O(lk.salesPersons)], ['transporterId', 'Transport', O(lk.transporters)],
+      ['area', 'Area'], ['city', 'City'], ['state', 'State'], ['x:P_Country', 'Country'], ['stateCode', 'GST State (code)'], ['mobile', 'Mobile']];
+    const v = (u && u.v) || {};
+    return { n: ids.length, none: ids.length === 0, open: !!u, note: (u && u.note) || '',
+      openIt: () => this.setState({ up: { v: {}, note: '' } }), close: () => this.setState({ up: null }),
+      fields: F.map(([k, l, opts]) => ({ l, isSel: !!opts, isIn: !opts, opts: opts || [], v: v[k] || '', on: (e) => this.setState({ up: { ...this.state.up, v: { ...((this.state.up || {}).v || {}), [k]: e.target.value } } }) })),
+      go: async () => {
+        const api = this.api(); if (!api) return; const set = {}; Object.keys(v).forEach((k) => { if (String(v[k]).trim() !== '') set[k] = String(v[k]).trim(); });
+        if (!Object.keys(set).length) { this.setState({ up: { ...u, note: 'Fill at least one field' } }); return; }
+        let ok = false; try { ok = window.confirm('Are You Sure Want To Update ?'); } catch (e) {} if (!ok) return;
+        try { const r = await api.post('/masters/accounts/bulk-update', { ids, set }); api.invalidate(); this.setState({ up: null, sel: {}, toast: '✓ Updated ' + r.updated + ' parties' }); await this.load(); }
+        catch (e) { this.setState({ up: { ...u, note: api.message(e) } }); }
+      } };
   }
   importCsv() {
     const api = this.api(); if (!api) return;
@@ -226,13 +248,67 @@ class AccountMasterView extends Component {
             <button className="btn" type="button" onClick={v.exportCsv}>
               Excel
             </button>
+            {' '}
+            <button className="btn" type="button" onClick={v.up?.openIt} disabled={v.up?.none}>
+              Update Data To Selected Party ({v.up?.n})
+            </button>
           </div>
+          {v.up?.open ? (
+            <>
+              <div style={{"border":"1px solid var(--bd2, #383838)","borderRadius":"10px","padding":"12px","margin":"8px 0","display":"flex","flexDirection":"column","gap":"10px"}}>
+                <div style={{"fontWeight":"600"}}>
+                  {"Update Data To Selected Party · "}{v.up?.n}{" parties "}
+                  <span className="muted" style={{"fontWeight":"400","fontSize":"13px"}}>
+                    — only the fields you fill are changed
+                  </span>
+                </div>
+                <div style={{"display":"grid","gridTemplateColumns":"repeat(4, minmax(0, 1fr))","gap":"8px"}}>
+                  {(v.up?.fields || []).map((f, $index) => (
+                    <Fragment key={$index}>
+                      <label style={{"display":"flex","flexDirection":"column","gap":"4px","fontSize":"12.5px"}} className="muted">
+                        {f?.l}
+                        {f?.isSel ? (
+                          <>
+                            <select className="inp" aria-label={f?.l} value={f?.v} onChange={f?.on}>
+                              {(f?.opts || []).map((o, $index) => (
+                                <Fragment key={$index}>
+                                  <option value={o?.v}>
+                                    {o?.l}
+                                  </option>
+                                </Fragment>
+                              ))}
+                            </select>
+                          </>
+                        ) : null}
+                        {f?.isIn ? (
+                          <>
+                            <input className="inp" type="text" aria-label={f?.l} value={f?.v} onChange={f?.on} />
+                          </>
+                        ) : null}
+                      </label>
+                    </Fragment>
+                  ))}
+                </div>
+                <div style={{"display":"flex","gap":"8px","alignItems":"center"}}>
+                  <button className="btn pr" type="button" onClick={v.up?.go}>
+                    Update
+                  </button>
+                  <button className="btn" type="button" onClick={v.up?.close}>
+                    Cancel
+                  </button>
+                  <span className="muted" style={{"fontSize":"13px"}}>
+                    {v.up?.note}
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : null}
           <div className="tw">
             <table>
               <thead>
                 <tr>
                   <th style={{"width":"36px"}}>
-                    <input className="cb" type="checkbox" aria-label="Select all" />
+                    <input className="cb" type="checkbox" aria-label="Select all" checked={v.allOn} onChange={v.togAll} />
                   </th>
                   <th>
                     Party code
@@ -292,7 +368,7 @@ class AccountMasterView extends Component {
                   <Fragment key={$index}>
                     <tr onDoubleClick={x?.edit}>
                       <td>
-                        <input className="cb" type="checkbox" aria-label="Select account" />
+                        <input className="cb" type="checkbox" aria-label="Select account" checked={x?.on} onChange={x?.tog} />
                       </td>
                       <td className="t2">
                         {x?.code}

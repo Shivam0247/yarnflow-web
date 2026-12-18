@@ -64,6 +64,8 @@ export const ROUTES = {
   PaymentFollowup: '/accounts/payment-followup',
   TransactionLock: '/utility/transaction-lock',
   YearEnd: '/utility/year-end',
+  AdjustmentModule: '/accounts/adjustment-module',
+  Settings: '/settings',
   LedgerReports: '/reports/ledgers',
   Registers: '/reports/registers',
   FinalReport: '/reports/final',

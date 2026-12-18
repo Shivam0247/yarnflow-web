@@ -349,9 +349,13 @@ textarea.fi{height:auto;min-height:56px;padding:6px 9px;resize:vertical;line-hei
  * Add/Less panel (the form's BANK RECEIPT / BANK PAYMENT accounts, Per / Qty / G.S.T. / Amount / D-C, Not On Account?)
  * and saving makes an auto credit / debit note for each row adjusted against its bill (server receiptNotes.ts).
  */
-const SLUG = { r: 'receipts', p: 'payments', rr: 'receipt-returns', c: 'contras' };
+const SLUG = { r: 'receipts', p: 'payments', rr: 'receipt-returns', pr: 'payment-returns', c: 'contras' };
 // old Transaction > Cash: Cash Reciept / Cash Payment Voucher — the same form on the cash accounts (FillBankAccountList by Ftype)
 const CASHK = { cr: 'r', cp: 'p' };
+// the old forms opened from the menu on a Bank / Cash form: On Account (BANKRECON …) and Reco Opening (BANKRECOPN …) —
+// [kind, cash form, old Ftype]
+const SUBK = { ron: ['r', false, 'BANKRECON'], pon: ['p', false, 'BANKPAYON'], cron: ['r', true, 'CASHRECON'], cpon: ['p', true, 'CASHPAYON'], ropn: ['r', false, 'BANKRECOPN'], popn: ['p', false, 'BANKPAYOPN'] };
+const SUBT = { BANKRECON: 'Bank Reciept On Account Voucher', BANKPAYON: 'Bank Payment On Account Voucher', CASHRECON: 'Cash Reciept On Account Voucher', CASHPAYON: 'Cash Payment On Account Voucher', BANKRECOPN: 'Bank Receipt Reco Opening', BANKPAYOPN: 'Bank Payment Reco Opening' };
 const VT = { r: 'RECEIPT', p: 'PAYMENT', rr: 'RECEIPT_RETURN', c: 'CONTRA' };
 const MODES = ['CASH', 'CHEQUE', 'IMPS', 'NEFT', 'OFFLINE', 'RTGS', 'TRANSFER']; // old DescriptionMst CHEQUEMODE
 const MODE_ENUM = { CASH: 'CASH', CHEQUE: 'CHEQUE', NEFT: 'NEFT', RTGS: 'RTGS', UPI: 'UPI' };
@@ -364,7 +368,7 @@ const BA_COLS = {
     ['book', 'Book Name'], ['cdp', 'Cal Dis(%)', 'r'], ['cdr', 'Cal Dis(Rs)', 'r'], ['adj', 'Adj Amount', 'r'], ['al', 'Add/Less', 'r'], ['cr', 'Cr.Days', 'r'], ['dd', 'Diff.Days', 'r'], ['pdi', 'Per Day Int', 'r'],
     ['bi', 'Basic Int.', 'r'], ['gst', 'GST(%)', 'r'], ['wg', 'With GST Amt', 'r']]
 };
-const TITLES = { r: 'Bank Receipt Voucher', p: 'Bank Payment Voucher', rr: 'Bank Receipt Return Voucher', c: 'Contra Voucher', cr: 'Cash Receipt Voucher', cp: 'Cash Payment Voucher' };
+const TITLES = { r: 'Bank Receipt Voucher', p: 'Bank Payment Voucher', rr: 'Bank Receipt Return Voucher', pr: 'Bank Payment Return Voucher', c: 'Contra Voucher', cr: 'Cash Receipt Voucher', cp: 'Cash Payment Voucher' };
 const r2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
 let KEYSEQ = 1;
 class Component extends DCLogic {
@@ -390,10 +394,10 @@ class Component extends DCLogic {
   componentDidMount() {
     const api = this.api(); if (!api) return;
     let k = 'r'; let ed = null;
-    try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SLUG[want]) k = want; else if (CASHK[want]) { k = CASHK[want]; this._cash = true; } } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
-    this.setState({ kind: k, cashForm: this._cash === true ? true : SLUG[k] && k !== 'c' && !ed ? false : undefined });
+    try { const want = window.localStorage.getItem('yf-pay-kind'); if (want) { window.localStorage.removeItem('yf-pay-kind'); if (SUBK[want]) { k = SUBK[want][0]; this._cash = SUBK[want][1]; this._sub = SUBK[want][2]; } else if (SLUG[want]) k = want; else if (CASHK[want]) { k = CASHK[want]; this._cash = true; } } ed = JSON.parse(window.localStorage.getItem('yf-pay-edit') || 'null'); if (ed) { window.localStorage.removeItem('yf-pay-edit'); k = SLUG[ed.k] ? ed.k : k; } } catch (e) {}
+    this.setState({ kind: k, cashForm: this._cash === true ? true : SLUG[k] && k !== 'c' && !ed ? false : undefined, sub: this._sub || '' }); this._sub = '';
     // the Transaction menu picks the form while this page is open (Bank Receipt / Return / Payment)
-    this.onPayKind = (e) => { try { window.localStorage.removeItem('yf-pay-kind'); } catch (x) {} const d = e.detail; if (CASHK[d]) this.setKind(CASHK[d], true); else if (d && SLUG[d]) this.setKind(d, false); };
+    this.onPayKind = (e) => { try { window.localStorage.removeItem('yf-pay-kind'); } catch (x) {} const d = e.detail; if (SUBK[d]) this.setKind(SUBK[d][0], SUBK[d][1], SUBK[d][2]); else if (CASHK[d]) this.setKind(CASHK[d], true); else if (d && SLUG[d]) this.setKind(d, false); };
     try { window.addEventListener('yf-pay-kind', this.onPayKind); } catch (x) {}
     this.onKeys = (e) => this.globalKey(e);
     // old GridControlAccount_ProcessGridKey (cash forms): Enter past the last row's last column asks for a new row
@@ -535,7 +539,7 @@ class Component extends DCLogic {
     this.setState({ ba: { i, bills: null, sel: {}, al: {}, ip: {}, dp: {}, jv, noa, pn: null, q: this.state.f.searchBill || '', hi: 0, auto: true }, note: '', err: false });
     try {
       // old CreateTable: the party's bills dated on or before the entry date (… Where BillDt <= date)
-      const qy = { side: k === 'p' ? 'payable' : 'receivable', asOn: this.iso(this.state.f.date) || undefined }; if (this.state.edit) qy.exclude = this.state.edit.id; if (k === 'rr') qy.settled = '1';
+      const qy = { side: k === 'p' || k === 'pr' ? 'payable' : 'receivable', asOn: this.iso(this.state.f.date) || undefined }; if (this.state.edit) qy.exclude = this.state.edit.id; if (k === 'rr' || k === 'pr') qy.settled = '1';
       let bills = await api.get('/accounts/' + r.partyId + '/open-bills', qy);
       const sel = {}; const al = {};
       const have = new Set(bills.map((b) => b.id));
@@ -568,12 +572,12 @@ class Component extends DCLogic {
       if (jv[b.id] && jv[b.id].length && !window.confirm('Are You Sure Want To Delete Adjustment?')) return;
       delete sel[b.id]; delete al[b.id]; delete jv[b.id]; delete noa[b.id];
     } else {
-      const t = this.baTotals(); const cap = this.state.kind === 'rr' ? b.settled : b.pending;
+      const t = this.baTotals(); const cap = this.state.kind === 'rr' || this.state.kind === 'pr' ? b.settled : b.pending;
       const a = Math.min(cap, Math.max(0, t.rem));
       if (!(a > 0.004)) { this.setState({ note: 'Nothing left to adjust', err: false }); return; }
       sel[b.id] = a.toFixed(2);
       // old: Add_Less = Net − (TotReceived + Ramt) — what this adjustment leaves on the bill
-      if (this.state.kind !== 'rr') { const left = r2(cap - a); if (Math.abs(left) > 0.004) al[b.id] = left.toFixed(2); else delete al[b.id]; }
+      if (this.state.kind !== 'rr' && this.state.kind !== 'pr') { const left = r2(cap - a); if (Math.abs(left) > 0.004) al[b.id] = left.toFixed(2); else delete al[b.id]; }
     }
     this.setState({ ba: { ...ba, sel, al, jv, noa } });
   }
@@ -627,7 +631,7 @@ class Component extends DCLogic {
     const alOf = (id) => this.n(ba.al[id]);
     const sumAl = Object.keys(ba.al).reduce((a, id) => a + alOf(id), 0);
     if (Math.abs(t.rem) > 0.005 && Math.abs(t.amt - (t.tot + sumAl)) > 0.005) {
-      if (!window.confirm(k === 'rr' ? 'Are You Sure Want To Adjust Remaining Amount Against Bill?' : 'Are You Sure Want To Adjust Remaining Amount As On Account?')) { window.alert('First You Need To Adjust Remain Amount.'); return; }
+      if (!window.confirm(k === 'rr' || k === 'pr' ? 'Are You Sure Want To Adjust Remaining Amount Against Bill?' : 'Are You Sure Want To Adjust Remaining Amount As On Account?')) { window.alert('First You Need To Adjust Remain Amount.'); return; }
     }
     const jvAll = Object.keys(ba.jv).flatMap((id) => ba.jv[id] || []);
     if (jvAll.length) {
@@ -700,10 +704,10 @@ class Component extends DCLogic {
     if (!keepNote) this.slip(k, f.bookId ? Number(f.bookId) : null, f.bankAccountId);
     if (f.bankAccountId) this.loadBal(f.bankAccountId);
   }
-  setKind(k, cash) {
+  setKind(k, cash, sub) {
     const cf = k === 'c' ? undefined : !!cash;
-    if (k === this.state.kind && cf === this.state.cashForm) return;
-    this.setState({ kind: k, cashForm: cf, edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null, bankLocked: false, bal: null });
+    if (k === this.state.kind && cf === this.state.cashForm && (sub || '') === (this.state.sub || '')) return;
+    this.setState({ kind: k, cashForm: cf, sub: sub || '', edit: null, rows: [this.blankRow()], cur: 0, ba: null, note: '', err: false, f: { ...this.blank(), date: this.state.f.date }, sv: null, bankLocked: false, bal: null });
     this._nav = null;
     const lk = this.state.lk; if (!lk) return;
     const bank = this.defaultBank(lk, k, cf);
@@ -738,7 +742,7 @@ class Component extends DCLogic {
       if ((k === 'r' || k === 'rr') && !this.isCash() && this.rule(k === 'r' ? 'BANKREC' : 'BANKRECRTN', 90) && !String(r.bankName || '').trim()) { this.focusId('pr-' + r.key + '-b'); return this.fail('Please Select Bank Account Of ' + (p ? p.name : '')); }
       if (k === 'c' && String(r.partyId) === String(f.bankAccountId)) return this.fail('Debit and credit accounts must be different');
       // old: refused only with validation rule 214 ("All Transaction Block ON Party Block?") on
-      if (p && p.status === 'BLOCKED' && k !== 'c' && this.rule(k === 'p' ? 'BANKPAY' : k === 'rr' ? 'BANKRECRTN' : 'BANKREC', 214)) return this.fail('This Party is Block.\nPlease Un-Block this party for transaction.');
+      if (p && p.status === 'BLOCKED' && k !== 'c' && this.rule(k === 'p' ? 'BANKPAY' : k === 'pr' ? 'BANKPAYRTN' : k === 'rr' ? 'BANKRECRTN' : 'BANKREC', 214)) return this.fail('This Party is Block.\nPlease Un-Block this party for transaction.');
       const adj = (r.allocs || []).reduce((a, x) => a + x.amount, 0);
       if (adj > this.n(r.amount) + 0.005) return this.fail('Adjusted more than the amount for ' + (p ? p.name : 'the party'));
     }
@@ -769,7 +773,8 @@ class Component extends DCLogic {
       amount: n, remark: f.remark || null, narration: d ? d.narration || null : null,
       allocations: (r.allocs || []).map((a) => ({ billId: a.billId, amount: a.amount, ...(a.diffDays != null ? { diffDays: a.diffDays } : {}) })),
       deductions: Object.keys(r.jv || {}).flatMap((b) => (r.jv[b] || []).filter((j) => this.n(j.amount) > 0 && j.accountId).map((j) => ({ billId: Number(b), accountId: Number(j.accountId), per: this.n(j.per) || null, qty: this.n(j.qty) || null, amount: r2(this.n(j.amount)), dc: j.dc === 'D' ? 'D' : 'C', gstRate: this.n(j.gstRate) || null, notOnAccount: (r.noa || {})[b] !== false }))),
-      extra: { slipNo: String(f.slipNo || '').trim(), partyBank: String(r.bankName || '').trim(), billNo: String(r.billNo || ''), lineRemark: String(r.narr || ''), modeName: mn, collId: String(f.collId || '').trim() }
+      extra: { slipNo: String(f.slipNo || '').trim(), partyBank: String(r.bankName || '').trim(), billNo: String(r.billNo || ''), lineRemark: String(r.narr || ''), modeName: mn, collId: String(f.collId || '').trim() },
+      ...(st.sub && !d ? { subtype: st.sub } : {})
     };
   }
   async save() {
@@ -871,7 +876,7 @@ class Component extends DCLogic {
     try { window.localStorage.setItem(to[0], JSON.stringify({ t: Date.now(), id: a.billId, no: a.number })); } catch (e) {}
     this.go(to[1] + this.sfx() + '.dc.html');
   }
-  regPage() { const k = this.state.kind; return (k === 'p' ? 'PaymentRegister' : k === 'rr' ? 'ReceiptReturnRegister' : 'ReceiptRegister') + this.sfx() + '.dc.html'; }
+  regPage() { const k = this.state.kind; return (k === 'p' || k === 'pr' ? 'PaymentRegister' : k === 'rr' ? 'ReceiptReturnRegister' : 'ReceiptRegister') + this.sfx() + '.dc.html'; }
 
   /* ------------------------------------------------------------------- lists (built once per lookups) */
   lkx(lk, k) {
@@ -954,16 +959,16 @@ class Component extends DCLogic {
       const selected = (B.bills || []).filter((b) => this.n(B.sel[b.id]) > 0);
       const prow = st.rows[B.i] || {}; const pp = ledger(prow.partyId);
       ba = { open: true, sub: (pp ? pp.name : '') + ' · Amount ' + this.inr(t.amt, 2), q: B.q, onQ: (e) => this.setState({ ba: { ...this.state.ba, q: e.target.value, hi: 0 } }), key: (e) => this.baKey(e),
-        remL: k === 'rr' ? 'Return Amt' : k === 'p' ? 'Payment Amt' : 'Receive Amt', rem: this.inr(t.rem, 2), tot: this.inr(t.tot, 2), paid: this.inr(t.tot + selected.reduce((a, b) => a + this.n(B.al[b.id]), 0), 2),
+        remL: k === 'rr' || k === 'pr' ? 'Return Amt' : k === 'p' ? 'Payment Amt' : 'Receive Amt', rem: this.inr(t.rem, 2), tot: this.inr(t.tot, 2), paid: this.inr(t.tot + selected.reduce((a, b) => a + this.n(B.al[b.id]), 0), 2),
         auto: !!B.auto, togAuto: (e) => this.setState({ ba: { ...this.state.ba, auto: !!e.target.checked } }), selN: String(selected.length), selAmt: this.inr(selected.reduce((a, b) => a + (Number(b.net) || 0), 0), 2),
         cols: [{ l: '..', a: '' }].concat(cols.map((c) => ({ l: c[1], a: c[2] || '' }))),
-        has: !!B.bills && list.length > 0, none: !B.bills || !list.length, msg: !B.bills ? 'Loading pending bills…' : B.q ? 'No bill matches "' + B.q + '"' : k === 'rr' ? 'No bills settled for this party' : 'No pending bills — the amount goes on account',
+        has: !!B.bills && list.length > 0, none: !B.bills || !list.length, msg: !B.bills ? 'Loading pending bills…' : B.q ? 'No bill matches "' + B.q + '"' : k === 'rr' || k === 'pr' ? 'No bills settled for this party' : 'No pending bills — the amount goes on account',
         more: list.length > 400 ? 'Showing 400 of ' + list.length.toLocaleString('en-IN') + ' bills — type in the search box to find others' : '',
         rows: list.slice(0, 400).map((b, j) => {
           const on = this.n(B.sel[b.id]) > 0; const adj = B.sel[b.id]; const ramt = this.n(adj);
-          const rem0 = k === 'rr' ? b.settled : b.pending;
+          const rem0 = k === 'rr' || k === 'pr' ? b.settled : b.pending;
           // old: Paid Amt / Remain Amt follow the adjustment ticked (ReceivedAmt = TotReceived + Ramt)
-          const paid = b.net - b.pending + (on ? ramt : 0); const rem = k === 'rr' ? rem0 : r2(b.net - paid);
+          const paid = b.net - b.pending + (on ? ramt : 0); const rem = k === 'rr' || k === 'pr' ? rem0 : r2(b.net - paid);
           // old DiffDays: days from the bill to the entry date past its credit days
           const dd = today ? Math.max(0, Math.round((today - new Date(String(b.date).slice(0, 10) + 'T00:00:00').getTime()) / 864e5) - (Number(b.creditDays) || 0)) : 0;
           // old unbound columns: Per Day Int = Ramt × Int% ÷ 100 ÷ 365, Basic Int = × Diff.Days, With GST Amt = × (100 + GST%) ÷ 100,
@@ -980,7 +985,7 @@ class Component extends DCLogic {
             adj: { id: 'ba-a-' + b.id, ic: 'cin r', al: 'Adj Amount', v: adj ?? '', key: toList,
               on: (e) => {
                 const v = e.target.value; const ba0 = this.state.ba; const sel = { ...ba0.sel }; const alm = { ...ba0.al };
-                if (this.n(v) > 0) { sel[b.id] = v; if (k !== 'rr') { const left = r2(rem0 - this.n(v)); if (Math.abs(left) > 0.004) alm[b.id] = Math.abs(left).toFixed(2); else delete alm[b.id]; } }
+                if (this.n(v) > 0) { sel[b.id] = v; if (k !== 'rr' && k !== 'pr') { const left = r2(rem0 - this.n(v)); if (Math.abs(left) > 0.004) alm[b.id] = Math.abs(left).toFixed(2); else delete alm[b.id]; } }
                 else { delete sel[b.id]; delete alm[b.id]; }
                 // old: more than the row's amount in all — this adjustment is taken back
                 const tot = Object.values(sel).reduce((a, x) => a + this.n(x), 0);
@@ -994,11 +999,11 @@ class Component extends DCLogic {
           };
           return { no: b.number, on, cls: [b.locked ? 'lk' : '', on ? 'tk' : '', j === B.hi ? 'cur' : ''].join(' ').trim(),
             pick: () => this.setState({ ba: { ...this.state.ba, hi: j } }), tog: () => this.baToggle(b),
-            cells: cols.map((c) => ED[c[0]] && (c[0] !== 'al' || k !== 'rr')
+            cells: cols.map((c) => ED[c[0]] && (c[0] !== 'al' || (k !== 'rr' && k !== 'pr'))
               ? { ed: true, ro: false, ...ED[c[0]], stop: (e) => e.stopPropagation() }
               : { ed: false, ro: true, v: val[c[0]] ?? '', a: c[2] || '' }) };
         }),
-        foot: [{ v: '' }].concat(cols.map((c) => ({ a: c[2] || '', v: c[0] === 'net' ? this.inr(list.reduce((a, b) => a + (Number(b.net) || 0), 0), 2) : c[0] === 'rem' ? this.inr(list.reduce((a, b) => a + (Number(k === 'rr' ? b.settled : b.pending) || 0), 0), 2) : c[0] === 'adj' ? this.inr(t.tot, 2) : c[0] === 'no' ? list.length + ' bills' : '' }))),
+        foot: [{ v: '' }].concat(cols.map((c) => ({ a: c[2] || '', v: c[0] === 'net' ? this.inr(list.reduce((a, b) => a + (Number(b.net) || 0), 0), 2) : c[0] === 'rem' ? this.inr(list.reduce((a, b) => a + (Number(k === 'rr' || k === 'pr' ? b.settled : b.pending) || 0), 0), 2) : c[0] === 'adj' ? this.inr(t.tot, 2) : c[0] === 'no' ? list.length + ' bills' : '' }))),
         ok: () => this.baOk(), close: () => this.setState({ ba: null }), backdrop: (e) => { if (e.target === e.currentTarget && !this.state.ba.pn) this.setState({ ba: null }); },
         pn: { open: false } };
       if (B.pn) {
@@ -1037,8 +1042,8 @@ class Component extends DCLogic {
     return {
       theme, seg: { r: k === 'r' ? 'on' : '', p: k === 'p' ? 'on' : '', rr: k === 'rr' ? 'on' : '', c: k === 'c' ? 'on' : '' },
       setR: () => this.setKind('r'), setP: () => this.setKind('p'), setRR: () => this.setKind('rr'), setC: () => this.setKind('c'),
-      title: TITLES[tKey], tagL: d ? 'Edit' : 'New', tagC: d ? 'tag t-blue' : 'tag',
-      regHref: this.regPage(), regL: k === 'p' ? 'Payment register' : k === 'rr' ? 'Receipt return register' : k === 'c' ? 'Receipt register' : 'Receipt register',
+      title: (this.state.sub && !d && SUBT[this.state.sub]) || TITLES[tKey], tagL: d ? 'Edit' : 'New', tagC: d ? 'tag t-blue' : 'tag',
+      regHref: this.regPage(), regL: k === 'p' || k === 'pr' ? 'Payment register' : k === 'rr' ? 'Receipt return register' : k === 'c' ? 'Receipt register' : 'Receipt register',
       menuOpen: !!st.menu, menuT: () => this.setState({ menu: !this.state.menu }),
       hrefBank: 'MasterForm' + sfx + '.dc.html#bank-names', hrefNarr: 'MasterForm' + sfx + '.dc.html#narrations', hrefParty: 'AccountMaster' + sfx + '.dc.html',
       nav: { first: () => this.navGo('first'), prev: () => this.navGo('prev'), next: () => this.navGo('next'), last: () => this.navGo('last') },

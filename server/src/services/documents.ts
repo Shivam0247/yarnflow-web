@@ -26,6 +26,7 @@ import { enqueueEmailFor } from './email.js';
 import { clearDashboardCache } from './reports.js';
 import * as schedule from './schedule.js';
 import { assertNotLocked } from './transactionLock.js';
+import { assertRight, formOfDoc, rightsOf } from './rights.js';
 import { deductionSchema, deductionsOf, makeNotes, releaseNotes } from './receiptNotes.js';
 
 /** over-delivery allowed against an order / schedule (yarn weights vary) */
@@ -1063,6 +1064,7 @@ export async function createDoc(ctx: Ctx, def: TypeDef, raw: unknown, opts: { pe
     : await defaultBook(ctx.db, ctx.companyId, def.type);
   if (!book) throw unprocessable('Book does not belong to this document type');
   await assertNotLocked(ctx, book.id, def.type, input.date);
+  await assertRight(ctx, formOfDoc(def.type, (input as { subtype?: string }).subtype), 'add');
 
   let number = input.number?.trim();
   let seq = 0;
@@ -1115,6 +1117,7 @@ export async function updateDoc(ctx: Ctx, def: TypeDef, id: number, raw: unknown
   await assertWritableFy(ctx, input.date);
   await assertNotLocked(ctx, old.bookId, def.type, old.date);
   await assertNotLocked(ctx, input.bookId ?? old.bookId, def.type, input.date);
+  await assertRight(ctx, formOfDoc(def.type, old.subtype), 'edit');
   if (['CANCELLED', 'LOCKED'].includes(old.status)) throw conflict(`${old.number} is ${old.status.toLowerCase()} and cannot be edited`);
   // a schedule's own sale bill is made again after the change (same number), as the old software
   const keepBill = def.type === 'DISPATCH_SCHEDULE' ? await schedule.releaseAutoBill(ctx, id, old.number) : null;
@@ -1241,6 +1244,7 @@ export async function deleteDoc(ctx: Ctx, def: TypeDef, id: number) {
   const old = await mustGet(ctx, def, id);
   await assertWritableFy(ctx, old.date);
   await assertNotLocked(ctx, old.bookId, def.type, old.date);
+  await assertRight(ctx, formOfDoc(def.type, old.subtype), 'delete');
   if (old.status === 'LOCKED') throw conflict(`${old.number} is locked`);
   // deleting a schedule deletes the sale bill made with it
   if (def.type === 'DISPATCH_SCHEDULE') await schedule.releaseAutoBill(ctx, id, old.number);
@@ -1281,7 +1285,12 @@ export async function docAction(ctx: Ctx, def: TypeDef, id: number, action: stri
   switch (action) {
     case 'approve':
     case 'reject': {
-      requireRole(ctx, ['ADMIN'], 'approvals');
+      // old: Sales Order Apporval / Purchase Order Apprval menus — an ADMIN, or a user given that menu
+      if (ctx.role !== 'ADMIN') {
+        const form = def.type === 'SALES_ORDER' ? 87 : def.type === 'PURCHASE_ORDER' ? 89 : null;
+        const r = form ? await rightsOf(ctx.db, ctx.userId) : null;
+        if (!form || !r || !String(r[form] ?? '').includes('S')) requireRole(ctx, ['ADMIN'], 'approvals');
+      }
       if (v.status !== 'PENDING_APPROVAL') throw conflict(`${v.number} is not waiting for approval`);
       if (def.posting !== 'none') {
         // a bill brought in from Excel holds the mill's amounts as they came (no tax worked out): as the old software,

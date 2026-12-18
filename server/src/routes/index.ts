@@ -14,6 +14,9 @@ import { requireRole } from '../services/context.js';
 import * as bankreco from '../services/bankreco.js';
 import * as tranLock from '../services/transactionLock.js';
 import * as yearEnd from '../services/yearEnd.js';
+import * as adjustModule from '../services/adjustModule.js';
+import * as orderUpdate from '../services/orderUpdate.js';
+import * as rights from '../services/rights.js';
 import * as bankPrints from '../services/bankPrints.js';
 import * as importBills from '../services/importBills.js';
 import * as docs from '../services/documents.js';
@@ -32,7 +35,7 @@ import * as oldrep from '../services/oldreports.js';
 import { outstandingFilters, outstandingPrint } from '../services/outstandingPrint.js';
 import * as savedq from '../services/savedQueries.js';
 import * as trading from '../services/trading.js';
-import { MASTERS, createMaster, deleteMaster, getMaster, listMaster, updateMaster } from '../services/masters.js';
+import { MASTERS, createMaster, deleteMaster, getMaster, listMaster, updateMaster, bulkUpdateAccounts } from '../services/masters.js';
 import * as schedule from '../services/schedule.js';
 import * as rep from '../services/reports.js';
 import * as assistant from '../services/assistant.js';
@@ -102,6 +105,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   /* ------------------------------------------------------------- users */
   app.get('/api/users', read((ctx) => admin.listUsers(ctx)));
   app.post('/api/users', write((ctx, req) => admin.createUser(ctx, req.body), 201));
+  app.get('/api/users/:id/rights', read((ctx, req) => rights.userRights(ctx, idParam(req))));
+  app.put('/api/users/:id/rights', write((ctx, req) => rights.saveUserRights(ctx, idParam(req), req.body)));
   app.patch('/api/users/:id', write((ctx, req) => admin.updateUser(ctx, idParam(req), req.body)));
 
   /* ----------------------------------------------------------- masters */
@@ -145,6 +150,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/item-opening-master', read((ctx) => openings.listItemOpenings(ctx)));
   app.put('/api/item-opening-master', write((ctx, req) => openings.setItemOpenings(ctx, req.body)));
   app.put('/api/partner-ratios', write((ctx, req) => openings.setPartnerRatios(ctx, req.body)));
+  app.post('/api/masters/accounts/bulk-update', write((ctx, req) => bulkUpdateAccounts(ctx, req.body)));
   app.get('/api/masters/:slug', read((ctx, req) => listMaster(ctx, masterOf(req), q(req) as never)));
   app.get('/api/masters/:slug/:id', read((ctx, req) => getMaster(ctx, masterOf(req), idParam(req))));
   app.post('/api/masters/:slug', write((ctx, req) => createMaster(ctx, masterOf(req), req.body), 201));
@@ -546,6 +552,9 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/eway-bills/:id/einvoice', write((ctx, req) => eway.generateEinvoice(ctx, idParam(req))));
 
   /* ------------------------------------------------------------ accounts */
+  app.post('/api/vouchers/sales-orders/:id/update-all', write((ctx, req) => orderUpdate.updateAll(ctx, idParam(req), req.body)));
+  app.get('/api/adjustment-module', read((ctx, req) => adjustModule.data(ctx, q(req))));
+  app.post('/api/adjustment-module', write((ctx, req) => adjustModule.save(ctx, req.body)));
   app.get('/api/year-end', read((ctx, req) => yearEnd.meta(ctx, q(req) as never)));
   app.post('/api/year-end/run', write((ctx, req) => yearEnd.run(ctx, req.body)));
   app.post('/api/year-end/revert', write((ctx, req) => yearEnd.revert(ctx, req.body)));
