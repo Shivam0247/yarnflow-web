@@ -11,7 +11,7 @@ import { notFound } from '../lib/errors.js';
 import { r2, r3, sum } from '../lib/money.js';
 import type { Ctx } from './context.js';
 import { BILL_SQL } from './types.js';
-import { billInPeriod, pendingSql } from './bills.js';
+import { billInPeriod, pendingSql, settledSql } from './bills.js';
 import { loadFy } from './documents.js';
 
 type Row = Record<string, unknown>;
@@ -211,7 +211,24 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     where v.company_id = ${ctx.companyId} and ${sql.raw(BILL_SQL[side])} and ${billInPeriod(ctx)} and v.status <> 'CANCELLED' and v.date <= ${asOn} ${filters}
       and ${pendingSql(ctx, 'v', { asOn })} > 0.005
     order by p.name, v.date, v.id`);
-  let bills = res.rows
+  // the old OutStandingView also lists, on the supplier side, the debit notes (rate difference) and purchase returns
+  // not yet adjusted, as minus amounts (DBNT on a creditor: -JV amount; PURRTN: -net)
+  const minus = side !== 'payable' ? { rows: [] as Row[] } : await ctx.db.execute(sql`
+    select v.id, v.type, v.number, v.date, v.due_date as "dueDate", case when v.type = 'PURCHASE_RETURN' then v.net_amount else v.amount end as net, v.tds_amount as tds, v.party_id as "partyId",
+      v.total_qty as qty, p.name as "partyName", p.city, p.area, p.state, p.mobile, p.credit_limit as "creditLimit", p.credit_days as "creditDays",
+      p.interest_rate as "interestRate", g.id as "groupId", g.name as "groupName", pg.name as "partyGroupName",
+      coalesce(b.name, pb.name) as "brokerName", coalesce(sp.name, psp.name) as "salesPersonName", cp.name as "collectionPersonName",
+      -(case when v.type = 'PURCHASE_RETURN' then v.net_amount + ${settledSql(ctx, 'v', { asOn })}
+        else v.amount - ${settledSql(ctx, 'v', { asOn })} - coalesce((select sum(a.amount) from bill_allocations a where a.voucher_id = v.id and a.ledger_period = ${ctx.period} and (a.date is null or a.date <= ${asOn})), 0) end) as pending
+    from vouchers v join accounts p on p.id = v.party_id join account_groups g on g.id = p.group_id
+      left join persons pg on pg.id = p.party_group_id
+      left join persons b on b.id = v.broker_id left join persons pb on pb.id = p.broker_id
+      left join persons sp on sp.id = v.sales_person_id left join persons psp on psp.id = p.sales_person_id
+      left join persons cp on cp.id = p.collection_person_id
+    where v.company_id = ${ctx.companyId} and (v.type = 'PURCHASE_RETURN' or (v.type = 'DEBIT_NOTE' and p.kind = 'SUPPLIER'))
+      and ${billInPeriod(ctx)} and v.status <> 'CANCELLED' and v.date <= ${asOn} ${filters}
+    order by p.name, v.date, v.id`);
+  let bills = [...res.rows, ...minus.rows.filter((r: Row) => Math.abs(N(r.pending)) > 0.005).map((r: Row) => ({ ...r, net: -N(r.net) }))]
     .map((r: Row) => {
       const days = daysBetween(r.date as string, asOn);
       const overdueDays = Math.max(0, daysBetween(((r.dueDate as string) ?? (r.date as string)), asOn));
@@ -220,8 +237,9 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
         partyId: number; partyName: string; net: number; pending: number; days: number; overdueDays: number; ageDays: number; bucket: number; creditLimit: number; interestRate: unknown;
       };
     })
-    .filter((b) => b.pending > 0.005);
-  if (opts.overdueOnly) bills = bills.filter((b) => b.overdueDays > 0);
+    .filter((b) => Math.abs(b.pending) > 0.005)
+    .sort((a, b) => a.partyName.localeCompare(b.partyName) || String(a.date).localeCompare(String(b.date)));
+  if (opts.overdueOnly) bills = bills.filter((b) => b.overdueDays > 0 && b.pending > 0);
   if (opts.minDays) bills = bills.filter((b) => b.ageDays >= opts.minDays!);
 
   // party ledger balances (as on) → on-account part
@@ -258,7 +276,7 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     const p = parties.get(b.partyId);
     if (!p) continue;
     p.billsPending = r2(p.billsPending + b.pending);
-    if (b.overdueDays > 0) p.overdue = r2(p.overdue + b.pending);
+    if (b.overdueDays > 0 && b.pending > 0) p.overdue = r2(p.overdue + b.pending);
     p.buckets[b.bucket] = r2(p.buckets[b.bucket] + b.pending);
     p.bills += 1;
     p.maxDays = Math.max(p.maxDays, b.ageDays);
