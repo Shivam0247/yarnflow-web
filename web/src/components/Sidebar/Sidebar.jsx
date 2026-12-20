@@ -8,7 +8,7 @@ import CSS from './Sidebar.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); let o = null; try { o = JSON.parse(window.localStorage.getItem('yf-sb-open') || 'null'); } catch (e) {} this.state = { open: Array.isArray(o) ? o : null, col: null }; }
+  constructor(p) { super(p); let o = null, ss = null; try { o = JSON.parse(window.localStorage.getItem('yf-sb-open') || 'null'); ss = JSON.parse(window.localStorage.getItem('yf-sb-secs') || 'null'); } catch (e) {} this.state = { open: Array.isArray(o) ? o : null, secShut: Array.isArray(ss) ? ss : [], col: null }; }
   componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {} }
   componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
   toggleTheme() {
@@ -106,11 +106,93 @@ class Component extends DCLogic {
     };
     const tgl = (k) => () => { const cur = openSet.slice(); const i = cur.indexOf(k); const shut = (this.state.shut || []).filter((x) => x !== k); if (i >= 0) { cur.splice(i, 1); shut.push(k); } else cur.push(k); try { window.localStorage.setItem('yf-sb-open', JSON.stringify(cur)); } catch (e) {} this.setState({ open: cur, shut }); };
     const grpS = (hasActive, isOpen) => top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : '');
+    // menu icons: one drawing per menu and sub-menu, as path data (lucide shapes; circles and boxes drawn as paths)
+    const Cc = (x, y, r) => 'M' + (x - r) + ' ' + y + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0';
+    const Rr = (x, y, w, h, r) => { r = r === undefined ? 2 : r; return 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + (r ? 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r : '') + 'v' + (h - 2 * r) + (r ? 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + r : '') + 'h' + -(w - 2 * r) + (r ? 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + -r : '') + 'v' + -(h - 2 * r) + (r ? 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + -r : '') + 'z'; };
+    const FILE = 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4';
+    const CAL = 'M8 2v4M16 2v4' + Rr(3, 4, 18, 18) + 'M3 10h18';
+    const BLD = 'M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18ZM6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4';
+    const USERS = 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' + Cc(9, 7, 4) + 'M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75';
+    const PKG = 'M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73ZM12 22V12M3.3 7l8.7 5 8.7-5M7.5 4.27l9 5.15';
+    const TAG = 'M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.41l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z' + Cc(7.5, 7.5, 0.5);
+    const SCALE = 'M16 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2';
+    const LIST = 'M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13';
+    const RECEIPT = 'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1ZM16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11';
+    const BANK = 'M10 18v-7M11.12 2.2a2 2 0 0 1 1.76 0l7.87 3.9A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.25-.93zM14 18v-7M18 18v-7M3 22h18M6 18v-7';
+    const CLIPL = Rr(8, 2, 8, 4, 1) + 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01';
+    const CLIPC = Rr(8, 2, 8, 4, 1) + 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4';
+    const SHEET = Rr(3, 3, 18, 18) + 'M3 9h18M3 15h18M9 9v12M15 9v12';
+    const CLOCKA = Cc(12, 13, 8) + 'M12 9v4l2 2M5 3 2 6M22 6l-3-3';
+    const TREND = 'M22 7l-8.5 8.5-5-5L2 17M16 7h6v6';
+    const IN = 'M17 7 7 17M17 17H7V7', OUT = 'M7 7h10v10M7 17 17 7';
+    const UNDO = 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11';
+    const FLAG = 'M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.33 2q2 0 3.67-.8a1 1 0 0 1 1.6.8v11a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a8 8 0 0 0-4 1';
+    const NOTE = 'M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4M2 6h4M2 10h4M2 14h4M2 18h4M21.38 5.63a1 1 0 0 0-3-3l-5 5a2 2 0 0 0-.5.86l-.84 2.87a.5.5 0 0 0 .62.62l2.87-.84a2 2 0 0 0 .86-.5z';
+    const BOOKO = 'M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z';
+    const BARS = 'M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3';
+    const GRID4 = Rr(3, 3, 7, 7, 1) + Rr(14, 3, 7, 7, 1) + Rr(14, 14, 7, 7, 1) + Rr(3, 14, 7, 7, 1);
+    const IC = {
+      // sections
+      file: FILE, mast: GRID4, tx: 'M17 3 21 7 17 11M21 7H9M7 21 3 17 7 13M3 17h12', rep: BARS, inv: PKG, tools: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
+      // File
+      'Create Company': Rr(3, 3, 18, 18) + 'M12 8v8M8 12h8', 'Open Company': BLD, 'Change Financial Year': CAL, 'User Managment': 'M2 21v-2a4 4 0 0 1 4-4h4' + Cc(9, 7, 4) + Cc(18, 16, 3) + 'M18 11v2M18 19v2M13 16h2M21 16h2', Exit: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+      // Master
+      'Accounts Details': USERS, 'Items Details': PKG, 'Branch Details': 'M6 3v12' + Cc(18, 6, 3) + Cc(6, 18, 3) + 'M18 9a9 9 0 0 1-9 9', 'Book Master': 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20',
+      'Inventory  Master': 'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83ZM2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17',
+      'Narration Master': 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 9h8M8 13h5',
+      'Party Master': 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2' + Cc(12, 7, 4), 'Delivery Party Master': 'M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0' + Cc(12, 10, 3),
+      'Transport Master': 'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14' + Cc(17, 18, 2) + Cc(7, 18, 2),
+      'Group Master': 'M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1ZM20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1ZM3 5a2 2 0 0 0 2 2h3M3 3v13a2 2 0 0 0 2 2h3',
+      'Broker Master': 'M11 17l2 2a1 1 0 1 0 3-3M14 14l2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4M21 3l1 11h-2M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8',
+      'Party Group Master': USERS, 'Collection Person Master': Cc(8, 8, 6) + 'M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82', 'TDS/TCS Master': 'M19 5 5 19' + Cc(6.5, 6.5, 2.5) + Cc(17.5, 17.5, 2.5),
+      'Block Party': Cc(12, 12, 10) + 'M4.9 4.9l14.2 14.2', 'Party Opening Master': SCALE, 'Vehical Master': 'M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2M9 17h6' + Cc(7, 17, 2) + Cc(17, 17, 2),
+      'Area Master': 'M14.1 5.9 9.9 3.1a2 2 0 0 0-1.8 0L3.6 5.3A1 1 0 0 0 3 6.2v13.5a1 1 0 0 0 1.4.9l4.7-2.4a2 2 0 0 1 1.8 0l4.2 2.8a2 2 0 0 0 1.8 0l4.5-2.2a1 1 0 0 0 .6-.9V4.3a1 1 0 0 0-1.4-.9l-4.7 2.4a2 2 0 0 1-1.8 0ZM15 5.8v15M9 3.2v15',
+      'City Master': BLD, 'State Master': FLAG, 'Country Master': Cc(12, 12, 10) + 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20', 'Item Opening Master': 'M21 8v13H3V8M1 3h22v5H1zM10 12h4',
+      'Sales Person Master': 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' + Cc(9, 7, 4) + 'M16 11l2 2 4-4', 'Proprietor / Partner Ration Master': 'M21 12c.55 0 1-.45.97-1a10 10 0 0 0-9-9c-.55-.04-1 .41-1 .96v8a1 1 0 0 0 1 1ZM21.2 15.9A10 10 0 1 1 8 2.8',
+      'Company Godown': 'M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.2a2 2 0 0 1 1.48 0l8 3.2A2 2 0 0 1 22 8.35ZM6 18h12M6 14h12' + Rr(6, 10, 12, 12, 0),
+      'Item Master': PKG, 'Item Group Master': 'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83ZM2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12',
+      'Item Main Group Master': GRID4, 'HSN Master': 'M4 9h16M4 15h16M10 3 8 21M16 3l-2 18', 'Unit Master': 'M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0ZM14.5 12.5l2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2',
+      'Design Master': 'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z' + Cc(13.5, 6.5, 0.5) + Cc(17.5, 10.5, 0.5) + Cc(6.5, 12.5, 0.5) + Cc(8.5, 7.5, 0.5),
+      'Brand Master': 'M15.48 12.89 17 21.47a.5.5 0 0 1-.81.47l-3.6-2.7a1 1 0 0 0-1.19 0l-3.6 2.7a.5.5 0 0 1-.81-.47l1.51-8.58' + Cc(12, 8, 6),
+      'Branch Master': BLD, 'Cost Center Master': Cc(12, 12, 10) + Cc(12, 12, 6) + Cc(12, 12, 2), 'Merge Master': Cc(18, 18, 3) + Cc(6, 6, 3) + 'M6 21V9a9 9 0 0 0 9 9', 'Lot Master': TAG,
+      'Twist Master': 'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5',
+      'Grade Master': 'M11.53 2.3a.53.53 0 0 1 .95 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z',
+      // Transaction
+      Order: CLIPL, Purchase: Cc(8, 21, 1) + Cc(19, 21, 1) + 'M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12', Sale: TAG, Bank: BANK,
+      Cash: Rr(2, 6, 20, 12) + Cc(12, 12, 2) + 'M6 12h.01M18 12h.01', 'On Account': 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4',
+      'Journal Entries': NOTE, 'Adjustment Module': 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+      'Pending Bill Adjustment': 'M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2',
+      'Sales Order Entry': CLIPL, 'Sales Order Apporval': CLIPC, 'Purchase Order Entry': CLIPL, 'Purchase Order Apporval': CLIPC,
+      'Purchase Bill': RECEIPT, 'Purchase Return Bill': UNDO, 'General Purchase': FILE + 'M10 9H8M16 13H8M16 17H8', 'Purchase Bill Import (Excel Base)': 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+      'Sale Bill': RECEIPT, 'Sale Return Bill': UNDO, 'General Sale': FILE + 'M10 9H8M16 13H8M16 17H8', 'Dispatch Schedule (Trading)': 'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14' + Cc(16, 16, 6),
+      'Bank Receipt': IN, 'Bank Receipt Return': UNDO, 'Bank Receipt Reco Opening': FLAG, 'Bank Payment': OUT, 'Bank Payment Return': 'M15 14l5-5-5-5M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13', 'Bank Payment Reco Opening': FLAG,
+      'Bank Auto Reco (Excel)': SHEET, 'Payment Followup Entry': 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
+      'Cash Receipt': IN, 'Cash Payment': OUT, 'Debit Note': Cc(12, 12, 10) + 'M8 12h8', 'Credit Note': Cc(12, 12, 10) + 'M8 12h8M12 8v8', 'Journal Voucher': NOTE,
+      'Auto DebitNote (Interest)': Rr(4, 2, 16, 20) + 'M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01',
+      // Account Reports
+      'Final Report': SCALE, 'Account Ledger': BOOKO, Registers: LIST, 'GST Register': RECEIPT, Outstanding: CLOCKA, 'Stock Ledger': PKG,
+      'Bank Reconsilation': 'M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16', MISReport: BARS,
+      'Trail Balance': SCALE, 'Profit & Loss': TREND, 'Balance Sheet': SHEET, Ledger: BOOKO, 'Multiple Ledger': 'M2 6h4M2 10h4M2 14h4M2 18h4' + Rr(4, 2, 16, 20) + 'M16 2v20',
+      'Group Wise Ledger': USERS, 'Account Confirmation Ledger': 'M16 2v4M8 2v4' + Rr(3, 4, 18, 18) + 'M9 16l2 2 4-4',
+      'All Register': LIST, 'Sales Purchase Register': 'M16 3h5v5M8 3H3v5M12 22v-8.3a4 4 0 0 0-1.17-2.83L3 3M15 9l6-6', 'Journals Register': NOTE, 'Bank Register': BANK, 'Cash Register': Rr(2, 6, 20, 12) + Cc(12, 12, 2),
+      'Interest Calucaulation Register': 'M19 5 5 19' + Cc(6.5, 6.5, 2.5) + Cc(17.5, 17.5, 2.5), 'Bank CC/OD Report': Rr(2, 5, 20, 14) + 'M2 10h20', 'Tds/Tcs Register': 'M19 5 5 19' + Cc(6.5, 6.5, 2.5) + Cc(17.5, 17.5, 2.5), 'Monthly/Yearly Register': CAL,
+      'All GST Register': RECEIPT, 'OutStanding Bill Wise': RECEIPT, 'FIFO Outstanding': 'M3 6h18M7 12h10M10 18h4', 'FIFO Monthly Outstanding': CAL, 'Party Wise Summary': USERS, 'Aging Wise Outstanding': CLOCKA,
+      'Stock Ledger Item Wise': PKG, 'Item Group Wise Summary': GRID4, 'Tradding Stock': TREND, 'Stock Pivot': Rr(3, 3, 18, 18) + 'M3 9h18M9 21V9',
+      'Order Report': CLIPL, 'Trading Report': TREND, 'Purchase Order Register': CLIPL, 'Sales Order Register': CLIPC, 'Purchase Pending Stock': 'M21 8v13H3V8M1 3h22v5H1zM10 12h4',
+      // Tools
+      Setting: Cc(12, 12, 3) + 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',
+      'Transaction Lock': Rr(3, 11, 18, 11) + 'M7 11V7a5 5 0 0 1 10 0v4', 'SMS Template': Rr(5, 2, 14, 20) + 'M12 18h.01', 'Year End Process': CAL + 'M9 16l2 2 4-4'
+    };
+    const ico = (l, dflt) => IC[l] || IC[dflt] || LIST;
+    // a section folds as a whole (FILE, MASTER, TRANSACTION …); which are folded is kept across screens
+    const secShut = this.state.secShut || [];
+    const secTgl = (k) => () => { const cur = secShut.indexOf(k) >= 0 ? secShut.filter((x) => x !== k) : secShut.concat([k]); try { window.localStorage.setItem('yf-sb-secs', JSON.stringify(cur)); } catch (e) {} this.setState({ secShut: cur }); };
     const secs = SECS.map(([title, ic, groups]) => ({
-      t: title.replace('&', '').toUpperCase(),
+      t: title.replace('&', '').toUpperCase(), ip: ico(ic), so: secShut.indexOf(ic) < 0, st: secTgl(ic),
+      sc: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (secShut.indexOf(ic) < 0 ? ' transform: rotate(90deg);' : ''),
       groups: groups.filter((gr) => gr[2] ? gr[2].some((it) => canSee(it[5])) : canSee(gr[5])).map((gr) => {
         const [k, label, items] = gr; const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
-        const icons = { i_file: ic === 'file', i_mast: ic === 'mast', i_tx: ic === 'tx', i_rep: ic === 'rep', i_inv: ic === 'inv', i_tools: ic === 'tools' };
+        const icons = { ip: ico(label, ic) };
         if (!items) {
           const [, , , page, kind, , key] = gr;
           return { ...icons, leaf: true, grp: false, l: label, h: LH(page), s: top + (key && key === this.props.active ? on : ''), go: (e) => { if (!page && e) e.preventDefault(); pick(kind); }, o: false, c: '', t: () => {}, items: [] };
@@ -121,7 +203,7 @@ class Component extends DCLogic {
             const act = kind && kind.indexOf('act:') === 0;
             // the list keeps its own view; a line with no register of its own opens its entry form on the form it is for
             const listKind = nPage ? (kind === 'ordHold' ? kind : '') : kind;
-            return { l, h: LH(page), soon: false, tt: '',
+            return { l, ip: ico(l, k), h: LH(page), soon: false, tt: '',
               s: (page || act ? sub + (key && key === this.props.active ? subOn : '') : off) + ' flex: 1; min-width: 0;' + (act ? ' cursor: pointer;' : ''),
               go: (e) => { if (!page) { e.preventDefault(); } pick(listKind); },
               nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.toLowerCase(), ngo: () => pick(kind && kind !== 'ordHold' ? kind : '') };
@@ -475,168 +557,82 @@ class SidebarView extends Component {
             {' '}
             {(v.secs || []).map((sec, $index) => (
               <Fragment key={$index}>
-                <div style={{"fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px"}}>
-                  {sec?.t}
-                </div>
-                {(sec?.groups || []).map((g, $index) => (
-                  <Fragment key={$index}>
-                    {g?.leaf ? (
-                      <>
-                        <DcLink href={g?.h} style={sx(g?.s)} onClick={g?.go}>
-                          {g?.i_file ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_mast ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <rect width="7" height="7" x="3" y="3" rx="1" />
-                                <rect width="7" height="7" x="14" y="3" rx="1" />
-                                <rect width="7" height="7" x="14" y="14" rx="1" />
-                                <rect width="7" height="7" x="3" y="14" rx="1" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_tx ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M17 3 21 7 17 11" />
-                                <path d="M21 7H9" />
-                                <path d="M7 21 3 17 7 13" />
-                                <path d="M3 17h12" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_rep ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M3 3v18h18" />
-                                <path d="M18 17V9" />
-                                <path d="M13 17V5" />
-                                <path d="M8 17v-3" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_inv ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M21 8 12 3 3 8v8l9 5 9-5Z" />
-                                <path d="m3 8 9 5 9-5" />
-                                <path d="M12 13v8" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_tools ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                              </svg>
-                            </>
-                          ) : null}
-                          <span style={{"flex":"1"}}>
-                            {g?.l}
-                          </span>
-                        </DcLink>
-                      </>
-                    ) : null}
-                    {' '}
-                    {g?.grp ? (
-                      <>
-                        <button type="button" style={sx(g?.s)} onClick={g?.t} aria-expanded={g?.o}>
-                          {g?.i_file ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_mast ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <rect width="7" height="7" x="3" y="3" rx="1" />
-                                <rect width="7" height="7" x="14" y="3" rx="1" />
-                                <rect width="7" height="7" x="14" y="14" rx="1" />
-                                <rect width="7" height="7" x="3" y="14" rx="1" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_tx ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M17 3 21 7 17 11" />
-                                <path d="M21 7H9" />
-                                <path d="M7 21 3 17 7 13" />
-                                <path d="M3 17h12" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_rep ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M3 3v18h18" />
-                                <path d="M18 17V9" />
-                                <path d="M13 17V5" />
-                                <path d="M8 17v-3" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_inv ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M21 8 12 3 3 8v8l9 5 9-5Z" />
-                                <path d="m3 8 9 5 9-5" />
-                                <path d="M12 13v8" />
-                              </svg>
-                            </>
-                          ) : null}
-                          {g?.i_tools ? (
-                            <>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-                              </svg>
-                            </>
-                          ) : null}
-                          <span style={{"flex":"1"}}>
-                            {g?.l}
-                          </span>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(g?.c)}>
-                            <path d="m9 18 6-6-6-6" />
-                          </svg>
-                        </button>
-                        {' '}
-                        {g?.o ? (
+                <button type="button" onClick={sec?.st} aria-expanded={sec?.so} style={{"display":"flex","alignItems":"center","gap":"8px","width":"100%","border":"0","background":"transparent","cursor":"pointer","fontFamily":"inherit","fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px","textAlign":"left"}}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                    <path d={sec?.ip} />
+                  </svg>
+                  <span style={{"flex":"1"}}>
+                    {sec?.t}
+                  </span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(sec?.sc)}>
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+                {' '}
+                {sec?.so ? (
+                  <>
+                    {(sec?.groups || []).map((g, $index) => (
+                      <Fragment key={$index}>
+                        {g?.leaf ? (
                           <>
-                            <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                              {(g?.items || []).map((x, $index) => (
-                                <Fragment key={$index}>
-                                  <div style={{"display":"flex","alignItems":"center","gap":"2px"}}>
-                                    <DcLink href={x?.h} style={sx(x?.s)} onClick={x?.go} title={x?.tt}>
-                                      <span style={{"flex":"1","overflow":"hidden","textOverflow":"ellipsis","whiteSpace":"nowrap"}}>
-                                        {x?.l}
-                                      </span>
-                                    </DcLink>
-                                    {x?.nw ? (
-                                      <>
-                                        <DcLink href={x?.nh} onClick={x?.ngo} title={x?.nt} aria-label={x?.nt} style={{"flex":"none","width":"26px","height":"26px","display":"grid","placeItems":"center","borderRadius":"6px","color":"var(--t3, #8F8F8F)","textDecoration":"none","fontSize":"16px","lineHeight":"1"}}>
-                                          +
-                                        </DcLink>
-                                      </>
-                                    ) : null}
-                                  </div>
-                                </Fragment>
-                              ))}
-                            </div>
+                            <DcLink href={g?.h} style={sx(g?.s)} onClick={g?.go}>
+                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                                <path d={g?.ip} />
+                              </svg>
+                              <span style={{"flex":"1"}}>
+                                {g?.l}
+                              </span>
+                            </DcLink>
                           </>
                         ) : null}
-                      </>
-                    ) : null}
-                  </Fragment>
-                ))}
+                        {' '}
+                        {g?.grp ? (
+                          <>
+                            <button type="button" style={sx(g?.s)} onClick={g?.t} aria-expanded={g?.o}>
+                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
+                                <path d={g?.ip} />
+                              </svg>
+                              <span style={{"flex":"1"}}>
+                                {g?.l}
+                              </span>
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(g?.c)}>
+                                <path d="m9 18 6-6-6-6" />
+                              </svg>
+                            </button>
+                            {' '}
+                            {g?.o ? (
+                              <>
+                                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
+                                  {(g?.items || []).map((x, $index) => (
+                                    <Fragment key={$index}>
+                                      <div style={{"display":"flex","alignItems":"center","gap":"2px"}}>
+                                        <DcLink href={x?.h} style={sx(x?.s)} onClick={x?.go} title={x?.tt}>
+                                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t3, #8F8F8F)"}}>
+                                            <path d={x?.ip} />
+                                          </svg>
+                                          <span style={{"flex":"1","overflow":"hidden","textOverflow":"ellipsis","whiteSpace":"nowrap"}}>
+                                            {x?.l}
+                                          </span>
+                                        </DcLink>
+                                        {x?.nw ? (
+                                          <>
+                                            <DcLink href={x?.nh} onClick={x?.ngo} title={x?.nt} aria-label={x?.nt} style={{"flex":"none","width":"26px","height":"26px","display":"grid","placeItems":"center","borderRadius":"6px","color":"var(--t3, #8F8F8F)","textDecoration":"none","fontSize":"16px","lineHeight":"1"}}>
+                                              +
+                                            </DcLink>
+                                          </>
+                                        ) : null}
+                                      </div>
+                                    </Fragment>
+                                  ))}
+                                </div>
+                              </>
+                            ) : null}
+                          </>
+                        ) : null}
+                      </Fragment>
+                    ))}
+                  </>
+                ) : null}
               </Fragment>
             ))}
             <div style={{"flex":"1","minHeight":"20px"}} />
