@@ -2,7 +2,7 @@
 // MasterForm — converted 1:1 from the YarnFlow design (MasterForm.dc.html).
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
-import { DCLogic, useTheme, DcLink } from '@/dc/runtime';
+import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import Lookup from '@/components/Lookup/Lookup';
 import Sidebar from '@/components/Sidebar/Sidebar';
@@ -21,25 +21,47 @@ import CSS from './MasterForm.css?raw';
  *  Item + Brand + Grade Wise Rate, Book Master; and the grids FrmOpeningBal (Opening Master) and FrmCapitalAccountRatio.
  */
 const F = (k, l, o) => ({ k, l, ...(o || {}) });
-const PERSON = (title, noun, extraTitle) => ({
-  t: title, slug: null, person: 1, noun,
-  f: [F('name', noun + ' Name', { req: 1 }), F('shortName', 'Short Name'), F('x:Brk_ContactPerson', 'Contact Person'), F('address1', 'Address 1'), F('address2', 'Address 2'),
-    F('city', 'City', { type: 'sel', src: 'cityNames' }), F('x:Brk_Pincode', 'Pincode'), F('phone', 'Phone No'), F('email', 'Email Id'), F('pan', 'Pan No'),
-    F('creditLimit', 'Credit Limit', { type: 'num' }), F('creditDays', 'Credit Days', { type: 'num' }), F('x:Brk_LockDays', 'Lock Days', { type: 'num' }), F('rate', 'Rate', { type: 'num' }),
-    F('x:Brk_ColPerson', 'Collection Person', { type: 'sel', src: 'collectors' }), F('x:Brk_Gradation', 'Gradation', { type: 'sel', opts: ['', 'A', 'B', 'C', 'D'] }),
-    F('x:Brk_PayMode', 'Pay. Mode'), F('x:Brk_AdharNo', 'Adhar Card No'), F('x:Brk_RefType', 'Ref. Type', { type: 'sel', opts: ['', 'PARTY', 'BROKER', 'WEAVERS', 'YEARS IN MARKET'] }),
-    F('isBlocked', 'Block', { type: 'chk', ph: 'Blocked' }), F('blockReason', 'Block Party Remark'), F('remark', 'Remark', { wide: 1 })],
-  cols: [['code', 'Code'], ['name', noun + ' Name'], ['phone', 'Phone No'], ['address1', 'Address 1'], ['city', 'City'], ['creditLimit', 'Credit Limit', 'r'], ['creditDays', 'Cr Days', 'r'], ['x:Brk_LockDays', 'Lock Days', 'r'], ['remark', 'Remark'], ['blocked', 'Block']]
-});
+// the old State list of these forms (GstStateMst)
+const GSTS = [['', ''], ['35', 'Andaman and Nicobar Islands'], ['28', 'Andhra Pradesh'], ['37', 'Andhra Pradesh (New)'], ['12', 'Arunachal Pradesh'], ['18', 'Assam'], ['10', 'Bihar'], ['4', 'Chandigarh'], ['22', 'Chhattisgarh'], ['26', 'Dadra and Nagar Haveli'], ['25', 'Daman and Diu'], ['7', 'Delhi'], ['30', 'Goa'], ['24', 'Gujarat'], ['6', 'Haryana'], ['2', 'Himachal Pradesh'], ['1', 'Jammu and Kashmir'], ['20', 'Jharkhand'], ['29', 'Karnataka'], ['32', 'Kerala'], ['31', 'Lakshadweep'], ['23', 'Madhya Pradesh'], ['27', 'Maharashtra'], ['14', 'Manipur'], ['17', 'Meghalaya'], ['15', 'Mizoram'], ['13', 'Nagaland'], ['21', 'Orissa'], ['0', 'Other Territory'], ['34', 'Puducherry'], ['3', 'Punjab'], ['8', 'Rajasthan'], ['11', 'Sikkim'], ['33', 'Tamil Nadu'], ['36', 'Telangana'], ['16', 'Tripura'], ['9', 'Uttar Pradesh'], ['5', 'Uttarakhand'], ['19', 'West Bengal']];
+/**
+ * Broker / Party Group / Collection Person / Sales Person Master and Company Godown: the old FrmBrokerMst, field by field
+ * where it stood (702 px wide) and with the fields each menu showed (its Load code): mode
+ *   party  — Party Group Master (Gradation, Credit Days / Limit, Collection Person, Lock Days; the Party Detail list)
+ *   broker — Broker Master (Lock Days, Credit Days / Limit, Pan No)
+ *   coll / sales — Collection Person / Sales Person Master;  godown — Company Godown (also no Rate, no Contact Person)
+ */
+const PERSON = (title, mode) => {
+  const lab = { party: 'Party Group', broker: 'Broker Name', coll: 'Coll.Per.Name', godown: 'Godown Name', sales: 'Sales Name' }[mode];
+  const grid = { party: 'Party Group', broker: 'Broker Name', coll: 'Collection Person', godown: 'Godown Name', sales: 'Sales Name' }[mode];
+  const on = { party: ['grad', 'crd', 'crl', 'col', 'lock'], broker: ['crd', 'crl', 'lock', 'pan'] }[mode] || [];
+  const has = (k) => on.includes(k);
+  const f = [F('name', lab, { req: 1, at: [0, 497] }), F('shortName', 'Short Name', { at: [497, 205] }), F('address1', 'Address 1', { at: [0, 702] }), F('address2', 'Address 2', { at: [0, 702] }),
+    F('phone', 'Phone No', { at: [0, 349] })].concat(mode === 'godown' ? [] : [F('rate', 'Rate', { type: 'num', at: [349, 353] })])
+    .concat([F('email', 'Email Id', { at: [0, 349] })]).concat(has('lock') ? [F('x:Brk_LockDays', 'Lock Days', { type: 'num', at: [349, 184] })] : []).concat(has('crd') ? [F('creditDays', 'Credit Days', { type: 'num', at: [533, 169] })] : [])
+    .concat([F('remark', 'Remark', { at: [0, 349] })]).concat(has('crl') ? [F('creditLimit', 'Credit Limit', { type: 'num', at: [349, 353] })] : [])
+    .concat(has('col') ? [F('x:Brk_ColPerson', 'Collection Person', { type: 'sel', src: 'collectorCodes', at: [0, 349] })] : []).concat(mode === 'godown' ? [] : [F('x:Brk_ContactPerson', 'Contact Person', { at: [349, 353] })])
+    .concat(has('pan') ? [F('pan', 'Pan No', { at: [0, 349] })] : []).concat([F('x:Brk_Pincode', 'Pincode', { at: [349, 353] }), F('x:Brk_Country', 'Country', { type: 'sel', src: 'countryLc', at: [0, 702] }),
+      F('x:Brk_State', 'State', { type: 'sel', src: 'gstStates', at: [0, 362] }), F('city', 'City', { type: 'sel', src: 'cityNames', at: [362, 340] }),
+      F('isBlocked', '', { type: 'chk', ph: 'Block All Party?', at: [0, 125] }), F('blockReason', 'Block Party Remark', { at: [125, 321] })])
+    .concat(has('grad') ? [F('x:Brk_Gradation', 'Gradation', { type: 'sel', opts: ['', 'A', 'B', 'C', 'D'], at: [446, 126] })] : [])
+    .concat([F('x:Brk_PayMode', 'Pay. Mode', { type: 'sel', src: 'payModes', at: [572, 130] }), F('x:Brk_TotalLoom', 'Total Loom', { type: 'num', at: [0, 351] }), F('x:Brk_TotalConsum', 'Total Consum', { type: 'num', at: [351, 351] }),
+      F('x:Brk_WhGroup', 'Whatsup Group', { at: [0, 702] }), F('x:Brk_AdharNo', 'Adhar Card No', { at: [0, 351] }), F('x:Brk_RefType', 'Ref. Type', { type: 'sel', opts: ['', 'PARTY', 'BROKER', 'WEAVERS', 'YEARS IN MARKET'], at: [351, 351] })]);
+  // the Show Record grid: the designer's columns; Party Group Master sets its own order (its Load code)
+  const cols = mode === 'party'
+    ? [['name', grid], ['phone', 'Phone No'], ['creditDays', 'Credit Days', 'r'], ['creditLimit', 'Credit Limit', 'r'], ['x:Brk_LockDays', 'Lock Days', 'r'], ['address1', 'Address 1'], ['address2', 'Address 2'], ['email', 'Email Id'],
+      ['rate', 'Brokrage Rate', 'r'], ['colName', 'Collection Person Name'], ['x:Brk_ContactPerson', 'Contact Person'], ['blocked', 'Block All Party?'], ['blockReason', 'Block Remarks'], ['remark', 'Remark'], ['x:Brk_Gradation', 'Gradation'], ['payMode', 'Payment Mode']]
+    : [['name', grid], ['phone', 'Phone No'], ['address1', 'Address 1'], ['address2', 'Address 2'], ['remark', 'Remark'], ['rate', 'Brokrage Rate', 'r'], ['email', 'Email Id'], ['blockReason', 'Block Remarks'], ['x:Brk_Gradation', 'Gradation'], ['payMode', 'Payment Mode']];
+  return { t: title, slug: null, person: 1, noun: lab, lw: 702, f, cols };
+};
 const PLACE = (title, kind, parent, plabel) => ({ t: title, slug: kind, f: [F('name', title.replace(' Master', '') + ' Name', { req: 1 })].concat(parent ? [F('x:parentId', plabel, { type: 'sel', src: parent, num: 1 })] : [F('code', 'Code')]),
   cols: [['legacyCode', 'Code'], ['name', title.replace(' Master', '')]].concat(parent ? [['parent', plabel]] : [['code', 'Short Code']]) });
 const SPECS = {
   // ---- Accounts Details
-  brokers: { ...PERSON('Broker Master', 'Broker'), slug: 'brokers' },
-  'party-groups': { ...PERSON('Party Group Master', 'Party Group'), slug: 'party-groups', kids: 1 },
-  collectors: { ...PERSON('Collection Person Master', 'Collection Person'), slug: 'collectors' },
-  salesmen: { ...PERSON('Sales Person Master', 'Sales Person'), slug: 'salesmen' },
-  'company-godowns': { ...PERSON('Company Godown', 'Godown'), slug: 'company-godowns' },
+  brokers: { ...PERSON('Broker Master', 'broker'), slug: 'brokers' },
+  'party-groups': { ...PERSON('Party Group Master', 'party'), slug: 'party-groups', kids: 1 },
+  collectors: { ...PERSON('Collection Person Master', 'coll'), slug: 'collectors' },
+  salesmen: { ...PERSON('Sales Person Master', 'sales'), slug: 'salesmen' },
+  'company-godowns': { ...PERSON('Company Godown', 'godown'), slug: 'company-godowns' },
   tds: { t: 'TDS/TCS Master', slug: 'tds', f: [F('code', 'Code'), F('name', 'TDS Section', { req: 1 }), F('x:Tds_Desc', 'Description'), F('x:Tds_Type', 'TDS/TCS Type', { type: 'sel', opts: [['0', 'TDS'], ['1', 'TCS']] }),
       F('x:Tds_Per', 'TDS(%)', { type: 'num', req: 1 }), F('x:Tds_Surcharges', 'Surcharges(%)', { type: 'num' }), F('x:Tds_EdCess', 'Ed. Cess & S & H Cess', { type: 'num' }), F('x:Tds_FrDt', 'From Date', { type: 'date' }),
       F('x:Tds_ToDt', 'To Date', { type: 'date' }), F('x:Tds_PopUpLimit', 'Popup Limit', { type: 'num' })],
@@ -169,7 +191,10 @@ class Component extends DCLogic {
       collectors: names(lk.collectionPersons), costCenters: names(lk.costCenters), voucherTypes: VT.map((x) => ({ v: x, l: lab(x) })),
       postingAccounts: o((lk.ledgers || []).filter((a) => ['SALES', 'PURCHASE', 'INCOME', 'EXPENSE', 'BANK', 'CASH'].includes(a.kind)), (x) => x.id, (x) => x.name),
       itemGroups: ig.map((x) => ({ v: String(x.legacyCode || x.id), l: x.name })),
-      parties: lk.ledgers || [], partyGroups: lk.partyGroups || []
+      parties: lk.ledgers || [], partyGroups: lk.partyGroups || [],
+      // the old codes as the old forms keep them
+      cityLc: o(lk.cities, (x) => x.lc || x.id, (x) => x.name), countryLc: o(lk.countries, (x) => x.lc || x.id, (x) => x.name), gstStates: GSTS.map(([v, l]) => ({ v, l })),
+      payModes: o(lk.chequeModes, (x) => x.code, (x) => x.name), collectorCodes: o(lk.collectionPersons, (x) => x.code || x.id, (x) => x.name)
     };
     v.at = new Map((lk.ledgers || []).map((a) => [a.id, a]));
     v.itemAt = new Map((lk.items || []).map((a) => [a.id, a]));
@@ -177,6 +202,9 @@ class Component extends DCLogic {
     v.trAt = new Map((lk.transporters || []).map((a) => [a.id, a]));
     v.placeAt = new Map([...(lk.cities || []), ...(lk.states || []), ...(lk.countries || [])].map((a) => [a.id, a]));
     v.groupAt = new Map((lk.partyGroups || []).map((a) => [a.id, a]));
+    v.brokerAt = new Map((lk.brokers || []).map((a) => [a.id, a.name]));
+    v.colByCode = new Map((lk.collectionPersons || []).map((a) => [String(a.code || a.id), a.name]));
+    v.payByCode = new Map((lk.chequeModes || []).map((a) => [String(a.code), a.name]));
     v.igAt = new Map(ig.map((x) => [String(x.legacyCode || x.id), x.name]));
     this._ls = { lk, ig: this.state.itemGroups, v }; return v;
   }
@@ -343,7 +371,7 @@ class Component extends DCLogic {
   renderVals0() {
     const st = this.state; const theme = this.props.theme ?? 'dark'; const sfx = this.sfx(); const sp = this.spec(); const L = this.lists();
     const inr = (x, d) => { const n = Number(x) || 0; const s = Math.abs(n).toFixed(d); let [i, fr] = s.split('.'); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (n < 0 ? '-' : '') + rest + l3 + (fr ? '.' + fr : ''); };
-    const base = { theme, hubHref: 'Masters' + sfx + '.dc.html', note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveLabel: st.busy ? 'Saving…' : 'Save', q: st.q,
+    const base = { frmCls: sp && sp.lw ? 'frm lay' : 'frm', frmSt: '', theme, hubHref: 'Masters' + sfx + '.dc.html', note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveLabel: st.busy ? 'Saving…' : 'Save', q: st.q,
       onQ: (e) => this.setState({ q: e.target.value, lim: PAGE }), save: () => this.save(), remove: () => this.remove(), cancel: () => this.cancel(), newRec: () => this.newRec() };
     if (!sp) return { ...base, title: 'Master', unknown: true, hasForm: false, isGrid: false, hasList: false, fields: [], cols: [], rows: [], rates: { show: false }, kids: { show: false }, foot: { show: false }, grid: {} };
 
@@ -355,7 +383,9 @@ class Component extends DCLogic {
       if (t === 'sel') opts = f.opts ? f.opts.map((o) => (Array.isArray(o) ? { v: o[0], l: o[1] } : { v: o, l: o })) : L[f.src] || [];
       // a value the list does not have (an old record) still shows as it is
       if (t === 'sel' && v !== '' && v !== null && v !== undefined && !opts.some((o) => String(o.v) === String(v))) opts = opts.concat([{ v: String(v), l: String(v) }]);
-      const x = { id, l: f.l, req: !!f.req, cls: 'oc' + (f.wide || t === 'area' || t === 'multi' ? ' wide' : '') + (t === 'area' || t === 'multi' ? ' top' : ''), isText: ['text', 'num', 'date'].includes(t), isArea: t === 'area', isSel: t === 'sel', isChk: t === 'chk', isLk: t === 'lk', isMulti: t === 'multi',
+      // a field placed as on the old form: at: [x, width] in the old form's pixels (sp.lw wide)
+      const st0 = sp.lw && f.at ? 'grid-column: ' + (Math.round(f.at[0] / sp.lw * 24) + 1) + ' / span ' + Math.max(2, Math.round(f.at[1] / sp.lw * 24)) + ';' : '';
+      const x = { id, l: f.l, req: !!f.req, st: st0, cls: 'oc' + (!sp.lw && (f.wide || t === 'area' || t === 'multi') ? ' wide' : '') + (t === 'area' || t === 'multi' ? ' top' : '') + (sp.lw && !f.l ? ' nolab' : ''), isText: ['text', 'num', 'date'].includes(t), isArea: t === 'area', isSel: t === 'sel', isChk: t === 'chk', isLk: t === 'lk', isMulti: t === 'multi',
         v: v === null || v === undefined ? '' : v, ph: f.ph || (t === 'date' ? 'dd-mm-yyyy' : ''), ic: 'fi' + (t === 'num' ? ' r' : ''), im: t === 'num' ? 'decimal' : 'text', ro: !!f.ro, opts,
         on: (e) => this.setV({ [f.k]: t === 'chk' ? !!e.target.checked : e.target.value }), on2: !!v };
       if (t === 'lk') {
@@ -376,8 +406,8 @@ class Component extends DCLogic {
     let kids = { show: false };
     if (sp.kids && st.id) {
       const k = st.kids || { rows: [] };
-      kids = { show: true, title: 'Party Detail', sub: k.loading ? 'Loading…' : k.err ? k.err : (k.rows || []).length + ' parties', cols: [{ l: 'Party Name' }, { l: 'Cr Days', a: 'r' }, { l: 'Cr Limit', a: 'r' }, { l: 'GST No' }, { l: 'Address' }, { l: 'Phone' }, { l: 'Party Code' }],
-        rows: (k.rows || []).map((a) => [{ v: a.name }, { v: String(a.creditDays ?? ''), a: 'r' }, { v: a.creditLimit ? inr(a.creditLimit, 0) : '', a: 'r' }, { v: a.gstin || '' }, { v: [a.address1, a.city].filter(Boolean).join(', ') }, { v: a.mobile || '' }, { v: a.partyCode || '' }]) };
+      kids = { show: true, title: 'Party Detail', sub: k.loading ? 'Loading…' : k.err ? k.err : (k.rows || []).length + ' parties', cols: [{ l: 'Party Name' }, { l: 'Cr Days', a: 'r' }, { l: 'Cr Limit', a: 'r' }, { l: 'GST No' }, { l: 'Address' }, { l: 'Broker' }, { l: 'Phone' }],
+        rows: (k.rows || []).map((a) => [{ v: a.name }, { v: String(a.creditDays ?? ''), a: 'r' }, { v: a.creditLimit ? inr(a.creditLimit, 0) : '', a: 'r' }, { v: a.gstin || '' }, { v: a.address1 || '' }, { v: (L.brokerAt && L.brokerAt.get(a.brokerId)) || '' }, { v: a.mobile || '' }]) };
     }
 
     // the list (Show Record) — or the grid of the grid masters
@@ -399,6 +429,8 @@ class Component extends DCLogic {
         case 'ttype': return String(x.Tax_Type) === '1' ? 'HSN BASE TAX SLAB' : 'TAX SLAB';
         case 'rateNow': { const rs = Array.isArray(x.rates) ? x.rates : []; const last = rs[rs.length - 1]; return last ? 'IGST ' + last.igst + '% · CGST ' + last.cgst + '% · SGST ' + last.sgst + '%' : ''; }
         case 'blocked': return r.isBlocked ? 'Blocked' : '';
+        case 'colName': return L.colByCode.get(String(x.Brk_ColPerson || '')) || '';
+        case 'payMode': return L.payByCode.get(String(x.Brk_PayMode || '')) || '';
         case 'act': return r.isActive === false ? 'No' : 'Yes';
         case 'dflt': return r.isDefault ? 'Yes' : '';
         case 'vt': return r.voucherType ? lab(r.voucherType) : '';
@@ -520,10 +552,10 @@ class MasterFormView extends Component {
             {' '}
             {v.hasForm ? (
               <>
-                <section className="frm" aria-label={v.title}>
+                <section className={v.frmCls} style={sx(v.frmSt)} aria-label={v.title}>
                   {(v.fields || []).map((x, $index) => (
                     <Fragment key={$index}>
-                      <div className={x?.cls}>
+                      <div className={x?.cls} style={sx(x?.st)}>
                         <label htmlFor={x?.id}>
                           {x?.l}
                           {x?.req ? (

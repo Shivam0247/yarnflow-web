@@ -329,9 +329,12 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const of = (k: string) => mv.filter((r) => r.kind === k);
     // grade codes stay the old ones (order grade-wise rates point at them); a new grade is G<id>
     const grades = of('GRADE').map((r) => ({ code: r.legacy_code ?? 'G' + r.id, name: r.name }));
-    const place = (k: string) => of(k).map((r) => ({ id: Number(r.id), name: r.name, code: r.code, parentId: r.parent ? Number(r.parent) : null }));
+    // lc: the old code (DescriptionMst Desc_Code) the old masters keep, e.g. a broker's Brk_City / Brk_Country
+    const place = (k: string) => of(k).map((r) => ({ id: Number(r.id), name: r.name, code: r.code, lc: r.legacy_code ?? 'M' + r.id, parentId: r.parent ? Number(r.parent) : null }));
     const places = { areas: place('AREA'), cities: place('CITY'), states: place('STATE'), countries: place('COUNTRY') };
     const units = of('UNIT').map((r) => r.name);
+    // the old Pay. Mode list (DescriptionMst CHEQUEMODE): code + name
+    const chequeModes = (await db.execute<{ code: string; name: string }>(sql`select code, trim(name) as name from lookups where type = 'CHEQUEMODE' order by trim(name)`)).rows;
     const narrations = of('NARRATION').map((r) => r.name);
     // the old Narration Master with its codes (a bank entry's line Remark keeps the code) and Bank Master (party banks)
     const narrationList = of('NARRATION').map((r) => ({ id: Number(r.id), code: r.legacy_code ?? 'N' + r.id, name: r.name }));
@@ -378,7 +381,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const formSettingValues: Record<string, string> = {};
     for (const [k, v] of Object.entries(fsr as Record<string, { on?: boolean; value?: unknown }>)) if (v && v.on && v.value != null && String(v.value).trim() !== '') formSettingValues[k] = String(v.value);
     const itemGroups = (await db.execute<{ id: number; name: string }>(sql`select id, name from item_groups where company_id = ${c} order by name`)).rows.map((r) => ({ id: Number(r.id), name: r.name }));
-    return { grades, ...places, units, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, formSettingValues, narrationList, bankNames, currencies, salePolicies, taxSlabs };
+    return { grades, ...places, units, chequeModes, narrations, tdsSections, lots: { cols, rows: lr.map((r) => cols.map((k) => r[k] ?? null)) }, inclTaxGroups: ig, accountGroups, itemGroups, rules, formSettings, formSettingValues, narrationList, bankNames, currencies, salePolicies, taxSlabs };
   }
 
   /* ---------------------------------------------------------- vouchers */
