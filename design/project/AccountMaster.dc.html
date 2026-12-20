@@ -178,8 +178,12 @@ class Component extends DCLogic {
   componentDidMount() {
     // opened from Masters as Delivery Party Master / Transport Master / Block Party: that list first
     try { const t = window.localStorage.getItem('yf-acc-type'); if (t) { window.localStorage.removeItem('yf-acc-type'); this.setState({ type: t }); } } catch (e) {}
+    // Party Master / Delivery Party Master from the menu while this screen is open
+    this._type = (e) => { const t = (e && e.detail) || ''; if (t) { try { window.localStorage.removeItem('yf-acc-type'); } catch (x) {} this.setState({ type: t }); } };
+    try { window.addEventListener('yf-acc-type', this._type); } catch (e) {}
     this.load();
   }
+  componentWillUnmount() { try { window.removeEventListener('yf-acc-type', this._type); } catch (e) {} }
   async load() {
     const api = this.api(); if (!api) return;
     try { const [a, g, lk] = await Promise.all([api.get('/masters/accounts', { pageSize: 100000 }), api.get('/masters/groups'), api.lookups()]); this.setState({ rows: a.data, grps: g.data, lk });
@@ -243,7 +247,7 @@ class Component extends DCLogic {
       const types = [['All', '1,248'], ['Customers', '812'], ['Mills', '64'], ['Brokers', '38'], ['Transporters', '22'], ['Banks', '9'], ['Expenses', '303']];
       const t = st.type; const rows = t === 'All' ? all : all.filter((r) => r.t === t);
       const modal = st.modal ?? (this.props.showModal ?? false);
-      return { ...base, rows, chips: types.map(([n, k]) => ({ n, k, cls: n === t ? 'chip on' : 'chip', pick: () => this.setState({ type: n }) })), count: rows.length + ' of ' + (types.find((x) => x[0] === t)[1]) + ' accounts',
+      return { ...base, rows, chips: types.map(([n, k]) => ({ n, k, cls: n === t ? 'chip on' : 'chip', pick: () => this.setState({ type: n }) })), count: rows.length + ' of ' + ((types.find((x) => x[0] === t) || [t, rows.length])[1]) + ' accounts',
         open: () => this.setState({ fm: { title: 'New account', v: { name: 'Shree Ganesh Textiles', gstin: '24AAKFS4821R1Z2', mobile: '+91 98795 33120', city: 'Surat', stateCode: '24', creditLimit: '₹ 5,00,000', creditDays: '45', kind: 'CUSTOMER', status: 'ACTIVE', tdsApplicable: false, tcsApplicable: false } } }), close: () => this.setState({ fm: null }),
         fm: modal && !st.fm ? this.fmVals(this.spec(), { title: 'New account', v: { name: 'Shree Ganesh Textiles', gstin: '24AAKFS4821R1Z2', mobile: '+91 98795 33120', city: 'Surat', stateCode: '24', creditLimit: '₹ 5,00,000', creditDays: '45', kind: 'CUSTOMER' } }) : fmV,
         groups: ['Sundry Debtors', 'Sundry Creditors'], exportCsv: () => {}, importCsv: () => {}, more: true, loadMore: () => {} };

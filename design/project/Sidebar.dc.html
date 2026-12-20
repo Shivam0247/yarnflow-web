@@ -62,32 +62,21 @@
 <a href="{{h.dash}}" style="{{n.dash}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>Dashboard</a>
 <a href="{{h.desk}}" style="{{n.desk}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M3 3h18v4H3z"/><path d="M3 11h18"/><path d="M3 15h18"/><path d="M3 19h18"/><path d="M9 7v14"/></svg>Manage Desk</a>
 
-<div style="font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F); padding: 14px 10px 4px">TRANSACTIONS</div>
-<sc-for list="{{tx}}" as="g" hint-placeholder-count="4">
-<button type="button" style="{{g.s}}" onClick="{{g.t}}" aria-expanded="{{g.o}}"><sc-if value="{{g.i_sales}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg></sc-if><sc-if value="{{g.i_pur}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg></sc-if><sc-if value="{{g.i_bank}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M3 21h18"/><path d="M3 10h18"/><path d="m12 3 9 7H3Z"/><path d="M6 10v8"/><path d="M10 10v8"/><path d="M14 10v8"/><path d="M18 10v8"/></svg></sc-if><sc-if value="{{g.i_jv}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg></sc-if><span style="flex: 1">{{g.l}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="{{g.c}}"><path d="m9 18 6-6-6-6"/></svg></button>
-<sc-if value="{{g.o}}" hint-placeholder-val="{{false}}"><div style="margin: 2px 0 6px 18px; padding-left: 10px; border-left: 1px solid var(--bd2, #383838); display: flex; flex-direction: column; gap: 1px"><sc-for list="{{g.items}}" as="x" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 2px"><a href="{{x.h}}" style="{{x.s}}" onClick="{{x.go}}" title="{{x.tt}}"><span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.l}}</span><sc-if value="{{x.soon}}" hint-placeholder-val="{{false}}"><span style="font-size: 10.5px; color: var(--t3, #8F8F8F)">soon</span></sc-if></a><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}" style="flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--t3, #8F8F8F); text-decoration: none; font-size: 16px; line-height: 1">+</a></sc-if></div></sc-for></div></sc-if>
-</sc-for>
-
-<div style="font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F); padding: 14px 10px 4px">REPORTS</div>
-<sc-for list="{{rx}}" as="g" hint-placeholder-count="4">
-<button type="button" style="{{g.s}}" onClick="{{g.t}}" aria-expanded="{{g.o}}"><sc-if value="{{g.i_sales}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg></sc-if><sc-if value="{{g.i_pur}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg></sc-if><sc-if value="{{g.i_bank}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M3 21h18"/><path d="M3 10h18"/><path d="m12 3 9 7H3Z"/><path d="M6 10v8"/><path d="M10 10v8"/><path d="M14 10v8"/><path d="M18 10v8"/></svg></sc-if><sc-if value="{{g.i_jv}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg></sc-if><sc-if value="{{g.i_rep}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></sc-if><span style="flex: 1">{{g.l}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="{{g.c}}"><path d="m9 18 6-6-6-6"/></svg></button>
-<sc-if value="{{g.o}}" hint-placeholder-val="{{false}}"><div style="margin: 2px 0 6px 18px; padding-left: 10px; border-left: 1px solid var(--bd2, #383838); display: flex; flex-direction: column; gap: 1px"><sc-for list="{{g.items}}" as="x" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 2px"><a href="{{x.h}}" style="{{x.s}}" onClick="{{x.go}}" title="{{x.tt}}"><span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.l}}</span><sc-if value="{{x.soon}}" hint-placeholder-val="{{false}}"><span style="font-size: 10.5px; color: var(--t3, #8F8F8F)">soon</span></sc-if></a><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}" style="flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--t3, #8F8F8F); text-decoration: none; font-size: 16px; line-height: 1">+</a></sc-if></div></sc-for></div></sc-if>
-</sc-for>
-<div style="font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F); padding: 14px 10px 4px">MORE</div>
-
-
-
-<button type="button" style="{{g.util.s}}" onClick="{{g.util.t}}" aria-expanded="{{g.util.o}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span style="flex: 1">Utility</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="{{g.util.c}}"><path d="m9 18 6-6-6-6"/></svg></button>
-<sc-if value="{{g.util.o}}" hint-placeholder-val="{{false}}"><div style="margin: 2px 0 6px 18px; padding-left: 10px; border-left: 1px solid var(--bd2, #383838); display: flex; flex-direction: column; gap: 1px"><sc-for list="{{g.util.items}}" as="x" hint-placeholder-count="4"><a href="{{x.h}}" style="{{x.s}}"><span style="flex: 1">{{x.l}}</span><span style="font-size: 11px; color: var(--t3, #8F8F8F)">{{x.k}}</span></a></sc-for></div></sc-if>
-
-<div style="font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F); padding: 14px 10px 4px">MESSAGES</div>
-<a href="{{h.wa}}" style="{{n.wa}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></svg><span style="flex: 1">WhatsApp</span><span style="{{n.waBadge}}">{{waN}}</span></a>
+<a href="{{h.ewb}}" style="{{n.ewb}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>E-Invoice</a>
+<a href="{{h.wa}}" style="{{n.wa}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></svg><span style="flex: 1">Whats App</span><span style="{{n.waBadge}}">{{waN}}</span></a>
 <a href="{{h.mail}}" style="{{n.mail}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span style="flex: 1">Email</span></a>
-<a href="{{h.mast}}" style="{{n.mast}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Masters<span style="margin-left: auto; font-size: 11px; color: var(--t3, #8F8F8F)">38</span></a>
+
+<sc-for list="{{secs}}" as="sec" hint-placeholder-count="6">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F); padding: 14px 10px 4px">{{sec.t}}</div>
+<sc-for list="{{sec.groups}}" as="g" hint-placeholder-count="4">
+<sc-if value="{{g.leaf}}" hint-placeholder-val="{{false}}"><a href="{{g.h}}" style="{{g.s}}" onClick="{{g.go}}"><sc-if value="{{g.i_file}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></sc-if><sc-if value="{{g.i_mast}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></sc-if><sc-if value="{{g.i_tx}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M17 3 21 7 17 11"/><path d="M21 7H9"/><path d="M7 21 3 17 7 13"/><path d="M3 17h12"/></svg></sc-if><sc-if value="{{g.i_rep}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></sc-if><sc-if value="{{g.i_inv}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></sc-if><sc-if value="{{g.i_tools}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></sc-if><span style="flex: 1">{{g.l}}</span></a></sc-if>
+<sc-if value="{{g.grp}}" hint-placeholder-val="{{true}}"><button type="button" style="{{g.s}}" onClick="{{g.t}}" aria-expanded="{{g.o}}"><sc-if value="{{g.i_file}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></sc-if><sc-if value="{{g.i_mast}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></sc-if><sc-if value="{{g.i_tx}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M17 3 21 7 17 11"/><path d="M21 7H9"/><path d="M7 21 3 17 7 13"/><path d="M3 17h12"/></svg></sc-if><sc-if value="{{g.i_rep}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></sc-if><sc-if value="{{g.i_inv}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></sc-if><sc-if value="{{g.i_tools}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></sc-if><span style="flex: 1">{{g.l}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="{{g.c}}"><path d="m9 18 6-6-6-6"/></svg></button>
+<sc-if value="{{g.o}}" hint-placeholder-val="{{false}}"><div style="margin: 2px 0 6px 18px; padding-left: 10px; border-left: 1px solid var(--bd2, #383838); display: flex; flex-direction: column; gap: 1px"><sc-for list="{{g.items}}" as="x" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 2px"><a href="{{x.h}}" style="{{x.s}}" onClick="{{x.go}}" title="{{x.tt}}"><span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.l}}</span></a><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}" style="flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--t3, #8F8F8F); text-decoration: none; font-size: 16px; line-height: 1">+</a></sc-if></div></sc-for></div></sc-if></sc-if>
+</sc-for>
+</sc-for>
 
 <div style="flex: 1; min-height: 20px"></div>
 <button type="button" onClick="{{toggleTheme}}" title="Switch between dark and light mode" style="{{n.set}} width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit"><sc-if value="{{isDark}}" hint-placeholder-val="{{true}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></sc-if><sc-if value="{{isLight}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></sc-if>{{themeLabel}}</button>
-<a href="{{h.set}}" style="{{n.set}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>Tools &amp; Settings</a>
 <a href="#" style="{{n.help}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Help &amp; Support</a>
 <button type="button" onClick="{{collapse}}" title="Collapse menu" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; background: transparent; border: 0; color: var(--t1, #EDEDED); font: inherit; cursor: pointer; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="color: var(--t2, #B5B5B5)"><path d="M3 19V5"/><path d="m13 6-6 6 6 6"/><path d="M7 12h14"/></svg>Collapse</button>
 </nav>
@@ -95,7 +84,7 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","set","adjm","tlock","yend","appr","ewb","adn","padj","payfl","lmul","lgrp","lcon","rall","rsp","rjv","rbank","rcash","rint","rccod","rtds","rmon","rgst","obill","ofifo","ofifom","oparty","oaging","sled","sgrp","tstk","spiv","ppstk","mis","isor","ipor","iost","idsp","ftb","fpl","fbs","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { open: null, col: null }; }
+  constructor(p) { super(p); let o = null; try { o = JSON.parse(window.localStorage.getItem('yf-sb-open') || 'null'); } catch (e) {} this.state = { open: Array.isArray(o) ? o : null, col: null }; }
   componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {} }
   componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
   toggleTheme() {
@@ -106,7 +95,7 @@ class Component extends DCLogic {
     const m = /^([A-Za-z]+?)(Light)?\.dc\.html$/.exec(f);
     if (m) { try { const a = document.createElement('a'); a.href = m[1] + (t === 'light' ? 'Light' : '') + '.dc.html'; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
   }
-  setCol(c, openGroup) { try { window.localStorage.setItem('yf-sb-col', c ? '1' : '0'); } catch (e) {} const st = { col: c }; if (openGroup) st.open = [openGroup]; this.setState(st); }
+  setCol(c, openGroup) { try { window.localStorage.setItem('yf-sb-col', c ? '1' : '0'); } catch (e) {} const st = { col: c }; if (openGroup) { const cur = (this.state.open || []).filter((x) => x !== openGroup).concat([openGroup]); st.open = cur; try { window.localStorage.setItem('yf-sb-open', JSON.stringify(cur)); } catch (e) {} } this.setState(st); }
   renderVals() {
     const active = ({ soe: 'so', soa: 'so', poe: 'po', poa: 'po' })[this.props.active] || (this.props.active ?? 'dash');
     const sfx = (this.props.theme ?? 'dark') === 'light' ? 'Light' : '';
@@ -115,82 +104,112 @@ class Component extends DCLogic {
     const on = ' background: var(--s3, #2C2C2C); font-weight: 500;';
     const sub = 'display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 13px; color: var(--t2, #B5B5B5); text-decoration: none;';
     const subOn = ' background: var(--s3, #2C2C2C); color: var(--t1, #EDEDED); font-weight: 500;';
-    // the old FrmMain &Transaction menu, every entry the company used, laid out by what is done: each line opens the
-    // register (list) and its + makes a new entry straight away. [label, list page, new-entry page, active key, kind]
-    // (kind: the Bank / Cash form the Payments screen opens on, or the Hold tab of an order register)
-    const TX = [
-      ['sales', 'Sale', [['Sales Order Entry', 'SalesOrderList', 'SalesOrderEntry', 'so', '', 86], ['Sales Order Approval', 'SalesOrderList', '', 'soa', 'ordHold', 87], ['Sale Bill', 'SaleBillList', 'Dispatch', 'disp', '', 18],
-        ['Sale Return Bill', 'SaleReturnList', 'SaleReturnEntry', 'sr', '', 19], ['Sales General', 'GeneralSaleList', 'GeneralSaleEntry', 'gs', '', 52], ['Dispatch Schedule (Trading)', 'DispatchScheduleList', 'DispatchScheduleEntry', 'ds', '', 288], ['E-Invoice', 'EwayBills', '', 'ewb', '', 338]]],
-      ['pur', 'Purchase', [['Purchase Order Entry', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po', '', 88], ['Purchase Order Approval', 'PurchaseOrderList', '', 'poa', 'ordHold', 89], ['Purchase Bill', 'PurchaseBillList', 'PurchaseBill', 'pb', '', 16],
-        ['Purchase Return Bill', 'PurchaseReturnList', 'PurchaseReturnEntry', 'pr', '', 17], ['Purchase General', 'GeneralPurchaseList', 'GeneralPurchaseEntry', 'gp', '', 51], ['Purchase Bill Import (Excel Base)', 'ImportBills', '', 'ib', '', 286]]],
-      ['bank', 'Bank', [['Bank Receipt Voucher', 'ReceiptRegister', 'Payments', 'rc', 'r', 20], ['Bank Payment Voucher', 'PaymentRegister', 'Payments', 'py', 'p', 21], ['Bank Receipt Return Voucher', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr', 22],
-        ['Bank Payment Return Voucher', 'Payments', '', '', 'pr', 23], ['Bank Reconsilation', 'BankReco', '', 'breco', '', 134], ['Bank Reco Excel Base', 'BankReco', '', '', 'recoauto', 313],
-        ['Bank Receipt Reco Opening', 'Payments', '', '', 'ropn', 256], ['Bank Payment Reco Opening', 'Payments', '', '', 'popn', 255]]],
-      ['cash', 'Cash', [['Cash Receipt Voucher', 'Payments', '', '', 'cr', 24], ['Cash Payment Voucher', 'Payments', '', '', 'cp', 25]]],
-      ['onacc', 'On Account', [['Bank Receipt', 'Payments', '', '', 'ron', 290], ['Bank Payment', 'Payments', '', '', 'pon', 291], ['Cash Receipt', 'Payments', '', '', 'cron', 292], ['Cash Payment', 'Payments', '', '', 'cpon', 293],
-        ['Adjustment Module', 'AdjustmentModule', '', 'adjm', '', 294]]],
-      ['jv', 'Journal Entries', [['Journal Voucher', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo', '', 26], ['Debit Note', 'DebitNoteList', 'DebitNoteEntry', 'dn', '', 28], ['Credit Note', 'CreditNoteList', 'CreditNoteEntry', 'cn', '', 29],
-        ['AutoDebitNote', 'AutoDebitNote', '', 'adn', '', 322], ['Pending Adjustment', 'PendingAdjustment', '', 'padj', '', 453], ['Payment Followup Entry', 'PaymentFollowup', '', 'payfl', '', 620]]]
+    // the old FrmMain main menu, caption for caption and in the old order (&File, &Master, &Transaction, Account &Reports,
+    // Inventor&y Report, Tool&s), keeping every entry the company used. A group is [key, caption, items] or, for an old
+    // menu that opens a form straight away, [key, caption, null, page, kind, form code, active key].
+    // An item is [caption, page (register / list), new-entry page, active key, kind, form code] (kind: what the page opens on).
+    const SECS = [
+      ['&File', 'file', [
+        ['f-new', 'Create Company', null, 'Settings', 'set:new', 54, ''], ['f-open', 'Open Company', null, '', 'act:org', 55, ''], ['f-fy', 'Change Financial Year', null, '', 'act:org', 0, ''],
+        ['f-user', 'User Managment', null, 'Settings', 'set:users', 56, 'set'], ['f-exit', 'Exit', null, '', 'act:exit', 57, '']]],
+      ['&Master', 'mast', [
+        ['m-acc', 'Accounts Details', [['Party Master', 'AccountMaster', '', 'acc', 'acc:All', 1], ['Delivery Party Master', 'AccountMaster', '', '', 'acc:Delivery parties', 59], ['Transport Master', 'TransporterMaster', '', 'trn', '', 60],
+          ['Group Master', 'GroupMaster', '', 'grp', '', 61], ['Broker Master', 'MasterForm#brokers', '', '', '', 10], ['Party Group Master', 'MasterForm#party-groups', '', '', '', 11], ['Collection Person Master', 'MasterForm#collectors', '', '', '', 27],
+          ['TDS/TCS Master', 'MasterForm#tds', '', '', '', 62], ['Block Party', 'MasterForm#block', '', '', '', 63], ['Party Opening Master', 'MasterForm#opening', '', '', '', 64], ['Vehical Master', 'MasterForm#vehicles', '', '', '', 65],
+          ['Area Master', 'MasterForm#areas', '', '', '', 277], ['City Master', 'MasterForm#cities', '', '', '', 278], ['State Master', 'MasterForm#states', '', '', '', 279], ['Country Master', 'MasterForm#countries', '', '', '', 280],
+          ['Item Opening Master', 'MasterForm#item-opening', '', '', '', 281], ['Sales Person Master', 'MasterForm#salesmen', '', '', '', 343], ['Proprietor / Partner Ration Master', 'MasterForm#partner-ratio', '', '', '', 360], ['Company Godown', 'MasterForm#company-godowns', '', '', '', 468]]],
+        ['m-item', 'Items Details', [['Item Master', 'YarnMaster', '', 'yarn', '', 2], ['Item Group Master', 'MasterForm#item-groups', '', '', '', 5], ['Item Main Group Master', 'MasterForm#item-main-groups', '', '', '', 14],
+          ['HSN Master', 'MasterForm#tax-slabs', '', '', '', 67], ['Unit Master', 'MasterForm#units', '', '', '', 6], ['Design Master', 'MasterForm#designs', '', '', '', 282], ['Brand Master', 'MasterForm#brands', '', '', '', 283]]],
+        ['m-branch', 'Branch Details', [['Branch Master', 'MasterForm#branches', '', '', '', 41], ['Cost Center Master', 'MasterForm#cost-centers', '', '', '', 42]]],
+        ['m-book', 'Book Master', null, 'MasterForm#books', '', 50, ''],
+        ['m-inv', 'Inventory  Master', [['Merge Master', 'MasterForm#merges', '', '', '', 72], ['Lot Master', 'MasterForm#lots', '', '', '', 73], ['Twist Master', 'MasterForm#twists', '', '', '', 75], ['Grade Master', 'MasterForm#grades', '', '', '', 76]]],
+        ['m-narr', 'Narration Master', null, 'MasterForm#narrations', '', 12, '']]],
+      ['&Transaction', 'tx', [
+        ['ord', 'Order', [['Sales Order Entry', 'SalesOrderList', 'SalesOrderEntry', 'so', '', 86], ['Sales Order Apporval', 'SalesOrderList', '', 'soa', 'ordHold', 87],
+          ['Purchase Order Entry', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po', '', 88], ['Purchase Order Apporval', 'PurchaseOrderList', '', 'poa', 'ordHold', 89]]],
+        ['pur', 'Purchase', [['Purchase Bill', 'PurchaseBillList', 'PurchaseBill', 'pb', '', 16], ['Purchase Return Bill', 'PurchaseReturnList', 'PurchaseReturnEntry', 'pr', '', 17],
+          ['General Purchase', 'GeneralPurchaseList', 'GeneralPurchaseEntry', 'gp', '', 51], ['Purchase Bill Import (Excel Base)', 'ImportBills', '', 'ib', '', 286]]],
+        ['sales', 'Sale', [['Sale Bill', 'SaleBillList', 'Dispatch', 'disp', '', 18], ['Sale Return Bill', 'SaleReturnList', 'SaleReturnEntry', 'sr', '', 19],
+          ['General Sale', 'GeneralSaleList', 'GeneralSaleEntry', 'gs', '', 52], ['Dispatch Schedule (Trading)', 'DispatchScheduleList', 'DispatchScheduleEntry', 'ds', '', 288]]],
+        ['bank', 'Bank', [['Bank Receipt', 'ReceiptRegister', 'Payments', 'rc', 'r', 20], ['Bank Receipt Return', 'ReceiptReturnRegister', 'Payments', 'rr', 'rr', 22], ['Bank Receipt Reco Opening', 'Payments', '', '', 'ropn', 256],
+          ['Bank Payment', 'PaymentRegister', 'Payments', 'py', 'p', 21], ['Bank Payment Return', 'Payments', '', '', 'pr', 23], ['Bank Payment Reco Opening', 'Payments', '', '', 'popn', 255],
+          ['Bank Auto Reco (Excel)', 'BankReco', '', '', 'recoauto', 313], ['Payment Followup Entry', 'PaymentFollowup', '', 'payfl', '', 620]]],
+        ['cash', 'Cash', [['Cash Receipt', 'Payments', '', '', 'cr', 24], ['Cash Payment', 'Payments', '', '', 'cp', 25]]],
+        ['onacc', 'On Account', [['Bank Receipt', 'Payments', '', '', 'ron', 290], ['Bank Payment', 'Payments', '', '', 'pon', 291], ['Cash Receipt', 'Payments', '', '', 'cron', 292], ['Cash Payment', 'Payments', '', '', 'cpon', 293]]],
+        ['jv', 'Journal Entries', [['Debit Note', 'DebitNoteList', 'DebitNoteEntry', 'dn', '', 28], ['Credit Note', 'CreditNoteList', 'CreditNoteEntry', 'cn', '', 29],
+          ['Journal Voucher', 'JournalVoucherList', 'JournalVoucherEntry', 'jvo', '', 26], ['Auto DebitNote (Interest)', 'AutoDebitNote', '', 'adn', '', 322]]],
+        ['t-adjm', 'Adjustment Module', null, 'AdjustmentModule', '', 294, 'adjm'],
+        ['t-padj', 'Pending Bill Adjustment', null, 'PendingAdjustment', '', 453, 'padj']]],
+      ['Account &Reports', 'rep', [
+        ['r-final', 'Final Report', [['Trail Balance', 'FinalReport', '', 'ftb', 'final:tb', 110], ['Profit & Loss', 'FinalReport', '', 'fpl', 'final:pl', 111], ['Balance Sheet', 'FinalReport', '', 'fbs', 'final:bs', 112]]],
+        ['r-ledger', 'Account Ledger', [['Ledger', 'Ledger', '', 'led', '', 114], ['Multiple Ledger', 'LedgerReports', '', 'lmul', 'lrep:multiple', 115], ['Group Wise Ledger', 'LedgerReports', '', 'lgrp', 'lrep:group', 116], ['Account Confirmation Ledger', 'LedgerReports', '', 'lcon', 'lrep:confirm', 117]]],
+        ['r-reg', 'Registers', [['All Register', 'Registers', '', 'rall', 'reg:all', 300], ['Sales Purchase Register', 'Registers', '', 'rsp', 'reg:salpur', 119], ['Journals Register', 'Registers', '', 'rjv', 'reg:journal', 120], ['Bank Register', 'Registers', '', 'rbank', 'reg:bank', 121],
+          ['Cash Register', 'Registers', '', 'rcash', 'reg:cash', 122], ['Interest Calucaulation Register', 'Registers', '', 'rint', 'reg:interest', 124], ['Bank CC/OD Report', 'Registers', '', 'rccod', 'reg:ccod', 125], ['Tds/Tcs Register', 'Registers', '', 'rtds', 'reg:tds', 126], ['Monthly/Yearly Register', 'Registers', '', 'rmon', 'reg:monthly', 362]]],
+        ['r-gst', 'GST Register', [['All GST Register', 'Registers', '', 'rgst', 'reg:gst', 267]]],
+        ['r-out', 'Outstanding', [['Outstanding', 'OutstandingReport', '', 'osr', '', 129], ['OutStanding Bill Wise', 'Registers', '', 'obill', 'reg:osbill', 130], ['FIFO Outstanding', 'Registers', '', 'ofifo', 'reg:osfifo', 131], ['FIFO Monthly Outstanding', 'Registers', '', 'ofifom', 'reg:osfifom', 259], ['Party Wise Summary', 'Registers', '', 'oparty', 'reg:osparty', 262], ['Aging Wise Outstanding', 'Registers', '', 'oaging', 'reg:osaging', 275]]],
+        ['r-stock', 'Stock Ledger', [['Stock Ledger Item Wise', 'Registers', '', 'sledi', 'reg:stkled', 301], ['Item Group Wise Summary', 'Registers', '', 'sgrp', 'reg:stkgrp', 302], ['Tradding Stock', 'Registers', '', 'tstk', 'reg:trdstk', 590], ['Stock Pivot', 'Registers', '', 'spiv', 'reg:stkpivot', 137]]],
+        ['r-breco', 'Bank Reconsilation', null, 'BankReco', '', 134, 'breco'],
+        ['r-mis', 'MISReport', null, 'Registers', 'reg:mis', 138, 'mis']]],
+      ['Inventor&y Report', 'inv', [
+        ['ir-ord', 'Order Report', [['Purchase Order Register', 'Registers', '', 'ipor', 'reg:poreg', 264], ['Sales Order Register', 'Registers', '', 'isor', 'reg:soreg', 215]]],
+        ['ir-trd', 'Trading Report', [['Purchase Pending Stock', 'PurchaseStock', '', 'pstk', '', 312]]]]],
+      ['Tool&s', 'tools', [
+        ['o-set', 'Setting', null, 'Settings', 'set:co', 0, ''], ['o-lock', 'Transaction Lock', null, 'TransactionLock', '', 0, 'tlock'], ['o-sms', 'SMS Template', null, 'WhatsApp', '', 339, ''],
+        ['o-yend', 'Year End Process', null, 'YearEnd', '', 361, 'yend']]]
     ];
-    // the old Account Reports / Inventory Report menus, as the old software named them
-    const RX = [
-      ['r-final', 'Final Report', [['Trial Balance', 'FinalReport', '', 'ftb', 'final:tb', 110], ['Profit & Loss', 'FinalReport', '', 'fpl', 'final:pl', 111], ['Balance Sheet', 'FinalReport', '', 'fbs', 'final:bs', 112], ['Other reports', 'FinalReports', '', 'finr', '', 109], ['Account Reports', 'Reports', '', 'rep', '', 108], ['Outstanding & Ageing', 'Outstanding', '', 'out', '', 128]]],
-      ['r-ledger', 'Account Ledger', [['Ledger', 'Ledger', '', 'led', '', 114], ['Multiple Ledger', 'LedgerReports', '', 'lmul', 'lrep:multiple', 115], ['Group Wise Ledger', 'LedgerReports', '', 'lgrp', 'lrep:group', 116], ['Account Confirmation Ledger', 'LedgerReports', '', 'lcon', 'lrep:confirm', 117]]],
-      ['r-reg', 'Registers', [['All Register', 'Registers', '', 'rall', 'reg:all', 300], ['Sales Purchase Register', 'Registers', '', 'rsp', 'reg:salpur', 119], ['Journals Register', 'Registers', '', 'rjv', 'reg:journal', 120], ['Bank Register', 'Registers', '', 'rbank', 'reg:bank', 121], ['Cash Register', 'Registers', '', 'rcash', 'reg:cash', 122], ['Interest Calculation Register', 'Registers', '', 'rint', 'reg:interest', 124], ['Bank CC/OD Report', 'Registers', '', 'rccod', 'reg:ccod', 125], ['Tds / Tcs Register', 'Registers', '', 'rtds', 'reg:tds', 126], ['Monthly/Yearly Register', 'Registers', '', 'rmon', 'reg:monthly', 362], ['All GST Register', 'Registers', '', 'rgst', 'reg:gst', 267]]],
-      ['r-out', 'Outstanding', [['Outstanding', 'OutstandingReport', '', 'osr', '', 129], ['OutStanding Bill Wise', 'Registers', '', 'obill', 'reg:osbill', 130], ['FIFO Outstanding', 'Registers', '', 'ofifo', 'reg:osfifo', 131], ['FIFO Monthly Outstanding', 'Registers', '', 'ofifom', 'reg:osfifom', 259], ['Party Wise Summary', 'Registers', '', 'oparty', 'reg:osparty', 262], ['Aging Wise Outstanding', 'Registers', '', 'oaging', 'reg:osaging', 275]]],
-      ['r-stock', 'Stock', [['Stock Ledger', 'Registers', '', 'sled', 'reg:stkled', 268], ['Stock Ledger Item Wise', 'Registers', '', 'sledi', 'reg:stkled', 301], ['Item Group Wise Summary', 'Registers', '', 'sgrp', 'reg:stkgrp', 302], ['Trading Stock', 'Registers', '', 'tstk', 'reg:trdstk', 590], ['Stock Pivot', 'Registers', '', 'spiv', 'reg:stkpivot', 137], ['Purchase Pending Stock', 'PurchaseStock', '', 'pstk', '', 312]]],
-      ['r-other', 'Bank Reco & MIS', [['Bank Reconsilation', 'BankReco', '', 'breco', '', 134], ['MISReport', 'Registers', '', 'mis', 'reg:mis', 138]]],
-      ['r-inv', 'Inventory Report', [['Sales Order Register', 'Registers', '', 'isor', 'reg:soreg', 215], ['Purchase Order Register', 'Registers', '', 'ipor', 'reg:poreg', 264], ['Order Report', 'OrderReport', '', 'ordr', '', 261], ['Dispatch Report', 'Registers', '', 'idsp', 'reg:dispreg', 220], ['Trading Report', 'ManageDesk', '', '', '', 311], ['Stock Register (Godown / Lot)', 'Stock', '', 'stock', '', 191]]]
-    ];
-    const G = {
-      util: [['Transaction Lock', 'TransactionLock', '', 'tlock'], ['Year End Process', 'YearEnd', '', 'yend', 361], ['SMS Template', 'WhatsApp', '', '', 339], ['Tools & Settings', 'Settings', '', 'set', 56]]
-    };
     // old user rights (FormPermission Show): a user with rights set sees only the menus given
     const rts = (() => { try { const a = window.YF_API; return a && a.session && a.user ? a.user.rights || null : null; } catch (e) { return null; } })();
     const canSee = (code) => !code || !rts || String(rts[code] || '').indexOf('S') >= 0;
     const owner = {};
-    Object.keys(G).forEach((g) => G[g].forEach((it) => { if (it[3]) owner[it[3]] = g; }));
-    TX.concat(RX).forEach(([k, , items]) => items.forEach((it) => { if (it[3]) owner[it[3]] = k; }));
-    owner.pay = 'bank';
+    SECS.forEach(([, , groups]) => groups.forEach((gr) => { if (gr[2]) gr[2].forEach((it) => { if (it[3]) owner[it[3]] = gr[0]; }); else if (gr[6]) owner[gr[6]] = gr[0]; }));
+    owner.pay = 'bank'; owner.soe = 'ord'; owner.poe = 'ord'; owner.disp = 'sales';
     const masterKeys = ['mast', 'acc', 'grp', 'yarn', 'trn'];
-    const openSet = this.state.open ?? (owner[active] ? [owner[active]] : []);
-    const g = {};
-    Object.keys(G).forEach((k) => {
-      const isOpen = openSet.indexOf(k) >= 0;
-      const hasActive = owner[active] === k;
-      g[k] = {
-        o: isOpen,
-        s: top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : ''),
-        c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''),
-        t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
-        items: G[k].filter((it) => canSee(it[4])).map((it) => ({ l: it[0], h: L(it[1]), k: '', s: sub + (it[3] && it[3] === active ? subOn : '') }))
-      };
-    });
+    // groups stay open as left (kept across screens); the group of the screen in use is always open
+    const openSet = (this.state.open ?? []).concat(owner[active] && !(this.state.shut || []).includes(owner[active]) && !(this.state.open || []).includes(owner[active]) ? [owner[active]] : []);
     const off = sub + ' opacity: .5; cursor: default;';
-    const pick = (kind) => { if (kind === 'recoauto') { try { window.localStorage.setItem('yf-reco-auto', '1'); window.dispatchEvent(new CustomEvent('yf-reco-auto')); } catch (x) {} return; } if (kind && kind.indexOf('reg:') === 0) { const m = kind.slice(4); try { window.localStorage.setItem('yf-reg', m); window.dispatchEvent(new CustomEvent('yf-reg', { detail: m })); } catch (x) {} return; } if (kind && kind.indexOf('lrep:') === 0) { const m = kind.slice(5); try { window.localStorage.setItem('yf-lrep', m); window.dispatchEvent(new CustomEvent('yf-lrep', { detail: m })); } catch (x) {} return; } if (kind && kind.indexOf('final:') === 0) { const m = kind.slice(6); try { window.localStorage.setItem('yf-final', m); window.dispatchEvent(new CustomEvent('yf-final', { detail: m })); } catch (x) {} return; } if (kind === 'ordHold') { try { window.localStorage.setItem('yf-ord-tab', 'Hold'); window.dispatchEvent(new CustomEvent('yf-ord-tab')); } catch (x) {} } else if (kind) { try { window.localStorage.setItem('yf-pay-kind', kind); window.dispatchEvent(new CustomEvent('yf-pay-kind', { detail: kind })); } catch (x) {} } };
-    const mk = (LIST) => LIST.map(([k, label, items]) => {
-      const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
-      return { l: label, o: isOpen, i_sales: k === 'sales', i_pur: k === 'pur', i_bank: k === 'bank' || k === 'cash' || k === 'onacc', i_jv: k === 'jv',
-        s: top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : ''),
-        c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''),
-        t: () => { const cur = openSet.slice(); const i = cur.indexOf(k); if (i >= 0) cur.splice(i, 1); else cur.push(k); this.setState({ open: cur }); },
-        items: items.filter((it) => canSee(it[5])).map(([l, page, nPage, key, kind]) => {
-          // a line with no register of its own (Cash receipt …) opens its entry form on the form it is for
-          const listKind = nPage ? (kind === 'ordHold' ? kind : '') : kind;
-          return { l, h: page ? L(page) : '#', soon: !page, tt: page ? '' : 'Being made the same as the old software',
-            s: (page ? sub + (key && key === this.props.active ? subOn : '') : off) + ' flex: 1; min-width: 0;',
-            go: (e) => { if (!page) { e.preventDefault(); return; } pick(listKind); },
-            nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.replace(/s$/, '').toLowerCase(), ngo: () => pick(kind && kind !== 'ordHold' ? kind : '') };
-        }) };
-    });
-    const tx = mk(TX);
-    const rx = mk(RX).map((g) => ({ ...g, i_rep: true }));
+    const LH = (page) => { if (!page) return '#'; const i = page.indexOf('#'); return i < 0 ? L(page) : L(page.slice(0, i)) + page.slice(i); };
+    const pick = (kind) => {
+      const put = (k, v, ev) => { try { window.localStorage.setItem(k, v); window.dispatchEvent(new CustomEvent(ev || k, { detail: v })); } catch (x) {} };
+      if (!kind) return;
+      if (kind === 'recoauto') return put('yf-reco-auto', '1');
+      if (kind === 'act:org') { this.setState({ orgOpen: true }); return; }
+      if (kind === 'act:exit') { try { const a = window.YF_API; if (a && a.session) a.logout(); } catch (x) {} return; }
+      const pre = kind.slice(0, kind.indexOf(':') + 1); const m = kind.slice(pre.length);
+      if (pre === 'reg:') return put('yf-reg', m); if (pre === 'lrep:') return put('yf-lrep', m); if (pre === 'final:') return put('yf-final', m);
+      if (pre === 'set:') return put('yf-set-tab', m); if (pre === 'acc:') return put('yf-acc-type', m);
+      if (kind === 'ordHold') return put('yf-ord-tab', 'Hold');
+      put('yf-pay-kind', kind);
+    };
+    const tgl = (k) => () => { const cur = openSet.slice(); const i = cur.indexOf(k); const shut = (this.state.shut || []).filter((x) => x !== k); if (i >= 0) { cur.splice(i, 1); shut.push(k); } else cur.push(k); try { window.localStorage.setItem('yf-sb-open', JSON.stringify(cur)); } catch (e) {} this.setState({ open: cur, shut }); };
+    const grpS = (hasActive, isOpen) => top + ' width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font-family: inherit;' + (hasActive && !isOpen ? on : '');
+    const secs = SECS.map(([title, ic, groups]) => ({
+      t: title.replace('&', '').toUpperCase(),
+      groups: groups.filter((gr) => gr[2] ? gr[2].some((it) => canSee(it[5])) : canSee(gr[5])).map((gr) => {
+        const [k, label, items] = gr; const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
+        const icons = { i_file: ic === 'file', i_mast: ic === 'mast', i_tx: ic === 'tx', i_rep: ic === 'rep', i_inv: ic === 'inv', i_tools: ic === 'tools' };
+        if (!items) {
+          const [, , , page, kind, , key] = gr;
+          return { ...icons, leaf: true, grp: false, l: label, h: LH(page), s: top + (key && key === this.props.active ? on : ''), go: (e) => { if (!page && e) e.preventDefault(); pick(kind); }, o: false, c: '', t: () => {}, items: [] };
+        }
+        return { ...icons, leaf: false, grp: true, l: label, o: isOpen, h: '#', go: () => {}, s: grpS(hasActive, isOpen),
+          c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''), t: tgl(k),
+          items: items.filter((it) => canSee(it[5])).map(([l, page, nPage, key, kind]) => {
+            const act = kind && kind.indexOf('act:') === 0;
+            // the list keeps its own view; a line with no register of its own opens its entry form on the form it is for
+            const listKind = nPage ? (kind === 'ordHold' ? kind : '') : kind;
+            return { l, h: LH(page), soon: false, tt: '',
+              s: (page || act ? sub + (key && key === this.props.active ? subOn : '') : off) + ' flex: 1; min-width: 0;' + (act ? ' cursor: pointer;' : ''),
+              go: (e) => { if (!page) { e.preventDefault(); } pick(listKind); },
+              nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.toLowerCase(), ngo: () => pick(kind && kind !== 'ordHold' ? kind : '') };
+          }) };
+      })
+    })).filter((x) => x.groups.length > 0);
     const n = {
       dash: top + (active === 'dash' ? on : ''), desk: top + (active === 'desk' ? on : ''), appr: top + (active === 'appr' ? on : ''),
       mast: top + (masterKeys.indexOf(active) >= 0 ? on : ''), set: top + (active === 'set' ? on : ''), help: top,
-      wa: top + (active === 'wa' ? on : ''), mail: top + (active === 'mail' ? on : ''), waBadge: 'font-size: 11px; color: var(--t3, #8F8F8F)'
+      wa: top + (active === 'wa' ? on : ''), ewb: top + (active === 'ewb' ? on : ''), mail: top + (active === 'mail' ? on : ''), waBadge: 'font-size: 11px; color: var(--t3, #8F8F8F)'
     };
-    const h = { dash: L('Main'), desk: L('ManageDesk'), appr: L('Approvals'), mast: L('Masters'), wa: L('WhatsApp'), mail: L('Email'), set: L('Settings') };
+    const h = { ewb: L('EwayBills'), dash: L('Main'), desk: L('ManageDesk'), appr: L('Approvals'), mast: L('Masters'), wa: L('WhatsApp'), mail: L('Email'), set: L('Settings') };
     const col = !!this.state.col;
     const cb = 'width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 0; padding: 0; background: transparent; color: var(--t2, #B5B5B5); cursor: pointer; text-decoration: none;';
     const cOn = ' background: var(--s3, #2C2C2C); color: var(--t1, #EDEDED);';
@@ -224,7 +243,7 @@ class Component extends DCLogic {
         pick: () => { if (api && ses) { api.switchCompany(comp.id, f.id); reload(); } else this.setState({ fid: f.id, orgOpen: false }); } })),
       signOut: () => { if (api && ses) api.logout(); else this.setState({ orgOpen: false }); }
     };
-    return { org, g, tx, rx, n, h, c, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
+    return { org, secs, n, h, c, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
   }
 }
 </script>

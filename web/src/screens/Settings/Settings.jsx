@@ -19,10 +19,12 @@ class Component extends DCLogic {
   componentDidMount() {
     let t = ''; try { t = window.localStorage.getItem('yf-set-tab') || ''; } catch (e) {}
     this._key = (e) => { if (e.key === 'F2' && this.state.tab === 'users') { e.preventDefault(); this.saveUser(); } };
-    try { window.addEventListener('keydown', this._key); } catch (e) {}
+    // the menu (File → Create Company / User Managment, Tools → Setting) opens its tab, also when this screen is open
+    this._tab = (e) => { const v = (e && e.detail) || ''; if (v && v !== this.state.tab) this.go(v); };
+    try { window.addEventListener('keydown', this._key); window.addEventListener('yf-set-tab', this._tab); } catch (e) {}
     this.go(t || 'co');
   }
-  componentWillUnmount() { try { window.removeEventListener('keydown', this._key); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('keydown', this._key); window.removeEventListener('yf-set-tab', this._tab); } catch (e) {} }
   say(note, err) { this.setState({ note, err: !!err }); }
   async go(tab) {
     try { window.localStorage.setItem('yf-set-tab', tab); } catch (e) {}

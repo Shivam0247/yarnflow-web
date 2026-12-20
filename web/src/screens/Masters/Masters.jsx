@@ -28,21 +28,22 @@ class Component extends DCLogic {
     const S = [
       ['Accounts Details', 'Parties, brokers, groups, places', [
         ['Party Master', P('AccountMaster'), 'party', 'All'], ['Delivery Party Master', P('AccountMaster'), 'delparty', 'Delivery parties'], ['Transport Master', P('TransporterMaster'), 'transport'],
-        ['Group Master', P('GroupMaster'), 'groups'], ['Broker Master', M('brokers'), 'brokers'], ['Party Group', M('party-groups'), 'party-groups'], ['Collection Person Master', M('collectors'), 'collectors'],
-        ['Sales Person Master', M('salesmen'), 'salesmen'], ['T.D.S. Master', M('tds'), 'tds'], ['Block Party', M('block'), 'block'], ['Opening Master', M('opening'), 'opening'],
-        ['Vehical Master', M('vehicles'), 'vehicles'], ['Area Master', M('areas'), 'areas'], ['City Master', M('cities'), 'cities'], ['State Master', M('states'), 'states'],
-        ['Country Master', M('countries'), 'countries'], ['Item Opening Master', M('item-opening'), null], ['Proprietor / Partner Ration Master', M('partner-ratio'), 'partner-ratio'],
+        ['Group Master', P('GroupMaster'), 'groups'], ['Broker Master', M('brokers'), 'brokers'], ['Party Group Master', M('party-groups'), 'party-groups'], ['Collection Person Master', M('collectors'), 'collectors'],
+        ['TDS/TCS Master', M('tds'), 'tds'], ['Block Party', M('block'), 'block'], ['Party Opening Master', M('opening'), 'opening'], ['Vehical Master', M('vehicles'), 'vehicles'],
+        ['Area Master', M('areas'), 'areas'], ['City Master', M('cities'), 'cities'], ['State Master', M('states'), 'states'], ['Country Master', M('countries'), 'countries'],
+        ['Item Opening Master', M('item-opening'), null], ['Sales Person Master', M('salesmen'), 'salesmen'], ['Proprietor / Partner Ration Master', M('partner-ratio'), 'partner-ratio'],
         ['Company Godown', M('company-godowns'), 'company-godowns']]],
-      ['Item Details', 'What you buy and sell', [
-        ['Item Master', P('YarnMaster'), 'items'], ['Item Group Master', M('item-groups'), 'item-groups'], ['Item Main Group', M('item-main-groups'), 'item-main-groups'],
-        ['Tax Slab Master', M('tax-slabs'), 'tax-slabs'], ['Unit Master', M('units'), 'units'], ['Brand Master', M('brands'), 'brands']]],
+      ['Items Details', 'What you buy and sell', [
+        ['Item Master', P('YarnMaster'), 'items'], ['Item Group Master', M('item-groups'), 'item-groups'], ['Item Main Group Master', M('item-main-groups'), 'item-main-groups'],
+        ['HSN Master', M('tax-slabs'), 'tax-slabs'], ['Unit Master', M('units'), 'units'], ['Design Master', M('designs'), 'designs'], ['Godown Master', M('godowns'), 'godowns'], ['Brand Master', M('brands'), 'brands']]],
       ['Branch Details', 'Branches and cost centers', [['Branch Master', M('branches'), 'branches'], ['Cost Center Master', M('cost-centers'), 'cost-centers']]],
       ['Book Master', 'Books and voucher series of this company', [['Book Master', M('books'), 'books']]],
-      ['Inventory Master', 'Godowns, lots and quality', [
-        ['Go Down', M('godowns'), 'godowns'], ['Merge Master', M('merges'), 'merges'], ['Lot Master', M('lots'), 'lots'], ['Twist Master', M('twists'), 'twists'], ['Grade Master', M('grades'), 'grades'],
-        ['Design Master', M('designs'), 'designs'], ['Item+Brand+Grade Wise Rate Master', M('item-rates'), 'item-rates']]],
+      ['Inventory  Master', 'Lots and quality', [
+        ['Merge Master', M('merges'), 'merges'], ['Lot Master', M('lots'), 'lots'], ['Twist Master', M('twists'), 'twists'], ['Grade Master', M('grades'), 'grades']]],
       ['Narration Master', 'Ready narrations for entries', [['Narration Master', M('narrations'), 'narrations']]],
-      ['Bank Master', 'Party banks for bank receipts', [['Bank Master', M('bank-names'), 'bank-names']]]
+      // opened from inside other forms in the old software, not from its menu
+      ['Inside other forms', 'Opened from a button on another form in the old software', [
+        ['Item+Brand+Grade Wise Rate (Sales Order Entry)', M('item-rates'), 'item-rates'], ['Bank Master (party bank in Bank Receipt)', M('bank-names'), 'bank-names']]]
     ];
     const n = st.n; const q = st.q.trim().toLowerCase();
     let total = 0;

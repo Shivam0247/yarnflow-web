@@ -202,7 +202,7 @@ const PLACE = (title, kind, parent, plabel) => ({ t: title, slug: kind, f: [F('n
 const SPECS = {
   // ---- Accounts Details
   brokers: { ...PERSON('Broker Master', 'Broker'), slug: 'brokers' },
-  'party-groups': { ...PERSON('Party Group', 'Party Group'), slug: 'party-groups', kids: 1 },
+  'party-groups': { ...PERSON('Party Group Master', 'Party Group'), slug: 'party-groups', kids: 1 },
   collectors: { ...PERSON('Collection Person Master', 'Collection Person'), slug: 'collectors' },
   salesmen: { ...PERSON('Sales Person Master', 'Sales Person'), slug: 'salesmen' },
   'company-godowns': { ...PERSON('Company Godown', 'Godown'), slug: 'company-godowns' },
@@ -222,7 +222,7 @@ const SPECS = {
   states: PLACE('State Master', 'states', 'countries', 'Country Name'),
   countries: PLACE('Country Master', 'countries', null),
   'partner-ratio': { t: 'Proprietor / Partner Ration Master', grid: 'ratio' },
-  'item-opening': { t: 'Item Opening Master', grid: 'items' },
+  'item-opening': { t: 'Item Opening Balance', grid: 'items' },
   // ---- Item Details
   'item-groups': { t: 'Item Group Master', slug: 'item-groups', f: [F('name', 'Item Group', { req: 1 }), F('x:IG_VatTax', 'CGST (%)', { type: 'num' }), F('x:IG_AddTax', 'SGST (%)', { type: 'num' }), F('gstRate', 'IGST (%)', { type: 'num' }),
       F('hsn', 'Hsn Code'), F('unit', 'Unit', { type: 'sel', src: 'units' }), F('x:IG_Prefix', 'Prefix'), F('x:IG_SalProfitPer', 'Sale Per(%) Profit', { type: 'num' }),
