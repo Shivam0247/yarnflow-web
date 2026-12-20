@@ -49,13 +49,18 @@ class Component extends DCLogic {
   async load() {
     const api = this.api(); if (!api || !api.session) return;
     try {
-      const [reg, stock] = await Promise.all([api.register('/vouchers/purchase-orders', ['id','lineId','number','date','status','creditDays','partyName','agentName','brokerName','refNo','approvalNote','itemName','brand','lotNo','grade','rate','qty','doneQty','doneCount'], { view: 'lines', ...(await this.bookQuery('purchase-orders')) }), api.get('/reports/stock')]);
+      const [reg, stock] = await Promise.all([api.register('/vouchers/purchase-orders', ['id','lineId','number','date','status','creditDays','partyName','agentName','brokerName','refNo','approvalNote','itemName','brand','lotNo','grade','rate','qty','doneQty','doneCount',
+        'deliveryPartyName','millName','remark','remark1','brokeragePct','brokerageRate','partyGroupName','orderPartyGroup','st24','lineStatus'], { view: 'lines', ...(await this.bookQuery('purchase-orders')) }), api.get('/reports/stock')]);
       const stk = {}; stock.rows.forEach((r) => { stk[r.itemName] = (stk[r.itemName] || 0) + r.qty; });
       this.setState({ live: reg.data, liveStock: stk, err: null });
       // keep the order the user was on; otherwise open on the newest one so the bills panel is never empty
       const st0 = (n) => String(n || '').replace(/\/\d{2}-\d{2}$/, '');
       if (!this.state.focus || !reg.data.some((r) => st0(r.number) === this.state.focus)) this.setState({ focus: reg.data[0] ? st0(reg.data[0].number) : null });
     } catch (e) { this.setState({ err: api.message(e) }); }
+  }
+  async loadDd(id) {
+    const api = this.api(); if (!api || !id || (this.state.dd || {})[id]) return;
+    try { const r = await api.get('/vouchers/purchase-orders/' + id + '/delivery-details'); this.setState({ dd: { ...(this.state.dd || {}), [id]: r } }); } catch (e) { this.setState({ dd: { ...(this.state.dd || {}), [id]: { title: api.message(e), rows: [] } } }); }
   }
   async loadBills(id) {
     const api = this.api(); if (!api || !id || (this.state.rel || {})[id]) return;
@@ -162,11 +167,16 @@ class Component extends DCLogic {
       }
       return out;
     };
-    const SC = { Pending: '#3B82F6', Hold: '#F97316', Clear: '#22C55E', Cancelled: '#EF4444' };
+    const SC = { Pending: '#3B82F6', Hold: '#F97316', Clear: '#22C55E', Cancel: '#EF4444', Lock: '#A855F7' };
+    const SN = { Pending: 'PENDING', Hold: 'PENDING', Clear: 'CLOSE', Cancel: 'CANCEL', Lock: 'LOCK' };
     // in the app the design's sample rows are never shown: an empty list until the real data arrives
     const LIVE = this.state.live || (typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? [] : null);
-    const LST = { PENDING_APPROVAL: 'Hold', DRAFT: 'Hold', OPEN: 'Pending', PARTIAL: 'Pending', COMPLETED: 'Clear', CANCELLED: 'Cancelled', REJECTED: 'Cancelled', LOCKED: 'Clear' };
-    const fromLive = (r) => ({ id: r.id, lineId: r.lineId, no: r.number.replace(/\/\d{2}-\d{2}$/, ''), dt: r.date.split('-').reverse().join('-'), cr: r.creditDays, p: r.partyName, ag: r.agentName || r.brokerName || 'Direct', it: r.itemName || '', br: r.brand || '—', lot: r.lotNo || '—', gr: r.grade || '—', rate: r.rate, oq: r.qty, rq: r.doneQty, ref: r.refNo || '—', st: LST[r.status] || 'Pending', why: r.approvalNote || '', bc: r.doneCount });
+    const LST = { PENDING_APPROVAL: 'Hold', DRAFT: 'Hold', OPEN: 'Pending', PARTIAL: 'Pending', COMPLETED: 'Clear', CANCELLED: 'Cancel', REJECTED: 'Cancel', LOCKED: 'Lock' };
+    const ST24 = { PENDING: 'Pending', CLOSE: 'Clear', CANCEL: 'Cancel', LOCK: 'Lock' };
+    const stOf = (r) => { const s0 = LST[r.status] || 'Pending'; if (s0 === 'Hold' || s0 === 'Cancel') return s0; if (r.st24 && ST24[r.st24]) return ST24[r.st24]; return r.lineStatus === 'CLOSED' && s0 === 'Pending' ? 'Clear' : s0; };
+    const fromLive0 = (r) => ({ id: r.id, lineId: r.lineId, no: r.number.replace(/\/\d{2}-\d{2}$/, ''), dt: r.date.split('-').reverse().join('-'), cr: r.creditDays, p: r.partyName, ag: r.agentName || r.brokerName || 'Direct', it: r.itemName || '', br: r.brand || '—', lot: r.lotNo || '—', gr: r.grade || '—', rate: r.rate, oq: r.qty, rq: r.doneQty, ref: r.refNo || '—', st: LST[r.status] || 'Pending', why: r.approvalNote || '', bc: r.doneCount });
+    const fromLive = (r) => ({ ...fromLive0(r), st: stOf(r), ag: r.agentName || r.brokerName || '', br: r.brand || '', lot: r.lotNo || '', gr: r.grade || '', ref: r.refNo || '',
+      dp: r.deliveryPartyName || '', sup: r.millName || '', g: r.orderPartyGroup || r.partyGroupName || '', rmk: r.remark || '', gRmk: r.remark1 || '', bPct: r.brokeragePct || '', bKg: r.brokerageRate || 0 });
     const DEMO = [
       ['PUR2210', '23-10-2026', 45, 'Garden Silk Mills', 'Direct', '75/36 FDY +1 item', 'Garden', 'FD002I4', 'A1', 119, 8400, 0, '—', 'Hold', 'Above ₹ 10 L'],
       ['PUR0123', '23-10-2026', 60, 'Reliance Industries', 'Direct', 'PFY 75/36 SD +1 item', 'Reliance', 'L-2231', 'AA', 131.5, 10800, 0, '—', 'Hold', 'Above ₹ 10 L'],
@@ -190,11 +200,17 @@ class Component extends DCLogic {
     const splitIt = (s) => { const m = String(s).match(/(\d+(?:\/\d+){1,2}|\b\d{2,3}\b)/); if (!m) return { den: '\u2014', itn: s }; const rest = String(s).replace(m[1], '').replace(/\s+/g, ' ').trim(); return { den: m[1], itn: rest || s }; };
     D.forEach((r) => { const z = splitIt(r.it); r.den = z.den; r.itn = z.itn; });
     const nOrd = (k) => new Set(D.filter((r) => !k || r.st === k).map((r) => r.no)).size;
-    const tabDefs = LIVE ? [['Pending', 'Pending receipt', nOrd('Pending')], ['Hold', 'On hold · approval', nOrd('Hold')], ['Clear', 'Clear', nOrd('Clear')], ['Cancelled', 'Cancelled', nOrd('Cancelled')], ['All', 'All', nOrd(null)]]
-      : [['Pending', 'Pending receipt', 139], ['Hold', 'On hold · approval', 9], ['Clear', 'Clear', 842], ['Cancelled', 'Cancelled', 9], ['All', 'All', 999]];
+    // the old Status radio (CreateStatus): Pending, Clear, All, Hold, Cancel, Selected, Lock
+    const tabDefs = LIVE ? [['Pending', 'Pending', nOrd('Pending')], ['Clear', 'Clear', nOrd('Clear')], ['All', 'All', nOrd(null)], ['Hold', 'Hold', nOrd('Hold')], ['Cancel', 'Cancel', nOrd('Cancel')], ['Selected', 'Selected', this.state.sel.length], ['Lock', 'Lock', nOrd('Lock')]]
+      : [['Pending', 'Pending', 139], ['Clear', 'Clear', 842], ['All', 'All', 999], ['Hold', 'Hold', 9], ['Cancel', 'Cancel', 9], ['Selected', 'Selected', 0], ['Lock', 'Lock', 0]];
     const tab = this.state.tab ?? this.props.startTab ?? 'Pending';
-    const vis0 = D.filter((r) => tab === 'All' || r.st === tab);
-    const COLS = [{ k: 'no', l: 'Order no.' }, { k: 'dt', l: 'Date', date: 1 }, { k: 'p', l: 'Mill / party' }, { k: 'itn', l: 'Item' }, { k: 'den', l: 'Denier' }, { k: 'br', l: 'Brand' }, { k: 'lot', l: 'Lot no.' }, { k: 'gr', l: 'Grade' }, { k: 'rate', l: 'Rate', num: 1, r: 1, fmt: (v) => inr(v, 2) }, { k: 'oq', l: 'Ordered kg', num: 1, r: 1, fmt: (v) => inr(v, 3) }, { k: 'rq', l: 'Received', num: 1, r: 1, fmt: (v) => inr(v, 3) }, { k: 'pq', l: 'Pending kg', num: 1, r: 1, rt: 1, get: (r) => Math.max(r.oq - r.rq, 0), fmt: (v) => inr(v, 3) }, { k: 'ref', l: 'Mill ref.', rt: 1 }, { k: 'stL', l: 'Status', rt: 1, get: (r) => ({ Pending: 'Pending receipt', Hold: 'On hold', Clear: 'Clear', Cancelled: 'Cancelled' })[r.st] || r.st }];
+    const vis0 = D.filter((r) => tab === 'All' || (tab === 'Selected' ? this.state.sel.indexOf(r.no) >= 0 : r.st === tab));
+    // the old Purchase Order Show Record List (saved layout PendingOrder/PurOrder_ShowList/BOK040), captions and order as there
+    const f2 = (v) => inr(v, 2), f3 = (v) => inr(v, 3);
+    const COLS = [{ k: 'no', l: 'Order Id' }, { k: 'dt', l: 'Order Date', date: 1 }, { k: 'ref', l: 'Ord Ref No.' }, { k: 'it', l: 'Item Name' }, { k: 'p', l: 'Party Name' }, { k: 'cr', l: 'Cr Days', num: 1, r: 1 },
+      { k: 'rate', l: 'Rate', num: 1, r: 1, fmt: f2 }, { k: 'oq', l: 'Pur. Ord. Qty', num: 1, r: 1, fmt: f3, sum: 1 }, { k: 'rq', l: 'Pur. Qty', num: 1, r: 1, fmt: f3, sum: 1 }, { k: 'pq', l: 'Pending Qty', num: 1, r: 1, get: (r) => Math.max(r.oq - r.rq, 0), fmt: f3, sum: 1 },
+      { k: 'br', l: 'Brand' }, { k: 'dp', l: 'Delivery Party' }, { k: 'sup', l: 'Supp Party' }, { k: 'ag', l: 'Agent' }, { k: 'g', l: 'Party Group' }, { k: 'rmk', l: 'Remark' }, { k: 'stL', l: 'Status', get: (r) => SN[r.st] || r.st },
+      { k: 'bPct', l: 'Brokrage Rs(%)', r: 1 }, { k: 'bKg', l: 'Brokrage (Kg)', num: 1, r: 1, fmt: f2, rt: 1 }, { k: 'gRmk', l: 'Grd Rmk', rt: 1 }, { k: 'lot', l: 'Lot No', rt: 1 }];
     const cf = this.cf(vis0, COLS); const vis = cf.list;
     const tabTotal0 = (tabDefs.find((t) => t[0] === tab) || [0, 0, 0])[2];
     const tabTotal = cf.filtered || LIVE ? vis.length : tabTotal0;
@@ -211,7 +227,8 @@ class Component extends DCLogic {
     const setOver = (nos, s) => { if (LIVE) { const LA = { Pending: 'approve', Clear: 'close', Cancelled: 'cancel' }; if (!LA[s]) { window.alert('Use Approve, Clear or Cancel here'); return; } const ids = D.filter((r) => nos.indexOf(r.no) >= 0).map((r) => r.id); const why = s === 'Cancelled' ? window.prompt('Reason?') : null; if (s === 'Cancelled' && !why) return; this.act(ids, LA[s], why || (s === 'Pending' ? 'Approved from register' : undefined)); return; } const o = { ...this.state.over }; nos.forEach((n) => { o[n] = s; }); this.setState({ over: o, sel: [], selAll: false, excl: [] }); };
     const rows = shown.map((r) => {
       const pq = Math.max(r.oq - r.rq, 0); const pct = r.oq ? Math.round(r.rq / r.oq * 100) : 0; const on = isSel(r.no); const ask = r.st === 'Hold'; const exp = r.no === this.state.focus; const nb = LIVE ? r.bc : mkBills(r, r.rq, 'GRN-', 6, 8).length;
-      return { ...r, rate: inr(r.rate, 2), oq: inr(r.oq, 3), rq: inr(r.rq, 3), pq: inr(pq, 3), bw: 'width: ' + pct + '%', sc: '--c: ' + (SC[r.st] || '#8F8F8F'), on, ask, show: !ask,
+      const cells = COLS.map((c) => { const v0 = c.get ? c.get(r) : r[c.k]; const v = v0 == null || v0 === '' ? '' : (c.fmt ? c.fmt(v0) : v0); return { v, cls: c.r ? 'r' : '' }; });
+      return { ...r, cells, rate: inr(r.rate, 2), oq: inr(r.oq, 3), rq: inr(r.rq, 3), pq: inr(pq, 3), bw: 'width: ' + pct + '%', sc: '--c: ' + (SC[r.st] || '#8F8F8F'), on, ask, show: !ask,
         rc: on || r.no === this.state.focus ? 'sel' : '',
         tog: () => SA ? this.setState({ excl: on ? EX.concat([r.no]) : EX.filter((x) => x !== r.no) }) : this.setState({ sel: on ? sel.filter((s) => s !== r.no) : sel.concat([r.no]) }),
         exp, bn: nb ? nb + (nb > 1 ? ' bills' : ' bill') : 'No bills', cc: exp ? 'cnt on' : 'cnt', chev: '',
@@ -225,10 +242,26 @@ class Component extends DCLogic {
     let stk = 0, short = 0; Object.keys(byIt).forEach((k) => { const st = STKU[k] ?? 0; stk += st; short += Math.max(0, byIt[k] - st); });
     const pv = vis.reduce((a, r) => a + Math.max(r.oq - r.rq, 0) * r.rate, 0); const oqS = sum(vis, 'oq'); const pqS = Math.max(oqS - sum(vis, 'rq'), 0);
     const F = LIVE ? (vis.length ? 1 : 0) : vis.length ? tabTotal / vis.length : 0; const stkA = stk * Math.min(F, 6); const pqA = pqS * F;
+    const foot = COLS.map((c) => ({ cls: c.r ? 'r' : '', v: c.k === 'no' ? inr(vis.length, 0) : c.sum ? f3(vis.reduce((a, r) => a + (c.get ? c.get(r) : r[c.k]), 0)) : '' }));
+    const toExcel = async () => {
+      const X = await import('@e965/xlsx');
+      const aoa = [COLS.map((c) => c.l)].concat(vis.map((r) => COLS.map((c) => { const v = c.get ? c.get(r) : r[c.k]; return v == null ? '' : v; })));
+      const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(aoa), 'Purchase Order List');
+      X.writeFile(wb, 'PurchaseOrderList_' + tab + '.xlsx');
+    };
     const sm = { n: inr(tabTotal, 0), oq: inr(oqS * F, 3), dq: inr(sum(vis, 'rq') * F, 3), pq: inr(pqA, 3), pv: inr(pv * F, 0), stk: inr(stkA, 3), short: inr(Math.max(0, pqA - stkA), 3), after: inr(stkA + pqA, 3), avg: oqS ? inr(vis.reduce((a, r) => a + r.oq * r.rate, 0) / oqS, 2) : '0.00' };
     const fr = shown.concat(D).find((r) => r.no === this.state.focus);
     let f = { no: '', p: '', it: '', lot: '', ds: [], none: false, some: false, pq: '' };
-    if (fr && LIVE) this.loadBills(fr.id);
+    if (fr && LIVE) this.loadDd(fr.id);
+    // the old bottom panel: Purchase Details Agints Order No (old GetPurchaseDetail columns)
+    const DDC = [['invNo', 'Invoice No'], ['invDate', 'Invoice Date'], ['partyName', 'Party Name'], ['chNo', 'Challan No'], ['chDate', 'Challan Date'], ['boxes', 'Total Cartton', 0], ['qty', 'Total Qty', 3],
+      ['bookName', 'Book Name'], ['companyName', 'Company Name'], ['lot', 'Lot No'], ['boxType', 'Box Type'], ['grade', 'Grade Name'], ['itemName', 'Item Name'], ['rate', 'Rate', 2], ['ordRate', 'Ord.Rate', 2]];
+    const ddr = fr && LIVE ? (this.state.dd || {})[fr.id] : null;
+    const ddRows = ddr ? ddr.rows : [];
+    const dd = { title: ddr ? ddr.title : 'Purchase Details Agints Order No : ' + (fr ? fr.no : ''), heads: DDC.map(([, l, d]) => ({ l, c: d !== undefined ? 'r' : '' })),
+      rows: ddRows.map((x) => ({ cells: DDC.map(([k, , d]) => ({ v: d !== undefined ? inr(x[k] || 0, d) : x[k], c: d !== undefined ? 'r' : '' })) })),
+      foot: DDC.map(([k, , d], i) => ({ v: i === 0 ? String(ddRows.length) : (k === 'boxes' || k === 'qty') ? inr(ddRows.reduce((a, x) => a + (Number(x[k]) || 0), 0), d) : '', c: d !== undefined ? 'r' : '' })),
+      loading: !!(fr && LIVE && !ddr), none: !!(ddr && ddRows.length === 0) };
     const liveBills = (o) => ((this.state.rel || {})[o.id] || []).map((b, i) => {
       const due = b.dueDate || b.date; const age = Math.round((Date.now() - new Date(due + 'T00:00:00').getTime()) / 864e5); const paid = b.pending <= 0.5; const dmy = (x) => x.split('-').reverse().join('-');
       return { key: 'b' + b.id, i, id: b.id, inv: (b.refNo ? b.refNo + ' · ' : '') + b.number.replace(/\/\d{2}-\d{2}$/, ''), dt: dmy(b.date), due: dmy(due), bx: b.pcs, kgN: b.qty, txN: b.lineTaxable, totN: b.net, paid, gd: b.godownName || '—',
@@ -245,14 +278,23 @@ class Component extends DCLogic {
         oq: inr(fr.oq, 3), rq: inr(fr.rq, 3), pq: inr(Math.max(fr.oq - fr.rq, 0), 3), val: '₹ ' + inr(val, 2), tx: '₹ ' + inr(tx, 2), gst: '₹ ' + inr(val - tx, 2), recv: '₹ ' + inr(pd2, 2), bal: '₹ ' + inr(val - pd2, 2) };
     }
     const bulk = {};
-    ['Pending', 'Hold', 'Clear', 'Cancelled'].forEach((s) => { bulk[s] = () => setOver(sel, s); });
+    // the old buttons, each asking as there: Order Open, Order Close, Order Hold (back to approval), Cancel, Order Approval
+    const LACT = { Approve: 'approve', Clear: 'close', Pending: 'reopen', Hold: 'hold', Cancel: 'cancel' };
+    const ASK = { Pending: 'Are You Sure Want To Open No : ', Clear: 'Are You Sure Want To Close : ', Hold: 'Are You Sure Want To Hold No : ', Cancel: 'Are You Sure Want To Cancel : ', Approve: 'Are You Sure Want To Approve : ' };
+    ['Approve', 'Clear', 'Pending', 'Hold', 'Cancel'].forEach((s) => { bulk[s] = async () => {
+      const tg = sel.length ? sel : this.state.focus ? [this.state.focus] : [];
+      const nos = [...new Set(D.filter((r) => tg.indexOf(r.no) >= 0).map((r) => r.no))];
+      if (!nos.length) { window.alert('Select an order first'); return; }
+      if (!window.confirm(ASK[s] + nos.join(', '))) return;
+      if (LIVE) { const ids = D.filter((r) => tg.indexOf(r.no) >= 0).map((r) => r.id); await this.act(ids, LACT[s], s === 'Approve' ? 'Order Approval' : undefined); if (s === 'Cancel') window.alert('Order Cancel Successfully...'); return; }
+      const o = { ...this.state.over }; tg.forEach((n) => { o[n] = s === 'Approve' ? 'Pending' : s; }); this.setState({ over: o, sel: [], selAll: false, excl: [] }); }; });
     const selRows = shown.filter((r) => sel.indexOf(r.no) >= 0);
     const allOn = SA ? EX.length === 0 : (shown.length > 0 && shown.every((r) => sel.indexOf(r.no) >= 0));
     const td = tabDefs.find((t) => t[0] === tab);
     return {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 20) + 20 }); }, 400); } },
-      cf, sm, theme, rows, tot, f, bulk, allOn,
+      cf, sm, foot, dd, toExcel, theme, rows, tot, f, bulk, allOn,
       tabs: tabDefs.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
       tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 20 }),
       sideKey: 'po',
@@ -327,8 +369,8 @@ class PurchaseOrderListView extends Component {
               Stock check
             </button>
             {' '}
-            <button className="btn" type="button">
-              Excel
+            <button className="btn" type="button" onClick={v.toExcel}>
+              Export To Excel
             </button>
             {' '}
             <DcLink className="btn pr" href={v.newHref}>
@@ -345,47 +387,44 @@ class PurchaseOrderListView extends Component {
                 <DateRange from={v.dr?.from} to={v.dr?.to} onRange={v.dr?.set} />
                 <div style={{"flex":"1"}} />
               </div>
-              {v.hasSel ? (
-                <>
-                  <div className="bulk" role="toolbar" aria-label="Bulk actions">
+              <div className="bulk" role="toolbar" aria-label="Order actions">
+                {v.hasSel ? (
+                  <>
                     <b style={{"fontWeight":"600"}}>
                       {v.selCount}{" selected"}
                     </b>
-                    <span className="muted" style={{"flex":"1"}}>
-                      {v.selQty}{" kg pending"}
-                    </span>
-                    {' '}
-                    {v.isAppr ? (
-                      <>
-                        <button className="btn sm ok" type="button" onClick={v.bulk?.Pending}>
-                          Approve → Pending
-                        </button>
-                      </>
-                    ) : null}
-                    {' '}
-                    <button className="btn sm" type="button" onClick={v.bulk?.Hold}>
-                      Hold
-                    </button>
-                    {' '}
-                    <button className="btn sm" type="button" onClick={v.bulk?.Clear}>
-                      Close
-                    </button>
-                    {' '}
-                    <button className="btn sm" type="button" onClick={v.bulk?.Pending}>
-                      Reopen
-                    </button>
-                    {' '}
-                    <button className="btn sm no" type="button" onClick={v.bulk?.Cancelled}>
-                      Cancel
-                    </button>
-                    {' '}
+                  </>
+                ) : null}
+                <span className="muted" style={{"flex":"1"}} />
+                {' '}
+                <button className="btn sm" type="button" onClick={v.bulk?.Pending}>
+                  Order Open
+                </button>
+                {' '}
+                <button className="btn sm" type="button" onClick={v.bulk?.Clear}>
+                  Order Close
+                </button>
+                {' '}
+                <button className="btn sm" type="button" onClick={v.bulk?.Hold}>
+                  Order Hold
+                </button>
+                {' '}
+                <button className="btn sm no" type="button" onClick={v.bulk?.Cancel}>
+                  Cancel
+                </button>
+                {' '}
+                <button className="btn sm ok" type="button" onClick={v.bulk?.Approve}>
+                  Order Approval
+                </button>
+                {' '}
+                {v.hasSel ? (
+                  <>
                     <button className="btn sm gh" type="button" onClick={v.clearSel}>
                       Clear
                     </button>
-                  </div>
-                </>
-              ) : null}
-              {' '}
+                  </>
+                ) : null}
+              </div>
               {v.cf?.hasChips ? (
                 <>
                   <div className="fchips" role="status">
@@ -501,13 +540,6 @@ class PurchaseOrderListView extends Component {
                           </th>
                         </Fragment>
                       ))}
-                      {v.showBills ? (
-                        <>
-                          <th className="r">
-                            Bills
-                          </th>
-                        </>
-                      ) : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -517,100 +549,20 @@ class PurchaseOrderListView extends Component {
                           <td>
                             <input className="cb" type="checkbox" aria-label="Select order" checked={x?.on} onChange={x?.tog} />
                           </td>
-                          <td>
-                            <button className="link" type="button" onClick={x?.focus}>
-                              {x?.no}
-                            </button>
-                          </td>
-                          <td className="t2">
-                            {x?.dt}
-                          </td>
-                          <td>
-                            <div>
-                              {x?.p}
-                            </div>
-                            <div className="sub">
-                              {"Agent · "}{x?.ag}
-                            </div>
-                          </td>
-                          <td className="it">
-                            {x?.itn}
-                          </td>
-                          <td className="den">
-                            {x?.den}
-                          </td>
-                          <td className="t2">
-                            {x?.br}
-                          </td>
-                          <td className="t2">
-                            {x?.lot}
-                          </td>
-                          <td>
-                            {x?.gr}
-                          </td>
-                          <td className="r">
-                            {x?.rate}
-                          </td>
-                          <td className="r">
-                            {x?.oq}
-                          </td>
-                          <td className="r t2">
-                            {x?.rq}
-                          </td>
-                          <td className="r" style={{"fontWeight":"500"}}>
-                            {x?.pq}
-                            <span className="bar" aria-hidden="true">
-                              <i style={sx(x?.bw)} />
-                            </span>
-                          </td>
-                          <td className="t2">
-                            {x?.ref}
-                          </td>
-                          <td>
-                            {x?.ask ? (
-                              <>
-                                <span style={{"display":"inline-flex","alignItems":"center","gap":"6px"}}>
-                                  <span className="tag t-orange">
-                                    On hold
-                                  </span>
-                                  <button className="ib ok" type="button" aria-label="Approve" onClick={x?.ok} title="Approve → Pending receipt">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
-                                      <path d="M20 6 9 17l-5-5" />
-                                    </svg>
-                                  </button>
-                                  <button className="ib no" type="button" aria-label="Reject" onClick={x?.no2}>
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
-                                      <path d="M18 6 6 18" />
-                                      <path d="m6 6 12 12" />
-                                    </svg>
-                                  </button>
-                                </span>
-                              </>
-                            ) : null}
-                            {x?.show ? (
-                              <>
-                                <span className="dot" style={sx(x?.sc)}>
-                                  {x?.st}
-                                </span>
-                              </>
-                            ) : null}
-                          </td>
-                          {v.showBills ? (
-                            <>
-                              <td className="r">
-                                <button className={x?.cc} type="button" onClick={x?.focus} aria-label="Show bills of this order">
-                                  {x?.bn}{" "}{x?.chev}
-                                </button>
+                          {(x?.cells || []).map((c, $index) => (
+                            <Fragment key={$index}>
+                              <td className={c?.cls}>
+                                {c?.v}
                               </td>
-                            </>
-                          ) : null}
+                            </Fragment>
+                          ))}
                         </tr>
                       </Fragment>
                     ))}
                     {v.moreLeft ? (
                       <>
                         <tr className="more">
-                          <td colSpan="16">
+                          <td colSpan="30">
                             <span className="spin" aria-hidden="true" />
                             {"Loading more orders as you scroll · "}{v.loadedLabel}
                           </td>
@@ -620,48 +572,26 @@ class PurchaseOrderListView extends Component {
                     {v.allLoaded ? (
                       <>
                         <tr className="more">
-                          <td colSpan="16">
+                          <td colSpan="30">
                             {"All "}{v.sm?.n}{" orders shown"}
                           </td>
                         </tr>
                       </>
                     ) : null}
                     <tr className="fillr" aria-hidden="true">
-                      <td colSpan="16" />
+                      <td colSpan="30" />
                     </tr>
                   </tbody>
                   <tfoot>
                     <tr>
                       <td />
-                      <td>
-                        {v.sm?.n}{" orders"}
-                      </td>
-                      <td />
-                      <td />
-                      <td />
-                      <td />
-                      <td />
-                      <td />
-                      <td />
-                      <td className="r">
-                        {v.sm?.avg}
-                      </td>
-                      <td className="r">
-                        {v.sm?.oq}
-                      </td>
-                      <td className="r">
-                        {v.sm?.dq}
-                      </td>
-                      <td className="r">
-                        {v.sm?.pq}
-                      </td>
-                      <td />
-                      <td />
-                      {v.showBills ? (
-                        <>
-                          <td />
-                        </>
-                      ) : null}
+                      {(v.foot || []).map((f, $index) => (
+                        <Fragment key={$index}>
+                          <td className={f?.cls}>
+                            {f?.v}
+                          </td>
+                        </Fragment>
+                      ))}
                     </tr>
                   </tfoot>
                 </table>
@@ -669,393 +599,75 @@ class PurchaseOrderListView extends Component {
             </div>
             {v.hasFocus ? (
               <>
-                <section className="dock" style={sx(v.botH)} aria-label="Bills of selected order">
-                  <div className="grip" onPointerDown={v.startDrag} role="separator" aria-orientation="horizontal" aria-label="Drag to resize bills panel" title="Drag to make bigger or smaller">
+                <section className="dock" style={sx(v.botH)} aria-label="Purchase details of the selected order">
+                  <div className="grip" onPointerDown={v.startDrag} role="separator" aria-orientation="horizontal" aria-label="Drag to resize the panel" title="Drag to make bigger or smaller">
                     <span />
                   </div>
                   <div className="xh">
                     <b>
-                      {"Purchase bills against order "}{v.f?.no}
+                      {v.dd?.title}
                     </b>
-                    <span className="muted">
-                      {v.f?.p}{" · "}{v.f?.it}{" · Lot "}{v.f?.lot}
-                    </span>
                     <div style={{"flex":"1"}} />
-                    <DcLink className="btn sm" href={v.billHref} onClick={v.markBack}>
-                      Receive goods / bill
-                    </DcLink>
-                    <DcLink className="btn sm" href={v.recHref} onClick={v.openFocus}>
-                      Open order
-                    </DcLink>
                   </div>
                   <div className="dbody">
-                    <div className="xs">
-                      <div>
-                        <span className="k">
-                          Ordered
-                        </span>
-                        <b>
-                          {v.f?.oq}{" kg"}
-                        </b>
-                      </div>
-                      <div>
-                        <span className="k">
-                          {"Received · "}{v.f?.n}{" bills"}
-                        </span>
-                        <b>
-                          {v.f?.rq}{" kg"}
-                        </b>
-                      </div>
-                      <div>
-                        <span className="k">
-                          Pending
-                        </span>
-                        <b>
-                          {v.f?.pq}{" kg"}
-                        </b>
-                      </div>
-                      <div>
-                        <span className="k">
-                          Billed value
-                        </span>
-                        <b>
-                          {v.f?.val}
-                        </b>
-                      </div>
-                      <div>
-                        <span className="k">
-                          Paid to mill
-                        </span>
-                        <b>
-                          {v.f?.recv}
-                        </b>
-                      </div>
-                      <div>
-                        <span className="k">
-                          Balance payable
-                        </span>
-                        <b>
-                          {v.f?.bal}
-                        </b>
-                      </div>
-                    </div>
                     <div style={{"overflowX":"auto"}}>
                       <table className="bt">
                         <thead>
                           <tr>
-                            <th>
-                              GRN · bill no.
-                            </th>
-                            <th>
-                              Mill invoice
-                            </th>
-                            <th>
-                              Date
-                            </th>
-                            <th className="r">
-                              Boxes
-                            </th>
-                            <th className="r">
-                              Net kg
-                            </th>
-                            <th className="r">
-                              Taxable
-                            </th>
-                            <th className="r">
-                              GST 5%
-                            </th>
-                            <th className="r">
-                              Bill amount
-                            </th>
-                            <th>
-                              Godown
-                            </th>
-                            <th>
-                              Payment
-                            </th>
-                            <th />
+                            {(v.dd?.heads || []).map((h, $index) => (
+                              <Fragment key={$index}>
+                                <th className={h?.c}>
+                                  {h?.l}
+                                </th>
+                              </Fragment>
+                            ))}
                           </tr>
                         </thead>
                         <tbody>
-                          {(v.f?.ds || []).map((d, $index) => (
+                          {(v.dd?.rows || []).map((d, $index) => (
                             <Fragment key={$index}>
-                              <tr className={d?.rc}>
-                                <td>
-                                  <button className="link" type="button" onClick={d?.pick}>
-                                    {d?.inv}
-                                  </button>
-                                </td>
-                                <td className="t2">
-                                  {d?.mill}
-                                </td>
-                                <td className="t2">
-                                  {d?.dt}
-                                </td>
-                                <td className="r">
-                                  {d?.bx}
-                                </td>
-                                <td className="r">
-                                  {d?.kg}
-                                </td>
-                                <td className="r">
-                                  {d?.tx}
-                                </td>
-                                <td className="r t2">
-                                  {d?.gst}
-                                </td>
-                                <td className="r" style={{"fontWeight":"500"}}>
-                                  {d?.amt}
-                                </td>
-                                <td className="t2">
-                                  {d?.gd}
-                                </td>
-                                <td>
-                                  <span className={d?.pc}>
-                                    {d?.pay}
-                                  </span>
-                                </td>
-                                <td className="r">
-                                  <button className="btn sm gh" type="button" onClick={d?.pick}>
-                                    {d?.act}
-                                  </button>
-                                </td>
-                              </tr>
-                              {d?.open ? (
-                                <>
-                                  <tr className="bd">
-                                    <td colSpan="16">
-                                      <div className="bill">
-                                        <div className="bh">
-                                          <b>
-                                            {"Purchase bill "}{d?.inv}
-                                          </b>
-                                          <span className={d?.pc}>
-                                            {d?.pay}
-                                          </span>
-                                          <span className="muted">
-                                            {"Received "}{d?.dt}{" · Due "}{d?.due}
-                                          </span>
-                                          <div style={{"flex":"1"}} />
-                                          <button className="btn sm" type="button">
-                                            Print GRN
-                                          </button>
-                                          <button className="btn sm" type="button">
-                                            Make payment
-                                          </button>
-                                          <DcLink className="btn sm" href={v.billHref} onClick={v.markBack}>
-                                            Open full bill
-                                          </DcLink>
-                                          <button className="btn sm gh" type="button" onClick={d?.pick} aria-label="Close bill">
-                                            ✕
-                                          </button>
-                                        </div>
-                                        <div className="bgr">
-                                          <div>
-                                            <div className="k">
-                                              Supplier / mill
-                                            </div>
-                                            <div style={{"fontWeight":"500"}}>
-                                              {v.f?.p}
-                                            </div>
-                                            <div className="sub">
-                                              {"GSTIN "}{v.f?.gstin}{" · Mill invoice "}{d?.mill}
-                                            </div>
-                                          </div>
-                                          <div>
-                                            <div className="k">
-                                              Against order
-                                            </div>
-                                            <div>
-                                              {v.f?.no}{" · "}{v.f?.odt}
-                                            </div>
-                                            <div className="sub">
-                                              {"Mill ref. "}{v.f?.ref}{" · Agent "}{v.f?.ag}
-                                            </div>
-                                          </div>
-                                          <div>
-                                            <div className="k">
-                                              Received at
-                                            </div>
-                                            <div>
-                                              {d?.gd}{" godown"}
-                                            </div>
-                                            <div className="sub">
-                                              {d?.tr}{" · LR "}{d?.lr}{" · "}{d?.veh}
-                                            </div>
-                                          </div>
-                                          <div>
-                                            <div className="k">
-                                              E-way bill
-                                            </div>
-                                            <div>
-                                              {d?.ewb}
-                                            </div>
-                                            <div className="sub">
-                                              ITC eligible · GSTR-2B matched
-                                            </div>
-                                          </div>
-                                        </div>
-                                        <div className="bl">
-                                          <div className="it">
-                                            <table>
-                                              <thead>
-                                                <tr>
-                                                  <th>
-                                                    Item
-                                                  </th>
-                                                  <th>
-                                                    Lot
-                                                  </th>
-                                                  <th>
-                                                    Grade
-                                                  </th>
-                                                  <th className="r">
-                                                    Boxes
-                                                  </th>
-                                                  <th className="r">
-                                                    Net kg
-                                                  </th>
-                                                  <th className="r">
-                                                    Rate
-                                                  </th>
-                                                  <th className="r">
-                                                    Taxable
-                                                  </th>
-                                                </tr>
-                                              </thead>
-                                              <tbody>
-                                                <tr>
-                                                  <td>
-                                                    <div>
-                                                      {v.f?.it}
-                                                    </div>
-                                                    <div className="sub">
-                                                      {"HSN 5402 · "}{v.f?.br}
-                                                    </div>
-                                                  </td>
-                                                  <td className="t2">
-                                                    {v.f?.lot}
-                                                  </td>
-                                                  <td className="t2">
-                                                    {v.f?.gr}
-                                                  </td>
-                                                  <td className="r">
-                                                    {d?.bx}
-                                                  </td>
-                                                  <td className="r">
-                                                    {d?.kg}
-                                                  </td>
-                                                  <td className="r">
-                                                    {d?.rate}
-                                                  </td>
-                                                  <td className="r">
-                                                    {d?.tx}
-                                                  </td>
-                                                </tr>
-                                              </tbody>
-                                            </table>
-                                          </div>
-                                          <div className="tt">
-                                            <span className="muted">
-                                              Taxable value
-                                            </span>
-                                            <span>
-                                              {d?.tx}
-                                            </span>
-                                            <span className="muted">
-                                              CGST 2.5%
-                                            </span>
-                                            <span>
-                                              {d?.cg}
-                                            </span>
-                                            <span className="muted">
-                                              SGST 2.5%
-                                            </span>
-                                            <span>
-                                              {d?.cg}
-                                            </span>
-                                            <span className="muted">
-                                              Round off
-                                            </span>
-                                            <span>
-                                              {d?.ro}
-                                            </span>
-                                            <span className="g">
-                                              Bill total
-                                            </span>
-                                            <span className="g">
-                                              {d?.amt}
-                                            </span>
-                                            <span className="muted">
-                                              Paid
-                                            </span>
-                                            <span>
-                                              {d?.recv}
-                                            </span>
-                                            <span className="muted">
-                                              Balance
-                                            </span>
-                                            <span style={{"fontWeight":"600"}}>
-                                              {d?.bal}
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </div>
+                              <tr>
+                                {(d?.cells || []).map((c, $index) => (
+                                  <Fragment key={$index}>
+                                    <td className={c?.c}>
+                                      {c?.v}
                                     </td>
-                                  </tr>
-                                </>
-                              ) : null}
+                                  </Fragment>
+                                ))}
+                              </tr>
                             </Fragment>
                           ))}
-                          {v.f?.loading ? (
+                          {v.dd?.loading ? (
                             <>
                               <tr>
-                                <td colSpan="11" className="muted" style={{"textAlign":"center","padding":"22px 0"}}>
+                                <td colSpan="30" className="muted" style={{"textAlign":"center","padding":"22px 0"}}>
                                   <span className="yf-spin" style={{"verticalAlign":"-2px","marginRight":"8px"}} />
-                                  Loading bills of this order…
+                                  Loading…
                                 </td>
                               </tr>
                             </>
                           ) : null}
-                          {v.f?.none ? (
+                          {v.dd?.none ? (
                             <>
                               <tr>
-                                <td colSpan="11" className="muted" style={{"textAlign":"center"}}>
-                                  {"No goods received yet · "}{v.f?.pq}{" kg pending from mill"}
+                                <td colSpan="30" className="muted" style={{"textAlign":"center"}}>
+                                  No purchase against this order yet
                                 </td>
                               </tr>
                             </>
                           ) : null}
                         </tbody>
-                        {v.f?.some ? (
-                          <>
-                            <tfoot>
-                              <tr>
-                                <td>
-                                  {v.f?.n}{" bills"}
+                        <tfoot>
+                          <tr>
+                            {(v.dd?.foot || []).map((c, $index) => (
+                              <Fragment key={$index}>
+                                <td className={c?.c}>
+                                  {c?.v}
                                 </td>
-                                <td />
-                                <td />
-                                <td />
-                                <td className="r">
-                                  {v.f?.rq}
-                                </td>
-                                <td className="r">
-                                  {v.f?.tx}
-                                </td>
-                                <td className="r">
-                                  {v.f?.gst}
-                                </td>
-                                <td className="r">
-                                  {v.f?.val}
-                                </td>
-                                <td />
-                                <td />
-                                <td />
-                              </tr>
-                            </tfoot>
-                          </>
-                        ) : null}
+                              </Fragment>
+                            ))}
+                          </tr>
+                        </tfoot>
                       </table>
                     </div>
                   </div>
@@ -1065,13 +677,13 @@ class PurchaseOrderListView extends Component {
             {' '}
             {v.noFocus ? (
               <>
-                <section className="dock" style={sx(v.botH)} aria-label="Bills of selected order">
+                <section className="dock" style={sx(v.botH)} aria-label="Purchase details">
                   <div className="dempty">
                     <b>
                       No order selected
                     </b>
                     <span>
-                      Click an order number above to see its purchase bills here.
+                      Click an order above to see its purchase details here.
                     </span>
                   </div>
                 </section>

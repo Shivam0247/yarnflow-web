@@ -16,6 +16,7 @@ import * as tranLock from '../services/transactionLock.js';
 import * as yearEnd from '../services/yearEnd.js';
 import * as adjustModule from '../services/adjustModule.js';
 import * as orderUpdate from '../services/orderUpdate.js';
+import * as orderDelivery from '../services/orderDelivery.js';
 import * as rights from '../services/rights.js';
 import * as bankPrints from '../services/bankPrints.js';
 import * as importBills from '../services/importBills.js';
@@ -552,6 +553,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/eway-bills/:id/einvoice', write((ctx, req) => eway.generateEinvoice(ctx, idParam(req))));
 
   /* ------------------------------------------------------------ accounts */
+  app.get('/api/vouchers/:slug/:id/delivery-details', read((ctx, req) => orderDelivery.deliveryDetails(ctx, idParam(req))));
   app.post('/api/vouchers/sales-orders/:id/update-all', write((ctx, req) => orderUpdate.updateAll(ctx, idParam(req), req.body)));
   app.get('/api/adjustment-module', read((ctx, req) => adjustModule.data(ctx, q(req))));
   app.post('/api/adjustment-module', write((ctx, req) => adjustModule.save(ctx, req.body)));

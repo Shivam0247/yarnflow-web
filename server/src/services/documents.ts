@@ -1309,9 +1309,20 @@ export async function docAction(ctx: Ctx, def: TypeDef, id: number, action: stri
     case 'cancel': {
       requireRole(ctx, def.write, 'cancel');
       if (!ORDER_TYPES.includes(def.type)) throw badRequest('Only orders and schedules can be cancelled; delete bills instead');
-      const deps = await dependents(ctx.db, id);
-      if (deps.length) throw conflict(`${v.number} already has ${deps.map((d) => d.number).join(', ')}`);
+      // old order list Cancel: the order's lines go to CANCEL also when part of it was already dispatched (what was
+      // dispatched stays; nothing more is pending). A schedule with its bill made is still refused.
+      if (def.type === 'DISPATCH_SCHEDULE') {
+        const deps = await dependents(ctx.db, id);
+        if (deps.length) throw conflict(`${v.number} already has ${deps.map((d) => d.number).join(', ')}`);
+      }
       await set('CANCELLED', 'CANCELLED');
+      break;
+    }
+    case 'hold': {
+      // old order list Order Hold: the order goes back to waiting for approval (Sal_ApproveQuatation = 0)
+      requireRole(ctx, def.write, 'hold');
+      if (!['SALES_ORDER', 'PURCHASE_ORDER'].includes(def.type) || !['OPEN', 'PARTIAL'].includes(v.status)) throw conflict(`${v.number} cannot be put on hold now`);
+      await set('PENDING_APPROVAL', 'HELD');
       break;
     }
     case 'close': {
@@ -1530,7 +1541,9 @@ export async function listDocs(ctx: Ctx, def: TypeDef, qy: ListQuery) {
              l.id as "lineId", l.line_no as "lineNo", l.item_id as "itemId", i.name as "itemName", i.denier, i.code as "itemCode",
              l.brand, l.lot_no as "lotNo", l.grade, l.unit, l.pcs, l.qty, l.rate, l.amount, l.taxable_amount as "taxableAmount", l.line_status as "lineStatus",
              l.challan_no as "challanNo", l.purchase_ref as "purchaseRef", l.purchase_inv_no as "purchaseInvNo", coalesce(nullif(l.lr_no, ''), v.lr_no) as "lineLrNo",
-             coalesce(dn.q, 0) as "doneQty", coalesce(dn.n, 0) as "doneCount"
+             coalesce(dn.q, 0) as "doneQty", coalesce(dn.n, 0) as "doneCount",
+             -- the old order Show Record list (FrmPendingPurOrder) columns
+             cp.name as "collectionPersonName", l.freight_pct as "freightPct", l.remark1, l.extra->>'netRate' as "netRate", l.extra->>'st24' as "st24", v.extra->>'approved' as "approved"
       from base
       join voucher_lines l on l.id = base.id
       join vouchers v on v.id = l.voucher_id
@@ -1543,12 +1556,13 @@ export async function listDocs(ctx: Ctx, def: TypeDef, qy: ListQuery) {
       left join accounts ag on ag.id = v.agent_id
       left join accounts dpl on dpl.id = v.delivery_party_id
       left join persons sp on sp.id = v.sales_person_id
+      left join persons cp on cp.id = coalesce(v.collection_person_id, p.collection_person_id)
       order by v.date desc, v.id desc, l.line_no`);
     const total = await db.execute<{ n: string }>(sql`select count(*) as n from vouchers v join voucher_lines l on l.voucher_id = v.id left join accounts p on p.id = v.party_id where ${where}`);
     const data = rows.rows.map((r: Record<string, unknown>) => {
       const qty = Number(r.qty), done = Number(r.doneQty);
       const closed = r.lineStatus === 'CLOSED' || ['CANCELLED', 'COMPLETED'].includes(r.status as string);
-      return { ...r, qty, rate: Number(r.rate), pcs: Number(r.pcs), amount: Number(r.amount), taxableAmount: Number(r.taxableAmount), netAmount: Number(r.netAmount), doneQty: r3(done), doneCount: Number(r.doneCount), pendingQty: closed ? 0 : r3(Math.max(0, qty - done)) };
+      return { ...r, qty, rate: Number(r.rate), pcs: Number(r.pcs), amount: Number(r.amount), taxableAmount: Number(r.taxableAmount), netAmount: Number(r.netAmount), freightPct: Number(r.freightPct ?? 0), doneQty: r3(done), doneCount: Number(r.doneCount), pendingQty: closed ? 0 : r3(Math.max(0, qty - done)) };
     });
     return { ...shapeRows(data, qy), total: Number(total.rows[0].n), page, pageSize, counts: byStatus, ewbCounts: byEwb };
   }
