@@ -746,6 +746,8 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/saved-queries/:id/data', read((ctx, req) => { const x = q(req); return savedq.runSaved(ctx, Number((req.params as { id: string }).id), { from: x.from || '2000-04-01', to: x.to || new Date().toISOString().slice(0, 10), companies: x.companies, costCenters: x.costCenters, type: x.type, status: x.status }); }));
   app.get('/api/reports/purchase-stock-summary', read((ctx, req) => trading.purchaseStockSummary(ctx, q(req))));
   app.get('/api/reports/sold-unsold-brand', read((ctx, req) => trading.soldUnsoldByBrand(ctx, q(req))));
+  app.put('/api/reports/purchase-stock/lock', write((ctx, req) => trading.setStockLock(ctx, req.body as { lineIds?: number[]; lock?: boolean })));
+  app.get('/api/reports/purchase-stock/:id/deliveries', read((ctx, req) => orderDelivery.purchaseLineDeliveries(ctx, idParam(req))));
   app.put('/api/reports/purchase-stock/clear', write((ctx, req) => trading.setStockClear(ctx, req.body as { lineIds?: number[]; clear?: boolean })));
   app.get('/api/outstanding-print/filters', read((ctx) => outstandingFilters(ctx)));
   app.get('/api/report-designs', read(async () => oldrep.listDesigns()));

@@ -35,18 +35,18 @@ export function pendingPurchaseSql(ctx: Ctx, f: Filters, mode: 'stock' | 'pendin
     with p as materialized (
       select l.id, v.id as "voucherId", v.legacy_code as pc, v.company_id as "companyId", v.number, v.date, v.party_id as "partyId", l.item_id as "itemId",
         coalesce(l.grade, '') as gr, btrim(coalesce(l.challan_no, '')) as ch, coalesce((l.extra->>'stockQty')::numeric, l.qty) as w, l.pcs, l.lot_no as lot,
-        l.brand, l.rate, l.extra->>'lock' as lock, l.extra->>'stockClear' as clear
+        l.brand, l.rate, l.extra->>'lock' as lock, l.extra->>'stockClear' as clear, coalesce(l.cops, 0) as cops
       from voucher_lines l join vouchers v on v.id = l.voucher_id join items it on it.id = l.item_id
       where v.type = 'PURCHASE_BILL' and v.status <> 'CANCELLED' and coalesce(l.extra->>'purType', 'PUR') in ('PUR', 'AUTPUR') and l.extra->>'grnCode' is null
         and coalesce(it.extra->>'I_ISTOCK', 'YES') <> 'NO' and ${sql.raw(flag)} ${scope(ctx, f)}
         ${idList(f.items).length ? sql.raw(` and l.item_id in (${idList(f.items).join(',')})`) : sql``}
         ${idList(f.parties).length ? sql.raw(` and v.party_id in (${idList(f.parties).join(',')})`) : sql``}
     ), d as materialized (
-      select l.extra->>'purCode' as pc, btrim(coalesce(l.extra->>'purChNo', '')) as ch, l.item_id, coalesce(l.grade, '') as gr, sum(l.qty) as q, sum(l.pcs) as b, count(*) as n
+      select l.extra->>'purCode' as pc, btrim(coalesce(l.extra->>'purChNo', '')) as ch, l.item_id, coalesce(l.grade, '') as gr, sum(l.qty) as q, sum(l.pcs) as b, count(*) as n, sum(coalesce(l.cops, 0)) as c
       from voucher_lines l join vouchers v on v.id = l.voucher_id
       where l.extra ? 'purCode' and l.extra->>'purCode' in (select pc from p) and v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' group by 1, 2, 3, 4
     ), dn as materialized (  -- new dispatches taking stock of a purchase line
-      select l.stock_line_id as pid, sum(l.qty) as q, sum(l.pcs) as b from voucher_lines l join vouchers v on v.id = l.voucher_id
+      select l.stock_line_id as pid, sum(l.qty) as q, sum(l.pcs) as b, sum(coalesce(l.cops, 0)) as c from voucher_lines l join vouchers v on v.id = l.voucher_id
       where l.stock_line_id in (select id from p) and v.type = 'DISPATCH_SCHEDULE' and v.status <> 'CANCELLED' and not coalesce(l.extra, '{}'::jsonb) ? 'purCode' group by 1
     ), r as materialized (
       select l.extra->>'stkPurCode' as pc, l.item_id, coalesce(l.grade, '') as gr, sum(l.qty) as q, sum(l.pcs) as b, count(*) as n
@@ -58,7 +58,8 @@ export function pendingPurchaseSql(ctx: Ctx, f: Filters, mode: 'stock' | 'pendin
     select p.*,
       coalesce(d.q, 0) * coalesce(r.n, 1) + coalesce(r.q, 0) * coalesce(d.n, 1) + coalesce(dn.q, 0) + coalesce(rn.q, 0) as "dispatchQty",
       p.w - (coalesce(d.q, 0) * coalesce(r.n, 1) + coalesce(r.q, 0) * coalesce(d.n, 1) + coalesce(dn.q, 0) + coalesce(rn.q, 0)) as "pendingQty",
-      p.pcs - (coalesce(d.b, 0) * coalesce(r.n, 1) + coalesce(r.b, 0) * coalesce(d.n, 1) + coalesce(dn.b, 0) + coalesce(rn.b, 0)) as "pendingBox"
+      p.pcs - (coalesce(d.b, 0) * coalesce(r.n, 1) + coalesce(r.b, 0) * coalesce(d.n, 1) + coalesce(dn.b, 0) + coalesce(rn.b, 0)) as "pendingBox",
+      coalesce(d.c, 0) * coalesce(r.n, 1) + coalesce(dn.c, 0) as "dispatchCops"
     from p
       left join d on d.pc = p.pc and d.ch = p.ch and d.item_id = p."itemId" and d.gr = p.gr
       left join r on r.pc = p.pc and r.item_id = p."itemId" and r.gr = p.gr
@@ -169,24 +170,38 @@ export async function soldUnsoldByBrand(ctx: Ctx, f: Filters) {
 
 /** Purchase Stock Pending List (Pending Order Form → Stock-F9): Pending / Clear / Lock as the old screen */
 export async function purchaseStock(ctx: Ctx, f: Filters & { mode?: string; from?: string; to?: string; q?: string; all?: boolean }) {
-  const mode = f.mode === 'clear' ? 'clear' : f.mode === 'lock' ? 'lock' : f.mode === 'all' ? 'all' : 'pending';
+  // open: the old Purchase Stock List's Pending (pending quantity, not stock-cleared — locked lines too)
+  const mode = f.mode === 'clear' ? 'clear' : f.mode === 'lock' ? 'lock' : f.mode === 'all' ? 'all' : f.mode === 'open' ? 'open' : 'pending';
   const like = f.q ? '%' + f.q + '%' : null;
   const res = await ctx.db.execute<Row>(sql`
     select x.id, x.number, x.date, x.w, x.pcs, x.lot, x.brand, x.gr as grade, x.ch as "challanNo", x.rate, x.lock, x.clear,
       x."dispatchQty", x."pendingQty", x."pendingBox", it.name as "itemName", it.legacy_code as "itemCode", a.name as party,
       c.short_name as com, v.ref_no as "invNo", v.ref_date as "invDate", v.extra->>'avgRate' as "avgRate", v.vehicle_no as vehicle, v.amount as "billAmt", v.net_amount as "billNet",
-      t.name as transporter, dp.name as "deliveryParty", l.lr_no as "lrNo", l.challan_date as "challanDate", coalesce(l.extra->>'purType', 'PUR') as "purType", v.extra->>'supplier' as supplier
+      t.name as transporter, dp.name as "deliveryParty", coalesce(nullif(l.lr_no, ''), v.lr_no) as "lrNo", l.challan_date as "challanDate", coalesce(l.extra->>'purType', 'PUR') as "purType",
+      coalesce(nullif(v.extra->>'supplier', ''), ml.name) as supplier, g.name as godown, x.cops, x."dispatchCops", l.taxable_amount as "taxable", c.name as "companyName"
     from (${pendingPurchaseSql(ctx, f, mode === 'lock' ? 'lock' : 'all')}) x
       join items it on it.id = x."itemId" join vouchers v on v.id = x."voucherId" join voucher_lines l on l.id = x.id
       left join accounts a on a.id = x."partyId" left join companies c on c.id = x."companyId"
       left join transporters t on t.id = v.transporter_id left join accounts dp on dp.id = v.delivery_party_id
-    where ${sql.raw(mode === 'pending' ? `x."pendingQty" > 0 and x.clear is null and x.lock is null`
+      left join accounts ml on ml.id = v.mill_id left join godowns g on g.id = coalesce(l.godown_id, v.godown_id)
+    where ${sql.raw(mode === 'pending' ? `x."pendingQty" > 0 and x.clear is null and x.lock is null` : mode === 'open' ? `x."pendingQty" > 0 and x.clear is null`
       : mode === 'clear' ? `(abs(x."pendingQty") < 0.0005 or x.clear is not null) and x.clear is distinct from 'OLDYEAR'` : mode === 'all' ? `x.clear is distinct from 'OLDYEAR'` : 'true')}
       ${f.from ? sql`and x.date >= ${f.from}` : sql``} ${f.to ? sql`and x.date <= ${f.to}` : sql``}
       ${like ? sql`and (it.name ilike ${like} or a.name ilike ${like} or x.number ilike ${like} or x.lot ilike ${like} or x.ch ilike ${like})` : sql``}
     order by x.date desc, x.number ${sql.raw(f.all ? '' : 'limit 5000')}`);
   const rows = res.rows.map((r) => ({ ...r, w: r3(N(r.w)), dispatchQty: r3(N(r.dispatchQty)), pendingQty: r3(N(r.pendingQty)), pendingBox: r3(N(r.pendingBox)) }));
   return { mode, rows, totals: { qty: r3(rows.reduce((s, r) => s + r.w, 0)), dispatched: r3(rows.reduce((s, r) => s + r.dispatchQty, 0)), pending: r3(rows.reduce((s, r) => s + r.pendingQty, 0)), box: r3(rows.reduce((s, r) => s + r.pendingBox, 0)) } };
+}
+
+/** Hold-F6 / Open-F2 of the old Purchase Stock List: lock or unlock the whole purchase of the lines chosen (old Purs_Lock) */
+export async function setStockLock(ctx: Ctx, body: { lineIds?: number[]; lock?: boolean }) {
+  const ids = (body.lineIds ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) return { updated: 0 };
+  const res = await ctx.db.execute(sql`
+    update voucher_lines l set extra = case when ${!!body.lock} then coalesce(l.extra, '{}'::jsonb) || '{"lock": "1"}'::jsonb else coalesce(l.extra, '{}'::jsonb) - 'lock' end
+    from vouchers v where v.id = l.voucher_id and v.type = 'PURCHASE_BILL' and v.company_id in (select id from companies where id = ${ctx.mcId} or master_company_id = ${ctx.mcId})
+      and l.voucher_id in (select x.voucher_id from voucher_lines x where x.id in ${sql.raw('(' + ids.join(',') + ')')})`);
+  return { updated: res.rowCount ?? 0 };
 }
 
 /** Stock Clear (F11) / ReOpen (F12): mark purchase lines' remaining stock as cleared, or open it again */

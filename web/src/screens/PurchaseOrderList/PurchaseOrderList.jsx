@@ -74,8 +74,11 @@ class Component extends DCLogic {
     this.setState({ sel: [], selAll: false, excl: [], rel: {} });
     await this.load();
   }
-  componentWillUnmount() { try { window.removeEventListener('yf-ord-tab', this.onOrdTab); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('yf-ord-tab', this.onOrdTab); window.removeEventListener('keydown', this.onFk); } catch (e) {} }
   componentDidMount() {
+    // the old toolbar keys: Approval-F1, Open-F2, Cancel-F3, Close-F5, Hold-F6
+    this.onFk = (e) => { const k = { F1: 'Approve', F2: 'Pending', F3: 'Cancel', F5: 'Clear', F6: 'Hold' }[e.key]; if (!k || !this._bulk || !this._bulk[k]) return; e.preventDefault(); this._bulk[k](); };
+    try { window.addEventListener('keydown', this.onFk); } catch (e) {}
     // the Transaction menu's Sales / Purchase Order Apporval: the register on its Hold tab (old 'Sales Order Approval List')
     const hold = () => { try { if (window.localStorage.getItem('yf-ord-tab') === 'Hold') { window.localStorage.removeItem('yf-ord-tab'); this.setState({ tab: 'Hold' }); } } catch (e) {} };
     hold(); this.onOrdTab = () => hold(); try { window.addEventListener('yf-ord-tab', this.onOrdTab); } catch (e) {}
@@ -288,6 +291,7 @@ class Component extends DCLogic {
       if (!window.confirm(ASK[s] + nos.join(', '))) return;
       if (LIVE) { const ids = D.filter((r) => tg.indexOf(r.no) >= 0).map((r) => r.id); await this.act(ids, LACT[s], s === 'Approve' ? 'Order Approval' : undefined); if (s === 'Cancel') window.alert('Order Cancel Successfully...'); return; }
       const o = { ...this.state.over }; tg.forEach((n) => { o[n] = s === 'Approve' ? 'Pending' : s; }); this.setState({ over: o, sel: [], selAll: false, excl: [] }); }; });
+    this._bulk = bulk;
     const selRows = shown.filter((r) => sel.indexOf(r.no) >= 0);
     const allOn = SA ? EX.length === 0 : (shown.length > 0 && shown.every((r) => sel.indexOf(r.no) >= 0));
     const td = tabDefs.find((t) => t[0] === tab);
@@ -398,23 +402,23 @@ class PurchaseOrderListView extends Component {
                 <span className="muted" style={{"flex":"1"}} />
                 {' '}
                 <button className="btn sm" type="button" onClick={v.bulk?.Pending}>
-                  Order Open
+                  Open-F2
                 </button>
                 {' '}
                 <button className="btn sm" type="button" onClick={v.bulk?.Clear}>
-                  Order Close
+                  Close-F5
                 </button>
                 {' '}
                 <button className="btn sm" type="button" onClick={v.bulk?.Hold}>
-                  Order Hold
+                  Hold-F6
                 </button>
                 {' '}
                 <button className="btn sm no" type="button" onClick={v.bulk?.Cancel}>
-                  Cancel
+                  Cancel-F3
                 </button>
                 {' '}
                 <button className="btn sm ok" type="button" onClick={v.bulk?.Approve}>
-                  Order Approval
+                  Approval-F1
                 </button>
                 {' '}
                 {v.hasSel ? (

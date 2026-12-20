@@ -52,6 +52,7 @@ export const ROUTES = {
   OutstandingReport: '/accounts/outstanding-report',
   FinalReports: '/reports/final-reports',
   PurchaseStock: '/inventory/purchase-stock',
+  PurchaseStockList: '/inventory/purchase-stock-list',
   ManageDesk: '/manage-desk',
   WhatsApp: '/messages/whatsapp',
   Email: '/messages/email',

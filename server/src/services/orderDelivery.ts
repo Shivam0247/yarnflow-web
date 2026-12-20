@@ -58,3 +58,33 @@ export async function deliveryDetails(ctx: Ctx, id: number) {
       bookName: x.bookName ?? '', companyName: x.companyName ?? '', lot: x.lot ?? '', boxType: x.boxType ?? '', grade: x.grade ?? '', itemName: x.itemName ?? '', rate: Number(x.rate ?? 0), ordRate: Number(x.ordRate ?? 0) }))
   };
 }
+
+/** the old Purchase Stock List's bottom panel: the dispatch schedules that took stock from one purchase line
+ *  (old GetDeliveryDetail with Dispt_PurCode / Dspt_LotNo) */
+export async function purchaseLineDeliveries(ctx: Ctx, lineId: number) {
+  const pl = await ctx.db.execute<{ pc: string | null; ch: string; item: number; number: string; lot: string | null }>(sql`
+    select v.legacy_code as pc, btrim(coalesce(l.challan_no, '')) as ch, l.item_id as item, v.number, l.lot_no as lot from voucher_lines l join vouchers v on v.id = l.voucher_id
+    where l.id = ${lineId} and v.company_id in (select id from companies where id = ${ctx.mcId} or master_company_id = ${ctx.mcId})`);
+  const p = pl.rows[0];
+  if (!p) throw notFound('Purchase not found');
+  const r = await ctx.db.execute<Record<string, unknown>>(sql`
+    select d.id, d.number, d.date, coalesce(nullif(d.extra->>'saleBillNo', ''),
+             (select string_agg(distinct sb.number, ', ') from voucher_lines sl join vouchers sb on sb.id = sl.voucher_id
+              where sl.source_line_id = dl.id and sb.type = 'SALE_BILL' and sb.status <> 'CANCELLED')) as "saleBillNo",
+           pp.name as "partyName", dp.name as "deliveryParty", dl.purchase_ref as "purchaseNo", dl.challan_no as "purChNo", dl.pcs as boxes, dl.qty, bk.name as "bookName",
+           t.name as transporter, c.name as "companyName", dl.lot_no as lot, dl.grade, d.lr_no as "lrNo", d.extra->>'actualChallanNo' as "actChallanNo", d.extra->>'actualChallanDate' as "actChallanDt"
+    from voucher_lines dl join vouchers d on d.id = dl.voucher_id
+    left join accounts pp on pp.id = d.party_id left join accounts dp on dp.id = d.delivery_party_id left join books bk on bk.id = d.book_id
+    left join transporters t on t.id = d.transporter_id left join companies c on c.id = d.company_id
+    where d.type = 'DISPATCH_SCHEDULE' and d.status <> 'CANCELLED'
+      and dl.id in (select x.id from voucher_lines x where x.stock_line_id = ${lineId}
+                    union select y.id from voucher_lines y where ${p.pc ?? '-'} <> '-' and y.extra ? 'purCode' and y.extra->>'purCode' = ${p.pc ?? '-'}
+                      and btrim(coalesce(y.extra->>'purChNo', '')) = ${p.ch} and y.item_id = ${p.item})
+    order by d.date, d.id`);
+  return {
+    title: 'Delivery Details Agints Purchase No : ' + strip(p.number),
+    rows: r.rows.map((x) => ({ id: Number(x.id), scheduleNo: strip(x.number), scheduleDate: dmy(x.date), saleBillNo: strip(x.saleBillNo), partyName: x.partyName ?? '', deliveryParty: x.deliveryParty ?? '',
+      purchaseNo: x.purchaseNo ?? '', purChNo: x.purChNo ?? '', boxes: Number(x.boxes ?? 0), qty: Number(x.qty ?? 0), bookName: x.bookName ?? '', transporter: x.transporter ?? '', companyName: x.companyName ?? '',
+      lot: x.lot ?? '', grade: x.grade ?? '', lrNo: x.lrNo ?? '', actChallanNo: x.actChallanNo ?? '', actChallanDt: x.actChallanDt ?? '' }))
+  };
+}

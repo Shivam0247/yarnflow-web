@@ -71,7 +71,7 @@ class Component extends DCLogic {
           ['Cash Register', 'Registers', '', 'rcash', 'reg:cash', 122], ['Interest Calucaulation Register', 'Registers', '', 'rint', 'reg:interest', 124], ['Bank CC/OD Report', 'Registers', '', 'rccod', 'reg:ccod', 125], ['Tds/Tcs Register', 'Registers', '', 'rtds', 'reg:tds', 126], ['Monthly/Yearly Register', 'Registers', '', 'rmon', 'reg:monthly', 362]]],
         ['r-gst', 'GST Register', [['All GST Register', 'Registers', '', 'rgst', 'reg:gst', 267]]],
         ['r-out', 'Outstanding', [['Outstanding', 'OutstandingReport', '', 'osr', '', 129], ['OutStanding Bill Wise', 'Registers', '', 'obill', 'reg:osbill', 130], ['FIFO Outstanding', 'Registers', '', 'ofifo', 'reg:osfifo', 131], ['FIFO Monthly Outstanding', 'Registers', '', 'ofifom', 'reg:osfifom', 259], ['Party Wise Summary', 'Registers', '', 'oparty', 'reg:osparty', 262], ['Aging Wise Outstanding', 'Registers', '', 'oaging', 'reg:osaging', 275]]],
-        ['r-stock', 'Stock Ledger', [['Stock Ledger Item Wise', 'Registers', '', 'sledi', 'reg:stkled', 301], ['Item Group Wise Summary', 'Registers', '', 'sgrp', 'reg:stkgrp', 302], ['Tradding Stock', 'Registers', '', 'tstk', 'reg:trdstk', 590], ['Stock Pivot', 'Registers', '', 'spiv', 'reg:stkpivot', 137]]],
+        ['r-stock', 'Stock Ledger', [['Stock Ledger Item Wise', 'Registers', '', 'sledi', 'reg:stkled', 301], ['Item Group Wise Summary', 'Registers', '', 'sgrp', 'reg:stkgrp', 302], ['Tradding Stock', 'PurchaseStockList', '', 'tstk', '', 590], ['Stock Pivot', 'Registers', '', 'spiv', 'reg:stkpivot', 137]]],
         ['r-breco', 'Bank Reconsilation', null, 'BankReco', '', 134, 'breco'],
         ['r-mis', 'MISReport', null, 'Registers', 'reg:mis', 138, 'mis']]],
       ['Inventor&y Report', 'inv', [

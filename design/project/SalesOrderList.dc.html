@@ -285,11 +285,11 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 </div>
 
 <div class="bulk" role="toolbar" aria-label="Bulk actions"><sc-if value="{{hasSel}}" hint-placeholder-val="{{false}}"><b style="font-weight: 600">{{selCount}} selected</b></sc-if><span class="muted" style="flex: 1"></span>
-<button class="btn sm" type="button" onClick="{{bulk.Pending}}">Order Open</button>
-<button class="btn sm" type="button" onClick="{{bulk.Clear}}">Order Close</button>
-<button class="btn sm" type="button" onClick="{{bulk.Hold}}">Order Hold</button>
-<button class="btn sm no" type="button" onClick="{{bulk.Cancel}}">Cancel</button>
-<button class="btn sm ok" type="button" onClick="{{bulk.Approve}}">Order Approval</button>
+<button class="btn sm" type="button" onClick="{{bulk.Pending}}">Open-F2</button>
+<button class="btn sm" type="button" onClick="{{bulk.Clear}}">Close-F5</button>
+<button class="btn sm" type="button" onClick="{{bulk.Hold}}">Hold-F6</button>
+<button class="btn sm no" type="button" onClick="{{bulk.Cancel}}">Cancel-F3</button>
+<button class="btn sm ok" type="button" onClick="{{bulk.Approve}}">Approval-F1</button>
 <sc-if value="{{hasSel}}" hint-placeholder-val="{{false}}"><button class="btn sm gh" type="button" onClick="{{clearSel}}">Clear</button></sc-if>
 </div>
 
@@ -412,8 +412,11 @@ class Component extends DCLogic {
     this.setState({ sel: [], selAll: false, excl: [], rel: {} });
     await this.load();
   }
-  componentWillUnmount() { try { window.removeEventListener('yf-ord-tab', this.onOrdTab); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('yf-ord-tab', this.onOrdTab); window.removeEventListener('keydown', this.onFk); } catch (e) {} }
   componentDidMount() {
+    // the old toolbar keys: Approval-F1, Open-F2, Cancel-F3, Close-F5, Hold-F6
+    this.onFk = (e) => { const k = { F1: 'Approve', F2: 'Pending', F3: 'Cancel', F5: 'Clear', F6: 'Hold' }[e.key]; if (!k || !this._bulk || !this._bulk[k]) return; e.preventDefault(); this._bulk[k](); };
+    try { window.addEventListener('keydown', this.onFk); } catch (e) {}
     // the Transaction menu's Sales / Purchase Order Apporval: the register on its Hold tab (old 'Sales Order Approval List')
     const hold = () => { try { if (window.localStorage.getItem('yf-ord-tab') === 'Hold') { window.localStorage.removeItem('yf-ord-tab'); this.setState({ tab: 'Hold' }); } } catch (e) {} };
     hold(); this.onOrdTab = () => hold(); try { window.addEventListener('yf-ord-tab', this.onOrdTab); } catch (e) {}
@@ -641,6 +644,7 @@ class Component extends DCLogic {
       if (!window.confirm(ASK[s] + nos.join(', '))) return;
       if (LIVE) { const ids = D.filter((r) => tg.indexOf(r.no) >= 0).map((r) => r.id); await this.act(ids, LACT[s], s === 'Approve' ? 'Order Approval' : undefined); if (DONE[s]) window.alert(DONE[s]); return; }
       const o = { ...this.state.over }; tg.forEach((n) => { o[n] = s === 'Approve' ? 'Pending' : s; }); this.setState({ over: o, sel: [], selAll: false, excl: [] }); }; });
+    this._bulk = bulk;
     const selRows = shown.filter((r) => sel.indexOf(r.no) >= 0);
     const allOn = SA ? EX.length === 0 : (shown.length > 0 && shown.every((r) => sel.indexOf(r.no) >= 0));
     return {
