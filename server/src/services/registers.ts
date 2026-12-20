@@ -55,7 +55,7 @@ export const REGISTERS: { key: string; name: string; formats: string[]; choices?
   { key: 'osfifo', name: 'FIFO outstanding', formats: ['FIFO Outstanding'] },
   { key: 'osfifom', name: 'FIFO monthly outstanding', formats: ['FIFO Monthly Outstanding'] },
   { key: 'osparty', name: 'Party wise summary', formats: ['Outstanding Partywise Summary', 'PartyGroupwise Outstanding Summary', 'Broker Wise Outstanding Summary'] },
-  { key: 'osaging', name: 'Aging wise outstanding', formats: ['Aging Wise Outstanding', 'Aging Wise Outstanding (Party Group)'] },
+  { key: 'osaging', name: 'Aging Report (Outstanding)', formats: ['Party Wise', 'Broker Wise', 'Party Group Wise', 'Sales Person Wise', 'Collection Person Wise', 'Broker + Party Wise', 'Sales Person + Party Wise', 'Collection Person + Party Wise', 'Collection Person + Party Group Wise', 'Broker + Party Group Wise', 'Sales Person + Party Group Wise'] },
   { key: 'stkled', name: 'Stock ledger item wise', formats: ['Stock Ledger Item Wise', 'Stock Ledger Lot Wise'] },
   { key: 'stkgrp', name: 'Item group wise summary', formats: ['Item Group Wise Summary', 'Item Wise Summary'] },
   { key: 'trdstk', name: 'Trading stock', formats: ['Item + Brand + Grade Wise', 'Item Wise', 'Item + Brand + Grade + Lot Wise'] },
@@ -386,16 +386,49 @@ const RUN: Record<string, (f: F) => Promise<Out>> = {
   },
 
   async osaging(f) {
-    const bills = await pendingBills(f, f.to);
-    const key = f.format.includes('Party Group') ? 'partyGroup' : 'party';
-    const m = new Map<string, Row>();
-    for (const b of bills) {
-      const k = String(b[key] || '(none)'); const x = m.get(k) ?? { name: k, total: 0, ...Object.fromEntries(BUCKETS.map((z) => [z[0], 0])) };
-      const d = n(b.days); const bk = BUCKETS.find((z) => d >= z[1] && d <= z[2]) ?? BUCKETS[0];
-      x[bk[0]] = r2(n(x[bk[0]]) + n(b.pending)); x.total = r2(n(x.total) + n(b.pending)); m.set(k, x);
-    }
-    return { cols: [{ k: 'name', l: key === 'partyGroup' ? 'Party group' : 'Party' }, ...BUCKETS.map((z) => ({ k: z[0], l: z[0] + ' days', t: 'n' as const, sum: true })), { k: 'total', l: 'Total', t: 'n', sum: true }],
-      rows: [...m.values()].sort((a, b) => String(a.name).localeCompare(String(b.name))) };
+    // old FrmAgingReport (Ftype OS) over the party ledger: debits put in 0–30 / 31–60 / 61–90 / 91–120 / above 120 days by
+    // their date (as on To), the credits taken off the oldest first; debtors only (group like %DEB%); one row per
+    // party (or broker / party group / sales or collection person) and company, in the old columns
+    const T = f.format;
+    const by = T.startsWith('Broker') ? 'broker' : T.startsWith('Party Group') ? 'pg' : T.startsWith('Sales Person') ? 'sp' : T.startsWith('Collection Person') ? 'cp' : 'party';
+    const sub = T.endsWith('+ Party Wise') ? 'party' : T.endsWith('+ Party Group Wise') ? 'pg' : '';
+    const nameOf = { party: sql`p.name`, broker: sql`coalesce(br.name, '')`, pg: sql`coalesce(pg.name, '')`, sp: sql`coalesce(sp.name, '')`, cp: sql`coalesce(cp.name, '')` } as const;
+    const main = sub === 'pg' ? nameOf[by] : sub === 'party' ? sql`p.name` : nameOf[by];
+    const second = sub === 'pg' ? nameOf.pg : sub === 'party' ? nameOf[by] : sql`''`;
+    const partyRow = by === 'party' || sub === 'party';
+    const rows = await ex(f, sql`
+      with e as (select e.account_id as pid, e.company_id as co, e.date, e.debit - e.credit as amt from ledger_entries e
+                 where e.company_id in ${list(f.cos)} and e.ledger_period = ${f.ctx.period} and e.date <= ${f.to})
+      select ${main} as name, ${second} as brk, max(p.address1) as addr, max(p.mobile) as mobile, max(coalesce(pg.name, '')) as pg, max(g.name) as gname,
+             max(coalesce(p.extra->>'P_InvType', '')) as msme, max(coalesce(p.area, '')) as area, max(coalesce(p.city, '')) as city, max(coalesce(p.state, '')) as state,
+             c.name as company, sum(e.amt) as led,
+             sum(case when e.amt > 0 and ${f.to}::date - e.date <= 30 then e.amt else 0 end) as d30,
+             sum(case when e.amt > 0 and ${f.to}::date - e.date > 30 and ${f.to}::date - e.date <= 60 then e.amt else 0 end) as d31,
+             sum(case when e.amt > 0 and ${f.to}::date - e.date > 60 and ${f.to}::date - e.date <= 90 then e.amt else 0 end) as d61,
+             sum(case when e.amt > 0 and ${f.to}::date - e.date > 90 and ${f.to}::date - e.date <= 120 then e.amt else 0 end) as d91,
+             sum(case when e.amt > 0 and ${f.to}::date - e.date > 120 then e.amt else 0 end) as d120,
+             sum(case when e.amt < 0 then e.amt else 0 end) as paid
+      from e join accounts p on p.id = e.pid join account_groups g on g.id = p.group_id join companies c on c.id = e.co
+        left join persons pg on pg.id = p.party_group_id left join persons br on br.id = p.broker_id
+        left join persons sp on sp.id = p.sales_person_id left join persons cp on cp.id = p.collection_person_id
+      where upper(g.name) like '%DEB%' ${f.partyId ? sql`and p.id = ${f.partyId}` : sql``}
+      group by 1, 2, c.name having round(sum(e.amt), 2) <> 0 order by 1, 2, c.name`);
+    const out = rows.map((r) => {
+      const b = [n(r.d120), n(r.d91), n(r.d61), n(r.d31), n(r.d30)]; let paid = Math.abs(n(r.paid));
+      for (let i = 0; i < b.length && paid > 0; i++) { const t = Math.min(b[i], paid); b[i] -= t; paid -= t; }
+      if (paid > 0) b[4] -= paid; // more paid than billed: an advance, shown in 0 To 30 Days
+      const led = r2(n(r.led));
+      return { name: r.name, addr: partyRow ? r.addr ?? '' : '', mobile: partyRow ? r.mobile ?? '' : '', pg: partyRow ? r.pg : '', led, pending: led, diff: 0,
+        d30: r2(b[4]), d31: r2(b[3]), d61: r2(b[2]), d91: r2(b[1]), d120: r2(b[0]), company: r.company, gname: partyRow ? r.gname : '', msme: partyRow ? r.msme : '',
+        area: partyRow ? r.area : '', city: partyRow ? r.city : '', state: partyRow ? r.state : '', brk: r.brk };
+    });
+    const first = by === 'party' || sub === 'party' ? 'Party Name' : by === 'broker' ? 'Broker Name' : by === 'pg' ? 'Party Group Name' : by === 'sp' ? 'Sales Person Name' : 'Collection Person Name';
+    const secondL = sub === 'party' ? (by === 'broker' ? 'Broker Name' : by === 'sp' ? 'Sales Person' : 'Collection Person') : sub === 'pg' ? 'Party Group Name' : '';
+    const cols: Col[] = [{ k: 'name', l: first }, ...(secondL ? [{ k: 'brk', l: secondL }] : []), { k: 'addr', l: 'Address Details' }, { k: 'mobile', l: 'Mobile No' }, { k: 'pg', l: 'Party Group' },
+      { k: 'led', l: 'Ledger Balance', t: 'n', sum: true }, { k: 'pending', l: 'Outstanding Balance', t: 'n', sum: true }, { k: 'diff', l: 'DiffAmt', t: 'n', sum: true },
+      { k: 'd30', l: '0 To 30 Days', t: 'n', sum: true }, { k: 'd31', l: '31 To 60 Days', t: 'n', sum: true }, { k: 'd61', l: '61 To 90 Days', t: 'n', sum: true }, { k: 'd91', l: '91 To 120 Days', t: 'n', sum: true },
+      { k: 'd120', l: 'Above 120 Days', t: 'n', sum: true }, { k: 'company', l: 'Company Name' }, { k: 'gname', l: 'Group Name' }, { k: 'msme', l: 'Msme Type' }, { k: 'area', l: 'Area' }, { k: 'city', l: 'City' }, { k: 'state', l: 'State' }];
+    return { cols, rows: out };
   },
 
   async stkled(f) {
