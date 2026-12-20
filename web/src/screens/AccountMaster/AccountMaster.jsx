@@ -2,7 +2,7 @@
 // AccountMaster — converted 1:1 from the YarnFlow design (AccountMaster.dc.html).
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
-import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
+import { DCLogic, useTheme } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import Sidebar from '@/components/Sidebar/Sidebar';
 
@@ -100,12 +100,12 @@ class Component extends DCLogic {
     if (st.fm) { fmV.save = () => this.fmSave('accounts', this.body(st.fm.v), () => this.load()); fmV.del = () => this.fmDel('accounts', () => this.load()); }
     const base = { theme, fm: fmV, fq: st.fq, fg: st.fg, fc: st.fc, fgr: st.fgr, sk: st.sk, setFq: (e) => this.setState({ fq: e.target.value }), setFg: (e) => this.setState({ fg: e.target.value }), setFc: (e) => this.setState({ fc: e.target.value }), setFgr: (e) => this.setState({ fgr: e.target.value }), setSk: (e) => this.setState({ sk: e.target.value }) };
     if (!st.rows) {
-      const mk = (i, n, g, t, c, gst, m, cl, b, s) => ({ i, n, g, t, c, gst, m, cl, b, code: 'P0' + (2310 + n.length), ad: 'Plot ' + n.length + ', Ring Road', br: 'AELISH', pg: n.split(' ')[0].toUpperCase(), cp: 'Rameshbhai', sp: 'AELISHBHAI', col: 'JAY', ar: 'Ring Road', cd: '30', s: ST[s][0], sc: '--c: ' + ST[s][1], edit: () => {}, led: () => {} });
+      const mk = (i, n, g, t, c, gst, m, cl, b, s) => ({ i, n, g, t, c, gst, m, cl, b, code: 'P0' + (2310 + n.length), ad: 'Plot ' + n.length + ', Ring Road', br: 'AELISH', pg: n.split(' ')[0].toUpperCase(), cp: 'Rameshbhai', sp: 'AELISHBHAI', col: 'JAY', ar: 'Ring Road', cd: '30', s: ST[s][0], sc: '--c: ' + ST[s][1], cells: [{ v: 'P0' + (2310 + n.length), c: 't2' }, { v: n, c: '' }, { v: gst, c: 't2' }, { v: c, c: 't2' }, { v: m, c: 't2' }], edit: () => {}, led: () => {} });
       const all = [mk('K', 'Krishna Textiles', 'Sundry Debtors', 'Customers', 'Surat', '24AABCK1234F1Z5', '98250 41122', '6,00,000', '4,82,350 Dr', 'h'), mk('S', 'Shiv Shakti Fabrics', 'Sundry Debtors', 'Customers', 'Sachin GIDC', '24AAGFS7712P1Z3', '98240 11930', '8,00,000', '7,84,200 Dr', 'a'), mk('O', 'Om Sai Weaving', 'Sundry Debtors', 'Customers', 'Pandesara', '24ABHPO5521K1Z8', '99090 55412', '7,50,000', '6,12,560 Dr', 'a'), mk('L', 'Laxmi Creation', 'Sundry Debtors', 'Customers', 'Bhiwandi', '27AALFL2290M1Z1', '98200 77345', '5,00,000', '5,46,900 Dr', 'b'), mk('R', 'Reliance Industries', 'Sundry Creditors', 'Mills', 'Silvassa', '26ABCDE1234F1Z9', '—', '—', '9,75,623 Cr', 'a'), mk('C', 'Century Rayon', 'Sundry Creditors', 'Mills', 'Kalyan', '27ABCDE5678G1Z4', '—', '—', '4,46,250 Cr', 'a'), mk('S', 'Sanathan Textiles', 'Sundry Creditors', 'Mills', 'Silvassa', '26ABCDE9012H1Z7', '—', '—', '8,40,000 Cr', 'a'), mk('M', 'Mahesh Shah (Broker)', 'Brokers', 'Brokers', 'Surat', '—', '98251 66870', '—', '38,420 Cr', 'a'), mk('N', 'Navkar Roadlines', 'Transporters', 'Transporters', 'Surat', '24AAJFN3381Q1Z6', '98984 22410', '—', '12,640 Cr', 'a'), mk('H', 'HDFC Bank · Current', 'Bank Accounts', 'Banks', 'Surat', '—', '—', '—', '18,42,300 Dr', 'a'), mk('F', 'Freight Inward', 'Direct Expenses', 'Expenses', '—', '—', '—', '—', '1,86,400 Dr', 'a')];
       const types = [['All', '1,248'], ['Customers', '812'], ['Mills', '64'], ['Brokers', '38'], ['Transporters', '22'], ['Banks', '9'], ['Expenses', '303']];
       const t = st.type; const rows = t === 'All' ? all : all.filter((r) => r.t === t);
       const modal = st.modal ?? (this.props.showModal ?? false);
-      return { ...base, rows, chips: types.map(([n, k]) => ({ n, k, cls: n === t ? 'chip on' : 'chip', pick: () => this.setState({ type: n }) })), count: rows.length + ' of ' + ((types.find((x) => x[0] === t) || [t, rows.length])[1]) + ' accounts',
+      return { ...base, heads: [{ l: 'Party Code', c: '' }, { l: 'Party Name', c: '' }, { l: 'GST No', c: '' }, { l: 'City', c: '' }, { l: 'Mobile No', c: '' }], rows, chips: types.map(([n, k]) => ({ n, k, cls: n === t ? 'chip on' : 'chip', pick: () => this.setState({ type: n }) })), count: rows.length + ' of ' + ((types.find((x) => x[0] === t) || [t, rows.length])[1]) + ' accounts',
         open: () => this.setState({ fm: { title: 'New account', v: { name: 'Shree Ganesh Textiles', gstin: '24AAKFS4821R1Z2', mobile: '+91 98795 33120', city: 'Surat', stateCode: '24', creditLimit: '₹ 5,00,000', creditDays: '45', kind: 'CUSTOMER', status: 'ACTIVE', tdsApplicable: false, tcsApplicable: false } } }), close: () => this.setState({ fm: null }),
         fm: modal && !st.fm ? this.fmVals(this.spec(), { title: 'New account', v: { name: 'Shree Ganesh Textiles', gstin: '24AAKFS4821R1Z2', mobile: '+91 98795 33120', city: 'Surat', stateCode: '24', creditLimit: '₹ 5,00,000', creditDays: '45', kind: 'CUSTOMER' } }) : fmV,
         groups: ['Sundry Debtors', 'Sundry Creditors'], exportCsv: () => {}, importCsv: () => {}, more: true, loadMore: () => {} };
@@ -118,14 +118,24 @@ class Component extends DCLogic {
     if (st.sk === 'bal') vis = vis.slice().sort((a, b) => b.balance - a.balance); if (st.sk === 'city') vis = vis.slice().sort((a, b) => String(a.city || '').localeCompare(String(b.city || '')));
     const SK = { ACTIVE: 'a', ON_HOLD: 'h', BLOCKED: 'b', INACTIVE: 'i' };
     const lk = st.lk || {}; const nm = (l) => new Map((l || []).map((x) => [x.id, x.name])); if (!this._nm || this._nmk !== lk) { this._nmk = lk; this._nm = { br: nm(lk.brokers), pg: nm(lk.partyGroups), p: nm((lk.salesPersons || []).concat(lk.collectionPersons || [])) }; } const N = this._nm;
-    const rows = vis.slice(0, st.lim).map((r) => { const s = ST[SK[r.status] || 'a']; return { i: r.name.replace(/^(Shree|Shri|The)\s+/i, '').charAt(0), n: r.name, g: r.groupName || '—', c: r.city || '—',
+    const TRN = new Map((lk.transporters || []).map((x) => [x.id, x.name]));
+    const yn = (v) => (v ? 'True' : 'False');
+    const PC = [['Party Code', (r) => r.partyCode || r.code || ''], ['Party Name', (r) => r.name], ['Alias', (r) => r.alias || ''], ['GST No', (r) => r.gstin || ''], ['Address', (r) => [r.address1, r.address2].filter(Boolean).join(', ')],
+      ['Legal Name', (r) => (r.old || {}).legName || ''], ['Office No', (r) => (r.old || {}).oTel || ''], ['Mobile No', (r) => r.mobile || ''], ['Broker', (r) => N.br.get(r.brokerId) || ''], ['Invoice Type', (r) => (r.old || {}).invType || ''],
+      ['Contact Person', (r) => r.contactPerson || ''], ['SALES PERSON', (r) => N.p.get(r.salesPersonId) || ''], ['Collection Name', (r) => N.p.get(r.collectionPersonId) || ''], ['A/C No', (r) => r.bankAccountNo || ''], ['Group', (r) => r.groupName || ''],
+      ['DisPer', (r) => (r.old || {}).disPer || '', 1], ['Rmk', (r) => r.notes || ''], ['PayName', (r) => (r.old || {}).payName || ''], ['Village', (r) => (r.old || {}).village || ''], ['Is Approve?', (r) => (r.old || {}).approved || ''],
+      ['BlockCode', (r) => (r.old || {}).blockCode || ''], ['Month', (r) => (r.old || {}).month || ''], ['Other Rmk', (r) => (r.old || {}).othRmk || ''], ['Bank Name', (r) => r.bankName || ''], ['Bank Branch', (r) => (r.old || {}).branch || ''],
+      ['IFSC Code', (r) => r.ifsc || ''], ['Tcs Req', (r) => yn(r.tcsApplicable)], ['Tds Req', (r) => yn(r.tdsApplicable)], ['CrDays', (r) => (r.creditDays ? String(r.creditDays) : '0'), 1], ['CrLimit', (r) => (r.creditLimit ? inr(r.creditLimit) : '0'), 1],
+      ['Samaj', (r) => (r.old || {}).samaj || ''], ['PanNo', (r) => r.pan || ''], ['Pincode', (r) => r.pincode || ''], ['City', (r) => r.city || ''], ['State', (r) => r.state || ''], ['P_MtryCode', (r) => (r.old || {}).mtryCode || ''],
+      ['Block Remark', (r) => (r.extra && r.extra.Blok_Rmk) || (r.old || {}).blokRmk || ''], ['Lock Days', (r) => (r.old || {}).lockDays || '', 1], ['MSME NO', (r) => (r.old || {}).msme || ''], ['Tan No', (r) => (r.old || {}).tan || ''], ['Transpoter Name', (r) => TRN.get(r.transporterId) || '']];
+    const rows = vis.slice(0, st.lim).map((r) => { const s = ST[SK[r.status] || 'a']; const cells = PC.map(([, g, rt]) => ({ v: g(r), c: rt ? 'r' : 't2' })); return { i: r.name.replace(/^(Shree|Shri|The)\s+/i, '').charAt(0), n: r.name, g: r.groupName || '—', c: r.city || '—',
       code: r.partyCode || r.code || '', ad: [r.address1, r.address2].filter(Boolean).join(', '), br: N.br.get(r.brokerId) || '', pg: N.pg.get(r.partyGroupId) || '', cp: r.contactPerson || '', sp: N.p.get(r.salesPersonId) || '', col: N.p.get(r.collectionPersonId) || '', ar: r.area || '', cd: r.creditDays ? String(r.creditDays) : '', gst: r.gstin || '—', m: r.mobile || '—', cl: r.creditLimit ? inr(r.creditLimit) : '—', b: inr(r.balance) + ' ' + (r.balanceType === 'DR' ? 'Dr' : 'Cr'), s: s[0], sc: '--c: ' + s[1],
-      on: !!st.sel[r.id], tog: () => { const s = { ...this.state.sel }; if (s[r.id]) delete s[r.id]; else s[r.id] = true; this.setState({ sel: s }); },
+      cells, on: !!st.sel[r.id], tog: () => { const s = { ...this.state.sel }; if (s[r.id]) delete s[r.id]; else s[r.id] = true; this.setState({ sel: s }); },
       edit: () => this.edit(r), led: () => { try { window.localStorage.setItem('yf-ledger', JSON.stringify({ id: r.id })); } catch (e) {} } }; });
     const cnt = { All: st.rows.length }; st.rows.forEach((r) => { const t = typeOf(r); cnt[t] = (cnt[t] || 0) + 1; });
     const types = ['All', 'Customers', 'Mills', 'Delivery parties', 'Brokers', 'Transporters', 'Banks', 'Expenses', 'Others'];
     const csv = () => [['Name', 'Group', 'Type', 'GSTIN', 'PAN', 'City', 'State code', 'Mobile', 'Credit limit', 'Credit days', 'Balance', 'Dr/Cr', 'Status']].concat(vis.map((r) => [r.name, r.groupName, r.kind, r.gstin, r.pan, r.city, r.stateCode, r.mobile, r.creditLimit, r.creditDays, r.balance, r.balanceType, r.status])).map((a) => a.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
-    return { ...base, rows, chips: types.map((n) => ({ n, k: inr(cnt[n] || 0), cls: n === st.type ? 'chip on' : 'chip', pick: () => this.setState({ type: n }) })),
+    return { ...base, heads: PC.map(([l, , rt]) => ({ l, c: rt ? 'r' : '' })), rows, chips: types.map((n) => ({ n, k: inr(cnt[n] || 0), cls: n === st.type ? 'chip on' : 'chip', pick: () => this.setState({ type: n }) })),
       count: rows.length + ' of ' + inr(vis.length) + ' accounts' + (st.toast ? ' · ' + st.toast : ''), groups: [...new Set(st.rows.map((r) => r.groupName).filter(Boolean))].sort(),
       open: () => this.fmOpen('New account', this.blank()), close: () => this.setState({ fm: null }), more: vis.length > st.lim, loadMore: () => this.setState({ lim: st.lim + 50 }),
       exportCsv: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv()], { type: 'text/csv' })); a.download = 'Accounts.csv'; a.click(); } catch (e) {} },
@@ -314,57 +324,14 @@ class AccountMasterView extends Component {
                   <th style={{"width":"36px"}}>
                     <input className="cb" type="checkbox" aria-label="Select all" checked={v.allOn} onChange={v.togAll} />
                   </th>
-                  <th>
-                    Party code
-                  </th>
-                  <th>
-                    Account
-                  </th>
-                  <th>
-                    GST no.
-                  </th>
-                  <th>
-                    Address
-                  </th>
-                  <th>
-                    Group
-                  </th>
-                  <th>
-                    Mobile no.
-                  </th>
-                  <th>
-                    Broker
-                  </th>
-                  <th>
-                    Party group
-                  </th>
-                  <th>
-                    Contact person
-                  </th>
-                  <th>
-                    Sales person
-                  </th>
-                  <th>
-                    Collection person
-                  </th>
-                  <th>
-                    City
-                  </th>
-                  <th>
-                    Area
-                  </th>
-                  <th className="r">
-                    Cr. days
-                  </th>
-                  <th className="r">
-                    Credit limit
-                  </th>
-                  <th className="r">
-                    Balance
-                  </th>
-                  <th>
-                    Status
-                  </th>
+                  {(v.heads || []).map((h, $index) => (
+                    <Fragment key={$index}>
+                      <th className={h?.c}>
+                        {h?.l}
+                      </th>
+                    </Fragment>
+                  ))}
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -374,64 +341,14 @@ class AccountMasterView extends Component {
                       <td>
                         <input className="cb" type="checkbox" aria-label="Select account" checked={x?.on} onChange={x?.tog} />
                       </td>
-                      <td className="t2">
-                        {x?.code}
-                      </td>
+                      {(x?.cells || []).map((c, $index) => (
+                        <Fragment key={$index}>
+                          <td className={c?.c}>
+                            {c?.v}
+                          </td>
+                        </Fragment>
+                      ))}
                       <td>
-                        <DcLink className="cell" href="Ledger.dc.html" onClick={x?.led}>
-                          <span className="lg">
-                            {x?.i}
-                          </span>
-                          {x?.n}
-                        </DcLink>
-                      </td>
-                      <td className="t2" style={{"fontVariantNumeric":"tabular-nums"}}>
-                        {x?.gst}
-                      </td>
-                      <td className="t2" style={{"maxWidth":"220px","overflow":"hidden","textOverflow":"ellipsis"}}>
-                        {x?.ad}
-                      </td>
-                      <td className="t2">
-                        {x?.g}
-                      </td>
-                      <td className="t2">
-                        {x?.m}
-                      </td>
-                      <td className="t2">
-                        {x?.br}
-                      </td>
-                      <td className="t2">
-                        {x?.pg}
-                      </td>
-                      <td className="t2">
-                        {x?.cp}
-                      </td>
-                      <td className="t2">
-                        {x?.sp}
-                      </td>
-                      <td className="t2">
-                        {x?.col}
-                      </td>
-                      <td className="t2">
-                        {x?.c}
-                      </td>
-                      <td className="t2">
-                        {x?.ar}
-                      </td>
-                      <td className="r">
-                        {x?.cd}
-                      </td>
-                      <td className="r">
-                        {x?.cl}
-                      </td>
-                      <td className="r">
-                        {x?.b}
-                      </td>
-                      <td>
-                        <span className="dot" style={sx(x?.sc)}>
-                          {x?.s}
-                        </span>
-                        {' '}
                         <button className="btn sm gh" type="button" onClick={x?.edit}>
                           Edit
                         </button>

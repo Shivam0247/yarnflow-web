@@ -312,7 +312,13 @@ async function decorateAccounts(ctx: Ctx, rows: (typeof accounts.$inferSelect)[]
     // a blocked party carries its Block Party Master remark (who, when, why) into lists
     const x = (_extra ?? {}) as Record<string, unknown>;
     const blok = r.status === 'BLOCKED' ? Object.fromEntries(['Blok_Rmk', 'Blok_Type', 'Blok_Uname', 'Blok_UDatetime'].filter((k) => x[k] !== undefined).map((k) => [k, x[k]])) : null;
-    return { ...rest, ...(blok ? { extra: blok } : {}), partyCode: oldId ? String(oldId) : r.code, groupName: gm.get(r.groupId) ?? null, balance: Math.abs(b), balanceType: b >= 0 ? 'DR' : 'CR', balanceSigned: b };
+    // the old party list's columns that live only in the old record (Legal Name, Office No, Invoice Type, Pay Name …)
+    const c = (x._contact ?? {}) as Record<string, unknown>;
+    const s0 = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim());
+    const cdt = s0(x.UCreateDt); const mon = /^\d{4}-\d{2}/.test(cdt) ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(cdt.slice(5, 7)) - 1] + '-' + cdt.slice(0, 4) : '';
+    const old = { legName: s0(x.P_LegName), oTel: s0(c.P_OTel) || s0(r.phone), invType: s0(x.P_InvType), disPer: s0(x.P_DisPer), payName: s0(x.P_PayMentName), village: s0(x.P_Village), approved: s0(x.P_Approved),
+      month: mon, othRmk: s0(x.P_OthRmk), branch: s0(x.P_BnkBraName), samaj: s0(x.P_Samaj), mtryCode: s0(x.P_MtryCode), lockDays: s0(x.P_LockDays), msme: s0(x.P_MSMENo), tan: s0(x.P_CSTNo), blockCode: s0(x.BlockCode), blokRmk: s0(x.Blok_Rmk) };
+    return { ...rest, ...(blok ? { extra: blok } : {}), old, partyCode: oldId ? String(oldId) : r.code, groupName: gm.get(r.groupId) ?? null, balance: Math.abs(b), balanceType: b >= 0 ? 'DR' : 'CR', balanceSigned: b };
   });
 }
 
