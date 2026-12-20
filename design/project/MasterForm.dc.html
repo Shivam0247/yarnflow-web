@@ -117,7 +117,7 @@ tr.chg td{background:color-mix(in srgb,#F59E0B 10%,transparent)}
 <sc-for list="{{fields}}" as="x" hint-placeholder-count="6">
 <div class="{{x.cls}}" style="{{x.st}}">
 <label for="{{x.id}}">{{x.l}}<sc-if value="{{x.req}}" hint-placeholder-val="{{false}}"><i>*</i></sc-if></label>
-<sc-if value="{{x.isText}}" hint-placeholder-val="{{true}}"><input id="{{x.id}}" class="{{x.ic}}" type="text" inputmode="{{x.im}}" value="{{x.v}}" onChange="{{x.on}}" placeholder="{{x.ph}}" readonly="{{x.ro}}" autocomplete="off"></sc-if>
+<sc-if value="{{x.isText}}" hint-placeholder-val="{{true}}"><input id="{{x.id}}" class="{{x.ic}}" type="{{x.tp}}" inputmode="{{x.im}}" value="{{x.v}}" onChange="{{x.on}}" placeholder="{{x.ph}}" readonly="{{x.ro}}" autocomplete="off"></sc-if>
 <sc-if value="{{x.isArea}}" hint-placeholder-val="{{false}}"><textarea id="{{x.id}}" class="fi" value="{{x.v}}" onChange="{{x.on}}"></textarea></sc-if>
 <sc-if value="{{x.isSel}}" hint-placeholder-val="{{false}}"><select id="{{x.id}}" class="fi" value="{{x.v}}" onChange="{{x.on}}"><sc-for list="{{x.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></sc-if>
 <sc-if value="{{x.isChk}}" hint-placeholder-val="{{false}}"><label class="ck"><input id="{{x.id}}" type="checkbox" checked="{{x.on2}}" onChange="{{x.on}}"> {{x.ph}}</label></sc-if>
@@ -236,10 +236,13 @@ const SPECS = {
   collectors: { ...PERSON('Collection Person Master', 'coll'), slug: 'collectors' },
   salesmen: { ...PERSON('Sales Person Master', 'sales'), slug: 'salesmen' },
   'company-godowns': { ...PERSON('Company Godown', 'godown'), slug: 'company-godowns' },
-  tds: { t: 'TDS/TCS Master', slug: 'tds', f: [F('code', 'Code'), F('name', 'TDS Section', { req: 1 }), F('x:Tds_Desc', 'Description'), F('x:Tds_Type', 'TDS/TCS Type', { type: 'sel', opts: [['0', 'TDS'], ['1', 'TCS']] }),
-      F('x:Tds_Per', 'TDS(%)', { type: 'num', req: 1 }), F('x:Tds_Surcharges', 'Surcharges(%)', { type: 'num' }), F('x:Tds_EdCess', 'Ed. Cess & S & H Cess', { type: 'num' }), F('x:Tds_FrDt', 'From Date', { type: 'date' }),
-      F('x:Tds_ToDt', 'To Date', { type: 'date' }), F('x:Tds_PopUpLimit', 'Popup Limit', { type: 'num' })],
-    cols: [['code', 'Code'], ['name', 'Section'], ['tdsType', 'Type'], ['x:Tds_Desc', 'Description'], ['x:Tds_Per', 'Tds(%)', 'r'], ['x:Tds_Surcharges', 'Surcharges(%)', 'r'], ['x:Tds_EdCess', 'Cess', 'r'], ['x:Tds_FrDt', 'From Date', 'd'], ['x:Tds_ToDt', 'To Date', 'd'], ['x:Tds_PopUpLimit', 'Popup Limit', 'r']] },
+  // old FrmTDSMaster (707 px): TDS shows Ed. Cess; TCS shows From Date / To Date instead (its type change)
+  tds: { t: 'TDS/TCS Master', slug: 'tds', lw: 707, f: [F('code', 'Code', { at: [0, 353] }), F('x:Tds_Type', 'TDS/TCS Type', { type: 'sel', opts: [['0', 'TDS'], ['1', 'TCS']], at: [353, 354] }),
+      F('name', 'TDS Section', { req: 1, at: [0, 707] }), F('x:Tds_Desc', 'Description', { at: [0, 707] }), F('x:Tds_Per', 'TDS(%)', { type: 'num', req: 1, at: [0, 707] }), F('x:Tds_Surcharges', 'Surcharges(%)', { type: 'num', at: [0, 707] }),
+      F('x:Tds_EdCess', 'Ed. Cess & S & H Cess', { type: 'num', at: [0, 707], when: (v) => String(v['x:Tds_Type'] || '0') !== '1' }),
+      F('x:Tds_FrDt', 'From Date', { type: 'date', at: [0, 353], when: (v) => String(v['x:Tds_Type'] || '0') === '1' }), F('x:Tds_ToDt', 'To Date', { type: 'date', at: [353, 354], when: (v) => String(v['x:Tds_Type'] || '0') === '1' }),
+      F('x:Tds_PopUpLimit', 'Popup Limit', { type: 'num', at: [0, 707] })],
+    cols: [['code', 'Code'], ['name', 'Section'], ['tdsType', 'Type'], ['x:Tds_Desc', 'Description'], ['x:Tds_Per', 'Tds(%)', 'r'], ['x:Tds_Surcharges', 'Surcharges(%)', 'r'], ['x:Tds_EdCess', 'Cess', 'r']] },
   block: { t: 'Block Party', special: 'block', f: [F('partyId', 'Party', { type: 'lk', src: 'parties', noun: 'party' }), F('groupId', 'Party Group', { type: 'lk', src: 'partyGroups', noun: 'party group' }),
       F('type', 'Block Type', { type: 'sel', opts: ['PARTY', 'ITEM', 'BROKER', 'SALEPERSONE', 'COLLECTIONPERSON', 'ITEMCOMPANY', 'ITEMGROUP', 'DESIGN', 'DESIGNGROUP', 'LOT', 'GRADE', 'SHADE'] }),
       F('rmk', 'Remarks', { wide: 1 })],
@@ -267,9 +270,10 @@ const SPECS = {
   'item-main-groups': { t: 'Item Main Group Master', slug: 'item-main-groups', lw: 887, f: [F('name', 'Item Main Group :', { req: 1, at: [0, 887] }), F('x:Desc_GroupCodes', 'Item Group', { type: 'multi', src: 'itemGroups', at: [0, 887] }),
       F('x:Desc_Alias', 'Prefix', { at: [0, 443] })],
     cols: [['name', 'Main Group']] },
-  'tax-slabs': { t: 'TAX Master', slug: 'tax-slabs', rates: 1, f: [F('code', 'Tax Code'), F('name', 'Hsn Name', { req: 1 }), F('x:Tax_Category', 'Tax Category', { type: 'sel', opts: [['0', 'Goods'], ['1', 'Services']] }),
-      F('x:Tax_Type', 'Tax Type', { type: 'sel', opts: [['0', 'TAX SLAB'], ['1', 'HSN BASE TAX SLAB']] }), F('x:Tax_Desc', 'Description', { type: 'sel', opts: ['', '05 GST SLAB', '12 GST SLAB', '18 GST SLAB', '28 GST SLAB'] }),
-      F('x:Tax_HsnGstType', 'Hsn Gst Category', { type: 'sel', opts: [['0', ''], ['1', 'Export Ocean Freight']] })],
+  // old FrmTaxMaster (677 px; Tax Code hidden): Tax Type, Hsn Name, Description, Tax Category, Hsn Gst Category, then Tax Details
+  'tax-slabs': { t: 'TAX Master', slug: 'tax-slabs', rates: 1, lw: 677, f: [F('x:Tax_Type', 'Tax Type', { type: 'sel', opts: [['0', 'TAX SLAB'], ['1', 'HSN BASE TAX SLAB']], at: [0, 677] }),
+      F('name', 'Hsn Name', { req: 1, at: [0, 677] }), F('x:Tax_Desc', 'Description', { type: 'sel', opts: ['', '05 GST SLAB', '12 GST SLAB', '18 GST SLAB', '28 GST SLAB'], at: [0, 677] }),
+      F('x:Tax_Category', 'Tax Category', { type: 'sel', opts: [['0', 'Goods'], ['1', 'Services']], at: [0, 474] }), F('x:Tax_HsnGstType', 'Hsn Gst Category', { type: 'sel', opts: [['0', ''], ['1', 'Export Ocean Freight']], at: [474, 203] })],
     cols: [['code', 'Tax Code'], ['name', 'Hsn Name'], ['cat', 'Tax Category'], ['ttype', 'Tax Type'], ['rateNow', 'Current Rate']] },
   // old FrmValues Fmode Unit
   units: { t: 'Unit Master', slug: 'units', lw: 887, f: [F('name', 'Unit :', { req: 1, at: [0, 887] })], cols: [['name', 'Unit']] },
@@ -280,10 +284,14 @@ const SPECS = {
       F('x:Desc_SickPerSqFtKg', 'Brokrage(%)', { type: 'num', at: [0, 339] }), F('x:Desc_Mobile', 'Mobile No', { at: [0, 339] }), F('x:Desc_DriverMobNo', 'Web', { at: [339, 356] }), F('x:Desc_BankAddress', 'E-Mail', { at: [0, 339] })],
     cols: [['name', 'Brand'], ['x:Desc_TotWstPerc', 'Cr Days', 'r'], ['x:Desc_CoreWstPerc', 'Commission', 'r'], ['x:Desc_SickPerSqFtKg', 'Brokrage(%)', 'r']] },
   // ---- Branch Details
-  branches: { t: 'Branch Master', slug: 'branches', f: [F('code', 'Code'), F('name', 'Branch Name', { req: 1 }), F('x:BRN_ADDR', 'Address', { type: 'area', wide: 1 }), F('x:BRN_CONTACT', 'Contact No'), F('x:BRN_JURI', 'Jurisdiction'),
-      F('x:BRN_COUNTRY', 'Country', { type: 'sel', src: 'countryNames' }), F('x:BRN_STATE', 'State', { type: 'sel', src: 'stateNames' }), F('x:BRN_CITY', 'City', { type: 'sel', src: 'cityNames' }), F('x:BRN_GSTNO', 'G.S.T. No'), F('x:BRN_PINCODE', 'Pin Code'),
-      F('x:BRN_CostCenter', 'CostCenter', { type: 'sel', src: 'costCenters' })],
-    cols: [['code', 'CODE'], ['name', 'BRANCH NAME'], ['x:BRN_CONTACT', 'Contact No'], ['x:BRN_GSTNO', 'G.S.T. No'], ['x:BRN_CITY', 'City']] },
+  // old FrmBranch (574 px): Code, Branch Name, Address, G.S.T. No, Contact No, CostCenter, Jurisdiction, Pin Code, Country, State (GST states),
+  // City, Einvoice User Name / Password; the grid: BRANCH NAME
+  branches: { t: 'Branch Master', slug: 'branches', lw: 574, f: [F('code', 'Code', { at: [0, 574] }), F('name', 'Branch Name', { req: 1, at: [0, 574] }), F('x:BRN_ADDR', 'Address', { type: 'area', at: [0, 574] }),
+      F('x:BRN_GSTNO', 'G.S.T. No', { at: [0, 574] }), F('x:BRN_CONTACT', 'Contact No', { at: [0, 331] }), F('x:BRN_CostCenterCodes', 'CostCenter', { type: 'sel', src: 'costCenterCodesO', at: [331, 243] }),
+      F('x:BRN_JURI', 'Jurisdiction', { at: [0, 574] }), F('x:BRN_PINCODE', 'Pin Code', { at: [0, 574] }), F('x:BRN_COUNTRY', 'Country', { type: 'sel', src: 'countryLc', at: [0, 574] }),
+      F('x:BRN_STATE', 'State', { type: 'sel', src: 'gstStates', at: [0, 574] }), F('x:BRN_CITY', 'City', { type: 'sel', src: 'cityLc', at: [0, 574] }), F('x:Brn_EInvUName', 'Einvoice User Name', { at: [0, 574] }),
+      F('x:Brn_EInvPassword', 'Einvoice Password', { type: 'pwd', at: [0, 447] })],
+    cols: [['name', 'BRANCH NAME']] },
   // old FrmCostCenter Fmode CostCenter: Common Inventory?, Software Mode, Name, Alias, Main Cost Center Required?, Address, Pincode, Stock From Date,
   // Account No, Micr Code, IFSC Code, Account Type, Mobile No, Bank Name, Bank Address; the grid: Description, Consume, Alias
   'cost-centers': { t: 'Cost Center Master', slug: 'cost-centers', lw: 695, f: [F('x:Desc_CommonInv', '', { type: 'chk', ph: 'Common Inventory?', at: [0, 255] }), F('x:Desc_SoftMode', 'Software Mode', { at: [255, 244] }),
@@ -389,6 +397,7 @@ class Component extends DCLogic {
       // the old codes as the old forms keep them
       cityLc: o(lk.cities, (x) => x.lc || x.id, (x) => x.name), countryLc: o(lk.countries, (x) => x.lc || x.id, (x) => x.name), gstStates: GSTS.map(([v, l]) => ({ v, l })),
       mainGroupCodes: o(lk.itemMainGroups, (x) => x.lc || x.id, (x) => x.name),
+      costCenterCodesO: o(lk.costCenters, (x) => x.legacyCode || x.id, (x) => x.name),
       costCenterCodes: (lk.costCenters || []).map((x) => ({ v: String(x.legacyCode || x.id), l: x.name })),
       payModes: o(lk.chequeModes, (x) => x.code, (x) => x.name), collectorCodes: o(lk.collectionPersons, (x) => x.code || x.id, (x) => x.name)
     };
@@ -572,7 +581,8 @@ class Component extends DCLogic {
     if (!sp) return { ...base, title: 'Master', unknown: true, hasForm: false, isGrid: false, hasList: false, fields: [], cols: [], rows: [], rates: { show: false }, kids: { show: false }, foot: { show: false }, grid: {} };
 
     // the form
-    const fields = (sp.f || []).map((f, i) => {
+    // a field the old form showed only for some values (e.g. TCS dates) has when: (values) => shown
+    const fields = (sp.f || []).filter((f) => !f.when || f.when(st.v || {})).map((f, i) => {
       const id = 'm-' + i; const v = st.v[f.k];
       const t = f.type || 'text';
       let opts = [];
@@ -581,7 +591,7 @@ class Component extends DCLogic {
       if (t === 'sel' && v !== '' && v !== null && v !== undefined && !opts.some((o) => String(o.v) === String(v))) opts = opts.concat([{ v: String(v), l: String(v) }]);
       // a field placed as on the old form: at: [x, width] in the old form's pixels (sp.lw wide)
       const st0 = sp.lw && f.at ? 'grid-column: ' + (Math.round(f.at[0] / sp.lw * 24) + 1) + ' / span ' + Math.max(2, Math.round(f.at[1] / sp.lw * 24)) + ';' : '';
-      const x = { id, l: f.l, req: !!f.req, st: st0, cls: 'oc' + (!sp.lw && (f.wide || t === 'area' || t === 'multi') ? ' wide' : '') + (t === 'area' || t === 'multi' ? ' top' : '') + (sp.lw && !f.l ? ' nolab' : ''), isText: ['text', 'num', 'date'].includes(t), isArea: t === 'area', isSel: t === 'sel', isChk: t === 'chk', isLk: t === 'lk', isMulti: t === 'multi',
+      const x = { id, l: f.l, req: !!f.req, st: st0, cls: 'oc' + (!sp.lw && (f.wide || t === 'area' || t === 'multi') ? ' wide' : '') + (t === 'area' || t === 'multi' ? ' top' : '') + (sp.lw && !f.l ? ' nolab' : ''), isText: ['text', 'num', 'date', 'pwd'].includes(t), tp: t === 'pwd' ? 'password' : 'text', isArea: t === 'area', isSel: t === 'sel', isChk: t === 'chk', isLk: t === 'lk', isMulti: t === 'multi',
         v: v === null || v === undefined ? '' : v, ph: f.ph || (t === 'date' ? 'dd-mm-yyyy' : ''), ic: 'fi' + (t === 'num' ? ' r' : ''), im: t === 'num' ? 'decimal' : 'text', ro: !!f.ro, opts,
         on: (e) => this.setV({ [f.k]: t === 'chk' ? !!e.target.checked : e.target.value }), on2: !!v };
       if (t === 'lk') {
