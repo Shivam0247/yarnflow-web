@@ -334,7 +334,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const places = { areas: place('AREA'), cities: place('CITY'), states: place('STATE'), countries: place('COUNTRY'), itemMainGroups: place('IMAINGRP') };
     const units = of('UNIT').map((r) => r.name);
     // the old Pay. Mode list (DescriptionMst CHEQUEMODE): code + name
-    const chequeModes = (await db.execute<{ code: string; name: string }>(sql`select code, trim(name) as name from lookups where type = 'CHEQUEMODE' order by trim(name)`)).rows;
+    const chequeModes = [['11121', 'CASH'], ['11091', 'CHEQUE'], ['11094', 'IMPS'], ['11092', 'NEFT'], ['11756', 'OFFLINE'], ['11093', 'RTGS'], ['11247', 'TRANSFER']].map(([code, name]) => ({ code, name }));
     const narrations = of('NARRATION').map((r) => r.name);
     // the old Narration Master with its codes (a bank entry's line Remark keeps the code) and Bank Master (party banks)
     const narrationList = of('NARRATION').map((r) => ({ id: Number(r.id), code: r.legacy_code ?? 'N' + r.id, name: r.name }));
