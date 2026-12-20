@@ -53,8 +53,12 @@ const PERSON = (title, mode) => {
     : [['name', grid], ['phone', 'Phone No'], ['address1', 'Address 1'], ['address2', 'Address 2'], ['remark', 'Remark'], ['rate', 'Brokrage Rate', 'r'], ['email', 'Email Id'], ['blockReason', 'Block Remarks'], ['x:Brk_Gradation', 'Gradation'], ['payMode', 'Payment Mode']];
   return { t: title, slug: null, person: 1, noun: lab, lw: 702, f, cols };
 };
-const PLACE = (title, kind, parent, plabel) => ({ t: title, slug: kind, f: [F('name', title.replace(' Master', '') + ' Name', { req: 1 })].concat(parent ? [F('x:parentId', plabel, { type: 'sel', src: parent, num: 1 })] : [F('code', 'Code')]),
-  cols: [['legacyCode', 'Code'], ['name', title.replace(' Master', '')]].concat(parent ? [['parent', plabel]] : [['code', 'Short Code']]) });
+/** Area / City / State / Country Master: the old FrmCostCenter (Fmode AREA / CITY / STATE / COUNTRY), 695 px wide — the name
+ *  (captioned with the menu name less "Master") and the Consume lookup captioned City Name / State Name / Country Name / Code;
+ *  the grid shows Description only */
+const PLACE = (title, kind, parent, plabel) => ({ t: title, slug: kind, lw: 695,
+  f: [F('name', title.replace(' Master', ''), { req: 1, at: [0, 449] })].concat(parent ? [F('x:parentId', plabel, { type: 'sel', src: parent, num: 1, at: [0, 695] })] : [F('code', 'Code', { at: [0, 695] })]),
+  cols: [['name', 'Description']] });
 const SPECS = {
   // ---- Accounts Details
   brokers: { ...PERSON('Broker Master', 'broker'), slug: 'brokers' },
@@ -71,8 +75,9 @@ const SPECS = {
       F('rmk', 'Remarks', { wide: 1 })],
     cols: [['name', 'Party Name'], ['partyGroup', 'Party Group'], ['rmk', 'Remark'], ['type', 'Block Type'], ['by', 'Blocked By'], ['at', 'Date And Time']], listTitle: 'List of Block Party' },
   opening: { t: 'Party Opening Balance', grid: 'opening' },
-  vehicles: { t: 'Vehical Master', slug: 'vehicles', f: [F('number', 'Name', { req: 1, ph: 'GJ05AB1234' }), F('driverName', 'Driver Name'), F('driverMobile', 'Mobile No'), F('transporterId', 'Transpoter', { type: 'sel', src: 'transporters', num: 1 })],
-    cols: [['legacyCode', 'Code'], ['number', 'Vehical No'], ['driverName', 'Driver Name'], ['driverMobile', 'Mobile No'], ['transporter', 'Transpoter']] },
+  // old FrmCostCenter Fmode Vehical: Vehical (the number), Driver Name (Desc_Pincode), Mobile No; the grid: Description
+  vehicles: { t: 'Vehical Master', slug: 'vehicles', lw: 695, f: [F('number', 'Vehical', { req: 1, at: [0, 449] }), F('driverName', 'Driver Name', { at: [0, 335] }), F('driverMobile', 'Mobile No', { at: [0, 339] })],
+    cols: [['number', 'Description']] },
   areas: PLACE('Area Master', 'areas', 'cities', 'City Name'),
   cities: PLACE('City Master', 'cities', 'states', 'State Name'),
   states: PLACE('State Master', 'states', 'countries', 'Country Name'),
@@ -80,27 +85,43 @@ const SPECS = {
   'partner-ratio': { t: 'Proprietor / Partner Ration Master', grid: 'ratio' },
   'item-opening': { t: 'Item Opening Balance', grid: 'items' },
   // ---- Item Details
-  'item-groups': { t: 'Item Group Master', slug: 'item-groups', f: [F('name', 'Item Group', { req: 1 }), F('x:IG_VatTax', 'CGST (%)', { type: 'num' }), F('x:IG_AddTax', 'SGST (%)', { type: 'num' }), F('gstRate', 'IGST (%)', { type: 'num' }),
-      F('hsn', 'Hsn Code'), F('unit', 'Unit', { type: 'sel', src: 'units' }), F('x:IG_Prefix', 'Prefix'), F('x:IG_SalProfitPer', 'Sale Per(%) Profit', { type: 'num' }),
-      F('x:IG_GodownRequire', 'Godown Require ?', { type: 'chk', ph: 'Godown required' }), F('x:IG_IsIncludeTax', 'Rate Incl. Tax', { type: 'chk', ph: 'Rate includes GST' }), F('isService', 'Service Group', { type: 'chk', ph: 'Services' })],
-    cols: [['legacyCode', 'Code'], ['name', 'Group Name'], ['x:IG_VatTax', 'Vat Tax (%)', 'r'], ['x:IG_AddTax', 'Additional Tax (%)', 'r'], ['gstRate', 'IGST (%)', 'r'], ['hsn', 'HSN Code'], ['unit', 'Unit'], ['x:IG_Prefix', 'Prefix'], ['x:IG_SalProfitPer', 'Sale Profit Per', 'r']] },
-  'item-main-groups': { t: 'Item Main Group Master', slug: 'item-main-groups', f: [F('name', 'Main Group', { req: 1 }), F('x:Desc_GroupCodes', 'Item Group', { type: 'multi', src: 'itemGroups', wide: 1 })],
-    cols: [['legacyCode', 'Code'], ['name', 'Main Group'], ['groups', 'Item Groups']] },
+  // old FrmValues Fmode IGroup (Godown Require ? on in the company settings), 887 px wide, and its grid
+  'item-groups': { t: 'Item Group Master', slug: 'item-groups', lw: 887, f: [F('name', 'Item Group :', { req: 1, at: [0, 887] }), F('x:IG_MainGroup', 'Main Group', { type: 'sel', src: 'mainGroupCodes', at: [0, 887] }),
+      F('unit', 'Unit', { type: 'sel', src: 'units', at: [0, 887] }), F('x:IG_VatTax', 'CGST (%)', { type: 'num', at: [0, 887] }), F('x:IG_AddTax', 'SGST (%)', { type: 'num', at: [0, 887] }), F('gstRate', 'IGST (%)', { type: 'num', at: [0, 887] }),
+      F('hsn', 'Hsn Code', { at: [0, 887] }), F('x:IG_Per', 'Comm.Per', { type: 'num', at: [0, 887] }), F('x:IG_Prefix', 'Prefix', { at: [0, 443] }), F('x:IG_SalProfitPer', 'Sale Per(%) Profit', { type: 'num', at: [443, 444] }),
+      F('x:IG_GodownRequire', '', { type: 'chk', ph: 'Godown Required ?', at: [0, 172] }), F('x:IG_DisQtyWise', '', { type: 'chk', ph: 'Qty Wise Discount ?', at: [172, 159] }), F('x:IG_ItemSelection', '', { type: 'chk', ph: 'Single Click Item Select ?', at: [331, 243] }),
+      F('x:IG_InAndroidReq', '', { type: 'chk', ph: 'Display In Android', at: [574, 156] }), F('x:IG_IsIncludeTax', '', { type: 'chk', ph: 'Is Including Of Tax?', at: [0, 172] }), F('isService', '', { type: 'chk', ph: 'Is Service Group?', at: [172, 159] }),
+      F('x:IG_CommiReq', '', { type: 'chk', ph: 'Commission Should Be Calculate On?', at: [331, 243] }), F('x:IG_SqFReadOnly', '', { type: 'chk', ph: 'SQFT Read Only Req?', at: [574, 313] })],
+    cols: [['name', 'Item Group'], ['x:IG_VatTax', 'CGST (%)', 'r'], ['x:IG_AddTax', 'SGST (%)', 'r'], ['gstRate', 'IGST (%)', 'r'], ['hsn', 'Hsn Code'], ['x:IG_SalProfitPer', 'Sale Profit Per', 'r'], ['godownReq', 'Godown Require ?']] },
+  // old FrmValues Fmode IMAINGRP: Item Main Group :, Item Group (ticked), Prefix; the grid: Main Group
+  'item-main-groups': { t: 'Item Main Group Master', slug: 'item-main-groups', lw: 887, f: [F('name', 'Item Main Group :', { req: 1, at: [0, 887] }), F('x:Desc_GroupCodes', 'Item Group', { type: 'multi', src: 'itemGroups', at: [0, 887] }),
+      F('x:Desc_Alias', 'Prefix', { at: [0, 443] })],
+    cols: [['name', 'Main Group']] },
   'tax-slabs': { t: 'TAX Master', slug: 'tax-slabs', rates: 1, f: [F('code', 'Tax Code'), F('name', 'Hsn Name', { req: 1 }), F('x:Tax_Category', 'Tax Category', { type: 'sel', opts: [['0', 'Goods'], ['1', 'Services']] }),
       F('x:Tax_Type', 'Tax Type', { type: 'sel', opts: [['0', 'TAX SLAB'], ['1', 'HSN BASE TAX SLAB']] }), F('x:Tax_Desc', 'Description', { type: 'sel', opts: ['', '05 GST SLAB', '12 GST SLAB', '18 GST SLAB', '28 GST SLAB'] }),
       F('x:Tax_HsnGstType', 'Hsn Gst Category', { type: 'sel', opts: [['0', ''], ['1', 'Export Ocean Freight']] })],
     cols: [['code', 'Tax Code'], ['name', 'Hsn Name'], ['cat', 'Tax Category'], ['ttype', 'Tax Type'], ['rateNow', 'Current Rate']] },
-  units: { t: 'Unit Master', slug: 'units', f: [F('name', 'Unit', { req: 1 })], cols: [['legacyCode', 'Code'], ['name', 'Unit']] },
-  brands: { t: 'Brand Master', slug: 'brands', f: [F('name', 'Name', { req: 1 }), F('x:Desc_Alias', 'Alias'), F('millAccountId', 'Mill', { type: 'sel', src: 'mills', num: 1 }), F('location', 'Location')],
-    cols: [['legacyCode', 'Code'], ['name', 'Brand'], ['x:Desc_Alias', 'Alias'], ['mill', 'Mill'], ['location', 'Location']] },
+  // old FrmValues Fmode Unit
+  units: { t: 'Unit Master', slug: 'units', lw: 887, f: [F('name', 'Unit :', { req: 1, at: [0, 887] })], cols: [['name', 'Unit']] },
+  // old FrmCostCenter Fmode Brand (trading): Brand, Alias, Address, Company Name, Segment, Cr Days, Commission, Brokrage(%), Mobile No, Web, E-Mail;
+  // the grid: Brand, Cr Days, Commission, Brokrage(%)
+  brands: { t: 'Brand Master', slug: 'brands', lw: 695, f: [F('name', 'Brand', { req: 1, at: [0, 449] }), F('x:Desc_Alias', 'Alias', { at: [449, 246] }), F('x:Desc_Address', 'Address :', { at: [0, 695] }),
+      F('x:Desc_Pincode', 'Company Name', { at: [0, 335] }), F('x:Desc_Segment', 'Segment', { at: [339, 356] }), F('x:Desc_TotWstPerc', 'Cr Days :', { type: 'num', at: [0, 339] }), F('x:Desc_CoreWstPerc', 'Commission :', { type: 'num', at: [339, 356] }),
+      F('x:Desc_SickPerSqFtKg', 'Brokrage(%)', { type: 'num', at: [0, 339] }), F('x:Desc_Mobile', 'Mobile No', { at: [0, 339] }), F('x:Desc_DriverMobNo', 'Web', { at: [339, 356] }), F('x:Desc_BankAddress', 'E-Mail', { at: [0, 339] })],
+    cols: [['name', 'Brand'], ['x:Desc_TotWstPerc', 'Cr Days', 'r'], ['x:Desc_CoreWstPerc', 'Commission', 'r'], ['x:Desc_SickPerSqFtKg', 'Brokrage(%)', 'r']] },
   // ---- Branch Details
   branches: { t: 'Branch Master', slug: 'branches', f: [F('code', 'Code'), F('name', 'Branch Name', { req: 1 }), F('x:BRN_ADDR', 'Address', { type: 'area', wide: 1 }), F('x:BRN_CONTACT', 'Contact No'), F('x:BRN_JURI', 'Jurisdiction'),
       F('x:BRN_COUNTRY', 'Country', { type: 'sel', src: 'countryNames' }), F('x:BRN_STATE', 'State', { type: 'sel', src: 'stateNames' }), F('x:BRN_CITY', 'City', { type: 'sel', src: 'cityNames' }), F('x:BRN_GSTNO', 'G.S.T. No'), F('x:BRN_PINCODE', 'Pin Code'),
       F('x:BRN_CostCenter', 'CostCenter', { type: 'sel', src: 'costCenters' })],
     cols: [['code', 'CODE'], ['name', 'BRANCH NAME'], ['x:BRN_CONTACT', 'Contact No'], ['x:BRN_GSTNO', 'G.S.T. No'], ['x:BRN_CITY', 'City']] },
-  'cost-centers': { t: 'Cost Center Master', slug: 'cost-centers', f: [F('name', 'Name', { req: 1 }), F('x:Desc_Alias', 'Alias'), F('x:Desc_Address', 'Address', { type: 'area', wide: 1 }), F('x:Desc_Pincode', 'Pincode'),
-      F('x:Desc_Mobile', 'Mobile No'), F('x:Desc_BankName', 'Bank Name'), F('x:Desc_AccountNo', 'Account No'), F('x:Desc_IFSCCode', 'IFSC Code'), F('isDefault', 'Default', { type: 'chk', ph: 'Pre-select in entries' })],
-    cols: [['legacyCode', 'CODE'], ['name', 'Description'], ['x:Desc_Alias', 'Alias'], ['x:Desc_Mobile', 'Mobile No']] },
+  // old FrmCostCenter Fmode CostCenter: Common Inventory?, Software Mode, Name, Alias, Main Cost Center Required?, Address, Pincode, Stock From Date,
+  // Account No, Micr Code, IFSC Code, Account Type, Mobile No, Bank Name, Bank Address; the grid: Description, Consume, Alias
+  'cost-centers': { t: 'Cost Center Master', slug: 'cost-centers', lw: 695, f: [F('x:Desc_CommonInv', '', { type: 'chk', ph: 'Common Inventory?', at: [0, 255] }), F('x:Desc_SoftMode', 'Software Mode', { at: [255, 244] }),
+      F('name', 'Cost Center', { req: 1, at: [0, 449] }), F('x:Desc_Alias', 'Alias', { at: [449, 246] }), F('x:Desc_GroupCodes', 'Main Cost Center Required?', { type: 'sel', opts: ['', 'Yes', 'No'], at: [0, 695] }),
+      F('x:Desc_Address', 'Address :', { at: [0, 695] }), F('x:Desc_Pincode', 'Pincode :', { at: [0, 335] }), F('x:Desc_StockFrDt', 'Stock From Date', { type: 'date', at: [335, 180] }),
+      F('x:Desc_AccountNo', 'Account No', { at: [0, 339] }), F('x:Desc_MicrCode', 'Micr Code', { at: [339, 356] }), F('x:Desc_IFSCCode', 'IFSC Code', { at: [0, 339] }), F('x:Desc_AccountType', 'Account Type', { at: [339, 356] }),
+      F('x:Desc_Mobile', 'Mobile No', { at: [0, 339] }), F('x:Desc_BankName', 'Bank Name', { at: [339, 356] }), F('x:Desc_BankAddress', 'Bank Address', { at: [0, 339] })],
+    cols: [['name', 'Description'], ['x:Desc_GroupCodes', 'Consume'], ['x:Desc_Alias', 'Alias']] },
   books: { t: 'Book Master', slug: 'books', f: [F('name', 'Book Name', { req: 1 }), F('voucherType', 'Book Type', { type: 'sel', src: 'voucherTypes' }), F('prefix', 'Prefix', { req: 1 }), F('padding', 'Digits', { type: 'num' }),
       F('withFySuffix', 'Year Suffix', { type: 'chk', ph: 'Add /26-27' }), F('postingAccountId', 'Account', { type: 'sel', src: 'postingAccounts', num: 1 }), F('isDefault', 'Default', { type: 'chk', ph: 'Pre-select for this type' }), F('isActive', 'Active', { type: 'chk', ph: 'In use' })],
     cols: [['legacyCode', 'Book Code'], ['name', 'Book Name'], ['vt', 'Book Type'], ['series', 'Series'], ['dflt', 'Default'], ['act', 'Active']] },
@@ -113,15 +134,18 @@ const SPECS = {
       F('x:Shade_code', 'Shade'), F('x:Lot_DisplayName', 'Display Lot No'), F('x:Lot_Ftype', 'Lot Type', { type: 'sel', opts: ['', 'LOT', 'MERGE'] }), F('x:LOT_EntryNo', 'Entry No'), F('x:LOT_EntryDt', 'Entry Dt', { type: 'date' }),
       F('x:Lot_Remark', 'Remarks'), F('isActive', 'Active', { type: 'chk', ph: 'In use' })],
     cols: [['legacyCode', 'Lot Code'], ['number', 'Lot No'], ['item', 'Item Name'], ['brand', 'Brand'], ['x:Lot_DisplayName', 'Display Lot No'], ['x:Lot_Ftype', 'Lot Type'], ['act', 'Active']] },
-  twists: { t: 'Twist Master', slug: 'twists', f: [F('name', 'Name', { req: 1 }), F('x:Desc_Rmk', 'Remark')], cols: [['legacyCode', 'Code'], ['name', 'Twist'], ['x:Desc_Rmk', 'Remark']] },
-  grades: { t: 'Grade Master', slug: 'grades', f: [F('name', 'Name', { req: 1 }), F('x:Desc_Description', 'Description'), F('isActive', 'Active', { type: 'chk', ph: 'Shown in entries' })],
-    cols: [['legacyCode', 'CODE'], ['name', 'Description'], ['x:Desc_Description', 'Remark'], ['act', 'Active']] },
+  // old FrmCostCenter Fmode Twist (Form Setting 192 TPM off): the name only
+  twists: { t: 'Twist Master', slug: 'twists', lw: 695, f: [F('name', 'Twist', { req: 1, at: [0, 449] })], cols: [['name', 'Description']] },
+  // old FrmCostCenter Fmode Grade: the name and Map CostCenter
+  grades: { t: 'Grade Master', slug: 'grades', lw: 695, f: [F('name', 'Grade', { req: 1, at: [0, 449] }), F('x:Desc_MapCostCenter', 'Map CostCenter', { type: 'multi', src: 'costCenterCodes', at: [0, 695] })],
+    cols: [['name', 'Description']] },
   designs: { t: 'Design Master', slug: 'designs', f: [F('name', 'Name', { req: 1 }), F('x:itemId', 'Item Name', { type: 'sel', src: 'items', num: 1 }), F('x:Desc_Mobile', 'No Of Lace'), F('x:Desc_SaleRate', 'Rate', { type: 'num' }), F('x:Desc_BankAddress', 'Remarks', { wide: 1 })],
     cols: [['legacyCode', 'CODE'], ['name', 'Design'], ['item', 'Item'], ['x:Desc_SaleRate', 'Rate', 'r'], ['x:Desc_BankAddress', 'Remarks']] },
   'item-rates': { t: 'Item+Brand+Grade Wise Rate Master', slug: 'item-rates', composite: 1, f: [F('x:itemId', 'Item Name', { type: 'sel', src: 'items', num: 1, req: 1 }), F('x:brandId', 'Brand', { type: 'sel', src: 'brandList', num: 1 }),
       F('x:grade', 'Grade', { type: 'sel', src: 'gradeNames' }), F('x:rate', 'Rate', { type: 'num', req: 1 }), F('x:date', 'From Date', { type: 'date' })],
     cols: [['item', 'Item Name'], ['brand', 'Brand'], ['x:grade', 'Grade'], ['x:rate', 'Rate', 'r'], ['x:date', 'From Date', 'd']] },
-  narrations: { t: 'Narration Master', slug: 'narrations', f: [F('name', 'Narrattion', { req: 1, type: 'area', wide: 1 })], cols: [['legacyCode', 'Code'], ['name', 'Narration']] },
+  // old FrmValues Fmode NARRATION: the narration only
+  narrations: { t: 'Narration Master', slug: 'narrations', lw: 887, f: [F('name', 'Narrattion', { req: 1, at: [0, 887] })], cols: [['name', 'Narration']] },
   // old Bank Master (DescriptionMst BANK): the party's bank on a bank receipt
   'bank-names': { t: 'Bank Master', slug: 'bank-names', f: [F('name', 'Bank Name', { req: 1, wide: 1 })], cols: [['legacyCode', 'Code'], ['name', 'Bank Name']] }
 };
@@ -194,6 +218,8 @@ class Component extends DCLogic {
       parties: lk.ledgers || [], partyGroups: lk.partyGroups || [],
       // the old codes as the old forms keep them
       cityLc: o(lk.cities, (x) => x.lc || x.id, (x) => x.name), countryLc: o(lk.countries, (x) => x.lc || x.id, (x) => x.name), gstStates: GSTS.map(([v, l]) => ({ v, l })),
+      mainGroupCodes: o(lk.itemMainGroups, (x) => x.lc || x.id, (x) => x.name),
+      costCenterCodes: (lk.costCenters || []).map((x) => ({ v: String(x.legacyCode || x.id), l: x.name })),
       payModes: o(lk.chequeModes, (x) => x.code, (x) => x.name), collectorCodes: o(lk.collectionPersons, (x) => x.code || x.id, (x) => x.name)
     };
     v.at = new Map((lk.ledgers || []).map((a) => [a.id, a]));
@@ -429,6 +455,7 @@ class Component extends DCLogic {
         case 'ttype': return String(x.Tax_Type) === '1' ? 'HSN BASE TAX SLAB' : 'TAX SLAB';
         case 'rateNow': { const rs = Array.isArray(x.rates) ? x.rates : []; const last = rs[rs.length - 1]; return last ? 'IGST ' + last.igst + '% · CGST ' + last.cgst + '% · SGST ' + last.sgst + '%' : ''; }
         case 'blocked': return r.isBlocked ? 'Blocked' : '';
+        case 'godownReq': return ['1', 'true', 'True', 1, true].includes(x.IG_GodownRequire) ? 'True' : 'False';
         case 'colName': return L.colByCode.get(String(x.Brk_ColPerson || '')) || '';
         case 'payMode': return L.payByCode.get(String(x.Brk_PayMode || '')) || '';
         case 'act': return r.isActive === false ? 'No' : 'Yes';

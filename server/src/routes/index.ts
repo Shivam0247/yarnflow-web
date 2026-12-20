@@ -331,7 +331,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const grades = of('GRADE').map((r) => ({ code: r.legacy_code ?? 'G' + r.id, name: r.name }));
     // lc: the old code (DescriptionMst Desc_Code) the old masters keep, e.g. a broker's Brk_City / Brk_Country
     const place = (k: string) => of(k).map((r) => ({ id: Number(r.id), name: r.name, code: r.code, lc: r.legacy_code ?? 'M' + r.id, parentId: r.parent ? Number(r.parent) : null }));
-    const places = { areas: place('AREA'), cities: place('CITY'), states: place('STATE'), countries: place('COUNTRY') };
+    const places = { areas: place('AREA'), cities: place('CITY'), states: place('STATE'), countries: place('COUNTRY'), itemMainGroups: place('IMAINGRP') };
     const units = of('UNIT').map((r) => r.name);
     // the old Pay. Mode list (DescriptionMst CHEQUEMODE): code + name
     const chequeModes = (await db.execute<{ code: string; name: string }>(sql`select code, trim(name) as name from lookups where type = 'CHEQUEMODE' order by trim(name)`)).rows;
