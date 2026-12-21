@@ -258,6 +258,21 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 .yf-spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:yfrot2 .8s linear infinite;display:inline-block}
 @keyframes yfrot2{to{transform:rotate(360deg)}}
 .stsel{height:34px;padding:0 30px 0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--s1,#fff);color:var(--t1);font:inherit;font-size:13px;cursor:pointer;min-width:170px}
+
+/* the old top "Address" dock: the clicked party's details, the order's grade-wise rates on the right */
+.oaddr{flex:none;margin:0 20px 8px;border:1px solid var(--bd);border-radius:10px;background:var(--s1);overflow:hidden}
+.oah{display:flex;align-items:center;justify-content:space-between;height:26px;padding:0 6px 0 12px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--t3);border-bottom:1px solid var(--bd)}
+.oax{width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--t3);display:grid;place-items:center;cursor:pointer;padding:0}
+.oax:hover{background:var(--s2);color:var(--t1)}
+.oab{display:flex;gap:16px;padding:6px 12px 8px;min-height:56px}
+.oal{flex:1;min-width:0}
+.oag{flex:none;width:236px;border-left:1px solid var(--bd);padding-left:12px;max-height:72px;overflow-y:auto}
+.oagh{font-size:11px;color:var(--t3);margin-bottom:2px}
+.oat{font-size:12.5px;line-height:18px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oam{font-size:12.5px;color:var(--t3)}
+.oal .oat{white-space:normal;overflow:visible}
+.oashow{flex:none;align-self:flex-start;margin:0 20px 6px;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:1px solid var(--bd);border-radius:7px;background:transparent;color:var(--t3);font:inherit;font-size:11.5px;cursor:pointer}
+.oashow:hover{color:var(--t1);border-color:var(--bd2)}
 </style>
 </helmet>
 <div class="app {{theme}}">
@@ -286,12 +301,14 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 <sc-if value="{{hasSel}}" hint-placeholder-val="{{false}}"><button class="btn sm gh" type="button" onClick="{{clearSel}}">Clear</button></sc-if>
 </div>
 <sc-if value="{{cf.hasChips}}" hint-placeholder-val="{{false}}"><div class="fchips" role="status"><span class="lbl">Showing</span><sc-for list="{{cf.chips}}" as="c" hint-placeholder-count="2"><span class="fchip">{{c.l}}: <b>{{c.v}}</b><button type="button" onClick="{{c.x}}" aria-label="Remove filter"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span></sc-for><button class="fclr" type="button" onClick="{{cf.clearAll}}">Clear all</button></div></sc-if>
+<sc-if value="{{ai.show}}" hint-placeholder-val="{{true}}"><section class="oaddr" aria-label="Address"><div class="oah"><span>Address</span><button type="button" class="oax" onClick="{{ai.hide}}" title="Hide the address panel" aria-label="Hide the address panel"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button></div><div class="oab"><div class="oal"><sc-if value="{{ai.loading}}" hint-placeholder-val="{{false}}"><span class="oam">Loading…</span></sc-if><sc-for list="{{ai.addr}}" as="t" hint-placeholder-count="3"><div class="oat">{{t}}</div></sc-for><sc-if value="{{ai.noAddr}}" hint-placeholder-val="{{false}}"><span class="oam">{{ai.hint}}</span></sc-if></div><div class="oag"><div class="oagh">Grade Detail</div><sc-for list="{{ai.grades}}" as="t" hint-placeholder-count="2"><div class="oat">{{t}}</div></sc-for><sc-if value="{{ai.noGrades}}" hint-placeholder-val="{{false}}"><span class="oam">—</span></sc-if></div></div></section></sc-if>
+<sc-if value="{{ai.hidden}}" hint-placeholder-val="{{false}}"><button type="button" class="oashow" onClick="{{ai.showIt}}" title="Show the address panel"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>Address</button></sc-if>
 <div class="tw" onScroll="{{onScroll}}"><table class="cft">
 <thead><tr><th style="width: 36px"><input class="cb" type="checkbox" aria-label="Select all" checked="{{allOn}}" onChange="{{toggleAll}}"></th><sc-for list="{{cf.heads}}" as="h" hint-placeholder-count="12"><th class="{{h.thc}}"><button class="{{h.btn}}" type="button" onClick="{{h.toggle}}" aria-haspopup="dialog" aria-expanded="{{h.open}}" title="Sort and filter">{{h.l}}<span class="si">{{h.ic}}</span><svg class="fi" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button><sc-if value="{{h.open}}" hint-placeholder-val="{{false}}"><div class="fpbk" onClick="{{h.close}}"></div><div class="{{h.popCls}}" role="dialog" aria-label="Sort and filter"><button class="{{h.ascC}}" type="button" onClick="{{h.asc}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>{{h.ascL}}</button><button class="{{h.descC}}" type="button" onClick="{{h.desc}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>{{h.descL}}</button><div class="fpsep"></div><div class="fpt">Filter {{h.l}}</div><input class="fps" type="search" value="{{h.q}}" onChange="{{h.setQ}}" placeholder="Search values" aria-label="Search values" autoFocus="{{ true }}"><label class="fpo all"><input type="checkbox" checked="{{h.allCk}}" onChange="{{h.selAll}}"><span class="v">Select all</span><span class="n">{{h.nOpts}}</span></label><div class="fpl"><sc-for list="{{h.opts}}" as="o" hint-placeholder-count="6"><label class="fpo"><input type="checkbox" checked="{{o.ck}}" onChange="{{o.tog}}"><span class="v">{{o.v}}</span><span class="n">{{o.n}}</span></label></sc-for><sc-if value="{{h.noOpts}}" hint-placeholder-val="{{false}}"><div class="fpe">No matching values</div></sc-if></div><div class="fpf"><button class="btn sm gh" type="button" onClick="{{h.clear}}">Clear filter</button><button class="btn sm pr" type="button" onClick="{{h.close}}">Done</button></div></div></sc-if></th></sc-for></tr></thead>
 <tbody>
 <sc-for list="{{rows}}" as="x" hint-placeholder-count="12">
 <tr class="{{x.rc}}" onClick="{{x.rowClick}}" onDoubleClick="{{x.open}}" title="Click to select · double-click to open"><td><input class="cb" type="checkbox" aria-label="Select order" checked="{{x.on}}" onChange="{{x.tog}}"></td>
-<sc-for list="{{x.cells}}" as="c" hint-placeholder-count="12"><td class="{{c.cls}}">{{c.v}}</td></sc-for></tr>
+<sc-for list="{{x.cells}}" as="c" hint-placeholder-count="12"><td class="{{c.cls}}" data-k="{{c.k}}">{{c.v}}</td></sc-for></tr>
 </sc-for>
 <sc-if value="{{moreLeft}}" hint-placeholder-val="{{false}}"><tr class="more"><td colspan="30"><span class="spin" aria-hidden="true"></span>Loading more orders as you scroll · {{loadedLabel}}</td></tr></sc-if>
 <sc-if value="{{allLoaded}}" hint-placeholder-val="{{false}}"><tr class="more"><td colspan="30">All {{sm.n}} orders shown</td></tr></sc-if>
@@ -365,13 +382,20 @@ class Component extends DCLogic {
     const api = this.api(); if (!api || !api.session) return;
     try {
       const [reg, stock] = await Promise.all([api.register('/vouchers/purchase-orders', ['id','lineId','number','date','status','creditDays','partyName','agentName','brokerName','refNo','approvalNote','itemName','brand','lotNo','grade','rate','qty','doneQty','doneCount',
-        'deliveryPartyName','millName','remark','remark1','brokeragePct','brokerageRate','partyGroupName','orderPartyGroup','st24','lineStatus'], { view: 'lines', ...(await this.bookQuery('purchase-orders')) }), api.get('/reports/stock')]);
+        'deliveryPartyName','deliveryPartyId','partyId','millName','remark','remark1','brokeragePct','brokerageRate','partyGroupName','orderPartyGroup','st24','lineStatus'], { view: 'lines', ...(await this.bookQuery('purchase-orders')) }), api.get('/reports/stock')]);
       const stk = {}; stock.rows.forEach((r) => { stk[r.itemName] = (stk[r.itemName] || 0) + r.qty; });
       this.setState({ live: reg.data, liveStock: stk, err: null });
       // keep the order the user was on; otherwise open on the newest one so the bills panel is never empty
       const st0 = (n) => String(n || '').replace(/\/\d{2}-\d{2}$/, '');
       if (!this.state.focus || !reg.data.some((r) => st0(r.number) === this.state.focus)) this.setState({ focus: reg.data[0] ? st0(reg.data[0].number) : null });
     } catch (e) { this.setState({ err: api.message(e) }); }
+  }
+  /** the top Address panel of the focused order: party (or delivery party) details and the order's grade-wise rates */
+  async loadAi(id, pid) {
+    const api = this.api(); const k = id + ':' + (pid || ''); if (!api || !id || (this.state.ai || {})[k]) return;
+    this.setState({ ai: { ...(this.state.ai || {}), [k]: { loading: true } } });
+    try { const r = await api.get('/vouchers/purchase-orders/' + id + '/party-info', pid ? { partyId: pid } : undefined); this.setState({ ai: { ...(this.state.ai || {}), [k]: r } }); }
+    catch (e) { this.setState({ ai: { ...(this.state.ai || {}), [k]: { address: [api.message(e)], grades: [] } } }); }
   }
   async loadDd(id) {
     const api = this.api(); if (!api || !id || (this.state.dd || {})[id]) return;
@@ -492,7 +516,7 @@ class Component extends DCLogic {
     const LST = { PENDING_APPROVAL: 'Hold', DRAFT: 'Hold', OPEN: 'Pending', PARTIAL: 'Pending', COMPLETED: 'Clear', CANCELLED: 'Cancel', REJECTED: 'Cancel', LOCKED: 'Lock' };
     const ST24 = { PENDING: 'Pending', CLOSE: 'Clear', CANCEL: 'Cancel', LOCK: 'Lock' };
     const stOf = (r) => { const s0 = LST[r.status] || 'Pending'; if (s0 === 'Hold' || s0 === 'Cancel') return s0; if (r.st24 && ST24[r.st24]) return ST24[r.st24]; return r.lineStatus === 'CLOSED' && s0 === 'Pending' ? 'Clear' : s0; };
-    const fromLive0 = (r) => ({ id: r.id, lineId: r.lineId, no: r.number.replace(/\/\d{2}-\d{2}$/, ''), dt: r.date.split('-').reverse().join('-'), cr: r.creditDays, p: r.partyName, ag: r.agentName || r.brokerName || 'Direct', it: r.itemName || '', br: r.brand || '—', lot: r.lotNo || '—', gr: r.grade || '—', rate: r.rate, oq: r.qty, rq: r.doneQty, ref: r.refNo || '—', st: LST[r.status] || 'Pending', why: r.approvalNote || '', bc: r.doneCount });
+    const fromLive0 = (r) => ({ id: r.id, pid: r.partyId, lineId: r.lineId, no: r.number.replace(/\/\d{2}-\d{2}$/, ''), dt: r.date.split('-').reverse().join('-'), cr: r.creditDays, p: r.partyName, ag: r.agentName || r.brokerName || 'Direct', it: r.itemName || '', br: r.brand || '—', lot: r.lotNo || '—', gr: r.grade || '—', rate: r.rate, oq: r.qty, rq: r.doneQty, ref: r.refNo || '—', st: LST[r.status] || 'Pending', why: r.approvalNote || '', bc: r.doneCount });
     const fromLive = (r) => ({ ...fromLive0(r), st: stOf(r), ag: r.agentName || r.brokerName || '', br: r.brand || '', lot: r.lotNo || '', gr: r.grade || '', ref: r.refNo || '',
       dp: r.deliveryPartyName || '', sup: r.millName || '', g: r.orderPartyGroup || r.partyGroupName || '', rmk: r.remark || '', gRmk: r.remark1 || '', bPct: r.brokeragePct || '', bKg: r.brokerageRate || 0 });
     const DEMO = [
@@ -545,12 +569,12 @@ class Component extends DCLogic {
     const setOver = (nos, s) => { if (LIVE) { const LA = { Pending: 'approve', Clear: 'close', Cancelled: 'cancel' }; if (!LA[s]) { window.alert('Use Approve, Clear or Cancel here'); return; } const ids = D.filter((r) => nos.indexOf(r.no) >= 0).map((r) => r.id); const why = s === 'Cancelled' ? window.prompt('Reason?') : null; if (s === 'Cancelled' && !why) return; this.act(ids, LA[s], why || (s === 'Pending' ? 'Approved from register' : undefined)); return; } const o = { ...this.state.over }; nos.forEach((n) => { o[n] = s; }); this.setState({ over: o, sel: [], selAll: false, excl: [] }); };
     const rows = shown.map((r) => {
       const pq = Math.max(r.oq - r.rq, 0); const pct = r.oq ? Math.round(r.rq / r.oq * 100) : 0; const on = isSel(r.no); const ask = r.st === 'Hold'; const exp = r.no === this.state.focus; const nb = LIVE ? r.bc : mkBills(r, r.rq, 'GRN-', 6, 8).length;
-      const cells = COLS.map((c) => { const v0 = c.get ? c.get(r) : r[c.k]; const v = v0 == null || v0 === '' ? '' : (c.fmt ? c.fmt(v0) : v0); return { v, cls: c.r ? 'r' : '' }; });
+      const cells = COLS.map((c) => { const v0 = c.get ? c.get(r) : r[c.k]; const v = v0 == null || v0 === '' ? '' : (c.fmt ? c.fmt(v0) : v0); return { v, k: c.k, cls: c.r ? 'r' : '' }; });
       return { ...r, cells, rate: inr(r.rate, 2), oq: inr(r.oq, 3), rq: inr(r.rq, 3), pq: inr(pq, 3), bw: 'width: ' + pct + '%', sc: '--c: ' + (SC[r.st] || '#8F8F8F'), on, ask, show: !ask,
         rc: on || r.no === this.state.focus ? 'sel' : '',
         tog: () => SA ? this.setState({ excl: on ? EX.concat([r.no]) : EX.filter((x) => x !== r.no) }) : this.setState({ sel: on ? sel.filter((s) => s !== r.no) : sel.concat([r.no]) }),
         exp, bn: nb ? nb + (nb > 1 ? ' bills' : ' bill') : 'No bills', cc: exp ? 'cnt on' : 'cnt', chev: '',
-        focus: () => this.setState({ focus: r.no, bill: null }), rowClick: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; this.setState({ focus: r.no, bill: null }); }, open: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; try { window.localStorage.setItem('yf-view-po', JSON.stringify({ t: Date.now(), id: r.id, no: r.no, dt: r.dt, p: r.p, g: r.g || r.ag || '', it: r.it, br: r.br, lot: r.lot, gr: r.gr, rate: r.rate, oq: r.oq, dq: (r.dq ?? r.rq ?? 0), bk: r.bk || r.ref || '', stL: ({ Pending: 'Pending receipt', Hold: 'On hold', Clear: 'Clear', Cancelled: 'Cancelled' })[r.st] || r.st })); } catch (err) {} try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'PurchaseOrderList' + sfx + '.dc.html', label: 'Purchase order register' })); } catch (err) {} this.go('PurchaseOrderView' + sfx + '.dc.html'); }, ok: () => setOver([r.no], 'Pending'), no2: () => setOver([r.no], 'Cancelled') };
+        focus: () => this.setState({ focus: r.no, bill: null }), rowClick: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; const td = e && e.target && e.target.closest ? e.target.closest('td') : null; const ck = td ? td.getAttribute('data-k') : ''; this.setState({ focus: r.no, bill: null }); }, open: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; try { window.localStorage.setItem('yf-view-po', JSON.stringify({ t: Date.now(), id: r.id, no: r.no, dt: r.dt, p: r.p, g: r.g || r.ag || '', it: r.it, br: r.br, lot: r.lot, gr: r.gr, rate: r.rate, oq: r.oq, dq: (r.dq ?? r.rq ?? 0), bk: r.bk || r.ref || '', stL: ({ Pending: 'Pending receipt', Hold: 'On hold', Clear: 'Clear', Cancelled: 'Cancelled' })[r.st] || r.st })); } catch (err) {} try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'PurchaseOrderList' + sfx + '.dc.html', label: 'Purchase order register' })); } catch (err) {} this.go('PurchaseOrderView' + sfx + '.dc.html'); }, ok: () => setOver([r.no], 'Pending'), no2: () => setOver([r.no], 'Cancelled') };
     });
     const sum = (arr, k) => arr.reduce((a, r) => a + r[k], 0);
     const tot = { oq: inr(sum(vis, 'oq'), 3), rq: inr(sum(vis, 'rq'), 3), pq: inr(sum(vis, 'oq') - sum(vis, 'rq'), 3) };
@@ -571,6 +595,16 @@ class Component extends DCLogic {
     const fr = shown.concat(D).find((r) => r.no === this.state.focus);
     let f = { no: '', p: '', it: '', lot: '', ds: [], none: false, some: false, pq: '' };
     if (fr && LIVE) this.loadDd(fr.id);
+    // the old Address dock (FrmPendingPurOrder.GetPartyAddressDetails / lblGradeDetail)
+    let aiHidden = false; try { aiHidden = window.localStorage.getItem('yf-ol-addr') === '0'; } catch (e) {}
+    const aiPid = fr && LIVE ? fr.pid : null;
+    if (fr && LIVE && !aiHidden) this.loadAi(fr.id, aiPid);
+    const aiR = fr && LIVE ? (this.state.ai || {})[fr.id + ':' + (aiPid || '')] : null;
+    const aiSet = (v) => { try { window.localStorage.setItem('yf-ol-addr', v ? '1' : '0'); } catch (e) {} this.setState({ aiTick: Date.now() }); };
+    const ai = { show: !aiHidden, hidden: aiHidden, hide: () => aiSet(false), showIt: () => aiSet(true), loading: !!(aiR && aiR.loading),
+      addr: aiR && !aiR.loading ? aiR.address || [] : [], grades: aiR && !aiR.loading ? aiR.grades || [] : [],
+      noAddr: !(aiR && aiR.loading) && !(aiR && aiR.address && aiR.address.length), noGrades: !(aiR && aiR.grades && aiR.grades.length),
+      hint: fr ? (LIVE ? '' : 'Click an order to see its party here.') : 'Click an order to see its party here.' };
     // the old bottom panel: Purchase Details Agints Order No (old GetPurchaseDetail columns)
     const DDC = [['invNo', 'Invoice No'], ['invDate', 'Invoice Date'], ['partyName', 'Party Name'], ['chNo', 'Challan No'], ['chDate', 'Challan Date'], ['boxes', 'Total Cartton', 0], ['qty', 'Total Qty', 3],
       ['bookName', 'Book Name'], ['companyName', 'Company Name'], ['lot', 'Lot No'], ['boxType', 'Box Type'], ['grade', 'Grade Name'], ['itemName', 'Item Name'], ['rate', 'Rate', 2], ['ordRate', 'Ord.Rate', 2]];
@@ -613,7 +647,7 @@ class Component extends DCLogic {
     return {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 20) + 20 }); }, 400); } },
-      cf, sm, foot, dd, toExcel, theme, rows, tot, f, bulk, allOn,
+      ai, cf, sm, foot, dd, toExcel, theme, rows, tot, f, bulk, allOn,
       tabs: tabDefs.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
       tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 20 }),
       sideKey: 'po',

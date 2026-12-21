@@ -557,6 +557,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
 
   /* ------------------------------------------------------------ accounts */
   app.get('/api/vouchers/:slug/:id/delivery-details', read((ctx, req) => orderDelivery.deliveryDetails(ctx, idParam(req))));
+  app.get('/api/vouchers/:slug/:id/party-info', read((ctx, req) => orderDelivery.orderPartyInfo(ctx, idParam(req), Number(q(req).partyId) || undefined)));
   app.post('/api/vouchers/sales-orders/:id/update-all', write((ctx, req) => orderUpdate.updateAll(ctx, idParam(req), req.body)));
   app.get('/api/adjustment-module', read((ctx, req) => adjustModule.data(ctx, q(req))));
   app.post('/api/adjustment-module', write((ctx, req) => adjustModule.save(ctx, req.body)));

@@ -50,13 +50,20 @@ class Component extends DCLogic {
     const api = this.api(); if (!api || !api.session) return;
     try {
       const [reg, stock] = await Promise.all([api.register('/vouchers/sales-orders', ['id','lineId','number','date','status','creditDays','partyName','partyGroupName','orderPartyGroup','brokerName','itemName','itemCode','brand','lotNo','grade','rate','qty','doneQty','doneCount',
-        'deliveryPartyName','millName','remark','remark1','brokeragePct','brokerageRate','refNo','freightPct','salesPersonName','collectionPersonName','netRate','st24','lineStatus'], { view: 'lines', ...(await this.bookQuery('sales-orders')) }), api.get('/reports/stock')]);
+        'deliveryPartyName','deliveryPartyId','partyId','millName','remark','remark1','brokeragePct','brokerageRate','refNo','freightPct','salesPersonName','collectionPersonName','netRate','st24','lineStatus'], { view: 'lines', ...(await this.bookQuery('sales-orders')) }), api.get('/reports/stock')]);
       const stk = {}; stock.rows.forEach((r) => { stk[r.itemName] = (stk[r.itemName] || 0) + r.qty; });
       this.setState({ live: reg.data, liveStock: stk, err: null });
       // keep the order the user was on; otherwise open on the newest one so the bills panel is never empty
       const st0 = (n) => String(n || '').replace(/\/\d{2}-\d{2}$/, '');
       if (!this.state.focus || !reg.data.some((r) => st0(r.number) === this.state.focus)) this.setState({ focus: reg.data[0] ? st0(reg.data[0].number) : null });
     } catch (e) { this.setState({ err: api.message(e) }); }
+  }
+  /** the top Address panel of the focused order: party (or delivery party) details and the order's grade-wise rates */
+  async loadAi(id, pid) {
+    const api = this.api(); const k = id + ':' + (pid || ''); if (!api || !id || (this.state.ai || {})[k]) return;
+    this.setState({ ai: { ...(this.state.ai || {}), [k]: { loading: true } } });
+    try { const r = await api.get('/vouchers/sales-orders/' + id + '/party-info', pid ? { partyId: pid } : undefined); this.setState({ ai: { ...(this.state.ai || {}), [k]: r } }); }
+    catch (e) { this.setState({ ai: { ...(this.state.ai || {}), [k]: { address: [api.message(e)], grades: [] } } }); }
   }
   async loadDd(id) {
     const api = this.api(); if (!api || !id || (this.state.dd || {})[id]) return;
@@ -179,7 +186,7 @@ class Component extends DCLogic {
     // a line closed on its own (old Sals_Status CLOSE) is Clear though the order is still open; the old status word wins when it was kept
     const ST24 = { PENDING: 'Pending', CLOSE: 'Clear', CANCEL: 'Cancel', LOCK: 'Lock' };
     const stOf = (r) => { const s0 = LST[r.status] || 'Pending'; if (s0 === 'Hold' || s0 === 'Cancel') return s0; if (r.st24 && ST24[r.st24]) return ST24[r.st24]; return r.lineStatus === 'CLOSED' && s0 === 'Pending' ? 'Clear' : s0; };
-    const fromLive = (r) => ({ id: r.id, lineId: r.lineId, no: r.number.replace(/\/\d{2}-\d{2}$/, ''), dt: r.date.split('-').reverse().join('-'), cr: r.creditDays, p: r.partyName, g: r.orderPartyGroup || r.partyGroupName || '',
+    const fromLive = (r) => ({ id: r.id, pid: r.partyId, dpid: r.deliveryPartyId, lineId: r.lineId, no: r.number.replace(/\/\d{2}-\d{2}$/, ''), dt: r.date.split('-').reverse().join('-'), cr: r.creditDays, p: r.partyName, g: r.orderPartyGroup || r.partyGroupName || '',
       it: r.itemName || '', br: r.brand || '', lot: r.lotNo || '', gr: r.grade || '', rate: r.rate, oq: r.qty, dq: r.doneQty, bk: r.brokerName || '', st: stOf(r), bc: r.doneCount,
       dp: r.deliveryPartyName || '', gRmk: r.remark1 || '', rmk: r.remark || '', bPct: r.brokeragePct || '', bKg: r.brokerageRate || 0, sup: r.millName || '', ref: r.refNo || '', iid: r.itemCode || '',
       frt: r.freightPct || 0, spn: r.salesPersonName || '', col: r.collectionPersonName || '', nr: r.netRate || '' });
@@ -239,12 +246,12 @@ class Component extends DCLogic {
     const setSel = (s) => this.setState({ sel: s });
     const rows = shown.map((r) => {
       const pq = Math.max(r.oq - r.dq, 0); const pct = r.oq ? Math.round(r.dq / r.oq * 100) : 0; const on = isSel(r.no); const exp = r.no === this.state.focus; const nb = LIVE ? r.bc : mkBills(r, r.dq, 'SI-', 4, 3).length;
-      const cells = COLS.map((c) => { const v0 = c.get ? c.get(r) : r[c.k]; const v = v0 == null || v0 === '' ? '' : (c.fmt ? c.fmt(v0) : v0); return { v, cls: (c.r ? 'r' : '') + (c.k === 'no' ? ' lnk' : '') }; });
+      const cells = COLS.map((c) => { const v0 = c.get ? c.get(r) : r[c.k]; const v = v0 == null || v0 === '' ? '' : (c.fmt ? c.fmt(v0) : v0); return { v, k: c.k, cls: (c.r ? 'r' : '') + (c.k === 'no' ? ' lnk' : '') }; });
       return { ...r, cells, st: SN[r.st] || r.st, rate: inr(r.rate, 2), oq: inr(r.oq, 3), dq: inr(r.dq, 3), pq: inr(pq, 3), bw: 'width: ' + pct + '%', sc: '--c: ' + (SC[r.st] || '#8F8F8F'), on, rc: on || r.no === this.state.focus ? 'sel' : '',
         exp, bn: nb ? nb + (nb > 1 ? ' bills' : ' bill') : 'No bills', cc: exp ? 'cnt on' : 'cnt', chev: '',
         ask: r.st === 'Hold', show: r.st !== 'Hold', ok: () => (LIVE ? this.act([r.id], 'approve', 'Approved from register') : this.setState({ over: { ...this.state.over, [r.no]: 'Pending' } })),
         no2: () => { if (!LIVE) return this.setState({ over: { ...this.state.over, [r.no]: 'Cancelled' } }); const why = window.prompt('Reason for rejecting ' + r.no + '?'); if (why) this.act([r.id], 'reject', why); },
-        tog: () => SA ? this.setState({ excl: on ? EX.concat([r.no]) : EX.filter((x) => x !== r.no) }) : setSel(on ? sel.filter((s) => s !== r.no) : sel.concat([r.no])), focus: () => this.setState({ focus: r.no, bill: null }), rowClick: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; this.setState({ focus: r.no, bill: null }); }, open: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; try { window.localStorage.setItem('yf-view-so', JSON.stringify({ t: Date.now(), id: r.id, no: r.no, dt: r.dt, p: r.p, g: r.g || r.ag || '', it: r.it, br: r.br, lot: r.lot, gr: r.gr, rate: r.rate, oq: r.oq, dq: (r.dq ?? r.rq ?? 0), bk: r.bk || r.ref || '', stL: SN[r.st] || r.st })); } catch (err) {} try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'SalesOrderList' + sfx + '.dc.html', label: 'Sales order register' })); } catch (err) {} this.go('SalesOrderView' + sfx + '.dc.html'); } };
+        tog: () => SA ? this.setState({ excl: on ? EX.concat([r.no]) : EX.filter((x) => x !== r.no) }) : setSel(on ? sel.filter((s) => s !== r.no) : sel.concat([r.no])), focus: () => this.setState({ focus: r.no, bill: null }), rowClick: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; const td = e && e.target && e.target.closest ? e.target.closest('td') : null; const ck = td ? td.getAttribute('data-k') : ''; this._ap = ck === 'dp' && r.dpid ? 'dp' : 'p'; this.setState({ focus: r.no, bill: null }); }, open: (e) => { if (e && e.target && e.target.closest && e.target.closest('input,button,a,label,select')) return; try { window.localStorage.setItem('yf-view-so', JSON.stringify({ t: Date.now(), id: r.id, no: r.no, dt: r.dt, p: r.p, g: r.g || r.ag || '', it: r.it, br: r.br, lot: r.lot, gr: r.gr, rate: r.rate, oq: r.oq, dq: (r.dq ?? r.rq ?? 0), bk: r.bk || r.ref || '', stL: SN[r.st] || r.st })); } catch (err) {} try { window.localStorage.setItem('yf-back', JSON.stringify({ href: 'SalesOrderList' + sfx + '.dc.html', label: 'Sales order register' })); } catch (err) {} this.go('SalesOrderView' + sfx + '.dc.html'); } };
     });
     const sum = (arr, k) => arr.reduce((a, r) => a + r[k], 0);
     const tot = { oq: inr(sum(vis, 'oq'), 3), dq: inr(sum(vis, 'dq'), 3), pq: inr(sum(vis, 'oq') - sum(vis, 'dq'), 3) };
@@ -270,6 +277,16 @@ class Component extends DCLogic {
     const fr = shown.concat(D).find((r) => r.no === this.state.focus);
     let f = null;
     if (fr && LIVE) this.loadDd(fr.id);
+    // the old Address dock (FrmPendingPurOrder.GetPartyAddressDetails / lblGradeDetail)
+    let aiHidden = false; try { aiHidden = window.localStorage.getItem('yf-ol-addr') === '0'; } catch (e) {}
+    const aiPid = fr && LIVE ? (this._ap === 'dp' && fr.dpid ? fr.dpid : fr.pid) : null;
+    if (fr && LIVE && !aiHidden) this.loadAi(fr.id, aiPid);
+    const aiR = fr && LIVE ? (this.state.ai || {})[fr.id + ':' + (aiPid || '')] : null;
+    const aiSet = (v) => { try { window.localStorage.setItem('yf-ol-addr', v ? '1' : '0'); } catch (e) {} this.setState({ aiTick: Date.now() }); };
+    const ai = { show: !aiHidden, hidden: aiHidden, hide: () => aiSet(false), showIt: () => aiSet(true), loading: !!(aiR && aiR.loading),
+      addr: aiR && !aiR.loading ? aiR.address || [] : [], grades: aiR && !aiR.loading ? aiR.grades || [] : [],
+      noAddr: !(aiR && aiR.loading) && !(aiR && aiR.address && aiR.address.length), noGrades: !(aiR && aiR.grades && aiR.grades.length),
+      hint: fr ? (LIVE ? '' : 'Click an order to see its party here.') : 'Click an order to see its party here.' };
     // the old bottom panel: Delivery Details Agints Order No (its schedules, in the old columns)
     const DDC = [['scheduleNo', 'Schedule No'], ['scheduleDate', 'Schedule Date'], ['saleBillNo', 'Sale Bill No'], ['partyName', 'Party Name'], ['deliveryParty', 'Delivery Party'], ['purchaseNo', 'Purchase No'], ['purChNo', 'Pur Ch No'],
       ['boxes', 'Total Cartton', 0], ['qty', 'Total Qty', 3], ['bookName', 'Book Name'], ['transporter', 'Transpoter'], ['companyName', 'Company Name'], ['lot', 'Lot No'], ['grade', 'Grade'], ['lrNo', 'Lr No'], ['actChallanNo', 'Act Challan No'], ['actChallanDt', 'Act Challan Dt']];
@@ -312,7 +329,7 @@ class Component extends DCLogic {
     return {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 20) + 20 }); }, 400); } },
-      cf, sm, foot, dd, toExcel, theme, rows, groups, tot, f: f || { no: '', p: '', it: '', lot: '', ds: [], none: false, some: false, pq: '' },
+      ai, cf, sm, foot, dd, toExcel, theme, rows, groups, tot, f: f || { no: '', p: '', it: '', lot: '', ds: [], none: false, some: false, pq: '' },
       tabs: tabDefs.map(([k, l, n]) => ({ k, l, n: inr(n, 0), ol: l + ' (' + inr(n, 0) + ')', c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })),
       // the status filter, as a dropdown in the header
       tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 20 }),
@@ -483,6 +500,78 @@ class SalesOrderListView extends Component {
                       </div>
                     </>
                   ) : null}
+                  {' '}
+                  {v.ai?.show ? (
+                    <>
+                      <section className="oaddr" aria-label="Address">
+                        <div className="oah">
+                          <span>
+                            Address
+                          </span>
+                          <button type="button" className="oax" onClick={v.ai?.hide} title="Hide the address panel" aria-label="Hide the address panel">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                              <path d="m18 15-6-6-6 6" />
+                            </svg>
+                          </button>
+                        </div>
+                        <div className="oab">
+                          <div className="oal">
+                            {v.ai?.loading ? (
+                              <>
+                                <span className="oam">
+                                  Loading…
+                                </span>
+                              </>
+                            ) : null}
+                            {(v.ai?.addr || []).map((t, $index) => (
+                              <Fragment key={$index}>
+                                <div className="oat">
+                                  {t}
+                                </div>
+                              </Fragment>
+                            ))}
+                            {v.ai?.noAddr ? (
+                              <>
+                                <span className="oam">
+                                  {v.ai?.hint}
+                                </span>
+                              </>
+                            ) : null}
+                          </div>
+                          <div className="oag">
+                            <div className="oagh">
+                              Grade Detail
+                            </div>
+                            {(v.ai?.grades || []).map((t, $index) => (
+                              <Fragment key={$index}>
+                                <div className="oat">
+                                  {t}
+                                </div>
+                              </Fragment>
+                            ))}
+                            {v.ai?.noGrades ? (
+                              <>
+                                <span className="oam">
+                                  —
+                                </span>
+                              </>
+                            ) : null}
+                          </div>
+                        </div>
+                      </section>
+                    </>
+                  ) : null}
+                  {' '}
+                  {v.ai?.hidden ? (
+                    <>
+                      <button type="button" className="oashow" onClick={v.ai?.showIt} title="Show the address panel">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                        Address
+                      </button>
+                    </>
+                  ) : null}
                   <div className="tw" onScroll={v.onScroll}>
                     <table className="cft">
                       <thead>
@@ -581,7 +670,7 @@ class SalesOrderListView extends Component {
                               </td>
                               {(x?.cells || []).map((c, $index) => (
                                 <Fragment key={$index}>
-                                  <td className={c?.cls}>
+                                  <td className={c?.cls} data-k={c?.k}>
                                     {c?.v}
                                   </td>
                                 </Fragment>

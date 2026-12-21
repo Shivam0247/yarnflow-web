@@ -1535,7 +1535,7 @@ export async function listDocs(ctx: Ctx, def: TypeDef, qy: ListQuery) {
                where c.${col} in (select id from base) and cv.type in ${consumers} and cv.status <> 'CANCELLED' group by 1)
       select v.id, v.number, v.date, v.status, v.due_date as "dueDate", v.credit_days as "creditDays", v.party_id as "partyId",
              p.name as "partyName", p.city as "partyCity", pg.name as "partyGroupName", b.name as "brokerName", sp.name as "salesPersonName",
-             m.name as "millName", ag.name as "agentName", dpl.name as "deliveryPartyName", v.delivery_address as "deliveryAddress", v.lr_no as "lrNo", v.ref_no as "refNo", v.ref_name as "refName", v.approval_note as "approvalNote", v.net_amount as "netAmount", v.priority, v.exp_delivery_date as "expDeliveryDate",
+             m.name as "millName", ag.name as "agentName", dpl.name as "deliveryPartyName", dpl.id as "deliveryPartyId", v.delivery_address as "deliveryAddress", v.lr_no as "lrNo", v.ref_no as "refNo", v.ref_name as "refName", v.approval_note as "approvalNote", v.net_amount as "netAmount", v.priority, v.exp_delivery_date as "expDeliveryDate",
              v.remark, v.brokerage_rate as "brokerageRate", v.brokerage_type as "brokerageType", v.extra->>'brokeragePct' as "brokeragePct",
              coalesce(nullif(v.extra->>'partyGroup', ''), pg.name) as "orderPartyGroup", v.book_id as "bookId",
              l.id as "lineId", l.line_no as "lineNo", l.item_id as "itemId", i.name as "itemName", i.denier, i.code as "itemCode",

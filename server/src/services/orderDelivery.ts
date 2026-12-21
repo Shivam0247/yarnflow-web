@@ -88,3 +88,46 @@ export async function purchaseLineDeliveries(ctx: Ctx, lineId: number) {
       lot: x.lot ?? '', grade: x.grade ?? '', lrNo: x.lrNo ?? '', actChallanNo: x.actChallanNo ?? '', actChallanDt: x.actChallanDt ?? '' }))
   };
 }
+
+/**
+ * The old order Show Record list's top "Address" panel (FrmPendingPurOrder.GetPartyAddressDetails and the
+ * FocusedRowChanged grade lines). Left, the clicked party's details in the old three lines:
+ *   <office address>  Mo: <mobile>  Contact Person : <contact>  Email : <email>
+ *   Party Group : <party group>  Gst No : <gstin>
+ *   Group : <account group>  Collection Person : <collection person> Sales Person : <the order's sales person>
+ * Right, "Grade Detail": the order's grade-wise rates (old QuotationSubSMst), one "Grade : X Rate : Y" line each.
+ */
+export async function orderPartyInfo(ctx: Ctx, id: number, partyId?: number) {
+  const o = (await ctx.db.execute<{ type: string; party_id: number | null; sp: string | null }>(sql`
+    select v.type, v.party_id, sp.name as sp from vouchers v left join persons sp on sp.id = v.sales_person_id
+    where v.id = ${id} and v.company_id = ${ctx.companyId} and v.type in ('SALES_ORDER', 'PURCHASE_ORDER')`)).rows[0];
+  if (!o) throw notFound('Order not found');
+  const pid = partyId || o.party_id;
+  const s = (x: unknown) => String(x ?? '');
+  let address: string[] = [];
+  if (pid) {
+    const p = (await ctx.db.execute<Record<string, unknown>>(sql`
+      select p.address1, p.mobile, p.contact_person, p.email, p.gstin, pg.name as pgroup, g.name as grp, cp.name as coll
+      from accounts p left join persons pg on pg.id = p.party_group_id left join account_groups g on g.id = p.group_id
+      left join persons cp on cp.id = p.collection_person_id
+      where p.id = ${pid} and p.company_id = ${ctx.companyId}`)).rows[0];
+    if (p) address = [
+      s(p.address1) + '  Mo: ' + s(p.mobile) + '  Contact Person : ' + s(p.contact_person) + '  Email : ' + s(p.email),
+      'Party Group : ' + s(p.pgroup) + '  Gst No : ' + s(p.gstin),
+      'Group : ' + s(p.grp) + '  Collection Person : ' + s(p.coll) + ' Sales Person : ' + s(o.sp)
+    ];
+  }
+  // every grade-wise rate of the order's lines, in line order; the grade code is the old one (or G<id> for a new grade)
+  const rb = (await ctx.db.execute<{ grade: string | null; rate: string | null }>(sql`
+    select x->>'SalSS_Grade' as grade, x->>'SalSS_Rate' as rate
+    from voucher_lines l cross join lateral jsonb_array_elements(case when jsonb_typeof(l.extra->'rateBreakup') = 'array' then l.extra->'rateBreakup' else '[]'::jsonb end) with ordinality as e(x, n)
+    where l.voucher_id = ${id} order by l.line_no, l.id, e.n`)).rows;
+  let grades: string[] = [];
+  if (rb.length) {
+    const mv = (await ctx.db.execute<{ code: string; name: string }>(sql`
+      select coalesce(legacy_code, 'G' || id) as code, trim(name) as name from master_values where company_id = ${ctx.companyId} and kind = 'GRADE'`)).rows;
+    const nm = new Map(mv.map((r) => [r.code, r.name]));
+    grades = rb.map((r) => 'Grade : ' + (r.grade ? nm.get(r.grade) ?? '' : '') + ' Rate : ' + String(Number(r.rate) || 0));
+  }
+  return { address, grades };
+}
