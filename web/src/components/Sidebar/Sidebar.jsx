@@ -8,9 +8,15 @@ import CSS from './Sidebar.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); let o = null, ss = null; try { o = JSON.parse(window.localStorage.getItem('yf-sb-open') || 'null'); ss = JSON.parse(window.localStorage.getItem('yf-sb-secs') || 'null'); } catch (e) {} this.state = { open: Array.isArray(o) ? o : null, secShut: Array.isArray(ss) ? ss : [], col: null }; }
-  componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {} }
-  componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
+  constructor(p) { super(p); let o = null, ss = null; try { o = JSON.parse(window.localStorage.getItem('yf-sb-open') || 'null'); ss = JSON.parse(window.localStorage.getItem('yf-sb-secs') || 'null'); } catch (e) {} this.state = { open: Array.isArray(o) ? o : null, secShut: Array.isArray(ss) ? ss : [], col: null, q: '', qi: 0, pop: null }; }
+  /** pinned menus (ids); the daily ones until the user pins their own */
+  favs() { if (this.state.fav) return this.state.fav; try { const v = JSON.parse(window.localStorage.getItem('yf-sb-fav') || 'null'); if (Array.isArray(v)) return v; } catch (e) {} return ['tx/sales/Sale Bill', 'tx/pur/Purchase Bill', 'tx/bank/Bank Receipt', 'tx/bank/Bank Payment', 'rep/r-ledger/Ledger', 'rep/r-out/Outstanding']; }
+  componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
+    // Ctrl+K (Cmd+K) finds a menu from anywhere; Esc closes an open menu panel
+    this._key = (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (this.state.col) this.setCol(false); this.setState({ pop: null, orgOpen: false }); setTimeout(() => { try { const i = document.getElementById('yf-sb-q'); i.focus(); i.select(); } catch (x) {} }, 40); return; }
+      if (e.key === 'Escape' && this.state.pop) { e.preventDefault(); this.setState({ pop: null }); } };
+    try { window.addEventListener('keydown', this._key); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
   toggleTheme() {
     const t = (this.props.theme ?? 'dark') === 'light' ? 'dark' : 'light';
     try { window.localStorage.setItem('yf-theme', t); window.dispatchEvent(new Event('yf-theme')); } catch (e) {}
@@ -184,45 +190,105 @@ class Component extends DCLogic {
       'Transaction Lock': Rr(3, 11, 18, 11) + 'M7 11V7a5 5 0 0 1 10 0v4', 'SMS Template': Rr(5, 2, 14, 20) + 'M12 18h.01', 'Year End Process': CAL + 'M9 16l2 2 4-4'
     };
     const ico = (l, dflt) => IC[l] || IC[dflt] || LIST;
-    // a section folds as a whole (FILE, MASTER, TRANSACTION …); which are folded is kept across screens
-    const secShut = this.state.secShut || [];
-    const secTgl = (k) => () => { const cur = secShut.indexOf(k) >= 0 ? secShut.filter((x) => x !== k) : secShut.concat([k]); try { window.localStorage.setItem('yf-sb-secs', JSON.stringify(cur)); } catch (e) {} this.setState({ secShut: cur }); };
-    const secs = SECS.map(([title, ic, groups]) => ({
-      t: title.replace('&', '').toUpperCase(), ip: ico(ic), so: secShut.indexOf(ic) < 0, st: secTgl(ic),
-      sc: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (secShut.indexOf(ic) < 0 ? ' transform: rotate(90deg);' : ''),
-      groups: groups.filter((gr) => gr[2] ? gr[2].some((it) => canSee(it[5])) : canSee(gr[5])).map((gr) => {
-        const [k, label, items] = gr; const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
-        const icons = { ip: ico(label, ic) };
-        if (!items) {
-          const [, , , page, kind, , key] = gr;
-          return { ...icons, leaf: true, grp: false, l: label, h: LH(page), s: top + (key && key === this.props.active ? on : ''), go: (e) => { if (!page && e) e.preventDefault(); pick(kind); }, o: false, c: '', t: () => {}, items: [] };
-        }
-        return { ...icons, leaf: false, grp: true, l: label, o: isOpen, h: '#', go: () => {}, s: grpS(hasActive, isOpen),
-          c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''), t: tgl(k),
-          items: items.filter((it) => canSee(it[5])).map(([l, page, nPage, key, kind]) => {
-            const act = kind && kind.indexOf('act:') === 0;
-            // the list keeps its own view; a line with no register of its own opens its entry form on the form it is for
-            const listKind = nPage ? (kind === 'ordHold' ? kind : '') : kind;
-            return { l, ip: ico(l, k), h: LH(page), soon: false, tt: '',
-              s: (page || act ? sub + (key && key === this.props.active ? subOn : '') : off) + ' flex: 1; min-width: 0;' + (act ? ' cursor: pointer;' : ''),
-              go: (e) => { if (!page) { e.preventDefault(); } pick(listKind); },
-              nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.toLowerCase(), ngo: () => pick(kind && kind !== 'ordHold' ? kind : '') };
-          }) };
-      })
-    })).filter((x) => x.groups.length > 0);
-    const n = {
-      dash: top + (active === 'dash' ? on : ''), desk: top + (active === 'desk' ? on : ''), appr: top + (active === 'appr' ? on : ''),
-      mast: top + (masterKeys.indexOf(active) >= 0 ? on : ''), set: top + (active === 'set' ? on : ''), help: top,
-      wa: top + (active === 'wa' ? on : ''), ewb: top + (active === 'ewb' ? on : ''), mail: top + (active === 'mail' ? on : ''), waBadge: 'font-size: 11px; color: var(--t3, #8F8F8F)'
+    const nav = (href) => { if (!href || href === '#') return; try { const el = document.createElement('a'); el.href = href; el.style.display = 'none'; document.body.appendChild(el); el.click(); el.remove(); } catch (e) {} };
+    const done = () => this.setState({ pop: null, q: '', qi: 0, orgOpen: false });
+    // every menu line once, with the path it sits on (Transaction › Sale), for the panels, favourites and search
+    const fav = this.favs();
+    const favT = (id) => (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } const cur = this.favs(); const nx = cur.indexOf(id) >= 0 ? cur.filter((x) => x !== id) : cur.concat([id]); try { window.localStorage.setItem('yf-sb-fav', JSON.stringify(nx)); } catch (x) {} this.setState({ fav: nx }); };
+    const ALL = []; const byId = {}; const secOf = {}; const curOf = {};
+    const mk = (sec, secT, grpK, grpT, l, page, nPage, key, kind, code, leaf) => {
+      if (!canSee(code)) return null;
+      const id = sec + '/' + grpK + (leaf ? '' : '/' + l);
+      const act = kind && kind.indexOf('act:') === 0;
+      const live = !!(page || act || kind);
+      // the list keeps its own view; a line with no register of its own opens its entry form on the form it is for
+      const listKind = leaf ? kind : nPage ? (kind === 'ordHold' ? kind : '') : kind;
+      const on = !!key && key === this.props.active;
+      if (key) { secOf[key] = sec; if (!curOf[key]) curOf[key] = l; }
+      const run = () => { done(); pick(listKind); nav(page ? LH(page) : ''); };
+      const isFav = fav.indexOf(id) >= 0;
+      const x = { id, l, ip: ico(l, leaf ? sec : grpK), h: page ? LH(page) : '#', path: leaf ? secT : secT + ' › ' + grpT, words: (l + ' ' + grpT + ' ' + secT).toLowerCase(), on, run,
+        go: (e) => { if (!page && e) e.preventDefault(); done(); pick(listKind); },
+        nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.toLowerCase(), ngo: () => { pick(kind && kind !== 'ordHold' ? kind : ''); done(); },
+        star: favT(id), fav: isFav, ft: isFav ? 'Remove from favourites' : 'Add to favourites', sc: 'ysb-ib' + (isFav ? ' fav' : ''),
+        tip: l, cls: 'ysb-it' + (leaf ? ' lf' : '') + (on ? ' on' : '') + (live ? '' : ' dis'), fcls: 'ysb-it fv' + (on ? ' on' : ''), rc: 'ysb-ric' + (on ? ' on' : ''), showPath: false };
+      ALL.push(x); byId[id] = x; return x;
     };
+    const SEC = SECS.map(([title, sk, groups]) => {
+      const t = title.replace('&', '');
+      const gs = groups.map((gr) => {
+        const [k, label, items] = gr;
+        if (!items) { const x = mk(sk, t, k, label, label, gr[3], '', gr[6], gr[4], gr[5], true); return x ? { leaf: true, l: label, ip: ico(label, sk), items: [x] } : null; }
+        const xs = items.map(([l, page, nPage, key, kind, code]) => mk(sk, t, k, label, l, page, nPage, key, kind, code, false)).filter(Boolean);
+        return xs.length ? { leaf: false, l: label, ip: ico(label, sk), items: xs } : null;
+      }).filter(Boolean);
+      return { k: sk, t, ip: ico(sk), groups: gs };
+    }).filter((x) => x.groups.length);
+    // pages reached from inside a menu screen keep their menu lit
+    Object.assign(secOf, { pay: 'tx', soe: 'tx', poe: 'tx', disp: 'tx', acc: 'mast', grp: 'mast', yarn: 'mast', trn: 'mast', mast: 'mast' });
+    const curSec = secOf[this.props.active] || secOf[active] || '';
+    // the old File menu lives in the company menu (Open Company / Change Financial Year are the pickers there)
+    const fileSec = SEC.find((x) => x.k === 'file');
+    const fileItems = fileSec ? fileSec.groups.map((g) => g.items[0]).filter((x) => x.id !== 'file/f-open' && x.id !== 'file/f-fy' && x.id !== 'file/f-exit') : [];
+    const MENU = SEC.filter((x) => x.k !== 'file');
+    // the panel of one old menu: all its sub-menus side by side, the long ones split over columns
+    const popK = this.state.pop; const popSec = MENU.find((x) => x.k === popK);
+    const openSec = (k) => (e) => {
+      if (this.state.pop === k && e && e.type === 'click') return this.setState({ pop: null });
+      let pos = null;
+      try { const el = e.currentTarget; const r = el.getBoundingClientRect(); const nr = el.closest('nav').getBoundingClientRect(); pos = { top: r.top, left: nr.right, vw: window.innerWidth, vh: window.innerHeight }; } catch (x) {}
+      this.setState({ pop: k, pos, orgOpen: false });
+    };
+    let pop = null;
+    if (popSec) {
+      const rows = popSec.groups.reduce((a, g) => a + g.items.length + (g.leaf ? 0 : 1), 0);
+      const ncol = Math.max(1, Math.min(4, Math.ceil(rows / 13), popSec.groups.length));
+      const pos = this.state.pos || { top: 80, left: 236, vw: 1440, vh: 900 };
+      const want = ncol * 272 + 26;
+      const est = Math.ceil(rows / ncol) * 31 + Math.ceil(popSec.groups.length / ncol) * 24 + 96;
+      let st;
+      if (pos.vw < 761) st = 'left: 8px; right: 8px; top: 64px; max-height: calc(100vh - 72px);';
+      else { const left = pos.left + 8; const w = Math.min(want, pos.vw - left - 12); const top = Math.max(8, Math.min(pos.top - 14, pos.vh - est - 10)); st = 'left: ' + left + 'px; top: ' + top + 'px; width: ' + w + 'px; max-height: ' + (pos.vh - top - 10) + 'px;'; }
+      pop = { t: popSec.t, ip: popSec.ip, style: st, cs: 'column-count: ' + ncol + ';',
+        groups: popSec.groups.map((g) => ({ ...g, hd: !g.leaf, cls: 'ysb-grp' + (g.items.length <= 10 ? ' keep' : '') })) };
+    }
+    const secs = MENU.map((x) => {
+      const isCur = x.k === curSec; const po = popK === x.k;
+      return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : x.groups.map((g) => g.l).slice(0, 3).join(' · '),
+        cls: 'ysb-sec' + (isCur ? ' on' : '') + (po ? ' po' : ''), rc: 'ysb-ric' + (isCur ? ' on' : '') + (po ? ' po' : ''),
+        open: openSec(x.k), hov: (e) => { if (this.state.pop && this.state.pop !== x.k) openSec(x.k)(e); } };
+    });
+    // favourites, in the order pinned
+    const favs = fav.map((id) => byId[id]).filter(Boolean);
+    // search: every word must match the menu, its sub-menu or the main menu; menu names starting with the words first
+    const q = String(this.state.q || '').trim().toLowerCase();
+    let res = [];
+    if (q) {
+      const ws = q.split(/\s+/);
+      res = ALL.filter((x) => ws.every((w) => x.words.indexOf(w) >= 0))
+        .map((x) => { const ll = x.l.toLowerCase(); return [x, ll.indexOf(q) === 0 ? 0 : ll.indexOf(q) >= 0 ? 1 : ws.every((w) => ll.indexOf(w) >= 0) ? 2 : 3]; })
+        .sort((a, b) => a[1] - b[1]).map((r) => r[0]).slice(0, 40);
+    }
+    const qi = Math.min(this.state.qi || 0, Math.max(0, res.length - 1));
+    const resV = res.map((x, i) => ({ ...x, showPath: true, tip: x.path, cls: x.cls + (i === qi ? ' hi' : '') }));
+    this._res = res; this._qi = qi;
+    const onQKey = (e) => {
+      const k = e.key;
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); const n = this._res.length; if (!n) return; this.setState({ qi: (this._qi + (k === 'ArrowDown' ? 1 : n - 1)) % n }); return; }
+      if (k === 'Enter') { e.preventDefault(); const x = this._res[this._qi]; if (x) { x.run(); try { e.target.blur(); } catch (z) {} } return; }
+      if (k === 'Escape') { e.preventDefault(); if (this.state.q) this.setState({ q: '', qi: 0 }); else try { e.target.blur(); } catch (z) {} }
+    };
+    const n = {};
+    const nc = { dash: 'ysb-row' + (active === 'dash' ? ' on' : ''), desk: 'ysb-row' + (active === 'desk' ? ' on' : ''),
+      ewb: 'ysb-tile' + (active === 'ewb' ? ' on' : ''), wa: 'ysb-tile' + (active === 'wa' ? ' on' : ''), mail: 'ysb-tile' + (active === 'mail' ? ' on' : '') };
+    const rc = { dash: 'ysb-ric' + (active === 'dash' ? ' on' : ''), desk: 'ysb-ric' + (active === 'desk' ? ' on' : ''), search: 'ysb-ric',
+      ewb: 'ysb-ric' + (active === 'ewb' ? ' on' : ''), wa: 'ysb-ric' + (active === 'wa' ? ' on' : ''), mail: 'ysb-ric' + (active === 'mail' ? ' on' : '') };
     const h = { ewb: L('EwayBills'), dash: L('Main'), desk: L('ManageDesk'), appr: L('Approvals'), mast: L('Masters'), wa: L('WhatsApp'), mail: L('Email'), set: L('Settings') };
     const col = !!this.state.col;
-    const cb = 'width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 0; padding: 0; background: transparent; color: var(--t2, #B5B5B5); cursor: pointer; text-decoration: none;';
-    const cOn = ' background: var(--s3, #2C2C2C); color: var(--t1, #EDEDED);';
-    const c = { btn: cb, dash: cb + (active === 'dash' ? cOn : ''), mast: cb + (masterKeys.indexOf(active) >= 0 ? cOn : ''), wa: cb + (active === 'wa' ? cOn : ''), mail: cb + (active === 'mail' ? cOn : '') };
-    ['sales', 'pur', 'bank', 'jv'].forEach((k) => { c[k] = cb + (owner[active] === k ? cOn : ''); c[k + 'Go'] = () => this.setCol(false, k); });
-    // the rail's report buttons open the old report groups
-    [['acc', 'r-ledger'], ['inv', 'r-stock'], ['rep', 'r-reg']].forEach(([k, grp]) => { c[k] = cb + (owner[active] === grp ? cOn : ''); c[k + 'Go'] = () => this.setCol(false, grp); });
+    const menu = { fileItems, secs, favs, noFav: favs.length === 0, pop, hasPop: !!pop, closePop: () => this.setState({ pop: null }),
+      q: this.state.q || '', noQ: !q, searching: !!q, res: resV, noRes: !!q && res.length === 0, resLabel: res.length ? res.length + (res.length === 1 ? ' MENU' : ' MENUS') : 'RESULTS',
+      onQ: (e) => this.setState({ q: e.target.value, qi: 0, pop: null }), onQKey, clearQ: () => this.setState({ q: '', qi: 0 }),
+      searchOpen: () => { this.setCol(false); setTimeout(() => { try { document.getElementById('yf-sb-q').focus(); } catch (e) {} }, 60); }, nc, rc };
     const isLight = (this.props.theme ?? 'dark') === 'light';
     // company / FY / user — live from the session in the app, sample data on the design canvas
     const api = typeof window !== 'undefined' ? window.YF_API : null;
@@ -249,7 +315,7 @@ class Component extends DCLogic {
         pick: () => { if (api && ses) { api.switchCompany(comp.id, f.id); reload(); } else this.setState({ fid: f.id, orgOpen: false }); } })),
       signOut: () => { if (api && ses) api.logout(); else this.setState({ orgOpen: false }); }
     };
-    return { org, secs, n, h, c, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
+    return { ...menu, org, n, h, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
   }
 }
 
@@ -262,8 +328,8 @@ class SidebarView extends Component {
         <style>{CSS}</style>
       {v.col ? (
         <>
-          <nav className="sbc" aria-label="Main (collapsed)" style={{"width":"100%","minHeight":"100%","boxSizing":"border-box","background":"var(--sb, #1B1B1B)","color":"var(--t1, #EDEDED)","padding":"10px 0 12px","display":"flex","flexDirection":"column","alignItems":"center","gap":"4px","fontFamily":"Inter, system-ui, sans-serif"}}>
-            <button type="button" onClick={v.expand} title="Expand menu" aria-label="Expand menu" style={{"width":"40px","height":"40px","border":"0","padding":"0","borderRadius":"10px","background":"linear-gradient(135deg, #F59E0B, #EA580C)","display":"grid","placeItems":"center","cursor":"pointer","marginBottom":"10px"}}>
+          <nav className="sbc ysb ysb-rail" aria-label="Main (collapsed)">
+            <button type="button" className="ysb-logo" onClick={v.expand} title="Expand menu" aria-label="Expand menu">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
                 <path d="M5.5 6.5c4.5.5 9 4.5 10.5 12" />
@@ -272,108 +338,72 @@ class SidebarView extends Component {
               </svg>
             </button>
             {' '}
-            <DcLink href={v.h?.dash} title="Dashboard" aria-label="Dashboard" style={sx(v.c?.dash)}>
+            <DcLink href={v.h?.dash} className={v.rc?.dash} title="Dashboard" aria-label="Dashboard">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="7" height="9" x="3" y="3" rx="1" />
-                <rect width="7" height="5" x="14" y="3" rx="1" />
-                <rect width="7" height="9" x="14" y="12" rx="1" />
-                <rect width="7" height="5" x="3" y="16" rx="1" />
+                <path d="M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM14 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM14 13a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM3 17a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
               </svg>
             </DcLink>
             {' '}
-            <span style={{"width":"24px","height":"1px","background":"var(--bd2, #383838)","margin":"6px 0"}} />
-            {' '}
-            <button type="button" onClick={v.c?.salesGo} title="Sale" aria-label="Sale" style={sx(v.c?.sales)}>
+            <DcLink href={v.h?.desk} className={v.rc?.desk} title="Manage Desk" aria-label="Manage Desk">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="8" cy="21" r="1" />
-                <circle cx="19" cy="21" r="1" />
-                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+                <path d="M3 3h18v4H3zM3 11h18M3 15h18M3 19h18M9 7v14" />
+              </svg>
+            </DcLink>
+            {' '}
+            <span className="ysb-div" />
+            {' '}
+            <button type="button" className={v.rc?.search} onClick={v.searchOpen} title="Search menu (Ctrl+K)" aria-label="Search menu">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3" />
               </svg>
             </button>
             {' '}
-            <button type="button" onClick={v.c?.purGo} title="Purchase" aria-label="Purchase" style={sx(v.c?.pur)}>
+            {(v.favs || []).map((x, $index) => (
+              <Fragment key={$index}>
+                <DcLink href={x?.h} onClick={x?.go} className={x?.rc} title={x?.l} aria-label={x?.l}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={x?.ip} />
+                  </svg>
+                </DcLink>
+              </Fragment>
+            ))}
+            {' '}
+            <span className="ysb-div" />
+            {' '}
+            {(v.secs || []).map((sec, $index) => (
+              <Fragment key={$index}>
+                <button type="button" className={sec?.rc} onClick={sec?.open} onMouseEnter={sec?.hov} title={sec?.t} aria-label={sec?.t} aria-expanded={sec?.po}>
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={sec?.ip} />
+                  </svg>
+                </button>
+              </Fragment>
+            ))}
+            {' '}
+            <span className="ysb-div" />
+            {' '}
+            <DcLink href={v.h?.ewb} className={v.rc?.ewb} title="E-Invoice" aria-label="E-Invoice">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M9 15l2 2 4-4" />
               </svg>
-            </button>
+            </DcLink>
             {' '}
-            <button type="button" onClick={v.c?.bankGo} title="Bank" aria-label="Bank" style={sx(v.c?.bank)}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 21h18" />
-                <path d="M3 10h18" />
-                <path d="m12 3 9 7H3Z" />
-                <path d="M6 10v8" />
-                <path d="M10 10v8" />
-                <path d="M14 10v8" />
-                <path d="M18 10v8" />
-              </svg>
-            </button>
-            {' '}
-            <button type="button" onClick={v.c?.jvGo} title="Journal Entries" aria-label="Journal Entries" style={sx(v.c?.jv)}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                <path d="M9 15h6" />
-                <path d="M12 12v6" />
-              </svg>
-            </button>
-            {' '}
-            <span style={{"width":"24px","height":"1px","background":"var(--bd2, #383838)","margin":"6px 0"}} />
-            {' '}
-            <button type="button" onClick={v.c?.accGo} title="Account Ledger" aria-label="Account Ledger" style={sx(v.c?.acc)}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-              </svg>
-            </button>
-            {' '}
-            <button type="button" onClick={v.c?.invGo} title="Stock" aria-label="Stock" style={sx(v.c?.inv)}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m7.5 4.27 9 5.15" />
-                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                <path d="m3.3 7 8.7 5 8.7-5" />
-                <path d="M12 22V12" />
-              </svg>
-            </button>
-            {' '}
-            <button type="button" onClick={v.c?.repGo} title="Registers" aria-label="Registers" style={sx(v.c?.rep)}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 3v18h18" />
-                <path d="M18 17V9" />
-                <path d="M13 17V5" />
-                <path d="M8 17v-3" />
-              </svg>
-            </button>
-            {' '}
-            <span style={{"width":"24px","height":"1px","background":"var(--bd2, #383838)","margin":"6px 0"}} />
-            {' '}
-            <DcLink href={v.h?.wa} title="WhatsApp" aria-label="WhatsApp" style={sx(v.c?.wa)}>
+            <DcLink href={v.h?.wa} className={v.rc?.wa} title="Whats App" aria-label="Whats App">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-                <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
               </svg>
             </DcLink>
             {' '}
-            <DcLink href={v.h?.mail} title="Email" aria-label="Email" style={sx(v.c?.mail)}>
+            <DcLink href={v.h?.mail} className={v.rc?.mail} title="Email" aria-label="Email">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="20" height="16" x="2" y="4" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
               </svg>
             </DcLink>
-            {' '}
-            <DcLink href={v.h?.mast} title="Masters" aria-label="Masters" style={sx(v.c?.mast)}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="7" height="7" x="3" y="3" rx="1" />
-                <rect width="7" height="7" x="14" y="3" rx="1" />
-                <rect width="7" height="7" x="14" y="14" rx="1" />
-                <rect width="7" height="7" x="3" y="14" rx="1" />
-              </svg>
-            </DcLink>
-            <div style={{"flex":"1","minHeight":"20px"}} />
-            <button type="button" onClick={v.toggleTheme} title={v.themeLabel} aria-label="Switch between dark and light mode" style={sx(v.c?.btn)}>
+            <div style={{"flex":"1","minHeight":"16px"}} />
+            <button type="button" className="ysb-ric" onClick={v.toggleTheme} title={v.themeLabel} aria-label="Switch between dark and light mode">
               {v.isDark ? (
                 <>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="4" />
                     <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
                   </svg>
@@ -381,18 +411,16 @@ class SidebarView extends Component {
               ) : null}
               {v.isLight ? (
                 <>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
                   </svg>
                 </>
               ) : null}
             </button>
             {' '}
-            <button type="button" onClick={v.expand} title="Expand menu" aria-label="Expand menu" style={sx(v.c?.btn)}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-                <path d="M21 19V5" />
-                <path d="m11 6 6 6-6 6" />
-                <path d="M17 12H3" />
+            <button type="button" className="ysb-ric" onClick={v.expand} title="Expand menu" aria-label="Expand menu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 19V5M11 6l6 6-6 6M17 12H3" />
               </svg>
             </button>
           </nav>
@@ -401,9 +429,9 @@ class SidebarView extends Component {
       {' '}
       {v.exp ? (
         <>
-          <nav aria-label="Main" style={{"width":"100%","minHeight":"100%","boxSizing":"border-box","background":"var(--sb, #1B1B1B)","color":"var(--t1, #EDEDED)","padding":"10px 10px 12px","display":"flex","flexDirection":"column","gap":"2px","fontFamily":"Inter, system-ui, sans-serif","fontSize":"14px","lineHeight":"20px"}}>
-            <button type="button" onClick={v.org?.toggle} aria-expanded={v.org?.open} title="Switch company or financial year" style={{"display":"flex","alignItems":"center","gap":"10px","width":"100%","padding":"6px","borderRadius":"10px","background":"transparent","border":"0","cursor":"pointer","textAlign":"left","font":"inherit","color":"inherit","marginBottom":"6px"}}>
-              <span style={{"width":"36px","height":"36px","borderRadius":"9px","background":"linear-gradient(135deg, #F59E0B, #EA580C)","display":"grid","placeItems":"center","flex":"none"}}>
+          <nav className="ysb ysb-main" aria-label="Main">
+            <button type="button" className="ysb-org" onClick={v.org?.toggle} aria-expanded={v.org?.open} title="Open Company / Change Financial Year">
+              <span className="ysb-logo sm">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" />
                   <path d="M5.5 6.5c4.5.5 9 4.5 10.5 12" />
@@ -413,15 +441,15 @@ class SidebarView extends Component {
               </span>
               {' '}
               <span style={{"flex":"1","minWidth":"0"}}>
-                <span style={{"display":"block","fontSize":"15px","fontWeight":"600","whiteSpace":"nowrap","overflow":"hidden","textOverflow":"ellipsis"}}>
+                <span className="ysb-on">
                   {v.org?.name}
                 </span>
-                <span style={{"display":"block","fontSize":"12px","color":"var(--t2, #B5B5B5)"}}>
+                <span className="ysb-os">
                   {v.org?.sub}
                 </span>
               </span>
               {' '}
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{"color":"var(--t3, #8F8F8F)"}}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{"color":"var(--t3, #8F8F8F)","flex":"none"}}>
                 <path d="m7 15 5 5 5-5" />
                 <path d="m7 9 5-5 5 5" />
               </svg>
@@ -429,31 +457,33 @@ class SidebarView extends Component {
             {' '}
             {v.org?.open ? (
               <>
-                <div role="menu" style={{"margin":"0 0 8px","padding":"6px","borderRadius":"10px","border":"1px solid var(--bd2, #383838)","background":"var(--s1, #1E1E1E)","boxShadow":"0 12px 30px rgba(0,0,0,.25)","fontSize":"13px"}}>
-                  <div style={{"padding":"6px 8px 4px","fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)"}}>
-                    COMPANY
+                <div role="menu" className="ysb-orgm">
+                  <div className="ysb-mh">
+                    OPEN COMPANY
                   </div>
-                  {(v.org?.companies || []).map((co, $index) => (
-                    <Fragment key={$index}>
-                      <button type="button" role="menuitemradio" aria-checked={co?.on} onClick={co?.pick} style={sx(co?.s)}>
-                        <span style={{"flex":"1","minWidth":"0","overflow":"hidden","textOverflow":"ellipsis","whiteSpace":"nowrap"}}>
-                          {co?.name}
-                        </span>
-                        <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
-                          {co?.city}
-                        </span>
-                        {co?.on ? (
-                          <>
-                            <span style={{"color":"#3B82F6"}}>
-                              ✓
-                            </span>
-                          </>
-                        ) : null}
-                      </button>
-                    </Fragment>
-                  ))}
-                  <div style={{"padding":"10px 8px 4px","fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)"}}>
-                    FINANCIAL YEAR
+                  <div className="ysb-cos">
+                    {(v.org?.companies || []).map((co, $index) => (
+                      <Fragment key={$index}>
+                        <button type="button" role="menuitemradio" aria-checked={co?.on} onClick={co?.pick} style={sx(co?.s)}>
+                          <span style={{"flex":"1","minWidth":"0","overflow":"hidden","textOverflow":"ellipsis","whiteSpace":"nowrap"}}>
+                            {co?.name}
+                          </span>
+                          <span style={{"fontSize":"11px","color":"var(--t3, #8F8F8F)"}}>
+                            {co?.city}
+                          </span>
+                          {co?.on ? (
+                            <>
+                              <span style={{"color":"#F59E0B"}}>
+                                ✓
+                              </span>
+                            </>
+                          ) : null}
+                        </button>
+                      </Fragment>
+                    ))}
+                  </div>
+                  <div className="ysb-mh">
+                    CHANGE FINANCIAL YEAR
                   </div>
                   <div style={{"display":"flex","flexWrap":"wrap","gap":"4px","padding":"0 4px 4px"}}>
                     {(v.org?.fys || []).map((f, $index) => (
@@ -464,7 +494,18 @@ class SidebarView extends Component {
                       </Fragment>
                     ))}
                   </div>
-                  <div style={{"height":"1px","background":"var(--bd, #262626)","margin":"6px 0"}} />
+                  <div className="ysb-hr" />
+                  {(v.fileItems || []).map((x, $index) => (
+                    <Fragment key={$index}>
+                      <DcLink href={x?.h} onClick={x?.go} className="ysb-mi">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d={x?.ip} />
+                        </svg>
+                        {x?.l}
+                      </DcLink>
+                    </Fragment>
+                  ))}
+                  <div className="ysb-hr" />
                   <div style={{"display":"flex","alignItems":"center","gap":"8px","padding":"6px 8px"}}>
                     <span style={{"width":"26px","height":"26px","borderRadius":"50%","background":"var(--s3, #2E2E2E)","display":"grid","placeItems":"center","fontSize":"12px","fontWeight":"600","flex":"none"}}>
                       {v.org?.ini}
@@ -473,7 +514,7 @@ class SidebarView extends Component {
                       <span style={{"display":"block","fontWeight":"500"}}>
                         {v.org?.user}
                       </span>
-                      <span style={{"display":"block","fontSize":"11.5px","color":"var(--t3, #8F8F8F)"}}>
+                      <span style={{"display":"block","fontSize":"11.5px","color":"var(--t3, #8F8F8F)","overflow":"hidden","textOverflow":"ellipsis"}}>
                         {v.org?.email}
                       </span>
                     </span>
@@ -481,198 +522,329 @@ class SidebarView extends Component {
                       {v.org?.role}
                     </span>
                   </div>
-                  <button type="button" onClick={v.org?.signOut} style={{"display":"flex","alignItems":"center","gap":"8px","width":"100%","height":"32px","padding":"0 8px","border":"0","borderRadius":"7px","background":"transparent","color":"#F87171","font":"inherit","cursor":"pointer","textAlign":"left"}}>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                      <path d="m16 17 5-5-5-5" />
-                      <path d="M21 12H9" />
+                  <button type="button" onClick={v.org?.signOut} className="ysb-mi ysb-exit">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
                     </svg>
-                    Sign out
+                    Exit
                   </button>
                 </div>
               </>
             ) : null}
             {' '}
-            <label style={{"display":"flex","alignItems":"center","gap":"8px","height":"34px","padding":"0 10px","borderRadius":"8px","background":"var(--s2, #262626)","color":"var(--t3, #8F8F8F)","marginBottom":"8px"}}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
+            <label className="ysb-q">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3" />
               </svg>
-              {' '}
-              <input type="search" aria-label="Search menus and records" placeholder="Search menu or record" style={{"flex":"1","minWidth":"0","border":"0","outline":"0","background":"transparent","font":"inherit","fontSize":"13px","color":"var(--t1, #EDEDED)"}} />
+              <input id="yf-sb-q" type="search" autoComplete="off" aria-label="Search menu" placeholder="Search menu…" value={v.q} onChange={v.onQ} onKeyDown={v.onQKey} />
+              {v.noQ ? (
+                <>
+                  <kbd>
+                    Ctrl K
+                  </kbd>
+                </>
+              ) : null}
+              {v.searching ? (
+                <>
+                  <button type="button" className="ysb-qx" onClick={v.clearQ} aria-label="Clear search">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M18 6 6 18M6 6l12 12" />
+                    </svg>
+                  </button>
+                </>
+              ) : null}
             </label>
             {' '}
-            <DcLink href={v.h?.dash} style={sx(v.n?.dash)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <rect width="7" height="9" x="3" y="3" rx="1" />
-                <rect width="7" height="5" x="14" y="3" rx="1" />
-                <rect width="7" height="9" x="14" y="12" rx="1" />
-                <rect width="7" height="5" x="3" y="16" rx="1" />
-              </svg>
-              Dashboard
-            </DcLink>
-            {' '}
-            <DcLink href={v.h?.desk} style={sx(v.n?.desk)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M3 3h18v4H3z" />
-                <path d="M3 11h18" />
-                <path d="M3 15h18" />
-                <path d="M3 19h18" />
-                <path d="M9 7v14" />
-              </svg>
-              Manage Desk
-            </DcLink>
-            {' '}
-            <DcLink href={v.h?.ewb} style={sx(v.n?.ewb)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-                <path d="m9 15 2 2 4-4" />
-              </svg>
-              E-Invoice
-            </DcLink>
-            {' '}
-            <DcLink href={v.h?.wa} style={sx(v.n?.wa)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-                <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Whats App
-              </span>
-              <span style={sx(v.n?.waBadge)}>
-                {v.waN}
-              </span>
-            </DcLink>
-            {' '}
-            <DcLink href={v.h?.mail} style={sx(v.n?.mail)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <rect width="20" height="16" x="2" y="4" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-              <span style={{"flex":"1"}}>
-                Email
-              </span>
-            </DcLink>
-            {' '}
-            {(v.secs || []).map((sec, $index) => (
-              <Fragment key={$index}>
-                <button type="button" onClick={sec?.st} aria-expanded={sec?.so} style={{"display":"flex","alignItems":"center","gap":"8px","width":"100%","border":"0","background":"transparent","cursor":"pointer","fontFamily":"inherit","fontSize":"11px","fontWeight":"600","letterSpacing":".06em","color":"var(--t3, #8F8F8F)","padding":"14px 10px 4px","textAlign":"left"}}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                    <path d={sec?.ip} />
-                  </svg>
-                  <span style={{"flex":"1"}}>
-                    {sec?.t}
-                  </span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(sec?.sc)}>
-                    <path d="m9 18 6-6-6-6" />
-                  </svg>
-                </button>
+            {v.searching ? (
+              <>
+                <div className="ysb-cap">
+                  {v.resLabel}
+                </div>
+                {(v.res || []).map((x, $index) => (
+                  <Fragment key={$index}>
+                    <div className={x?.cls}>
+                      <DcLink className="ysb-l" href={x?.h} onClick={x?.go} title={x?.tip}>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d={x?.ip} />
+                        </svg>
+                        <span className="ysb-tw">
+                          <span className="ysb-tx">
+                            {x?.l}
+                          </span>
+                          {x?.showPath ? (
+                            <>
+                              <span className="ysb-pth">
+                                {x?.path}
+                              </span>
+                            </>
+                          ) : null}
+                        </span>
+                      </DcLink>
+                      <button type="button" className={x?.sc} title={x?.ft} aria-label={x?.ft} onClick={x?.star}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M11.53 2.3a.53.53 0 0 1 .95 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z" />
+                        </svg>
+                      </button>
+                      {x?.nw ? (
+                        <>
+                          <DcLink className="ysb-ib nw" href={x?.nh} onClick={x?.ngo} title={x?.nt} aria-label={x?.nt}>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M12 5v14M5 12h14" />
+                            </svg>
+                          </DcLink>
+                        </>
+                      ) : null}
+                    </div>
+                  </Fragment>
+                ))}
                 {' '}
-                {sec?.so ? (
+                {v.noRes ? (
                   <>
-                    {(sec?.groups || []).map((g, $index) => (
-                      <Fragment key={$index}>
-                        {g?.leaf ? (
-                          <>
-                            <DcLink href={g?.h} style={sx(g?.s)} onClick={g?.go}>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d={g?.ip} />
-                              </svg>
-                              <span style={{"flex":"1"}}>
-                                {g?.l}
-                              </span>
-                            </DcLink>
-                          </>
-                        ) : null}
-                        {' '}
-                        {g?.grp ? (
-                          <>
-                            <button type="button" style={sx(g?.s)} onClick={g?.t} aria-expanded={g?.o}>
-                              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                                <path d={g?.ip} />
-                              </svg>
-                              <span style={{"flex":"1"}}>
-                                {g?.l}
-                              </span>
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true" style={sx(g?.c)}>
-                                <path d="m9 18 6-6-6-6" />
-                              </svg>
-                            </button>
-                            {' '}
-                            {g?.o ? (
-                              <>
-                                <div style={{"margin":"2px 0 6px 18px","paddingLeft":"10px","borderLeft":"1px solid var(--bd2, #383838)","display":"flex","flexDirection":"column","gap":"1px"}}>
-                                  {(g?.items || []).map((x, $index) => (
-                                    <Fragment key={$index}>
-                                      <div style={{"display":"flex","alignItems":"center","gap":"2px"}}>
-                                        <DcLink href={x?.h} style={sx(x?.s)} onClick={x?.go} title={x?.tt}>
-                                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t3, #8F8F8F)"}}>
-                                            <path d={x?.ip} />
-                                          </svg>
-                                          <span style={{"flex":"1","overflow":"hidden","textOverflow":"ellipsis","whiteSpace":"nowrap"}}>
-                                            {x?.l}
-                                          </span>
-                                        </DcLink>
-                                        {x?.nw ? (
-                                          <>
-                                            <DcLink href={x?.nh} onClick={x?.ngo} title={x?.nt} aria-label={x?.nt} style={{"flex":"none","width":"26px","height":"26px","display":"grid","placeItems":"center","borderRadius":"6px","color":"var(--t3, #8F8F8F)","textDecoration":"none","fontSize":"16px","lineHeight":"1"}}>
-                                              +
-                                            </DcLink>
-                                          </>
-                                        ) : null}
-                                      </div>
-                                    </Fragment>
-                                  ))}
-                                </div>
-                              </>
-                            ) : null}
-                          </>
-                        ) : null}
-                      </Fragment>
-                    ))}
+                    <div className="ysb-empty">
+                      No menu matches “{v.q}”.
+                    </div>
                   </>
                 ) : null}
-              </Fragment>
-            ))}
-            <div style={{"flex":"1","minHeight":"20px"}} />
-            <button type="button" onClick={v.toggleTheme} title="Switch between dark and light mode" style={sx(`${v.n?.set ?? ""} width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit`)}>
-              {v.isDark ? (
-                <>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                  </svg>
-                </>
-              ) : null}
-              {v.isLight ? (
-                <>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-                  </svg>
-                </>
-              ) : null}
-              {v.themeLabel}
-            </button>
+                <div className="ysb-tip">
+                  ↑ ↓ to move · Enter to open · Esc to clear
+                </div>
+              </>
+            ) : null}
             {' '}
-            <DcLink href="#" style={sx(v.n?.help)}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"flex":"none","color":"var(--t2, #B5B5B5)"}}>
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <path d="M12 17h.01" />
-              </svg>
-              {"Help & Support"}
-            </DcLink>
-            {' '}
-            <button type="button" onClick={v.collapse} title="Collapse menu" style={{"display":"flex","alignItems":"center","gap":"10px","height":"36px","padding":"0 10px","borderRadius":"8px","background":"transparent","border":"0","color":"var(--t1, #EDEDED)","font":"inherit","cursor":"pointer","textAlign":"left"}}>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true" style={{"color":"var(--t2, #B5B5B5)"}}>
-                <path d="M3 19V5" />
-                <path d="m13 6-6 6 6 6" />
-                <path d="M7 12h14" />
-              </svg>
-              Collapse
-            </button>
+            {v.noQ ? (
+              <>
+                <DcLink href={v.h?.dash} className={v.nc?.dash}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM14 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM14 13a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM3 17a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+                  </svg>
+                  <span>
+                    Dashboard
+                  </span>
+                </DcLink>
+                {' '}
+                <DcLink href={v.h?.desk} className={v.nc?.desk}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 3h18v4H3zM3 11h18M3 15h18M3 19h18M9 7v14" />
+                  </svg>
+                  <span>
+                    Manage Desk
+                  </span>
+                </DcLink>
+                <div className="ysb-tiles">
+                  <DcLink href={v.h?.ewb} className={v.nc?.ewb}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M9 15l2 2 4-4" />
+                    </svg>
+                    <span>
+                      E-Invoice
+                    </span>
+                  </DcLink>
+                  {' '}
+                  <DcLink href={v.h?.wa} className={v.nc?.wa}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+                    </svg>
+                    <span>
+                      Whats App
+                    </span>
+                  </DcLink>
+                  {' '}
+                  <DcLink href={v.h?.mail} className={v.nc?.mail}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                    </svg>
+                    <span>
+                      Email
+                    </span>
+                  </DcLink>
+                </div>
+                <div className="ysb-cap">
+                  <span style={{"flex":"1"}}>
+                    FAVOURITES
+                  </span>
+                </div>
+                {(v.favs || []).map((x, $index) => (
+                  <Fragment key={$index}>
+                    <div className={x?.fcls}>
+                      <DcLink className="ysb-l" href={x?.h} onClick={x?.go} title={x?.path}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d={x?.ip} />
+                        </svg>
+                        <span className="ysb-tx">
+                          {x?.l}
+                        </span>
+                      </DcLink>
+                      {x?.nw ? (
+                        <>
+                          <DcLink className="ysb-ib nw" href={x?.nh} onClick={x?.ngo} title={x?.nt} aria-label={x?.nt}>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M12 5v14M5 12h14" />
+                            </svg>
+                          </DcLink>
+                        </>
+                      ) : null}
+                      <button type="button" className="ysb-ib rm" onClick={x?.star} title="Remove from favourites" aria-label={`Remove ${x?.l ?? ""} from favourites`}>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  </Fragment>
+                ))}
+                {' '}
+                {v.noFav ? (
+                  <>
+                    <div className="ysb-empty">
+                      Click the ☆ next to any menu to pin it here.
+                    </div>
+                  </>
+                ) : null}
+                <div className="ysb-cap">
+                  MENU
+                </div>
+                {(v.secs || []).map((sec, $index) => (
+                  <Fragment key={$index}>
+                    <button type="button" className={sec?.cls} onClick={sec?.open} onMouseEnter={sec?.hov} aria-expanded={sec?.po} aria-haspopup="menu">
+                      <span className="ysb-icb">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d={sec?.ip} />
+                        </svg>
+                      </span>
+                      <span className="ysb-tt">
+                        <span className="ysb-t1">
+                          {sec?.t}
+                        </span>
+                        <span className="ysb-t2">
+                          {sec?.sub}
+                        </span>
+                      </span>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ysb-chev">
+                        <path d="M9 18l6-6-6-6" />
+                      </svg>
+                    </button>
+                  </Fragment>
+                ))}
+              </>
+            ) : null}
+            <div style={{"flex":"1","minHeight":"18px"}} />
+            <div className="ysb-foot">
+              <button type="button" className="ysb-fb" onClick={v.toggleTheme} title="Switch between dark and light mode">
+                {v.isDark ? (
+                  <>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                  </>
+                ) : null}
+                {v.isLight ? (
+                  <>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                    </svg>
+                  </>
+                ) : null}
+                <span>
+                  {v.themeLabel}
+                </span>
+              </button>
+              {' '}
+              <button type="button" className="ysb-fb" onClick={v.collapse} title="Collapse menu">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 19V5M13 6l-6 6 6 6M7 12h14" />
+                </svg>
+                <span>
+                  Collapse
+                </span>
+              </button>
+            </div>
           </nav>
+        </>
+      ) : null}
+      {' '}
+      {v.hasPop ? (
+        <>
+          <div className="ysb-back" onClick={v.closePop} aria-hidden="true" />
+          <div className="ysb-pop" style={sx(v.pop?.style)} role="menu" aria-label={v.pop?.t}>
+            <div className="ysb-ph">
+              <span className="ysb-icb">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={v.pop?.ip} />
+                </svg>
+              </span>
+              <span className="ysb-pt">
+                {v.pop?.t}
+              </span>
+              <span style={{"flex":"1"}} />
+              <kbd>
+                Esc
+              </kbd>
+              <button type="button" className="ysb-ib keep" onClick={v.closePop} title="Close" aria-label="Close">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <div className="ysb-cols">
+              <div className="ysb-mc" style={sx(v.pop?.cs)}>
+                {(v.pop?.groups || []).map((g, $index) => (
+                  <Fragment key={$index}>
+                    <div className={g?.cls}>
+                      {g?.hd ? (
+                        <>
+                          <div className="ysb-gh">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d={g?.ip} />
+                            </svg>
+                            <span>
+                              {g?.l}
+                            </span>
+                          </div>
+                        </>
+                      ) : null}
+                      {(g?.items || []).map((x, $index) => (
+                        <Fragment key={$index}>
+                          <div className={x?.cls}>
+                            <DcLink className="ysb-l" href={x?.h} onClick={x?.go} title={x?.tip}>
+                              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d={x?.ip} />
+                              </svg>
+                              <span className="ysb-tw">
+                                <span className="ysb-tx">
+                                  {x?.l}
+                                </span>
+                                {x?.showPath ? (
+                                  <>
+                                    <span className="ysb-pth">
+                                      {x?.path}
+                                    </span>
+                                  </>
+                                ) : null}
+                              </span>
+                            </DcLink>
+                            <button type="button" className={x?.sc} title={x?.ft} aria-label={x?.ft} onClick={x?.star}>
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M11.53 2.3a.53.53 0 0 1 .95 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z" />
+                              </svg>
+                            </button>
+                            {x?.nw ? (
+                              <>
+                                <DcLink className="ysb-ib nw" href={x?.nh} onClick={x?.ngo} title={x?.nt} aria-label={x?.nt}>
+                                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M12 5v14M5 12h14" />
+                                  </svg>
+                                </DcLink>
+                              </>
+                            ) : null}
+                          </div>
+                        </Fragment>
+                      ))}
+                    </div>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          </div>
         </>
       ) : null}
       </>

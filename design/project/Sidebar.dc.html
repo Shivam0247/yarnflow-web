@@ -12,83 +12,194 @@
 <style>body{margin:0}
 /* sidebar keeps to the window height and scrolls on its own (page content can be taller) */
 @media (min-width:761px){.app>.sbw{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--bd2) transparent;z-index:15}}
-.fit .app>.sbw{position:relative;height:auto}</style>
+.fit .app>.sbw{position:relative;height:auto}
+/* ---- menu ---- */
+.app>.sbw:has(.ysb-pop){z-index:80!important;position:relative}
+@media (min-width:761px){.app>.sbw:has(.ysb-pop){position:sticky}}
+.ysb{width:100%;min-height:100%;box-sizing:border-box;background:var(--sb,#1B1B1B);color:var(--t1,#EDEDED);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;display:flex;flex-direction:column;position:relative;z-index:2}
+.ysb-main{padding:10px 10px 10px;gap:1px}
+.ysb-rail{padding:10px 0 12px;align-items:center;gap:3px}
+.ysb svg{flex:none}
+.ysb-logo{width:40px;height:40px;border:0;padding:0;border-radius:10px;background:linear-gradient(135deg,#F59E0B,#EA580C);display:grid;place-items:center;cursor:pointer;margin-bottom:8px;flex:none}
+.ysb-logo.sm{width:34px;height:34px;border-radius:9px;margin:0;cursor:inherit}
+.ysb-ric{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;border:0;padding:0;background:transparent;color:var(--t2,#B5B5B5);cursor:pointer;text-decoration:none;position:relative}
+.ysb-ric:hover{background:var(--s2,#262626);color:var(--t1,#EDEDED)}
+.ysb-ric.on{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED)}
+.ysb-ric.on::before{content:'';position:absolute;left:-12px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:#F59E0B}
+.ysb-ric.po{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED);box-shadow:inset 0 0 0 1px var(--bd2,#383838)}
+.ysb-div{width:24px;height:1px;background:var(--bd2,#383838);margin:6px 0;flex:none}
+.ysb-org{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border-radius:10px;background:transparent;border:0;cursor:pointer;text-align:left;font:inherit;color:inherit;margin-bottom:4px}
+.ysb-org:hover{background:var(--s2,#262626)}
+.ysb-on{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ysb-os{display:block;font-size:12px;color:var(--t3,#8F8F8F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ysb-orgm{margin:0 0 8px;padding:6px;border-radius:10px;border:1px solid var(--bd2,#383838);background:var(--s1,#1E1E1E);box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px}
+.ysb-mh{padding:8px 8px 4px;font-size:10.5px;font-weight:600;letter-spacing:.06em;color:var(--t3,#8F8F8F)}
+.ysb-cos{max-height:216px;overflow-y:auto;scrollbar-width:thin}
+.ysb-hr{height:1px;background:var(--bd,#262626);margin:6px 0}
+.ysb-mi{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--t1,#EDEDED);font:inherit;cursor:pointer;text-align:left;text-decoration:none;box-sizing:border-box}
+.ysb-mi:hover{background:var(--s2,#262626)}
+.ysb-mi svg{color:var(--t2,#B5B5B5)}
+.ysb-exit,.ysb-exit svg{color:#F87171}
+.ysb-q{display:flex;align-items:center;gap:8px;height:36px;padding:0 6px 0 10px;border-radius:9px;background:var(--s2,#262626);color:var(--t3,#8F8F8F);margin:2px 0 8px;border:1px solid transparent;box-sizing:border-box}
+.ysb-q:focus-within{border-color:#F59E0B;background:var(--s1,#1E1E1E)}
+.ysb-q input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:13px;color:var(--t1,#EDEDED)}
+.ysb-q input::-webkit-search-cancel-button{display:none}
+.ysb kbd,.ysb-pop kbd{font:inherit;font-size:10.5px;line-height:16px;padding:0 5px;border-radius:5px;border:1px solid var(--bd2,#383838);color:var(--t3,#8F8F8F);white-space:nowrap}
+.ysb-qx{width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--t3,#8F8F8F);display:grid;place-items:center;cursor:pointer;padding:0}
+.ysb-qx:hover{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED)}
+.ysb-row{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;font-size:14px;color:var(--t1,#EDEDED);text-decoration:none;position:relative;box-sizing:border-box}
+.ysb-row svg{color:var(--t2,#B5B5B5)}
+.ysb-row:hover{background:var(--s2,#262626)}
+.ysb-row.on{background:var(--s3,#2C2C2C);font-weight:500}
+.ysb-row.on::before,.ysb-sec.on::before,.ysb-it.on::before{content:'';position:absolute;left:-10px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:#F59E0B}
+.ysb-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 4px}
+.ysb-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:56px;border-radius:10px;background:var(--s1,#1E1E1E);border:1px solid var(--bd,#262626);color:var(--t2,#B5B5B5);font-size:11.5px;line-height:14px;text-decoration:none;box-sizing:border-box}
+.ysb-tile:hover{color:var(--t1,#EDEDED);border-color:var(--bd2,#383838);background:var(--s2,#262626)}
+.ysb-tile.on{color:var(--t1,#EDEDED);border-color:#F59E0B}
+.ysb-cap{display:flex;align-items:center;font-size:10.5px;font-weight:600;letter-spacing:.07em;color:var(--t3,#8F8F8F);padding:14px 10px 5px}
+.ysb-empty{font-size:12px;line-height:17px;color:var(--t3,#8F8F8F);padding:4px 10px 6px}
+.ysb-tip{font-size:11px;color:var(--t3,#8F8F8F);padding:10px 10px 0}
+.ysb-sec{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 8px 4px 6px;border-radius:10px;border:0;background:transparent;color:var(--t1,#EDEDED);font:inherit;cursor:pointer;text-align:left;position:relative;box-sizing:border-box}
+.ysb-sec .ysb-icb,.ysb-ph .ysb-icb{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--s2,#262626);color:var(--t2,#B5B5B5);flex:none}
+.ysb-sec .ysb-tt{flex:1;min-width:0;display:flex;flex-direction:column}
+.ysb-sec .ysb-t1{font-size:14px;line-height:18px;font-weight:500}
+.ysb-sec .ysb-t2{font-size:11.5px;line-height:15px;color:var(--t3,#8F8F8F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ysb-sec .ysb-chev{color:var(--t3,#8F8F8F);transition:transform .15s}
+.ysb-sec:hover{background:var(--s2,#262626)}
+.ysb-sec:hover .ysb-icb{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED)}
+.ysb-sec.on .ysb-icb{background:rgba(245,158,11,.16);color:#F59E0B}
+.ysb-sec.po{background:var(--s3,#2C2C2C)}
+.ysb-sec.po .ysb-chev{transform:translateX(2px);color:var(--t1,#EDEDED)}
+.ysb-it{display:flex;align-items:center;gap:1px;border-radius:7px;position:relative}
+.ysb-it .ysb-l{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:31px;padding:0 8px;font-size:13px;color:var(--t2,#B5B5B5);text-decoration:none;border-radius:7px}
+.ysb-it .ysb-l svg{color:var(--t3,#8F8F8F)}
+.ysb-it .ysb-tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ysb-it .ysb-tw{flex:1;min-width:0;display:flex;flex-direction:column;padding:4px 0}
+.ysb-it .ysb-pth{font-size:11px;line-height:14px;color:var(--t3,#8F8F8F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ysb-it:hover,.ysb-it.hi{background:var(--s2,#262626)}
+.ysb-it:hover .ysb-l,.ysb-it.hi .ysb-l{color:var(--t1,#EDEDED)}
+.ysb-it:hover .ysb-l svg{color:var(--t2,#B5B5B5)}
+.ysb-it.on{background:var(--s3,#2C2C2C)}
+.ysb-it.on .ysb-l{color:var(--t1,#EDEDED);font-weight:500}
+.ysb-it.on .ysb-l svg{color:#F59E0B}
+.ysb-it.fv .ysb-l{font-size:13.5px;color:var(--t1,#EDEDED);min-height:34px;padding:0 10px}
+.ysb-it.fv .ysb-l svg{color:var(--t2,#B5B5B5)}
+.ysb-it.lf .ysb-l{color:var(--t1,#EDEDED);font-weight:600;font-size:12.5px}
+.ysb-it.lf .ysb-l svg{color:var(--t2,#B5B5B5)}
+.ysb-it.dis .ysb-l{opacity:.45;cursor:default}
+.ysb-ib{width:26px;height:26px;display:grid;place-items:center;border-radius:6px;border:0;padding:0;background:transparent;color:var(--t3,#8F8F8F);cursor:pointer;text-decoration:none;flex:none;opacity:0;transition:opacity .1s}
+.ysb-ib.nw{opacity:.55}
+.ysb-it:hover .ysb-ib,.ysb-it.hi .ysb-ib,.ysb-ib.keep,.ysb-ib:focus-visible{opacity:1}
+.ysb-ib:hover{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED)}
+.ysb-ib.fav{opacity:1;color:#F59E0B}
+.ysb-ib.fav svg{fill:currentColor}
+.ysb-ib.fav:hover{color:#F59E0B}
+.ysb-foot{display:flex;gap:4px;border-top:1px solid var(--bd,#262626);padding-top:8px}
+.ysb-fb{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--t2,#B5B5B5);font:inherit;font-size:12.5px;cursor:pointer}
+.ysb-fb:hover{background:var(--s2,#262626);color:var(--t1,#EDEDED)}
+.ysb-back{position:fixed;inset:0;z-index:1;background:rgba(0,0,0,.22);animation:ysbf .12s ease-out}
+.ysb-pop{position:fixed;z-index:3;box-sizing:border-box;display:flex;flex-direction:column;background:var(--s1,#1E1E1E);color:var(--t1,#EDEDED);border:1px solid var(--bd2,#383838);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.38);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;overflow:hidden;animation:ysbp .14s ease-out}
+.ysb-ph{display:flex;align-items:center;gap:10px;padding:12px 12px 10px 14px;border-bottom:1px solid var(--bd,#262626)}
+.ysb-ph .ysb-icb{background:rgba(245,158,11,.16);color:#F59E0B}
+.ysb-ph .ysb-pt{font-size:15px;font-weight:600}
+.ysb-cols{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 12px 6px;scrollbar-width:thin}
+.ysb-mc{column-gap:14px}
+.ysb-grp{margin:0 0 12px;padding:0 0 2px}
+.ysb-grp.keep{break-inside:avoid}
+.ysb-gh{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--t3,#8F8F8F);padding:4px 8px 4px}
+.ysb-gh svg{color:var(--t3,#8F8F8F)}
+@keyframes ysbp{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@keyframes ysbf{from{opacity:0}to{opacity:1}}
+</style>
 </helmet>
 <sc-if value="{{col}}" hint-placeholder-val="{{false}}">
-<nav class="sbc" aria-label="Main (collapsed)" style="width: 100%; min-height: 100%; box-sizing: border-box; background: var(--sb, #1B1B1B); color: var(--t1, #EDEDED); padding: 10px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: Inter, system-ui, sans-serif">
-<button type="button" onClick="{{expand}}" title="Expand menu" aria-label="Expand menu" style="width: 40px; height: 40px; border: 0; padding: 0; border-radius: 10px; background: linear-gradient(135deg, #F59E0B, #EA580C); display: grid; place-items: center; cursor: pointer; margin-bottom: 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.5 6.5c4.5.5 9 4.5 10.5 12"/><path d="M3.4 10.5c4 0 7.8 3.2 8.8 10"/><path d="M9.5 3.3c3.5 2 6.6 6 7.6 11.6"/></svg></button>
-<a href="{{h.dash}}" title="Dashboard" aria-label="Dashboard" style="{{c.dash}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></a>
-<span style="width: 24px; height: 1px; background: var(--bd2, #383838); margin: 6px 0"></span>
-<button type="button" onClick="{{c.salesGo}}" title="Sale" aria-label="Sale" style="{{c.sales}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></button>
-<button type="button" onClick="{{c.purGo}}" title="Purchase" aria-label="Purchase" style="{{c.pur}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg></button>
-<button type="button" onClick="{{c.bankGo}}" title="Bank" aria-label="Bank" style="{{c.bank}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M3 10h18"/><path d="m12 3 9 7H3Z"/><path d="M6 10v8"/><path d="M10 10v8"/><path d="M14 10v8"/><path d="M18 10v8"/></svg></button>
-<button type="button" onClick="{{c.jvGo}}" title="Journal Entries" aria-label="Journal Entries" style="{{c.jv}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg></button>
-<span style="width: 24px; height: 1px; background: var(--bd2, #383838); margin: 6px 0"></span>
-<button type="button" onClick="{{c.accGo}}" title="Account Ledger" aria-label="Account Ledger" style="{{c.acc}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></button>
-<button type="button" onClick="{{c.invGo}}" title="Stock" aria-label="Stock" style="{{c.inv}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></button>
-<button type="button" onClick="{{c.repGo}}" title="Registers" aria-label="Registers" style="{{c.rep}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></button>
-<span style="width: 24px; height: 1px; background: var(--bd2, #383838); margin: 6px 0"></span>
-<a href="{{h.wa}}" title="WhatsApp" aria-label="WhatsApp" style="{{c.wa}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></svg></a>
-<a href="{{h.mail}}" title="Email" aria-label="Email" style="{{c.mail}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></a>
-<a href="{{h.mast}}" title="Masters" aria-label="Masters" style="{{c.mast}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></a>
-<div style="flex: 1; min-height: 20px"></div>
-<button type="button" onClick="{{toggleTheme}}" title="{{themeLabel}}" aria-label="Switch between dark and light mode" style="{{c.btn}}"><sc-if value="{{isDark}}" hint-placeholder-val="{{true}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></sc-if><sc-if value="{{isLight}}" hint-placeholder-val="{{false}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></sc-if></button>
-<button type="button" onClick="{{expand}}" title="Expand menu" aria-label="Expand menu" style="{{c.btn}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 19V5"/><path d="m11 6 6 6-6 6"/><path d="M17 12H3"/></svg></button>
+<nav class="sbc ysb ysb-rail" aria-label="Main (collapsed)">
+<button type="button" class="ysb-logo" onClick="{{expand}}" title="Expand menu" aria-label="Expand menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.5 6.5c4.5.5 9 4.5 10.5 12"/><path d="M3.4 10.5c4 0 7.8 3.2 8.8 10"/><path d="M9.5 3.3c3.5 2 6.6 6 7.6 11.6"/></svg></button>
+<a href="{{h.dash}}" class="{{rc.dash}}" title="Dashboard" aria-label="Dashboard"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM14 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM14 13a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM3 17a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg></a>
+<a href="{{h.desk}}" class="{{rc.desk}}" title="Manage Desk" aria-label="Manage Desk"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v4H3zM3 11h18M3 15h18M3 19h18M9 7v14"/></svg></a>
+<span class="ysb-div"></span>
+<button type="button" class="{{rc.search}}" onClick="{{searchOpen}}" title="Search menu (Ctrl+K)" aria-label="Search menu"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3"/></svg></button>
+<sc-for list="{{favs}}" as="x" hint-placeholder-count="3"><a href="{{x.h}}" onClick="{{x.go}}" class="{{x.rc}}" title="{{x.l}}" aria-label="{{x.l}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg></a></sc-for>
+<span class="ysb-div"></span>
+<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.rc}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" title="{{sec.t}}" aria-label="{{sec.t}}" aria-expanded="{{sec.po}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></button></sc-for>
+<span class="ysb-div"></span>
+<a href="{{h.ewb}}" class="{{rc.ewb}}" title="E-Invoice" aria-label="E-Invoice"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M9 15l2 2 4-4"/></svg></a>
+<a href="{{h.wa}}" class="{{rc.wa}}" title="Whats App" aria-label="Whats App"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></a>
+<a href="{{h.mail}}" class="{{rc.mail}}" title="Email" aria-label="Email"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></a>
+<div style="flex: 1; min-height: 16px"></div>
+<button type="button" class="ysb-ric" onClick="{{toggleTheme}}" title="{{themeLabel}}" aria-label="Switch between dark and light mode"><sc-if value="{{isDark}}" hint-placeholder-val="{{true}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></sc-if><sc-if value="{{isLight}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></sc-if></button>
+<button type="button" class="ysb-ric" onClick="{{expand}}" title="Expand menu" aria-label="Expand menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 19V5M11 6l6 6-6 6M17 12H3"/></svg></button>
 </nav>
 </sc-if>
 <sc-if value="{{exp}}" hint-placeholder-val="{{true}}">
-<nav aria-label="Main" style="width: 100%; min-height: 100%; box-sizing: border-box; background: var(--sb, #1B1B1B); color: var(--t1, #EDEDED); padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 2px; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px">
-<button type="button" onClick="{{org.toggle}}" aria-expanded="{{org.open}}" title="Switch company or financial year" style="display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 10px; background: transparent; border: 0; cursor: pointer; text-align: left; font: inherit; color: inherit; margin-bottom: 6px">
-<span style="width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, #F59E0B, #EA580C); display: grid; place-items: center; flex: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.5 6.5c4.5.5 9 4.5 10.5 12"/><path d="M3.4 10.5c4 0 7.8 3.2 8.8 10"/><path d="M9.5 3.3c3.5 2 6.6 6 7.6 11.6"/></svg></span>
-<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{org.name}}</span><span style="display: block; font-size: 12px; color: var(--t2, #B5B5B5)">{{org.sub}}</span></span>
-<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color: var(--t3, #8F8F8F)"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+<nav class="ysb ysb-main" aria-label="Main">
+<button type="button" class="ysb-org" onClick="{{org.toggle}}" aria-expanded="{{org.open}}" title="Open Company / Change Financial Year">
+<span class="ysb-logo sm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.5 6.5c4.5.5 9 4.5 10.5 12"/><path d="M3.4 10.5c4 0 7.8 3.2 8.8 10"/><path d="M9.5 3.3c3.5 2 6.6 6 7.6 11.6"/></svg></span>
+<span style="flex: 1; min-width: 0"><span class="ysb-on">{{org.name}}</span><span class="ysb-os">{{org.sub}}</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color: var(--t3, #8F8F8F); flex: none"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
 </button>
 <sc-if value="{{org.open}}" hint-placeholder-val="{{false}}">
-<div role="menu" style="margin: 0 0 8px; padding: 6px; border-radius: 10px; border: 1px solid var(--bd2, #383838); background: var(--s1, #1E1E1E); box-shadow: 0 12px 30px rgba(0,0,0,.25); font-size: 13px">
-<div style="padding: 6px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F)">COMPANY</div>
-<sc-for list="{{org.companies}}" as="co" hint-placeholder-count="2"><button type="button" role="menuitemradio" aria-checked="{{co.on}}" onClick="{{co.pick}}" style="{{co.s}}"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{co.name}}</span><span style="font-size: 11px; color: var(--t3, #8F8F8F)">{{co.city}}</span><sc-if value="{{co.on}}" hint-placeholder-val="{{true}}"><span style="color: #3B82F6">✓</span></sc-if></button></sc-for>
-<div style="padding: 10px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F)">FINANCIAL YEAR</div>
+<div role="menu" class="ysb-orgm">
+<div class="ysb-mh">OPEN COMPANY</div>
+<div class="ysb-cos"><sc-for list="{{org.companies}}" as="co" hint-placeholder-count="2"><button type="button" role="menuitemradio" aria-checked="{{co.on}}" onClick="{{co.pick}}" style="{{co.s}}"><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{co.name}}</span><span style="font-size: 11px; color: var(--t3, #8F8F8F)">{{co.city}}</span><sc-if value="{{co.on}}" hint-placeholder-val="{{true}}"><span style="color: #F59E0B">✓</span></sc-if></button></sc-for></div>
+<div class="ysb-mh">CHANGE FINANCIAL YEAR</div>
 <div style="display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px 4px"><sc-for list="{{org.fys}}" as="f" hint-placeholder-count="2"><button type="button" onClick="{{f.pick}}" style="{{f.s}}">{{f.label}}</button></sc-for></div>
-<div style="height: 1px; background: var(--bd, #262626); margin: 6px 0"></div>
-<div style="display: flex; align-items: center; gap: 8px; padding: 6px 8px"><span style="width: 26px; height: 26px; border-radius: 50%; background: var(--s3, #2E2E2E); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none">{{org.ini}}</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{org.user}}</span><span style="display: block; font-size: 11.5px; color: var(--t3, #8F8F8F)">{{org.email}}</span></span><span style="font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--s2, #262626); color: var(--t2, #B5B5B5)">{{org.role}}</span></div>
-<button type="button" onClick="{{org.signOut}}" style="display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: #F87171; font: inherit; cursor: pointer; text-align: left"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</button>
+<div class="ysb-hr"></div>
+<sc-for list="{{fileItems}}" as="x" hint-placeholder-count="2"><a href="{{x.h}}" onClick="{{x.go}}" class="ysb-mi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg>{{x.l}}</a></sc-for>
+<div class="ysb-hr"></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 6px 8px"><span style="width: 26px; height: 26px; border-radius: 50%; background: var(--s3, #2E2E2E); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none">{{org.ini}}</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{org.user}}</span><span style="display: block; font-size: 11.5px; color: var(--t3, #8F8F8F); overflow: hidden; text-overflow: ellipsis">{{org.email}}</span></span><span style="font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--s2, #262626); color: var(--t2, #B5B5B5)">{{org.role}}</span></div>
+<button type="button" onClick="{{org.signOut}}" class="ysb-mi ysb-exit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Exit</button>
 </div>
 </sc-if>
-<label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--s2, #262626); color: var(--t3, #8F8F8F); margin-bottom: 8px">
-<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-<input type="search" aria-label="Search menus and records" placeholder="Search menu or record" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; color: var(--t1, #EDEDED)">
-</label>
-
-<a href="{{h.dash}}" style="{{n.dash}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>Dashboard</a>
-<a href="{{h.desk}}" style="{{n.desk}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M3 3h18v4H3z"/><path d="M3 11h18"/><path d="M3 15h18"/><path d="M3 19h18"/><path d="M9 7v14"/></svg>Manage Desk</a>
-
-<a href="{{h.ewb}}" style="{{n.ewb}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>E-Invoice</a>
-<a href="{{h.wa}}" style="{{n.wa}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></svg><span style="flex: 1">Whats App</span><span style="{{n.waBadge}}">{{waN}}</span></a>
-<a href="{{h.mail}}" style="{{n.mail}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span style="flex: 1">Email</span></a>
-
-<sc-for list="{{secs}}" as="sec" hint-placeholder-count="6">
-<button type="button" onClick="{{sec.st}}" aria-expanded="{{sec.so}}" style="display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--t3, #8F8F8F); padding: 14px 10px 4px; text-align: left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="{{sec.ip}}"/></svg><span style="flex: 1">{{sec.t}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="{{sec.sc}}"><path d="m9 18 6-6-6-6"/></svg></button>
-<sc-if value="{{sec.so}}" hint-placeholder-val="{{true}}">
-<sc-for list="{{sec.groups}}" as="g" hint-placeholder-count="4">
-<sc-if value="{{g.leaf}}" hint-placeholder-val="{{false}}"><a href="{{g.h}}" style="{{g.s}}" onClick="{{g.go}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="{{g.ip}}"/></svg><span style="flex: 1">{{g.l}}</span></a></sc-if>
-<sc-if value="{{g.grp}}" hint-placeholder-val="{{true}}"><button type="button" style="{{g.s}}" onClick="{{g.t}}" aria-expanded="{{g.o}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="{{g.ip}}"/></svg><span style="flex: 1">{{g.l}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true" style="{{g.c}}"><path d="m9 18 6-6-6-6"/></svg></button>
-<sc-if value="{{g.o}}" hint-placeholder-val="{{false}}"><div style="margin: 2px 0 6px 18px; padding-left: 10px; border-left: 1px solid var(--bd2, #383838); display: flex; flex-direction: column; gap: 1px"><sc-for list="{{g.items}}" as="x" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 2px"><a href="{{x.h}}" style="{{x.s}}" onClick="{{x.go}}" title="{{x.tt}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t3, #8F8F8F)"><path d="{{x.ip}}"/></svg><span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{x.l}}</span></a><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}" style="flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--t3, #8F8F8F); text-decoration: none; font-size: 16px; line-height: 1">+</a></sc-if></div></sc-for></div></sc-if></sc-if>
-</sc-for>
+<label class="ysb-q"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3"/></svg><input id="yf-sb-q" type="search" autocomplete="off" aria-label="Search menu" placeholder="Search menu…" value="{{q}}" onChange="{{onQ}}" onKeyDown="{{onQKey}}"><sc-if value="{{noQ}}" hint-placeholder-val="{{true}}"><kbd>Ctrl K</kbd></sc-if><sc-if value="{{searching}}" hint-placeholder-val="{{false}}"><button type="button" class="ysb-qx" onClick="{{clearQ}}" aria-label="Clear search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></sc-if></label>
+<sc-if value="{{searching}}" hint-placeholder-val="{{false}}">
+<div class="ysb-cap">{{resLabel}}</div>
+<sc-for list="{{res}}" as="x" hint-placeholder-count="4"><div class="{{x.cls}}"><a class="ysb-l" href="{{x.h}}" onClick="{{x.go}}" title="{{x.tip}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg><span class="ysb-tw"><span class="ysb-tx">{{x.l}}</span><sc-if value="{{x.showPath}}" hint-placeholder-val="{{false}}"><span class="ysb-pth">{{x.path}}</span></sc-if></span></a><button type="button" class="{{x.sc}}" title="{{x.ft}}" aria-label="{{x.ft}}" onClick="{{x.star}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.53 2.3a.53.53 0 0 1 .95 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z"/></svg></button><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a class="ysb-ib nw" href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></sc-if></div></sc-for>
+<sc-if value="{{noRes}}" hint-placeholder-val="{{false}}"><div class="ysb-empty">No menu matches “{{q}}”.</div></sc-if>
+<div class="ysb-tip">↑ ↓ to move · Enter to open · Esc to clear</div>
 </sc-if>
-</sc-for>
-
-<div style="flex: 1; min-height: 20px"></div>
-<button type="button" onClick="{{toggleTheme}}" title="Switch between dark and light mode" style="{{n.set}} width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; font: inherit"><sc-if value="{{isDark}}" hint-placeholder-val="{{true}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></sc-if><sc-if value="{{isLight}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></sc-if>{{themeLabel}}</button>
-<a href="#" style="{{n.help}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="flex: none; color: var(--t2, #B5B5B5)"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Help &amp; Support</a>
-<button type="button" onClick="{{collapse}}" title="Collapse menu" style="display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; background: transparent; border: 0; color: var(--t1, #EDEDED); font: inherit; cursor: pointer; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="color: var(--t2, #B5B5B5)"><path d="M3 19V5"/><path d="m13 6-6 6 6 6"/><path d="M7 12h14"/></svg>Collapse</button>
+<sc-if value="{{noQ}}" hint-placeholder-val="{{true}}">
+<a href="{{h.dash}}" class="{{nc.dash}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM14 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM14 13a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1zM3 17a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg><span>Dashboard</span></a>
+<a href="{{h.desk}}" class="{{nc.desk}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v4H3zM3 11h18M3 15h18M3 19h18M9 7v14"/></svg><span>Manage Desk</span></a>
+<div class="ysb-tiles">
+<a href="{{h.ewb}}" class="{{nc.ewb}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M9 15l2 2 4-4"/></svg><span>E-Invoice</span></a>
+<a href="{{h.wa}}" class="{{nc.wa}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span>Whats App</span></a>
+<a href="{{h.mail}}" class="{{nc.mail}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg><span>Email</span></a>
+</div>
+<div class="ysb-cap"><span style="flex: 1">FAVOURITES</span></div>
+<sc-for list="{{favs}}" as="x" hint-placeholder-count="4"><div class="{{x.fcls}}"><a class="ysb-l" href="{{x.h}}" onClick="{{x.go}}" title="{{x.path}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg><span class="ysb-tx">{{x.l}}</span></a><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a class="ysb-ib nw" href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></sc-if><button type="button" class="ysb-ib rm" onClick="{{x.star}}" title="Remove from favourites" aria-label="Remove {{x.l}} from favourites"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></sc-for>
+<sc-if value="{{noFav}}" hint-placeholder-val="{{false}}"><div class="ysb-empty">Click the ☆ next to any menu to pin it here.</div></sc-if>
+<div class="ysb-cap">MENU</div>
+<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.cls}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" aria-expanded="{{sec.po}}" aria-haspopup="menu"><span class="ysb-icb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></span><span class="ysb-tt"><span class="ysb-t1">{{sec.t}}</span><span class="ysb-t2">{{sec.sub}}</span></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ysb-chev"><path d="M9 18l6-6-6-6"/></svg></button></sc-for>
+</sc-if>
+<div style="flex: 1; min-height: 18px"></div>
+<div class="ysb-foot">
+<button type="button" class="ysb-fb" onClick="{{toggleTheme}}" title="Switch between dark and light mode"><sc-if value="{{isDark}}" hint-placeholder-val="{{true}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></sc-if><sc-if value="{{isLight}}" hint-placeholder-val="{{false}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></sc-if><span>{{themeLabel}}</span></button>
+<button type="button" class="ysb-fb" onClick="{{collapse}}" title="Collapse menu"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5M13 6l-6 6 6 6M7 12h14"/></svg><span>Collapse</span></button>
+</div>
 </nav>
+</sc-if>
+<sc-if value="{{hasPop}}" hint-placeholder-val="{{false}}">
+<div class="ysb-back" onClick="{{closePop}}" aria-hidden="true"></div>
+<div class="ysb-pop" style="{{pop.style}}" role="menu" aria-label="{{pop.t}}">
+<div class="ysb-ph"><span class="ysb-icb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pop.ip}}"/></svg></span><span class="ysb-pt">{{pop.t}}</span><span style="flex: 1"></span><kbd>Esc</kbd><button type="button" class="ysb-ib keep" onClick="{{closePop}}" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="ysb-cols"><div class="ysb-mc" style="{{pop.cs}}">
+<sc-for list="{{pop.groups}}" as="g" hint-placeholder-count="4"><div class="{{g.cls}}"><sc-if value="{{g.hd}}" hint-placeholder-val="{{true}}"><div class="ysb-gh"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.ip}}"/></svg><span>{{g.l}}</span></div></sc-if><sc-for list="{{g.items}}" as="x" hint-placeholder-count="3"><div class="{{x.cls}}"><a class="ysb-l" href="{{x.h}}" onClick="{{x.go}}" title="{{x.tip}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg><span class="ysb-tw"><span class="ysb-tx">{{x.l}}</span><sc-if value="{{x.showPath}}" hint-placeholder-val="{{false}}"><span class="ysb-pth">{{x.path}}</span></sc-if></span></a><button type="button" class="{{x.sc}}" title="{{x.ft}}" aria-label="{{x.ft}}" onClick="{{x.star}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.53 2.3a.53.53 0 0 1 .95 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z"/></svg></button><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a class="ysb-ib nw" href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></sc-if></div></sc-for></div></sc-for>
+</div></div>
+</div>
 </sc-if>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"active":{"editor":"enum","default":"dash","options":["dash","set","adjm","tlock","yend","appr","ewb","adn","padj","payfl","lmul","lgrp","lcon","rall","rsp","rjv","rbank","rcash","rint","rccod","rtds","rmon","rgst","obill","ofifo","ofifom","oparty","oaging","sled","sgrp","tstk","spiv","ppstk","mis","isor","ipor","iost","idsp","ftb","fpl","fbs","so","soe","soa","disp","po","poe","poa","pb","pay","led","out","stock","rep","mast","acc","grp","yarn","trn","ds","gs","sr","gp","pr"]},"$preview":{"width":236,"height":1000}}'>
 class Component extends DCLogic {
-  constructor(p) { super(p); let o = null, ss = null; try { o = JSON.parse(window.localStorage.getItem('yf-sb-open') || 'null'); ss = JSON.parse(window.localStorage.getItem('yf-sb-secs') || 'null'); } catch (e) {} this.state = { open: Array.isArray(o) ? o : null, secShut: Array.isArray(ss) ? ss : [], col: null }; }
-  componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {} }
-  componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); } catch (e) {} }
+  constructor(p) { super(p); let o = null, ss = null; try { o = JSON.parse(window.localStorage.getItem('yf-sb-open') || 'null'); ss = JSON.parse(window.localStorage.getItem('yf-sb-secs') || 'null'); } catch (e) {} this.state = { open: Array.isArray(o) ? o : null, secShut: Array.isArray(ss) ? ss : [], col: null, q: '', qi: 0, pop: null }; }
+  /** pinned menus (ids); the daily ones until the user pins their own */
+  favs() { if (this.state.fav) return this.state.fav; try { const v = JSON.parse(window.localStorage.getItem('yf-sb-fav') || 'null'); if (Array.isArray(v)) return v; } catch (e) {} return ['tx/sales/Sale Bill', 'tx/pur/Purchase Bill', 'tx/bank/Bank Receipt', 'tx/bank/Bank Payment', 'rep/r-ledger/Ledger', 'rep/r-out/Outstanding']; }
+  componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
+    // Ctrl+K (Cmd+K) finds a menu from anywhere; Esc closes an open menu panel
+    this._key = (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (this.state.col) this.setCol(false); this.setState({ pop: null, orgOpen: false }); setTimeout(() => { try { const i = document.getElementById('yf-sb-q'); i.focus(); i.select(); } catch (x) {} }, 40); return; }
+      if (e.key === 'Escape' && this.state.pop) { e.preventDefault(); this.setState({ pop: null }); } };
+    try { window.addEventListener('keydown', this._key); } catch (e) {} }
+  componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
   toggleTheme() {
     const t = (this.props.theme ?? 'dark') === 'light' ? 'dark' : 'light';
     try { window.localStorage.setItem('yf-theme', t); window.dispatchEvent(new Event('yf-theme')); } catch (e) {}
@@ -262,45 +373,105 @@ class Component extends DCLogic {
       'Transaction Lock': Rr(3, 11, 18, 11) + 'M7 11V7a5 5 0 0 1 10 0v4', 'SMS Template': Rr(5, 2, 14, 20) + 'M12 18h.01', 'Year End Process': CAL + 'M9 16l2 2 4-4'
     };
     const ico = (l, dflt) => IC[l] || IC[dflt] || LIST;
-    // a section folds as a whole (FILE, MASTER, TRANSACTION …); which are folded is kept across screens
-    const secShut = this.state.secShut || [];
-    const secTgl = (k) => () => { const cur = secShut.indexOf(k) >= 0 ? secShut.filter((x) => x !== k) : secShut.concat([k]); try { window.localStorage.setItem('yf-sb-secs', JSON.stringify(cur)); } catch (e) {} this.setState({ secShut: cur }); };
-    const secs = SECS.map(([title, ic, groups]) => ({
-      t: title.replace('&', '').toUpperCase(), ip: ico(ic), so: secShut.indexOf(ic) < 0, st: secTgl(ic),
-      sc: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (secShut.indexOf(ic) < 0 ? ' transform: rotate(90deg);' : ''),
-      groups: groups.filter((gr) => gr[2] ? gr[2].some((it) => canSee(it[5])) : canSee(gr[5])).map((gr) => {
-        const [k, label, items] = gr; const isOpen = openSet.indexOf(k) >= 0; const hasActive = owner[active] === k;
-        const icons = { ip: ico(label, ic) };
-        if (!items) {
-          const [, , , page, kind, , key] = gr;
-          return { ...icons, leaf: true, grp: false, l: label, h: LH(page), s: top + (key && key === this.props.active ? on : ''), go: (e) => { if (!page && e) e.preventDefault(); pick(kind); }, o: false, c: '', t: () => {}, items: [] };
-        }
-        return { ...icons, leaf: false, grp: true, l: label, o: isOpen, h: '#', go: () => {}, s: grpS(hasActive, isOpen),
-          c: 'flex: none; color: var(--t3, #8F8F8F); transition: transform .15s;' + (isOpen ? ' transform: rotate(90deg);' : ''), t: tgl(k),
-          items: items.filter((it) => canSee(it[5])).map(([l, page, nPage, key, kind]) => {
-            const act = kind && kind.indexOf('act:') === 0;
-            // the list keeps its own view; a line with no register of its own opens its entry form on the form it is for
-            const listKind = nPage ? (kind === 'ordHold' ? kind : '') : kind;
-            return { l, ip: ico(l, k), h: LH(page), soon: false, tt: '',
-              s: (page || act ? sub + (key && key === this.props.active ? subOn : '') : off) + ' flex: 1; min-width: 0;' + (act ? ' cursor: pointer;' : ''),
-              go: (e) => { if (!page) { e.preventDefault(); } pick(listKind); },
-              nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.toLowerCase(), ngo: () => pick(kind && kind !== 'ordHold' ? kind : '') };
-          }) };
-      })
-    })).filter((x) => x.groups.length > 0);
-    const n = {
-      dash: top + (active === 'dash' ? on : ''), desk: top + (active === 'desk' ? on : ''), appr: top + (active === 'appr' ? on : ''),
-      mast: top + (masterKeys.indexOf(active) >= 0 ? on : ''), set: top + (active === 'set' ? on : ''), help: top,
-      wa: top + (active === 'wa' ? on : ''), ewb: top + (active === 'ewb' ? on : ''), mail: top + (active === 'mail' ? on : ''), waBadge: 'font-size: 11px; color: var(--t3, #8F8F8F)'
+    const nav = (href) => { if (!href || href === '#') return; try { const el = document.createElement('a'); el.href = href; el.style.display = 'none'; document.body.appendChild(el); el.click(); el.remove(); } catch (e) {} };
+    const done = () => this.setState({ pop: null, q: '', qi: 0, orgOpen: false });
+    // every menu line once, with the path it sits on (Transaction › Sale), for the panels, favourites and search
+    const fav = this.favs();
+    const favT = (id) => (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } const cur = this.favs(); const nx = cur.indexOf(id) >= 0 ? cur.filter((x) => x !== id) : cur.concat([id]); try { window.localStorage.setItem('yf-sb-fav', JSON.stringify(nx)); } catch (x) {} this.setState({ fav: nx }); };
+    const ALL = []; const byId = {}; const secOf = {}; const curOf = {};
+    const mk = (sec, secT, grpK, grpT, l, page, nPage, key, kind, code, leaf) => {
+      if (!canSee(code)) return null;
+      const id = sec + '/' + grpK + (leaf ? '' : '/' + l);
+      const act = kind && kind.indexOf('act:') === 0;
+      const live = !!(page || act || kind);
+      // the list keeps its own view; a line with no register of its own opens its entry form on the form it is for
+      const listKind = leaf ? kind : nPage ? (kind === 'ordHold' ? kind : '') : kind;
+      const on = !!key && key === this.props.active;
+      if (key) { secOf[key] = sec; if (!curOf[key]) curOf[key] = l; }
+      const run = () => { done(); pick(listKind); nav(page ? LH(page) : ''); };
+      const isFav = fav.indexOf(id) >= 0;
+      const x = { id, l, ip: ico(l, leaf ? sec : grpK), h: page ? LH(page) : '#', path: leaf ? secT : secT + ' › ' + grpT, words: (l + ' ' + grpT + ' ' + secT).toLowerCase(), on, run,
+        go: (e) => { if (!page && e) e.preventDefault(); done(); pick(listKind); },
+        nw: !!nPage, nh: nPage ? L(nPage) : '#', nt: 'New ' + l.toLowerCase(), ngo: () => { pick(kind && kind !== 'ordHold' ? kind : ''); done(); },
+        star: favT(id), fav: isFav, ft: isFav ? 'Remove from favourites' : 'Add to favourites', sc: 'ysb-ib' + (isFav ? ' fav' : ''),
+        tip: l, cls: 'ysb-it' + (leaf ? ' lf' : '') + (on ? ' on' : '') + (live ? '' : ' dis'), fcls: 'ysb-it fv' + (on ? ' on' : ''), rc: 'ysb-ric' + (on ? ' on' : ''), showPath: false };
+      ALL.push(x); byId[id] = x; return x;
     };
+    const SEC = SECS.map(([title, sk, groups]) => {
+      const t = title.replace('&', '');
+      const gs = groups.map((gr) => {
+        const [k, label, items] = gr;
+        if (!items) { const x = mk(sk, t, k, label, label, gr[3], '', gr[6], gr[4], gr[5], true); return x ? { leaf: true, l: label, ip: ico(label, sk), items: [x] } : null; }
+        const xs = items.map(([l, page, nPage, key, kind, code]) => mk(sk, t, k, label, l, page, nPage, key, kind, code, false)).filter(Boolean);
+        return xs.length ? { leaf: false, l: label, ip: ico(label, sk), items: xs } : null;
+      }).filter(Boolean);
+      return { k: sk, t, ip: ico(sk), groups: gs };
+    }).filter((x) => x.groups.length);
+    // pages reached from inside a menu screen keep their menu lit
+    Object.assign(secOf, { pay: 'tx', soe: 'tx', poe: 'tx', disp: 'tx', acc: 'mast', grp: 'mast', yarn: 'mast', trn: 'mast', mast: 'mast' });
+    const curSec = secOf[this.props.active] || secOf[active] || '';
+    // the old File menu lives in the company menu (Open Company / Change Financial Year are the pickers there)
+    const fileSec = SEC.find((x) => x.k === 'file');
+    const fileItems = fileSec ? fileSec.groups.map((g) => g.items[0]).filter((x) => x.id !== 'file/f-open' && x.id !== 'file/f-fy' && x.id !== 'file/f-exit') : [];
+    const MENU = SEC.filter((x) => x.k !== 'file');
+    // the panel of one old menu: all its sub-menus side by side, the long ones split over columns
+    const popK = this.state.pop; const popSec = MENU.find((x) => x.k === popK);
+    const openSec = (k) => (e) => {
+      if (this.state.pop === k && e && e.type === 'click') return this.setState({ pop: null });
+      let pos = null;
+      try { const el = e.currentTarget; const r = el.getBoundingClientRect(); const nr = el.closest('nav').getBoundingClientRect(); pos = { top: r.top, left: nr.right, vw: window.innerWidth, vh: window.innerHeight }; } catch (x) {}
+      this.setState({ pop: k, pos, orgOpen: false });
+    };
+    let pop = null;
+    if (popSec) {
+      const rows = popSec.groups.reduce((a, g) => a + g.items.length + (g.leaf ? 0 : 1), 0);
+      const ncol = Math.max(1, Math.min(4, Math.ceil(rows / 13), popSec.groups.length));
+      const pos = this.state.pos || { top: 80, left: 236, vw: 1440, vh: 900 };
+      const want = ncol * 272 + 26;
+      const est = Math.ceil(rows / ncol) * 31 + Math.ceil(popSec.groups.length / ncol) * 24 + 96;
+      let st;
+      if (pos.vw < 761) st = 'left: 8px; right: 8px; top: 64px; max-height: calc(100vh - 72px);';
+      else { const left = pos.left + 8; const w = Math.min(want, pos.vw - left - 12); const top = Math.max(8, Math.min(pos.top - 14, pos.vh - est - 10)); st = 'left: ' + left + 'px; top: ' + top + 'px; width: ' + w + 'px; max-height: ' + (pos.vh - top - 10) + 'px;'; }
+      pop = { t: popSec.t, ip: popSec.ip, style: st, cs: 'column-count: ' + ncol + ';',
+        groups: popSec.groups.map((g) => ({ ...g, hd: !g.leaf, cls: 'ysb-grp' + (g.items.length <= 10 ? ' keep' : '') })) };
+    }
+    const secs = MENU.map((x) => {
+      const isCur = x.k === curSec; const po = popK === x.k;
+      return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : x.groups.map((g) => g.l).slice(0, 3).join(' · '),
+        cls: 'ysb-sec' + (isCur ? ' on' : '') + (po ? ' po' : ''), rc: 'ysb-ric' + (isCur ? ' on' : '') + (po ? ' po' : ''),
+        open: openSec(x.k), hov: (e) => { if (this.state.pop && this.state.pop !== x.k) openSec(x.k)(e); } };
+    });
+    // favourites, in the order pinned
+    const favs = fav.map((id) => byId[id]).filter(Boolean);
+    // search: every word must match the menu, its sub-menu or the main menu; menu names starting with the words first
+    const q = String(this.state.q || '').trim().toLowerCase();
+    let res = [];
+    if (q) {
+      const ws = q.split(/\s+/);
+      res = ALL.filter((x) => ws.every((w) => x.words.indexOf(w) >= 0))
+        .map((x) => { const ll = x.l.toLowerCase(); return [x, ll.indexOf(q) === 0 ? 0 : ll.indexOf(q) >= 0 ? 1 : ws.every((w) => ll.indexOf(w) >= 0) ? 2 : 3]; })
+        .sort((a, b) => a[1] - b[1]).map((r) => r[0]).slice(0, 40);
+    }
+    const qi = Math.min(this.state.qi || 0, Math.max(0, res.length - 1));
+    const resV = res.map((x, i) => ({ ...x, showPath: true, tip: x.path, cls: x.cls + (i === qi ? ' hi' : '') }));
+    this._res = res; this._qi = qi;
+    const onQKey = (e) => {
+      const k = e.key;
+      if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); const n = this._res.length; if (!n) return; this.setState({ qi: (this._qi + (k === 'ArrowDown' ? 1 : n - 1)) % n }); return; }
+      if (k === 'Enter') { e.preventDefault(); const x = this._res[this._qi]; if (x) { x.run(); try { e.target.blur(); } catch (z) {} } return; }
+      if (k === 'Escape') { e.preventDefault(); if (this.state.q) this.setState({ q: '', qi: 0 }); else try { e.target.blur(); } catch (z) {} }
+    };
+    const n = {};
+    const nc = { dash: 'ysb-row' + (active === 'dash' ? ' on' : ''), desk: 'ysb-row' + (active === 'desk' ? ' on' : ''),
+      ewb: 'ysb-tile' + (active === 'ewb' ? ' on' : ''), wa: 'ysb-tile' + (active === 'wa' ? ' on' : ''), mail: 'ysb-tile' + (active === 'mail' ? ' on' : '') };
+    const rc = { dash: 'ysb-ric' + (active === 'dash' ? ' on' : ''), desk: 'ysb-ric' + (active === 'desk' ? ' on' : ''), search: 'ysb-ric',
+      ewb: 'ysb-ric' + (active === 'ewb' ? ' on' : ''), wa: 'ysb-ric' + (active === 'wa' ? ' on' : ''), mail: 'ysb-ric' + (active === 'mail' ? ' on' : '') };
     const h = { ewb: L('EwayBills'), dash: L('Main'), desk: L('ManageDesk'), appr: L('Approvals'), mast: L('Masters'), wa: L('WhatsApp'), mail: L('Email'), set: L('Settings') };
     const col = !!this.state.col;
-    const cb = 'width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 0; padding: 0; background: transparent; color: var(--t2, #B5B5B5); cursor: pointer; text-decoration: none;';
-    const cOn = ' background: var(--s3, #2C2C2C); color: var(--t1, #EDEDED);';
-    const c = { btn: cb, dash: cb + (active === 'dash' ? cOn : ''), mast: cb + (masterKeys.indexOf(active) >= 0 ? cOn : ''), wa: cb + (active === 'wa' ? cOn : ''), mail: cb + (active === 'mail' ? cOn : '') };
-    ['sales', 'pur', 'bank', 'jv'].forEach((k) => { c[k] = cb + (owner[active] === k ? cOn : ''); c[k + 'Go'] = () => this.setCol(false, k); });
-    // the rail's report buttons open the old report groups
-    [['acc', 'r-ledger'], ['inv', 'r-stock'], ['rep', 'r-reg']].forEach(([k, grp]) => { c[k] = cb + (owner[active] === grp ? cOn : ''); c[k + 'Go'] = () => this.setCol(false, grp); });
+    const menu = { fileItems, secs, favs, noFav: favs.length === 0, pop, hasPop: !!pop, closePop: () => this.setState({ pop: null }),
+      q: this.state.q || '', noQ: !q, searching: !!q, res: resV, noRes: !!q && res.length === 0, resLabel: res.length ? res.length + (res.length === 1 ? ' MENU' : ' MENUS') : 'RESULTS',
+      onQ: (e) => this.setState({ q: e.target.value, qi: 0, pop: null }), onQKey, clearQ: () => this.setState({ q: '', qi: 0 }),
+      searchOpen: () => { this.setCol(false); setTimeout(() => { try { document.getElementById('yf-sb-q').focus(); } catch (e) {} }, 60); }, nc, rc };
     const isLight = (this.props.theme ?? 'dark') === 'light';
     // company / FY / user — live from the session in the app, sample data on the design canvas
     const api = typeof window !== 'undefined' ? window.YF_API : null;
@@ -327,7 +498,7 @@ class Component extends DCLogic {
         pick: () => { if (api && ses) { api.switchCompany(comp.id, f.id); reload(); } else this.setState({ fid: f.id, orgOpen: false }); } })),
       signOut: () => { if (api && ses) api.logout(); else this.setState({ orgOpen: false }); }
     };
-    return { org, secs, n, h, c, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
+    return { ...menu, org, n, h, waN: '', col, exp: !col, collapse: () => this.setCol(true), expand: () => this.setCol(false), isLight, isDark: !isLight, themeLabel: isLight ? 'Dark mode' : 'Light mode', toggleTheme: () => this.toggleTheme() };
   }
 }
 </script>
