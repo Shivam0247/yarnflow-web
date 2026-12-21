@@ -391,21 +391,21 @@ export async function gstr1(ctx: Ctx, from: string, to: string) {
     select v.id, v.type, v.number, v.date, p.name as "partyName", p.gstin, v.place_of_supply as pos, v.reverse_charge as rc,
       v.taxable_amount as taxable, v.cgst_amount as cgst, v.sgst_amount as sgst, v.igst_amount as igst, v.net_amount as net, v.irn
     from vouchers v left join accounts p on p.id = v.party_id
-    where v.company_id = ${ctx.companyId} and v.type in ('SALE_BILL','GENERAL_SALE','SALE_RETURN') and v.date between ${from} and ${to}
+    where v.company_id = ${ctx.companyId} and v.type in ('SALE_BILL','GENERAL_SALE','SALE_RETURN','GENERAL_SALE_RETURN') and v.date between ${from} and ${to}
     order by v.date, v.id`);
   const rows = inv.rows.map((r: Row) => ({ ...r, taxable: N(r.taxable), cgst: N(r.cgst), sgst: N(r.sgst), igst: N(r.igst), net: N(r.net) }) as Row & { taxable: number; cgst: number; sgst: number; igst: number; net: number });
-  const b2b = rows.filter((r) => r.type !== 'SALE_RETURN' && r.gstin);
-  const b2c = rows.filter((r) => r.type !== 'SALE_RETURN' && !r.gstin);
-  const cdnr = rows.filter((r) => r.type === 'SALE_RETURN');
+  const b2b = rows.filter((r) => !['SALE_RETURN', 'GENERAL_SALE_RETURN'].includes(String(r.type)) && r.gstin);
+  const b2c = rows.filter((r) => !['SALE_RETURN', 'GENERAL_SALE_RETURN'].includes(String(r.type)) && !r.gstin);
+  const cdnr = rows.filter((r) => ['SALE_RETURN', 'GENERAL_SALE_RETURN'].includes(String(r.type)));
   const hsn = await ctx.db.execute(sql`
     select coalesce(l.hsn, i.hsn) as hsn, max(i.name) as description, l.unit,
-      sum(case when v.type = 'SALE_RETURN' then -l.qty else l.qty end) as qty,
-      sum(case when v.type = 'SALE_RETURN' then -l.taxable_amount else l.taxable_amount end) as taxable,
-      sum(case when v.type = 'SALE_RETURN' then -l.cgst_amount else l.cgst_amount end) as cgst,
-      sum(case when v.type = 'SALE_RETURN' then -l.sgst_amount else l.sgst_amount end) as sgst,
-      sum(case when v.type = 'SALE_RETURN' then -l.igst_amount else l.igst_amount end) as igst, l.gst_rate as rate
+      sum(case when v.type in ('SALE_RETURN', 'GENERAL_SALE_RETURN') then -l.qty else l.qty end) as qty,
+      sum(case when v.type in ('SALE_RETURN', 'GENERAL_SALE_RETURN') then -l.taxable_amount else l.taxable_amount end) as taxable,
+      sum(case when v.type in ('SALE_RETURN', 'GENERAL_SALE_RETURN') then -l.cgst_amount else l.cgst_amount end) as cgst,
+      sum(case when v.type in ('SALE_RETURN', 'GENERAL_SALE_RETURN') then -l.sgst_amount else l.sgst_amount end) as sgst,
+      sum(case when v.type in ('SALE_RETURN', 'GENERAL_SALE_RETURN') then -l.igst_amount else l.igst_amount end) as igst, l.gst_rate as rate
     from voucher_lines l join vouchers v on v.id = l.voucher_id left join items i on i.id = l.item_id
-    where v.company_id = ${ctx.companyId} and v.type in ('SALE_BILL','GENERAL_SALE','SALE_RETURN') and v.date between ${from} and ${to}
+    where v.company_id = ${ctx.companyId} and v.type in ('SALE_BILL','GENERAL_SALE','SALE_RETURN','GENERAL_SALE_RETURN') and v.date between ${from} and ${to}
     group by coalesce(l.hsn, i.hsn), l.unit, l.gst_rate order by 1`);
   const tot = (list: Row[]) => ({ count: list.length, taxable: r2(sum(list, (r) => N(r.taxable))), cgst: r2(sum(list, (r) => N(r.cgst))), sgst: r2(sum(list, (r) => N(r.sgst))), igst: r2(sum(list, (r) => N(r.igst))) });
   return {
@@ -425,8 +425,8 @@ export async function gstr3b(ctx: Ctx, from: string, to: string) {
     return { taxable: r2(N(x.taxable)), cgst: r2(N(x.cgst)), sgst: r2(N(x.sgst)), igst: r2(N(x.igst)) };
   };
   const minus = (a: Awaited<ReturnType<typeof agg>>, b: Awaited<ReturnType<typeof agg>>) => ({ taxable: r2(a.taxable - b.taxable), cgst: r2(a.cgst - b.cgst), sgst: r2(a.sgst - b.sgst), igst: r2(a.igst - b.igst) });
-  const outward = minus(await agg("('SALE_BILL','GENERAL_SALE')"), await agg("('SALE_RETURN')"));
-  const itc = minus(await agg("('PURCHASE_BILL','GENERAL_PURCHASE')"), await agg("('PURCHASE_RETURN')"));
+  const outward = minus(await agg("('SALE_BILL','GENERAL_SALE')"), await agg("('SALE_RETURN','GENERAL_SALE_RETURN')"));
+  const itc = minus(await agg("('PURCHASE_BILL','GENERAL_PURCHASE')"), await agg("('PURCHASE_RETURN','GENERAL_PURCHASE_RETURN')"));
   const payable = { cgst: r2(Math.max(0, outward.cgst - itc.cgst)), sgst: r2(Math.max(0, outward.sgst - itc.sgst)), igst: r2(Math.max(0, outward.igst - itc.igst)) };
   const tcs = await ctx.db.execute(sql`select coalesce(sum(tcs_amount),0) as t from vouchers where company_id = ${ctx.companyId} and type in ('SALE_BILL','GENERAL_SALE') and date between ${from} and ${to}`);
   const tds = await ctx.db.execute(sql`select coalesce(sum(tds_amount),0) as t from vouchers where company_id = ${ctx.companyId} and type = 'PURCHASE_BILL' and date between ${from} and ${to}`);
@@ -494,8 +494,8 @@ async function dashboardNow(ctx: Ctx, from?: string, to?: string) {
     from, to,
     sales: await sumOf("('SALE_BILL','GENERAL_SALE')"),
     purchase: await sumOf("('PURCHASE_BILL','GENERAL_PURCHASE')"),
-    salesReturn: await sumOf("('SALE_RETURN')"),
-    purchaseReturn: await sumOf("('PURCHASE_RETURN')"),
+    salesReturn: await sumOf("('SALE_RETURN','GENERAL_SALE_RETURN')"),
+    purchaseReturn: await sumOf("('PURCHASE_RETURN','GENERAL_PURCHASE_RETURN')"),
     receipts: await cash('RECEIPT'),
     payments: await cash('PAYMENT'),
     receivable: rec.totals,

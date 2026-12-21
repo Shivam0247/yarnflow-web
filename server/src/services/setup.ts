@@ -6,7 +6,7 @@ import { bump } from '../lib/cache.js';
  * books for every document type, a default godown and cost center.
  */
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import type { Tx } from '../db/index.js';
+import type { Db, Tx } from '../db/index.js';
 import { accountGroups, accounts, books, companies, costCenters, financialYears, godowns, userCompanies } from '../db/schema.js';
 import { fyRange } from '../lib/dates.js';
 import { notFound } from '../lib/errors.js';
@@ -117,6 +117,8 @@ const DEFAULT_BOOKS: [VoucherType, string, string, number, boolean, string | nul
   ['GENERAL_SALE', 'General sale', 'GS', 5, true, SYS.GENERAL_SALES, true],
   ['GENERAL_SALE', 'Brokerage income', 'BI', 5, true, SYS.BROKERAGE_INCOME, false],
   ['GENERAL_PURCHASE', 'General purchase', 'GP', 5, true, SYS.GENERAL_PURCHASE, true],
+  ['GENERAL_SALE_RETURN', 'General sale return', 'GSR', 5, true, SYS.GENERAL_SALES, true],
+  ['GENERAL_PURCHASE_RETURN', 'General purchase return', 'GPR', 5, true, SYS.GENERAL_PURCHASE, true],
   ['RECEIPT', 'Bank receipt', 'RC', 4, true, null, true],
   ['PAYMENT', 'Bank payment', 'PY', 4, true, null, true],
   ['RECEIPT_RETURN', 'Bank receipt return', 'RR', 4, true, null, true],
@@ -270,4 +272,20 @@ export async function defaultBook(db: Tx, companyId: number, type: VoucherType) 
   const b = rows.find((r) => r.isDefault) ?? rows[0];
   if (!b) throw notFound(`Book for ${TYPES[type].label}`);
   return b;
+}
+
+/** General Sale Return / General Purchase Return (old GENSALRTN / GENPURRTN) need a book in every company. The old
+ *  software's companies had none (the menus were never used), so each company gets one, posting to the account of its
+ *  general sale / purchase book, when it has none yet. Safe to run at every start. */
+export async function ensureGeneralReturnBooks(db: Db) {
+  for (const [ret, base, name, prefix] of [['GENERAL_SALE_RETURN', 'GENERAL_SALE', 'GENERAL SALE RETURN', 'GSR'], ['GENERAL_PURCHASE_RETURN', 'GENERAL_PURCHASE', 'GENERAL PURCHASE RETURN', 'GPR']] as const) {
+    await db.execute(sql`
+      insert into books (company_id, voucher_type, name, prefix, padding, with_fy_suffix, is_default, posting_account_id)
+      select c.id, ${ret}::voucher_type, ${name}, ${prefix}, 5, true, true,
+             (select b.posting_account_id from books b where b.company_id = c.id and b.voucher_type = ${base}::voucher_type
+              order by b.is_default desc, b.id limit 1)
+      from companies c
+      where not exists (select 1 from books x where x.company_id = c.id and x.voucher_type = ${ret}::voucher_type)
+        and exists (select 1 from books y where y.company_id = c.id and y.voucher_type = ${base}::voucher_type)`);
+  }
 }

@@ -66,6 +66,10 @@ const K = {
   // old FrmPlyPurchaseBill with Ftype 'PURRTN' (Purchase Return Bill): the purchase form; Enter on Party Name lists the
   // party's purchase bill lines not returned yet (FrmItemSelection PURRTN, the YarnWise return books)
   purrtn: { slug: 'purchase-returns', vt: 'PURCHASE_RETURN', reg: 'PurchaseReturnList', regLabel: 'Purchase return register', page: 'PurchaseReturnView', openKey: 'yf-view-pr', side: 'payable', sideKey: 'pr', title: 'Purchase Return Bill', pick: 'Pending GRN Challan List', newT: 'New purchase return' },
+  // old FrmPlyPurchaseBill Ftype GENSALRTN / GENPURRTN (General Sale / Purchase Return Bill): the general sale / purchase
+  // form turned round; Rec. Date captioned Sal Rtn Date for the sale return, Entry No = Inv No as on a purchase return
+  gensalrtn: { slug: 'general-sale-returns', vt: 'GENERAL_SALE_RETURN', reg: 'GeneralSaleReturnList', regLabel: 'General sale return register', page: 'GeneralSaleReturnView', openKey: 'yf-view-gsr', side: 'receivable', sideKey: 'gsr', title: 'General Sale Return Bill', pick: '', newT: 'New general sale return' },
+  genpurrtn: { slug: 'general-purchase-returns', vt: 'GENERAL_PURCHASE_RETURN', reg: 'GeneralPurchaseReturnList', regLabel: 'General purchase return register', page: 'GeneralPurchaseReturnView', openKey: 'yf-view-gpr', side: 'payable', sideKey: 'gpr', title: 'General Purchase Return Bill', pick: '', newT: 'New general purchase return' },
   purchase: { slug: 'purchase-bills', vt: 'PURCHASE_BILL', reg: 'PurchaseBillList', regLabel: 'Purchase bill register', page: 'PurchaseBill', openKey: 'yf-open-pb', side: 'payable', sideKey: 'pb', title: 'Purchase Bill', pick: 'Pending Purchase Order List', newT: 'New purchase bill' }
 };
 // grid columns of the old books (saved layouts of BOK32 / BOK31), in their order. e: editable; t: total in the footer
@@ -179,7 +183,8 @@ function words(x) {
 let KEYSEQ = 1;
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { f: this.blank(), rows: [], note: '', err: false, busy: false, pl: null, cs: null }; }
-  k() { return K[this.kd()]; }
+  k() { return this.props.ret === '1' && this.isGen() ? K[this.kd() === 'gensal' ? 'gensalrtn' : 'genpurrtn'] : K[this.kd()]; }
+  isGRet() { return this.props.ret === '1' && this.isGen(); }
   kd() { return ['purchase', 'genpur', 'gensal', 'salertn', 'purrtn'].includes(this.props.kind) ? this.props.kind : 'sale'; }
   /** a purchase (the purchase bill, or the general purchase — the same old form) */
   isPur() { return this.props.kind === 'purchase' || this.props.kind === 'genpur' || this.props.kind === 'purrtn' || this.props.kind === 'gensal'; }
@@ -234,7 +239,7 @@ class Component extends DCLogic {
   }
   async peekNumber(bookId) {
     const api = this.api(); if (!api) return;
-    try { const nx = await api.get('/vouchers/' + this.k().slug + '/next-number', bookId ? { bookId } : undefined); this.setState({ nextNo: nx.number }); if ((this.isPRet() || this.isGS()) && !this.state.doc && (!this.state.f.invNo || this.state.f.invNo === this._autoInv)) { this._autoInv = nx.number; this.setF({ invNo: nx.number }); } } catch (e) {}
+    try { const nx = await api.get('/vouchers/' + this.k().slug + '/next-number', bookId ? { bookId } : undefined); this.setState({ nextNo: nx.number }); if ((this.isPRet() || this.isGS() || this.isGRet()) && !this.state.doc && (!this.state.f.invNo || this.state.f.invNo === this._autoInv)) { this._autoInv = nx.number; this.setF({ invNo: nx.number }); } } catch (e) {}
   }
   async openRec(rec) {
     const api = this.api(); if (!api || !rec || !rec.id) return;
@@ -724,7 +729,7 @@ class Component extends DCLogic {
     }
     if (!doc && !this.isPur() && !this.isRet()) { this.openPick(); return; }
     // old PURRTN TxtBillNo_KeyDown: the bill no is the return's Inv No too
-    if ((this.isPRet() || this.isGS()) && !doc && (typed || auto)) this.setF({ invNo: typed || auto });
+    if ((this.isPRet() || this.isGS() || this.isGRet()) && !doc && (typed || auto)) this.setF({ invNo: typed || auto });
     this.focusId('b-dt');
   }
   openOther(b) {
@@ -755,8 +760,9 @@ class Component extends DCLogic {
     return p && p.tdsApplicable ? Number(p.tdsRate) || (b ? Number(b.tdsRate) || 0 : 0) : 0;
   }
   /** an old validation rule (ValidationMst) / form setting (FormSettingMst) that is on for this form (SAL / PUR) */
-  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.isGS() ? 'GENSAL' : this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
-  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.isGS() ? 'GENSAL' : this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL'] : null; return !!(r && r.includes(n)); }
+  ft() { return this.isGRet() ? (this.isGS() ? 'GENSALRTN' : 'GENPURRTN') : null; }
+  rule(n) { const lk = this.state.lk; const r = lk && lk.rules ? lk.rules[this.ft() || (this.isGS() ? 'GENSAL' : this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL')] : null; return !!(r && r.includes(n)); }
+  formSet(n) { const lk = this.state.lk; const r = lk && lk.formSettings ? lk.formSettings[this.ft() || (this.isGS() ? 'GENSAL' : this.isGen() ? 'GENPUR' : this.isPRet() ? 'PURRTN' : this.isPur() ? 'PUR' : this.isRet() ? 'SALRTN' : 'SAL')] : null; return !!(r && r.includes(n)); }
   /** "Please Enter Date Between …" when a date is outside the year, else '' */
   outOfYear(iso, what) {
     const api = this.api(); const fy = api && api.fy ? api.fy : null;
@@ -1049,7 +1055,7 @@ class Component extends DCLogic {
     const src = doc && doc.source ? (doc.source.type === 'DISPATCH_SCHEDULE' ? 'From schedule ' : doc.source.type === 'SALE_BILL' ? 'Against bill ' : 'Against order ') + doc.source.number : '';
     const books = live ? (lk.books || []).filter((b) => b.voucherType === k.vt).map((b) => ({ v: String(b.id), l: b.name })) : [{ v: '', l: pur ? 'YARN PURCHASE A/C NEW' : 'YARN SALES TAX A/C (UMIYA)' }];
     return {
-      theme, recDateL: this.isGS() ? 'Sale Date' : 'Rec. Date', daL: this.isGS() ? 'Credit Account' : 'Debit Account', isSale: !pur, isPur: pur, isPurBill: pur && !this.isPRet(), isPRet: this.isPRet(), isGen: this.isGen(), b0Cls: 'orow b0' + (this.isGen() ? ' b0g' : ''),
+      theme, recDateL: this.isGS() ? (this.isGRet() ? 'Sal Rtn Date' : 'Sale Date') : 'Rec. Date', daL: this.isGS() ? 'Credit Account' : 'Debit Account', isSale: !pur, isPur: pur, isPurBill: pur && !this.isPRet(), isPRet: this.isPRet(), isGen: this.isGen(), b0Cls: 'orow b0' + (this.isGen() ? ' b0g' : ''),
       // Advance Settings: Reverse Charges (old Pur_AdvSettings) takes the GST off the rows
       setAdv: (e) => { this.setF({ advSettings: e.target.value }); this.setState({ dirty: true }); }, sideKey: k.sideKey, ...this.srVals(), regHref: k.reg + sfx + '.dc.html', regLabel: k.regLabel, backHref: this.backHref(),
       recTitle: isRec ? doc.number : k.newT, recTag: stL, recTagC: isRec ? (doc.status === 'CANCELLED' ? 'tag t-red' : doc.status === 'PENDING_APPROVAL' ? 'tag t-orange' : 'tag t-green') : 'tag', srcTag: src,
@@ -1061,7 +1067,7 @@ class Component extends DCLogic {
       pickTitle: k.pick, openPick: () => this.openPick(), showPick: !ret && !this.isPRet() && (!this.isGen() || this.importsTrans()),
       L: { tcs: pur ? 'TCS Applicability' : 'Is TCS ?', disc: pur ? 'Dis.Amt' : 'Dis Amt', gst: pur ? 'Excise' : 'Gst', grand: pur ? 'Grand Total' : 'Gr. Total', tcsAmt: 'TCS Amt', netTax: pur ? 'Net Vat Amt' : 'Net Tax Amt' },
       f, set, pickTo, lkx: L, cr, pl, cols, grid, foot, T, taxSum, ftCls: 'ft ' + (pur ? 'pur' : 'sal'),
-      noRows: grid.length === 0, emptyMsg: this.isPRet() ? 'Select the party (Enter on Party Name) to pick its purchase bills from the Pending GRN Challan List' : pur ? 'Select the party, then pick the order from the Pending Purchase Order List (Enter on Party Name or F3)' : ret ? 'Select the party (Enter on Party Name) to pick its bills from the Sales Bill List' : 'Press Enter on Bill No (or F3) to pick from the Pending Challan List',
+      noRows: grid.length === 0, emptyMsg: this.isGS() || this.isGRet() ? 'Select the party, then enter the items in the grid (F4 on Item Name opens the item list)' : this.kd() === 'genpur' ? 'Select the party (Enter on Party Name lists the transpoter\'s pending purchase bills), or enter the items in the grid' : this.isPRet() ? 'Select the party (Enter on Party Name) to pick its purchase bills from the Pending GRN Challan List' : pur ? 'Select the party, then pick the order from the Pending Purchase Order List (Enter on Party Name or F3)' : ret ? 'Select the party (Enter on Party Name) to pick its bills from the Sales Bill List' : 'Press Enter on Bill No (or F3) to pick from the Pending Challan List',
       gridHint: pur ? 'Enter on the last column adds the next row · F4 on Item Name opens the item list · Ctrl + Del deletes a row' : 'F4 on Item Name opens the item list · Ctrl + Del deletes a row',
       ptyGroup: grp, dueShown: this.dmy(this.dueIso()),
       einv: { irn: doc && doc.irn ? doc.irn : '—', ack: doc && doc.ackNo ? doc.ackNo + (doc.ackDate ? ' · ' + this.dmy(doc.ackDate) : '') : '—' },

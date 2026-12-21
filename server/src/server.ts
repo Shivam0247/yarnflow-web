@@ -28,6 +28,8 @@ if (fs.existsSync(path.join(webDist, 'index.html'))) {
 }
 
 await app.listen({ port: config.port, host: config.host });
+// every company has its General Sale / Purchase Return book
+await (await import('./services/setup.js')).ensureGeneralReturnBooks(db).catch((e) => app.log.error(e));
 
 // official WhatsApp API sender: runs inside the server, sends queued messages every 5 seconds (only for companies set to "cloud")
 const webUrl = process.env.WEB_URL || `http://127.0.0.1:${config.port}`;

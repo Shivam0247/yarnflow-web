@@ -167,7 +167,7 @@ table .cin,table .inp{height:28px;font-size:13.5px}
 <div class="aiw"><dc-import name="Assistant" theme="{{theme}}" page="{{aiPage}}" hint-size="52px,960px"></dc-import></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"kind":{"editor":"enum","default":"ds","options":["ds","gs","sr","gp","pr"]},"$preview":{"width":1440,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["dark","light"]},"kind":{"editor":"enum","default":"ds","options":["ds","gs","sr","gp","pr","gsr","gpr"]},"$preview":{"width":1440,"height":1000}}'>
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { tab: 'All', loaded: 22, sel: [], selAll: false, excl: [], focus: null, toast: '', over: {} }; }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample rows are used */
@@ -186,7 +186,7 @@ class Component extends DCLogic {
     return rows.filter((x) => { const d = k(x.dt); return !d || ((!a || d >= a) && (!b || d <= b)); });
   }
   api() { return typeof window !== 'undefined' && window.YF_API && window.YF_API.session ? window.YF_API : null; }
-  slug() { return { ds: 'dispatch-schedules', gs: 'general-sales', sr: 'sale-returns', gp: 'general-purchases', pr: 'purchase-returns', dn: 'debit-notes', cn: 'credit-notes', jv: 'journals', rc: 'receipts', py: 'payments', rr: 'receipt-returns' }[this.props.kind || 'ds']; }
+  slug() { return { gsr: 'general-sale-returns', gpr: 'general-purchase-returns', ds: 'dispatch-schedules', gs: 'general-sales', sr: 'sale-returns', gp: 'general-purchases', pr: 'purchase-returns', dn: 'debit-notes', cn: 'credit-notes', jv: 'journals', rc: 'receipts', py: 'payments', rr: 'receipt-returns' }[this.props.kind || 'ds']; }
   /** the book the register shows: with more than one book of this type the most used one at first, and a Book switch */
   async bookQuery(slug) {
     const api = this.api(); if (!api) return {};
@@ -216,7 +216,7 @@ class Component extends DCLogic {
         dn: ['id', 'number', 'date', 'status', 'partyName', 'partyGstin', 'partyGroupName', 'partyDc', 'refNo', 'amount', 'netAmount', 'narration', 'remark', 'bookName', 'collectionPersonName', 'extra.secondAccount', 'extra.billNo', 'extra.einvCancelled'],
         pr: ['id', 'number', 'date', 'status', 'refNo', 'partyName', 'partyGstin', 'itemNames', 'totalPcs', 'totalQty', 'netAmount', 'sourceNumber', 'sourceDate', 'transporterName', 'extra.debitNoteNo', 'extra.adjusted']
       };
-      const fields = F[{ gp: 'gs', py: 'rc', rr: 'rc', cn: 'dn', jv: 'dn' }[kind] || kind] || F.pr;
+      const fields = F[{ gsr: 'gs', gpr: 'gs', gp: 'gs', py: 'rc', rr: 'rc', cn: 'dn', jv: 'dn' }[kind] || kind] || F.pr;
       const r = await api.register('/vouchers/' + this.slug(), fields, { ...(kind === 'ds' ? { view: 'lines' } : {}), ...(await this.bookQuery(this.slug())) }); this.setState({ live: r.data }); }
     catch (e) { this.setState({ toast: api.message(e) }); }
   }
@@ -233,6 +233,8 @@ const KINDS = {
   ds: { mod: 'Sales', title: 'Dispatch schedule', reg: 'Dispatch schedule register', list: 'DispatchScheduleList', entry: 'DispatchScheduleEntry', view: 'DispatchScheduleView', no: 'DS24317/26-27', noun: 'schedule', nouns: 'schedules' },
   gs: { mod: 'Sales', title: 'General sale bill', reg: 'General sale register', list: 'GeneralSaleList', entry: 'GeneralSaleEntry', view: 'GeneralSaleView', no: 'BR51/26-27', noun: 'bill', nouns: 'bills' },
   sr: { mod: 'Sales', title: 'Sale return', reg: 'Sale return register', list: 'SaleReturnList', entry: 'SaleReturnEntry', view: 'SaleReturnView', no: 'R00199/26-27', noun: 'return', nouns: 'returns' },
+  gsr: { mod: 'Sales', title: 'General sale return bill', reg: 'General sale return register', list: 'GeneralSaleReturnList', entry: 'GeneralSaleReturnEntry', view: 'GeneralSaleReturnView', no: 'GSR00001/26-27', noun: 'bill', nouns: 'bills' },
+  gpr: { mod: 'Purchase', title: 'General purchase return bill', reg: 'General purchase return register', list: 'GeneralPurchaseReturnList', entry: 'GeneralPurchaseReturnEntry', view: 'GeneralPurchaseReturnView', no: 'GPR00001/26-27', noun: 'bill', nouns: 'bills' },
   gp: { mod: 'Purchase', title: 'General purchase bill', reg: 'General purchase register', list: 'GeneralPurchaseList', entry: 'GeneralPurchaseEntry', view: 'GeneralPurchaseView', no: 'GENU00221/26-27', noun: 'bill', nouns: 'bills' },
   dn: { mod: 'Accounts', title: 'Debit note', reg: 'Debit note register', list: 'DebitNoteList', entry: 'DebitNoteEntry', view: 'DebitNoteView', no: 'DN00041/26-27', noun: 'note', nouns: 'notes' },
   rc: { mod: 'Bank & Cash', title: 'Receipt', reg: 'Receipt register', list: 'ReceiptRegister', entry: 'Payments', view: 'Payments', no: '14142', noun: 'receipt', nouns: 'receipts' },
@@ -362,8 +364,8 @@ function makeRows(kind) {
   }
   renderVals0() {
     const theme = this.props.theme ?? 'dark'; const sfx = theme === 'light' ? 'Light' : '';
-    const kind = this.props.kind || 'ds';
-    const { KINDS, makeRows } = this.VD(); const K = KINDS[kind];
+    const rk = this.props.kind || 'ds'; const kind = { gsr: 'gs', gpr: 'gp' }[rk] || rk;
+    const { KINDS, makeRows } = this.VD(); const K = KINDS[rk];
     const inr = (n, d) => { const s = Number(n || 0).toFixed(d); let [i, f] = s.split('.'); let neg = i[0] === '-'; if (neg) i = i.slice(1); let l3 = i.slice(-3), rest = i.slice(0, -3); if (rest) l3 = ',' + l3; rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ','); return (neg ? '-' : '') + rest + l3 + (f ? '.' + f : ''); };
     if (!this._rows || this._rk !== kind) { this._rows = makeRows(kind); this._rk = kind; }
     const over = this.state.over;
@@ -434,7 +436,7 @@ function makeRows(kind) {
     const isSel = (no) => SA ? EX.indexOf(no) < 0 : this.state.sel.indexOf(no) >= 0;
     const val = (r, c) => { const v = c.get ? c.get(r) : r[c.k]; return v == null || v === '' ? '\u2014' : v; };
     const SKIP = (e) => !!(e && e.target && e.target.closest && e.target.closest('input,button,a,label,select'));
-    const open = (r) => { if (kind === 'rc' || kind === 'py' || kind === 'rr') { try { if (LIVE) window.localStorage.setItem('yf-pay-edit', JSON.stringify({ k: { rc: 'r', py: 'p', rr: 'rr' }[kind], id: r.id })); } catch (err) {} this.go('Payments' + sfx + '.dc.html'); return; } try { window.localStorage.setItem('yf-view-' + kind, JSON.stringify(Object.assign({ t: Date.now() }, r, LIVE ? { id: r.id } : {}))); } catch (err) {} this.go(K.view + sfx + '.dc.html'); };
+    const open = (r) => { if (kind === 'rc' || kind === 'py' || kind === 'rr') { try { if (LIVE) window.localStorage.setItem('yf-pay-edit', JSON.stringify({ k: { rc: 'r', py: 'p', rr: 'rr' }[kind], id: r.id })); } catch (err) {} this.go('Payments' + sfx + '.dc.html'); return; } try { window.localStorage.setItem('yf-view-' + rk, JSON.stringify(Object.assign({ t: Date.now() }, r, LIVE ? { id: r.id } : {}))); } catch (err) {} this.go(K.view + sfx + '.dc.html'); };
     const rows = shown.map((r) => { const on = isSel(r.no);
       return { on, rc: on || this.state.focus === r.no ? 'sel' : '',
         tog: () => SA ? this.setState({ excl: on ? EX.concat([r.no]) : EX.filter((x) => x !== r.no) }) : this.setState({ sel: on ? this.state.sel.filter((x) => x !== r.no) : this.state.sel.concat([r.no]) }),
@@ -446,7 +448,7 @@ function makeRows(kind) {
     const allOn = SA ? EX.length === 0 && vis.length > 0 : (shown.length > 0 && shown.every((r) => this.state.sel.indexOf(r.no) >= 0));
     const counts = {}; D.forEach((r) => { const k2 = tabOf(r); counts[k2] = (counts[k2] || 0) + 1; });
     return {
-      theme, kind, k: K, cf, rows, foot, span: String(COLS.length + 1), aiPage: { ds: 'so', gs: 'disp', sr: 'disp', gp: 'pb', pr: 'pb', dn: 'led', cn: 'led', jv: 'led', rc: 'pay', py: 'pay', rr: 'pay' }[kind],
+      theme, kind: rk, k: K, cf, rows, foot, span: String(COLS.length + 1), aiPage: { ds: 'so', gs: 'disp', sr: 'disp', gp: 'pb', pr: 'pb', dn: 'led', cn: 'led', jv: 'led', rc: 'pay', py: 'pay', rr: 'pay' }[kind],
       bk: this.bkVals(), newHref: K.entry + sfx + '.dc.html', newClick: () => { try { if (kind === 'py' || kind === 'rr') window.localStorage.setItem('yf-pay-kind', kind === 'py' ? 'p' : 'rr'); } catch (e) {} }, newLabel: { ds: 'New schedule', gs: 'New bill', sr: 'New return', gp: 'New bill', pr: 'New return', dn: 'New debit note', cn: 'New credit note', jv: 'New journal voucher', rc: 'New receipt', py: 'New payment', rr: 'New receipt return' }[kind],
       tabs: TABS.map(([k2, l, c]) => ({ k: k2, l, n: inr(k2 === 'All' ? D.length : (counts[k2] || 0), 0), c: '--c: ' + c, cls: k2 === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k2, loaded: 22, sel: [], selAll: false, excl: [] }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
       tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, loaded: 22, sel: [], selAll: false, excl: [] }),

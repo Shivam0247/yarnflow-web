@@ -19,7 +19,7 @@ import { usableBooks } from './setup.js';
 /** the old Type list and the bills each one adjusts */
 export const ADJ_TYPES: Record<string, string[]> = {
   SALRTN: ['SALE_RETURN'], PURRTN: ['PURCHASE_RETURN'], CRNT: ['CREDIT_NOTE'], DBNT: ['DEBIT_NOTE', 'INTEREST_DEBIT_NOTE'],
-  GENSAL: ['GENERAL_SALE'], GENSALRTN: [], GENPUR: ['GENERAL_PURCHASE'], GENPURRTN: []
+  GENSAL: ['GENERAL_SALE'], GENSALRTN: ['GENERAL_SALE_RETURN'], GENPUR: ['GENERAL_PURCHASE'], GENPURRTN: ['GENERAL_PURCHASE_RETURN']
 };
 export const BASED_ON = ['Cash Received', 'Cheque Received', 'Settled', 'Waived', 'Against Transaction', 'Debit To Broker', 'Order Based Setup', 'Against GST', 'Bad Debts'];
 const WRITE = ['ADMIN', 'ACCOUNTANT'] as const;

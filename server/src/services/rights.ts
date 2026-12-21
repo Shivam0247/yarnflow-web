@@ -23,7 +23,7 @@ export function formOfDoc(type: string, subtype?: string | null): number | null 
   if (type === 'RECEIPT') return ({ CASHREC: 24, BANKRECON: 290, CASHRECON: 292, BANKRECOPN: 256 } as Record<string, number>)[s] ?? 20;
   if (type === 'PAYMENT') return ({ CASHPAY: 25, BANKPAYON: 291, CASHPAYON: 293, BANKPAYOPN: 255 } as Record<string, number>)[s] ?? 21;
   return ({ SALE_BILL: 18, SALE_RETURN: 19, PURCHASE_BILL: 16, PURCHASE_RETURN: 17, RECEIPT_RETURN: 22, PAYMENT_RETURN: 23, JOURNAL: 26, CONTRA: 26, DEBIT_NOTE: 28,
-    CREDIT_NOTE: 29, GENERAL_PURCHASE: 51, GENERAL_SALE: 52, SALES_ORDER: 86, PURCHASE_ORDER: 88, DISPATCH_SCHEDULE: 288, PENDING_ADJUSTMENT: 453, INTEREST_DEBIT_NOTE: 322 } as Record<string, number>)[type] ?? null;
+    CREDIT_NOTE: 29, GENERAL_PURCHASE: 51, GENERAL_SALE: 52, GENERAL_PURCHASE_RETURN: 92, GENERAL_SALE_RETURN: 526, SALES_ORDER: 86, PURCHASE_ORDER: 88, DISPATCH_SCHEDULE: 288, PENDING_ADJUSTMENT: 453, INTEREST_DEBIT_NOTE: 322 } as Record<string, number>)[type] ?? null;
 }
 /** the old menu of a master (by its slug here) */
 export const MASTER_FORM: Record<string, number> = {

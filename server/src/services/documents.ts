@@ -870,7 +870,7 @@ async function post(ctx: Ctx, def: TypeDef, v: typeof vouchers.$inferSelect, lin
     const sign = def.posting === 'sale' || def.posting === 'purchaseReturn' ? 1 : -1; // +1 = party debited
     const isSale = def.posting === 'sale' || def.posting === 'saleReturn';
     const fallback = { sale: SYS.SALES, saleReturn: SYS.SALES_RETURN, purchase: SYS.PURCHASE, purchaseReturn: SYS.PURCHASE_RETURN }[def.posting];
-    const main = book?.postingAccountId ?? (await S(def.type === 'GENERAL_SALE' ? SYS.GENERAL_SALES : def.type === 'GENERAL_PURCHASE' ? SYS.GENERAL_PURCHASE : fallback));
+    const main = book?.postingAccountId ?? (await S(def.type === 'GENERAL_SALE' || def.type === 'GENERAL_SALE_RETURN' ? SYS.GENERAL_SALES : def.type === 'GENERAL_PURCHASE' || def.type === 'GENERAL_PURCHASE_RETURN' ? SYS.GENERAL_PURCHASE : fallback));
     // party
     dr(v.partyId!, sign * v.netAmount, narr);
     // revenue / cost — per line ledger when given (general sale / purchase), else book ledger
@@ -1033,7 +1033,7 @@ export async function dependents(db: Tx, voucherId: number) {
  *  old-format registers and reports (which go by it) take what is made here too */
 const OLD_FTYPE: Partial<Record<VoucherType, string>> = {
   SALES_ORDER: 'SalOrder', PURCHASE_ORDER: 'PurOrder', DISPATCH_SCHEDULE: 'DisSchChallan', SALE_BILL: 'SAL', PURCHASE_BILL: 'PUR', SALE_RETURN: 'SALRTN',
-  PURCHASE_RETURN: 'PURRTN', GENERAL_SALE: 'GENSAL', GENERAL_PURCHASE: 'GENPUR', JOURNAL: 'JOUNRAL', DEBIT_NOTE: 'DBNT', CREDIT_NOTE: 'CRNT',
+  PURCHASE_RETURN: 'PURRTN', GENERAL_SALE: 'GENSAL', GENERAL_PURCHASE: 'GENPUR', GENERAL_SALE_RETURN: 'GENSALRTN', GENERAL_PURCHASE_RETURN: 'GENPURRTN', JOURNAL: 'JOUNRAL', DEBIT_NOTE: 'DBNT', CREDIT_NOTE: 'CRNT',
   RECEIPT_RETURN: 'BANKRECRTN', PAYMENT_RETURN: 'BANKPAYRTN', INTEREST_DEBIT_NOTE: 'AUTODBNT', PENDING_ADJUSTMENT: 'PENDADJ'
 };
 const CASH_FORMS: Partial<Record<VoucherType, { bank: string; cash: string; allowed: string[] }>> = {

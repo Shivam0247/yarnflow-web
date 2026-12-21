@@ -27,11 +27,11 @@ const d10 = (v: unknown) => (v ? String(v).slice(0, 10) : null);
 
 /** old Choice (BookListMst) → document types */
 const SP_TYPES: Record<string, [string, string[]]> = {
-  SAL: ['Sale', ['SALE_BILL']], SALRTN: ['Sale return', ['SALE_RETURN']], GENSAL: ['General sale', ['GENERAL_SALE']],
+  SAL: ['Sale', ['SALE_BILL']], SALRTN: ['Sale return', ['SALE_RETURN']], GENSAL: ['General sale', ['GENERAL_SALE']], GENSALRTN: ['General sale return', ['GENERAL_SALE_RETURN']], GENPURRTN: ['General purchase return', ['GENERAL_PURCHASE_RETURN']],
   PUR: ['Purchase', ['PURCHASE_BILL']], AUTPUR: ['Auto purchase (sale return)', ['PURCHASE_BILL']], PURRTN: ['Purchase return', ['PURCHASE_RETURN']], GENPUR: ['General purchase', ['GENERAL_PURCHASE']]
 };
 const SALE_OS = ['SALE_BILL', 'GENERAL_SALE', 'DEBIT_NOTE', 'INTEREST_DEBIT_NOTE'];
-const TYPE_L: Record<string, string> = { SALE_BILL: 'Sale', SALE_RETURN: 'Sale return', GENERAL_SALE: 'General sale', PURCHASE_BILL: 'Purchase', PURCHASE_RETURN: 'Purchase return', GENERAL_PURCHASE: 'General purchase',
+const TYPE_L: Record<string, string> = { SALE_BILL: 'Sale', SALE_RETURN: 'Sale return', GENERAL_SALE: 'General sale', PURCHASE_BILL: 'Purchase', PURCHASE_RETURN: 'Purchase return', GENERAL_PURCHASE: 'General purchase', GENERAL_SALE_RETURN: 'General sale return', GENERAL_PURCHASE_RETURN: 'General purchase return',
   RECEIPT: 'Receipt', PAYMENT: 'Payment', RECEIPT_RETURN: 'Receipt return', PAYMENT_RETURN: 'Payment return', JOURNAL: 'Journal', DEBIT_NOTE: 'Debit note', CREDIT_NOTE: 'Credit note', INTEREST_DEBIT_NOTE: 'Interest debit note',
   CONTRA: 'Contra', SALES_ORDER: 'Sales order', PURCHASE_ORDER: 'Purchase order', DISPATCH_SCHEDULE: 'Dispatch schedule', OPENING_BALANCE: 'Opening', PENDING_ADJUSTMENT: 'Pending adjustment' };
 const tl = (t: unknown) => TYPE_L[String(t)] ?? String(t ?? '');

@@ -6,7 +6,7 @@ import type { Role } from './context.js';
 
 export type VoucherType =
   | 'SALES_ORDER' | 'PURCHASE_ORDER' | 'DISPATCH_SCHEDULE' | 'SALE_BILL' | 'PURCHASE_BILL'
-  | 'SALE_RETURN' | 'PURCHASE_RETURN' | 'GENERAL_SALE' | 'GENERAL_PURCHASE'
+  | 'SALE_RETURN' | 'PURCHASE_RETURN' | 'GENERAL_SALE' | 'GENERAL_PURCHASE' | 'GENERAL_SALE_RETURN' | 'GENERAL_PURCHASE_RETURN'
   | 'RECEIPT' | 'PAYMENT' | 'CONTRA' | 'JOURNAL' | 'DEBIT_NOTE' | 'CREDIT_NOTE'
   | 'STOCK_TRANSFER' | 'OPENING_STOCK'
   | 'RECEIPT_RETURN' | 'PAYMENT_RETURN' | 'INTEREST_DEBIT_NOTE' | 'PENDING_ADJUSTMENT' | 'OPENING_BALANCE';
@@ -59,6 +59,10 @@ export const TYPES: Record<VoucherType, TypeDef> = {
   PURCHASE_RETURN: { type: 'PURCHASE_RETURN', slug: 'purchase-returns', label: 'Purchase return', area: 'purchase', prefix: 'PR', party: 'supplier', lines: 'item', tax: true, posting: 'purchaseReturn', stock: -1, sources: ['PURCHASE_BILL'], write: PURCHASE },
   GENERAL_SALE: { type: 'GENERAL_SALE', slug: 'general-sales', label: 'General sale', area: 'sales', prefix: 'GS', party: 'any', lines: 'item', tax: true, posting: 'sale', stock: 0, sources: [], bill: 'receivable', write: SALES },
   GENERAL_PURCHASE: { type: 'GENERAL_PURCHASE', slug: 'general-purchases', label: 'General purchase', area: 'purchase', prefix: 'GP', party: 'any', lines: 'item', tax: true, posting: 'purchase', stock: 0, sources: [], bill: 'payable', write: PURCHASE },
+  /** old FrmPlyPurchaseBill Ftype GENSALRTN / GENPURRTN (General Sale / Purchase Return Bill): the general bill turned round —
+   *  the party credited (sale return) or debited (purchase return), the account and GST reversed; no stock */
+  GENERAL_SALE_RETURN: { type: 'GENERAL_SALE_RETURN', slug: 'general-sale-returns', label: 'General sale return', area: 'sales', prefix: 'GSR', party: 'any', lines: 'item', tax: true, posting: 'saleReturn', stock: 0, sources: [], write: SALES },
+  GENERAL_PURCHASE_RETURN: { type: 'GENERAL_PURCHASE_RETURN', slug: 'general-purchase-returns', label: 'General purchase return', area: 'purchase', prefix: 'GPR', party: 'any', lines: 'item', tax: true, posting: 'purchaseReturn', stock: 0, sources: [], write: PURCHASE },
   RECEIPT: { type: 'RECEIPT', slug: 'receipts', label: 'Receipt', area: 'accounts', prefix: 'RC', party: 'any', lines: 'none', tax: false, posting: 'receipt', stock: 0, sources: [], write: ACCOUNTS },
   PAYMENT: { type: 'PAYMENT', slug: 'payments', label: 'Payment', area: 'accounts', prefix: 'PY', party: 'any', lines: 'none', tax: false, posting: 'payment', stock: 0, sources: [], write: ACCOUNTS },
   CONTRA: { type: 'CONTRA', slug: 'contras', label: 'Contra', area: 'accounts', prefix: 'CT', party: 'none', lines: 'journal', tax: false, posting: 'journal', stock: 0, sources: [], write: ACCOUNTS },

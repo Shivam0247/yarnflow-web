@@ -206,7 +206,7 @@ const VALUE_LABELS: Record<string, string> = {
   currencies: 'Currency', 'sale-policies': 'Insurance policy'
 };
 export const bookSchema = z.object({
-  voucherType: z.enum(['SALES_ORDER', 'PURCHASE_ORDER', 'DISPATCH_SCHEDULE', 'SALE_BILL', 'PURCHASE_BILL', 'SALE_RETURN', 'PURCHASE_RETURN', 'GENERAL_SALE', 'GENERAL_PURCHASE', 'RECEIPT', 'PAYMENT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE', 'STOCK_TRANSFER', 'OPENING_STOCK']),
+  voucherType: z.enum(['SALES_ORDER', 'PURCHASE_ORDER', 'DISPATCH_SCHEDULE', 'SALE_BILL', 'PURCHASE_BILL', 'SALE_RETURN', 'PURCHASE_RETURN', 'GENERAL_SALE', 'GENERAL_PURCHASE', 'GENERAL_SALE_RETURN', 'GENERAL_PURCHASE_RETURN', 'RECEIPT', 'PAYMENT', 'CONTRA', 'JOURNAL', 'DEBIT_NOTE', 'CREDIT_NOTE', 'STOCK_TRANSFER', 'OPENING_STOCK']),
   name: s(120).min(1),
   prefix: z.string().trim().min(1).max(12),
   padding: z.coerce.number().int().min(1).max(8).optional(),
