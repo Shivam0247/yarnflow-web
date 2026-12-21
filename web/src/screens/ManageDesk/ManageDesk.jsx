@@ -47,7 +47,7 @@ class Component extends DCLogic {
   async init() {
     const api = this.api(); if (!api) return;
     try {
-      const [fl, ccs, list] = await Promise.all([api.get('/outstanding-print/filters'), api.get('/lookups').then((l) => l.costCenters || []).catch(() => []), api.get('/saved-queries')]);
+      const [fl, ccs, list] = await Promise.all([api.get('/outstanding-print/filters'), api.lookups().then((l) => l.costCenters || []).catch(() => []), api.get('/saved-queries')]);
       const formats = {}; for (const t of TABS.concat(ORDER_TABS)) { if (t.books) formats[t.k] = list.filter((x) => x.type === 'TDASHBOARD' && t.books.includes(x.bookList)); if (t.regs) formats[t.k] = t.regs.map((id) => list.find((x) => x.regId === id)).filter(Boolean); }
       this.setState({ fl, ccs: Array.isArray(ccs) ? ccs : (ccs.rows || []), formats, ready: true }, () => this.pickTab(this.state.tab));
     } catch (e) { this.setState({ note: api.message(e), err: true }); }

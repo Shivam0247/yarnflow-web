@@ -192,7 +192,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
         // old PartyMst P_InvType / P_DorC: the accounts of the Bill Adjustment's Add/Less panel and their D / C side
         invType: sql<string | null>`nullif(${accounts.extra}->>'P_InvType', '')`, dorc: sql<string | null>`nullif(${accounts.extra}->>'P_DorC', '')`,
         // the supplier's brand (old PartyMst P_Brand): an order line of a trading order takes it
-        brandId: sql<number | null>`(select b.id from brands b where b.company_id = "accounts"."company_id" and b.legacy_code = nullif("accounts"."extra"->>'P_Brand', '0') limit 1)` })
+        pBrand: sql<string | null>`nullif(${accounts.extra}->>'P_Brand', '0')` })
       .from(accounts)
       .where(and(eq(accounts.companyId, c), ne(accounts.status, 'INACTIVE')))
       .orderBy(asc(accounts.name));
@@ -204,7 +204,9 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const bm = new Map(bal.rows.map((r) => [Number(r.id), Number(r.b)]));
     const pgNames = new Map((await db.select({ id: persons.id, name: persons.name }).from(persons).where(and(eq(persons.companyId, c), eq(persons.role, 'PARTY_GROUP')))).map((p) => [p.id, p.name]));
     const company = (await db.execute(sql`select state_code as "stateCode" from companies where id = ${ctx.companyId}`)).rows[0];
-    const accR = acc.map((a) => ({ ...a, balance: Math.round(((bm.get(a.id) ?? 0) + 0) * 100) / 100, partyGroupName: a.partyGroupId ? pgNames.get(a.partyGroupId) ?? null : null }));
+    // the supplier's brand: matched here against the brand list (a sub-query per account took ~10 s on 26k accounts)
+    const brandOf = new Map((await db.execute<{ id: number; lc: string }>(sql`select min(id) as id, legacy_code as lc from brands where company_id = ${c} and legacy_code is not null group by legacy_code`)).rows.map((r) => [String(r.lc), Number(r.id)]));
+    const accR = acc.map(({ pBrand, ...a }) => ({ ...a, brandId: pBrand ? brandOf.get(pBrand) ?? null : null, balance: Math.round(((bm.get(a.id) ?? 0) + 0) * 100) / 100, partyGroupName: a.partyGroupId ? pgNames.get(a.partyGroupId) ?? null : null }));
     const by = (...k: string[]) => accR.filter((a) => k.includes(a.kind));
     // timestamps and the raw old-software fields (extra) are not used by any dropdown: leave them out
     const strip = <T extends Record<string, unknown>>(rows: T[]) => rows.map(({ createdAt, updatedAt, extra, ...r }) => r);
@@ -478,8 +480,16 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     const ids = rows.map((r) => r.id);
     const logs = ids.length ? await db.select({ voucherId: approvalLogs.voucherId, action: approvalLogs.action, reason: approvalLogs.reason, at: approvalLogs.at, userName: users.name }).from(approvalLogs).leftJoin(users, eq(users.id, approvalLogs.userId)).where(inArray(approvalLogs.voucherId, ids)).orderBy(asc(approvalLogs.at)) : [];
     const creators = await db.select({ id: users.id, name: users.name }).from(users);
+    // every party's balance in one query (was one pair of queries per party)
     const balances = new Map<number, number>();
-    for (const r of rows) if (r.partyId && !balances.has(r.partyId)) balances.set(r.partyId, await docs.accountBalance(ctx, r.partyId));
+    const pids = [...new Set(rows.map((r) => r.partyId).filter((x): x is number => !!x))];
+    if (pids.length) {
+      const b = await db.execute<{ id: number; bal: string }>(sql`
+        select a.id, (case when a.opening_type = 'DR' then a.opening_balance else -a.opening_balance end)
+          + coalesce((select sum(e.debit - e.credit) from ledger_entries e where e.account_id = a.id and e.company_id = ${ctx.companyId} and e.ledger_period = ${ctx.period}), 0) as bal
+        from accounts a where a.company_id = ${ctx.mcId} and a.id in ${sql.raw('(' + pids.map(Number).join(',') + ')')}`);
+      for (const r of b.rows) balances.set(Number(r.id), Math.round(Number(r.bal) * 100) / 100);
+    }
     return rows.map((r) => ({
       ...r,
       slug: TYPES[r.type as VoucherType].slug,
@@ -670,11 +680,12 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/reports/outstanding', read((ctx, req) => {
     const x = q(req);
     const n = (k: string) => Number(x[k]) || undefined;
-    return rep.outstanding(ctx, x.side === 'payable' ? 'payable' : 'receivable', {
+    // the same report asked again (switching tabs, coming back) is not worked out again until something is saved
+    return memo('osr|' + [ctx.companyId, ctx.mcId, ctx.period].join('|') + '|' + JSON.stringify(x), 300_000, () => rep.outstanding(ctx, x.side === 'payable' ? 'payable' : 'receivable', {
       asOn: x.asOn, partyId: n('partyId'), groupId: n('groupId'), brokerId: n('brokerId'), salesPersonId: n('salesPersonId'), collectionPersonId: n('collectionPersonId'),
       groupBy: (x.groupBy as never) || 'party', basis: x.basis === 'due' ? 'due' : 'bill', overdueOnly: x.overdueOnly === '1' || x.overdueOnly === 'true', minDays: n('minDays'),
       buckets: x.buckets ? x.buckets.split(',').map(Number).filter((v) => v > 0) : undefined
-    });
+    }));
   }));
   app.get('/api/reports/sales-analysis', read((ctx, req) => an.salesAnalysis(ctx, q(req))));
   app.get('/api/reports/pending-orders', read((ctx, req) => an.pendingOrders(ctx, q(req))));

@@ -29,13 +29,24 @@ class Component extends DCLogic {
   async load(per, from, to) {
     const api = this.api(); if (!api) return;
     const [f, t] = from ? [from, to] : this.range(per);
-    this.setState({ per, from: f, to: t });
-    try { this.setState({ d: await api.get('/reports/dashboard', { from: f, to: t }), at: Date.now(), derr: null }); } catch (e) { this.setState({ derr: api.message(e) }); }
+    // the last figures seen for this company and period are shown at once (marked as being refreshed), the fresh
+    // ones replace them when they come
+    const s0 = api.session || {}; const ck = 'yf-dash|' + s0.companyId + '|' + s0.fyId + '|' + f + '|' + t;
+    let old = null; try { old = JSON.parse(window.localStorage.getItem(ck) || 'null'); } catch (e) {}
+    this.setState({ per, from: f, to: t, ...(old && old.d ? { d: old.d, at: old.at, stale: true } : { stale: false }) });
+    this._ck = ck;
+    try {
+      const d = await api.get('/reports/dashboard', { from: f, to: t });
+      if (this._ck !== ck) return;
+      this.setState({ d, at: Date.now(), derr: null, stale: false });
+      try { window.localStorage.setItem(ck, JSON.stringify({ d, at: Date.now() })); } catch (e) {}
+    } catch (e) { if (this._ck === ck) this.setState({ derr: api.message(e), stale: false }); }
   }
   /** in the app nothing is shown until the real figures are here (never the design's sample numbers) */
   renderVals() {
     const v = this.renderVals0(); const st = this.state;
     // loading: spinner; could not load: say so (the sample figures underneath are never shown in the app)
+    v.refreshing = !!st.stale;
     v.bootCls = !this.api() ? '' : st.derr && !st.d ? 'booting bootfail' : !(!!(st.d || st.derr)) ? 'booting' : '';
     return v;
   }
@@ -136,6 +147,14 @@ class MainView extends Component {
               <span>
                 Dashboard
               </span>
+              {v.refreshing ? (
+                <>
+                  <span className="refr" role="status">
+                    <span className="yf-spin" />
+                    Updating figures…
+                  </span>
+                </>
+              ) : null}
             </div>
             <button className="btn" type="button" onClick={v.exportCsv}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">

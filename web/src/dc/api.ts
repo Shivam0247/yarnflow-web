@@ -53,9 +53,12 @@ export const loading = {
 const setPending = (d: number) => { pending = Math.max(0, pending + d); pendingListeners.forEach((f) => f()); };
 
 let mastersVer = '';
+/** requests that run in the background (the assistant) do not hold the loading bar */
+const QUIET = /^\/(assistant)\//;
 async function request<T = any>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
-  setPending(1);
-  try { return await requestNow<T>(method, path, body, query); } finally { setPending(-1); }
+  const counted = !QUIET.test(path);
+  if (counted) setPending(1);
+  try { return await requestNow<T>(method, path, body, query); } finally { if (counted) setPending(-1); }
 }
 async function requestNow<T = any>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
   const qs = query ? '?' + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString() : '';

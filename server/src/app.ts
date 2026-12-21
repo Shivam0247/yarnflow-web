@@ -1,4 +1,4 @@
-import { bump, mastersVersion } from './lib/cache.js';
+import { bump, bumpChan, mastersVersion } from './lib/cache.js';
 /**
  * Fastify application. `buildApp` is used by the server and by the tests
  * (which talk to it with app.inject — no network).
@@ -102,6 +102,9 @@ export async function buildApp({ db, logger = false }: AppDeps) {
   app.addHook('onSend', async (req, reply, payload) => { if (req.url.startsWith('/api/')) reply.header('x-masters-version', mastersVersion()); return payload; });
 
   /** writes that change documents or messages only, never a master list */
+  /** writes that never change stock: everything else is taken to (purchases, dispatches, returns, sales, stock
+   *  lock / clear, masters, imports …) */
+  const NO_STOCK = /^\/api\/(vouchers\/(receipts|payments|journals|contras|debit-notes|credit-notes|receipt-returns|payment-returns|interest-debit-notes|pending-adjustments|opening-balances|general-[a-z-]+|bank-[a-z-]+|cash-[a-z-]+)|eway-bills|eway-screen|bank-reco|email|whatsapp|share|assistant|auth|users|settings|saved-queries|report-designs|payment-followups|transaction-lock)(\/|\?|$)/;
   const DOC_ONLY = /^\/api\/(vouchers|eway-bills|bank-reco|email|whatsapp|share|assistant|auth)(\/|\?|$)/;
   /** run a handler inside one database transaction */
   const write = <T>(fn: (ctx: Ctx, req: FastifyRequest) => Promise<T>, status = 200) => async (req: FastifyRequest, reply: FastifyReply) => {
@@ -110,6 +113,8 @@ export async function buildApp({ db, logger = false }: AppDeps) {
     // something changed: remembered lists and figures are worked out again. Document-only writes leave the
     // master lists (parties, items, brokers…) as they are, so entry screens do not re-download them after every save.
     bump(!DOC_ONLY.test(req.url));
+    // stock lists (pending purchase stock, sold / unsold) are kept until something that moves stock is saved
+    if (!NO_STOCK.test(req.url)) bumpChan('stock');
     reply.status(status);
     return out;
   };

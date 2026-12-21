@@ -270,7 +270,7 @@ class Component extends DCLogic {
     }
     const secs = MENU.map((x) => {
       const isCur = x.k === curSec; const po = popK === x.k;
-      return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : x.groups.map((g) => g.l).slice(0, 3).join(' · '),
+      return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : '', hasSub: !!(isCur && curOf[this.props.active]),
         cls: 'ysb-sec' + (isCur ? ' on' : '') + (po ? ' po' : ''), rc: 'ysb-ric' + (isCur ? ' on' : '') + (po ? ' po' : ''),
         open: openSec(x.k), hov: hoverSec(x.k), out: leave };
     });
@@ -322,7 +322,7 @@ class Component extends DCLogic {
       open: !!this.state.orgOpen,
       toggle: () => this.setState({ orgOpen: !this.state.orgOpen }),
       name: comp.name,
-      sub: user.name.split(' ')[0] + ' ' + (user.name.split(' ')[1] || '') .trim() + ' · FY ' + fyOf.label,
+      sub: 'FY ' + (/^\d{2}-\d{2}$/.test(String(fyOf.label)) ? '20' + String(fyOf.label).replace('-', '-') : fyOf.label) + (comp.city ? ' · ' + comp.city : ''),
       user: user.name, email: user.email, role: String(user.role).charAt(0) + String(user.role).slice(1).toLowerCase(),
       ini: user.name.split(' ').map((w) => w.charAt(0)).join('').slice(0, 2).toUpperCase(),
       companies: user.companies.map((x) => ({ name: x.name, city: x.city || '', on: x.id === comp.id, s: item + (x.id === comp.id ? ' background: var(--s3, #2E2E2E); font-weight: 500;' : ''),
@@ -730,9 +730,13 @@ class SidebarView extends Component {
                         <span className="ysb-t1">
                           {sec?.t}
                         </span>
-                        <span className="ysb-t2">
-                          {sec?.sub}
-                        </span>
+                        {sec?.hasSub ? (
+                          <>
+                            <span className="ysb-t2">
+                              {sec?.sub}
+                            </span>
+                          </>
+                        ) : null}
                       </span>
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ysb-chev">
                         <path d="M9 18l6-6-6-6" />

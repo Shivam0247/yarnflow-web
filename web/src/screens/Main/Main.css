@@ -78,3 +78,4 @@ kbd{font:500 11px Inter,sans-serif;color:var(--t3);border:1px solid var(--bd2);b
 .main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
 .main.bootfail::after{content:'Couldn\2019t load the figures \2014  refresh the page to try again'}
 .main.bootfail::before{display:none}
+.refr{display:inline-flex;align-items:center;gap:7px;margin-left:12px;font-size:12px;color:var(--t3);font-weight:400}.refr .yf-spin{width:10px;height:10px;border-width:1.5px;color:#F59E0B}

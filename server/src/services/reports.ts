@@ -1,4 +1,5 @@
-import { memo } from '../lib/cache.js';
+import { holds, memo } from '../lib/cache.js';
+import type { Tx } from '../db/index.js';
 /**
  * Reports built straight from ledger_entries / stock_entries / vouchers:
  * ledger, trial balance, profit & loss, balance sheet, outstanding & ageing,
@@ -181,6 +182,10 @@ export interface OutOpts {
  * `net` per party is the ledger balance; `onAccount` is what is not tied to
  * bills (opening balance, advances, unadjusted receipts / notes).
  */
+/** the whole outstanding of one side as on a date, shared by the dashboard and the Manage Desk until the next save
+ *  (callers only read it: the rows must not be changed) */
+export const outstandingAsOn = (ctx: Ctx, side: 'receivable' | 'payable', asOn: string) =>
+  memo(`os|${ctx.companyId}|${ctx.mcId}|${ctx.period}|${side}|${asOn}`, 600_000, () => outstanding(ctx, side, { asOn }));
 export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts: OutOpts = {}) {
   const asOn = opts.asOn ?? today();
   const limits = (opts.buckets?.length ? [...opts.buckets] : [30, 60, 90, 180]).sort((a, b) => a - b);
@@ -437,8 +442,28 @@ export async function gstr3b(ctx: Ctx, from: string, to: string) {
 /** the dashboard takes several seconds on the full data: the last answer is given at once and a fresh one is worked
  *  out in the background (after a save, or when older than 2 minutes) */
 export function clearDashboardCache() { /* saves are noticed by the cache itself (lib/cache.ts) */ }
+/** companies (with their year) whose dashboard was opened lately: kept worked out ahead, see warmDashboards */
+const dashUsers = new Map<string, { ctx: Omit<Ctx, 'db'>; at: number }>();
+export const dashKey = (ctx: Pick<Ctx, 'companyId' | 'fyId' | 'period'>, from?: string, to?: string) => 'dash|' + [ctx.companyId, ctx.fyId, ctx.period, from ?? '', to ?? ''].join('|');
 export async function dashboard(ctx: Ctx, from?: string, to?: string): Promise<Awaited<ReturnType<typeof dashboardNow>>> {
-  return memo('dash|' + [ctx.companyId, ctx.fyId, ctx.period, from ?? '', to ?? ''].join('|'), 120_000, () => dashboardNow(ctx, from, to), { swr: true });
+  const { db: _db, ...rest } = ctx; dashUsers.set(ctx.companyId + '|' + ctx.fyId, { ctx: rest, at: Date.now() });
+  return memo(dashKey(ctx, from, to), 120_000, () => dashboardNow(ctx, from, to), { swr: true });
+}
+/**
+ * Keeps today's dashboard worked out ahead, so nobody waits for it after logging in: at start for the companies with
+ * the most entries, then every few minutes for every company whose dashboard was opened in the last two days
+ * (a new day, or a save, needs a fresh one). One at a time, so it never crowds out the people using the books.
+ */
+export async function warmDashboards(db: Tx, seed: Omit<Ctx, 'db'>[]) {
+  const two = Date.now() - 48 * 3_600_000;
+  const list = [...seed, ...[...dashUsers.values()].filter((u) => u.at > two).map((u) => u.ctx)];
+  const seen = new Set<string>();
+  for (const c of list) {
+    const k = c.companyId + '|' + c.fyId; if (seen.has(k)) continue; seen.add(k);
+    const t = today();
+    if (holds(dashKey(c, t, t))) continue;
+    try { await dashboard({ ...c, db } as Ctx, t, t); } catch { /* next round */ }
+  }
 }
 async function dashboardNow(ctx: Ctx, from?: string, to?: string) {
   const fy = await loadFy(ctx);
@@ -455,8 +480,6 @@ async function dashboardNow(ctx: Ctx, from?: string, to?: string) {
     const r = await ctx.db.execute(sql`select coalesce(sum(amount),0) as a, count(*) as n from vouchers where company_id = ${ctx.companyId} and type = ${type} and date between ${from} and ${to}`);
     return { amount: r2(N((r.rows[0] as Row).a)), count: N((r.rows[0] as Row).n) };
   };
-  const rec = await outstanding(ctx, 'receivable', { asOn: to });
-  const pay = await outstanding(ctx, 'payable', { asOn: to });
   const pendingOrders = async (type: string, consumer: string) => {
     const r = await ctx.db.execute(sql`
       select coalesce(sum(l.qty - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
@@ -465,44 +488,58 @@ async function dashboardNow(ctx: Ctx, from?: string, to?: string) {
       where v.company_id = ${ctx.companyId} and v.type = ${type} and v.status in ('OPEN','PARTIAL') and coalesce(l.line_status,'') <> 'CLOSED'`);
     return { qty: r3(Math.max(0, N((r.rows[0] as Row).q))), count: N((r.rows[0] as Row).n) };
   };
-  const weekly = await ctx.db.execute(sql`
+  // every figure is independent: they are worked out side by side (the pool gives each its own connection)
+  const [rec, pay, weekly, pipeline, recent, ewb, approvals, stock, irn, fySales, payDays, sales, purchase, salesReturn, purchaseReturn, receipts, payments, pso, ppo] = await Promise.all([
+    outstandingAsOn(ctx, 'receivable', to),
+    outstandingAsOn(ctx, 'payable', to),
+    ctx.db.execute(sql`
     select to_char(date_trunc('week', date::timestamp), 'IYYY-IW') as wk, min(date) as start,
       sum(case when type in ('SALE_BILL','GENERAL_SALE') then net_amount else 0 end) as sales,
       sum(case when type in ('PURCHASE_BILL','GENERAL_PURCHASE') then net_amount else 0 end) as purchase
     from vouchers where company_id = ${ctx.companyId} and date between ${addDays(to, -83)} and ${to}
       and type in ('SALE_BILL','GENERAL_SALE','PURCHASE_BILL','GENERAL_PURCHASE')
-    group by 1 order by 1`);
-  const pipeline = await ctx.db.execute(sql`
-    select status, count(*) as n from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = 'SALES_ORDER' group by status`);
-  const recent = await ctx.db
-    .select({ id: auditLogs.id, entity: auditLogs.entity, entityId: auditLogs.entityId, action: auditLogs.action, summary: auditLogs.summary, at: auditLogs.at, userName: users.name })
-    .from(auditLogs)
-    .leftJoin(users, eq(users.id, auditLogs.userId))
-    .where(eq(auditLogs.companyId, ctx.companyId))
-    .orderBy(sql`${auditLogs.at} desc`)
-    .limit(12);
-  const ewb = await ctx.db.execute(sql`select count(*) as n from vouchers where company_id = ${ctx.companyId} and type = 'SALE_BILL' and ewb_status in ('PENDING','PARTB_PENDING')`);
-  const approvals = await ctx.db.execute(sql`select count(*) as n from vouchers where company_id = ${ctx.companyId} and status = 'PENDING_APPROVAL'`);
-  const low = (await stockSummary(ctx, { asOn: to })).rows.filter((r) => r.minStock > 0 && r.qty < r.minStock);
+    group by 1 order by 1`),
+    ctx.db.execute(sql`
+    select status, count(*) as n from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type = 'SALES_ORDER' group by status`),
+    ctx.db
+      .select({ id: auditLogs.id, entity: auditLogs.entity, entityId: auditLogs.entityId, action: auditLogs.action, summary: auditLogs.summary, at: auditLogs.at, userName: users.name })
+      .from(auditLogs)
+      .leftJoin(users, eq(users.id, auditLogs.userId))
+      .where(eq(auditLogs.companyId, ctx.companyId))
+      .orderBy(sql`${auditLogs.at} desc`)
+      .limit(12),
+    ctx.db.execute(sql`select count(*) as n from vouchers where company_id = ${ctx.companyId} and type = 'SALE_BILL' and ewb_status in ('PENDING','PARTB_PENDING')`),
+    ctx.db.execute(sql`select count(*) as n from vouchers where company_id = ${ctx.companyId} and status in ('PENDING_APPROVAL','REJECTED') and status = 'PENDING_APPROVAL'`),
+    stockSummary(ctx, { asOn: to }),
+    ctx.db.execute(sql`select count(*) as n from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and irn is not null`),
+    ctx.db.execute(sql`select coalesce(sum(net_amount),0) as a, count(distinct date) as d from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type in ('SALE_BILL','GENERAL_SALE')`),
+    ctx.db.execute(sql`select avg(rv.date::date - b.date::date) as d from bill_allocations a join vouchers b on b.id = a.bill_id join vouchers rv on rv.id = a.voucher_id
+    where a.company_id = ${ctx.companyId} and a.ledger_period = ${ctx.period} and a.kind = 'RECEIPT' and rv.fy_id = ${ctx.fyId} and rv.type = 'RECEIPT'`),
+    sumOf("('SALE_BILL','GENERAL_SALE')"),
+    sumOf("('PURCHASE_BILL','GENERAL_PURCHASE')"),
+    sumOf("('SALE_RETURN','GENERAL_SALE_RETURN')"),
+    sumOf("('PURCHASE_RETURN','GENERAL_PURCHASE_RETURN')"),
+    cash('RECEIPT'),
+    cash('PAYMENT'),
+    pendingOrders('SALES_ORDER', 'SALE_BILL'),
+    pendingOrders('PURCHASE_ORDER', 'PURCHASE_BILL')
+  ]);
+  const low = stock.rows.filter((r) => r.minStock > 0 && r.qty < r.minStock);
   const byType = (bills: Row[]) => { const m: Record<string, number> = {}; for (const b of bills) m[b.type as string] = r2((m[b.type as string] ?? 0) + N(b.pending)); return m; };
-  const irn = await ctx.db.execute(sql`select count(*) as n from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and irn is not null`);
-  const fySales = await ctx.db.execute(sql`select coalesce(sum(net_amount),0) as a, count(distinct date) as d from vouchers where company_id = ${ctx.companyId} and fy_id = ${ctx.fyId} and type in ('SALE_BILL','GENERAL_SALE')`);
-  const payDays = await ctx.db.execute(sql`select avg(rv.date::date - b.date::date) as d from bill_allocations a join vouchers b on b.id = a.bill_id join vouchers rv on rv.id = a.voucher_id
-    where a.company_id = ${ctx.companyId} and a.ledger_period = ${ctx.period} and a.kind = 'RECEIPT' and rv.fy_id = ${ctx.fyId} and rv.type = 'RECEIPT'`);
 
   return {
     from, to,
-    sales: await sumOf("('SALE_BILL','GENERAL_SALE')"),
-    purchase: await sumOf("('PURCHASE_BILL','GENERAL_PURCHASE')"),
-    salesReturn: await sumOf("('SALE_RETURN','GENERAL_SALE_RETURN')"),
-    purchaseReturn: await sumOf("('PURCHASE_RETURN','GENERAL_PURCHASE_RETURN')"),
-    receipts: await cash('RECEIPT'),
-    payments: await cash('PAYMENT'),
+    sales,
+    purchase,
+    salesReturn,
+    purchaseReturn,
+    receipts,
+    payments,
     receivable: rec.totals,
     payable: pay.totals,
     topDebtors: rec.parties.slice(0, 5).map((p) => ({ partyId: p.partyId, partyName: p.partyName, total: p.total, overdue: p.overdue, maxDays: p.maxDays })),
-    pendingSalesOrders: await pendingOrders('SALES_ORDER', 'SALE_BILL'),
-    pendingPurchaseOrders: await pendingOrders('PURCHASE_ORDER', 'PURCHASE_BILL'),
+    pendingSalesOrders: pso,
+    pendingPurchaseOrders: ppo,
     weekly: weekly.rows.map((r: Row) => ({ week: r.wk, start: r.start, sales: r2(N(r.sales)), purchase: r2(N(r.purchase)) })),
     pipeline: Object.fromEntries(pipeline.rows.map((r: Row) => [r.status as string, N(r.n)])),
     ewbPending: N((ewb.rows[0] as Row).n),

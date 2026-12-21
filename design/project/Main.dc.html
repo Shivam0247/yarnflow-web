@@ -89,13 +89,14 @@ kbd{font:500 11px Inter,sans-serif;color:var(--t3);border:1px solid var(--bd2);b
 .main.booting::before{content:'';position:absolute;top:calc(var(--boot-top,0px) + 40px);left:50%;width:30px;height:30px;margin-left:-15px;border:3px solid var(--bd2,#383838);border-top-color:#3B82F6;border-radius:50%;animation:yfspin .8s linear infinite;z-index:21}
 .main.bootfail::after{content:'Couldn\2019t load the figures \2014  refresh the page to try again'}
 .main.bootfail::before{display:none}
+.refr{display:inline-flex;align-items:center;gap:7px;margin-left:12px;font-size:12px;color:var(--t3);font-weight:400}.refr .yf-spin{width:10px;height:10px;border-width:1.5px;color:#F59E0B}
 </style>
 </helmet>
 <div class="app {{theme}}">
 <div class="sbw"><dc-import name="Sidebar" theme="{{theme}}" active="dash" hint-size="236px,960px"></dc-import></div>
 <div class="main {{bootCls}}">
 <header class="hdr" style="position: relative">
-<div class="bc"><span>Dashboard</span></div>
+<div class="bc"><span>Dashboard</span><sc-if value="{{refreshing}}" hint-placeholder-val="{{false}}"><span class="refr" role="status"><span class="yf-spin"></span>Updating figures…</span></sc-if></div>
 <button class="btn" type="button" onClick="{{exportCsv}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>Export</button>
 <button class="btn pr" type="button" onClick="{{toggleMenu}}" aria-expanded="{{menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Create<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 <sc-if value="{{menu}}" hint-placeholder-val="{{false}}">
@@ -187,13 +188,24 @@ class Component extends DCLogic {
   async load(per, from, to) {
     const api = this.api(); if (!api) return;
     const [f, t] = from ? [from, to] : this.range(per);
-    this.setState({ per, from: f, to: t });
-    try { this.setState({ d: await api.get('/reports/dashboard', { from: f, to: t }), at: Date.now(), derr: null }); } catch (e) { this.setState({ derr: api.message(e) }); }
+    // the last figures seen for this company and period are shown at once (marked as being refreshed), the fresh
+    // ones replace them when they come
+    const s0 = api.session || {}; const ck = 'yf-dash|' + s0.companyId + '|' + s0.fyId + '|' + f + '|' + t;
+    let old = null; try { old = JSON.parse(window.localStorage.getItem(ck) || 'null'); } catch (e) {}
+    this.setState({ per, from: f, to: t, ...(old && old.d ? { d: old.d, at: old.at, stale: true } : { stale: false }) });
+    this._ck = ck;
+    try {
+      const d = await api.get('/reports/dashboard', { from: f, to: t });
+      if (this._ck !== ck) return;
+      this.setState({ d, at: Date.now(), derr: null, stale: false });
+      try { window.localStorage.setItem(ck, JSON.stringify({ d, at: Date.now() })); } catch (e) {}
+    } catch (e) { if (this._ck === ck) this.setState({ derr: api.message(e), stale: false }); }
   }
   /** in the app nothing is shown until the real figures are here (never the design's sample numbers) */
   renderVals() {
     const v = this.renderVals0(); const st = this.state;
     // loading: spinner; could not load: say so (the sample figures underneath are never shown in the app)
+    v.refreshing = !!st.stale;
     v.bootCls = !this.api() ? '' : st.derr && !st.d ? 'booting bootfail' : !(!!(st.d || st.derr)) ? 'booting' : '';
     return v;
   }

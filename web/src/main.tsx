@@ -2,11 +2,17 @@ import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router-dom';
 import { YF_API } from '@/dc/api';
+// Inter ships with the app (latin subsets only): no call to an outside font server before the first screen
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-500.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
 import './loading.css';
 import { PAGES } from '@/app/routes';
 import { resolveHref } from '@/dc/runtime';
 import { installEnterNav } from '@/dc/enterNav';
 import { installColResize } from '@/dc/colResize';
+import { LoadingBar } from '@/components/LoadingBar';
 
 const PrintPage = lazy(() => import('@/print/PrintPage'));
 const ReportPage = lazy(() => import('@/print/ReportPage'));
@@ -44,9 +50,12 @@ function Root() {
   if (session?.choosing && pathname !== '/login') return <Navigate to="/login" replace />;
   if (session && !session.choosing && pathname === '/login') return <Navigate to="/" replace />;
   return (
-    <Suspense fallback={<ScreenSpinner />}>
-      <Outlet />
-    </Suspense>
+    <>
+      <LoadingBar />
+      <Suspense fallback={<ScreenSpinner />}>
+        <Outlet />
+      </Suspense>
+    </>
   );
 }
 
@@ -54,6 +63,7 @@ function Root() {
 function ScreenSpinner() {
   return (
     <div className="yf-screen-spin" role="status" aria-live="polite">
+      <LoadingBar force />
       <span className="yf-spin" />
       <span>Opening…</span>
     </div>

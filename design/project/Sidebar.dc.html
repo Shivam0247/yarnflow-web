@@ -29,10 +29,10 @@
 .ysb-ric.on::before{content:'';position:absolute;left:-12px;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:#F59E0B}
 .ysb-ric.po{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED);box-shadow:inset 0 0 0 1px var(--bd2,#383838)}
 .ysb-div{width:24px;height:1px;background:var(--bd2,#383838);margin:6px 0;flex:none}
-.ysb-org{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border-radius:10px;background:transparent;border:0;cursor:pointer;text-align:left;font:inherit;color:inherit;margin-bottom:4px}
-.ysb-org:hover{background:var(--s2,#262626)}
-.ysb-on{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ysb-os{display:block;font-size:12px;color:var(--t3,#8F8F8F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ysb-org{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border-radius:10px;background:var(--s1,#1E1E1E);border:1px solid var(--bd,#262626);cursor:pointer;text-align:left;font:inherit;color:inherit;margin-bottom:8px;box-sizing:border-box}
+.ysb-org:hover{border-color:var(--bd2,#383838)}
+.ysb-on{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:16px;font-weight:600;letter-spacing:-.005em}
+.ysb-os{display:block;margin-top:2px;font-size:11.5px;line-height:14px;color:var(--t3,#8F8F8F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ysb-orgm{margin:0 0 8px;padding:6px;border-radius:10px;border:1px solid var(--bd2,#383838);background:var(--s1,#1E1E1E);box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px}
 .ysb-mh{padding:8px 8px 4px;font-size:10.5px;font-weight:600;letter-spacing:.06em;color:var(--t3,#8F8F8F)}
 .ysb-cos{max-height:216px;overflow-y:auto;scrollbar-width:thin}
@@ -48,26 +48,28 @@
 .ysb kbd,.ysb-pop kbd{font:inherit;font-size:10.5px;line-height:16px;padding:0 5px;border-radius:5px;border:1px solid var(--bd2,#383838);color:var(--t3,#8F8F8F);white-space:nowrap}
 .ysb-qx{width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--t3,#8F8F8F);display:grid;place-items:center;cursor:pointer;padding:0}
 .ysb-qx:hover{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED)}
-.ysb-row{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;font-size:14px;color:var(--t1,#EDEDED);text-decoration:none;position:relative;box-sizing:border-box}
+.ysb-row{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:13.5px;color:var(--t1,#EDEDED);text-decoration:none;position:relative;box-sizing:border-box}
 .ysb-row svg{color:var(--t2,#B5B5B5)}
 .ysb-row:hover{background:var(--s2,#262626)}
 .ysb-row.on{background:var(--s3,#2C2C2C);font-weight:500}
-.ysb-row.on::before,.ysb-sec.on::before,.ysb-it.on::before{content:'';position:absolute;left:-10px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:#F59E0B}
-.ysb-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 4px}
-.ysb-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:56px;border-radius:10px;background:var(--s1,#1E1E1E);border:1px solid var(--bd,#262626);color:var(--t2,#B5B5B5);font-size:11.5px;line-height:14px;text-decoration:none;box-sizing:border-box}
+.ysb-row.on::before,.ysb-sec.on::before,.ysb-it.on::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#F59E0B}
+.ysb-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 2px}
+.ysb-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:50px;border-radius:9px;background:transparent;border:1px solid var(--bd,#262626);color:var(--t2,#B5B5B5);font-size:11px;line-height:13px;text-decoration:none;box-sizing:border-box}
 .ysb-tile:hover{color:var(--t1,#EDEDED);border-color:var(--bd2,#383838);background:var(--s2,#262626)}
 .ysb-tile.on{color:var(--t1,#EDEDED);border-color:#F59E0B}
-.ysb-cap{display:flex;align-items:center;font-size:10.5px;font-weight:600;letter-spacing:.07em;color:var(--t3,#8F8F8F);padding:14px 10px 5px}
+.ysb-cap{display:flex;align-items:center;font-size:10.5px;font-weight:600;letter-spacing:.08em;color:var(--t3,#8F8F8F);padding:16px 10px 6px}
 .ysb-empty{font-size:12px;line-height:17px;color:var(--t3,#8F8F8F);padding:4px 10px 6px}
 .ysb-tip{font-size:11px;color:var(--t3,#8F8F8F);padding:10px 10px 0}
-.ysb-sec{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 8px 4px 6px;border-radius:10px;border:0;background:transparent;color:var(--t1,#EDEDED);font:inherit;cursor:pointer;text-align:left;position:relative;box-sizing:border-box}
-.ysb-sec .ysb-icb,.ysb-ph .ysb-icb{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--s2,#262626);color:var(--t2,#B5B5B5);flex:none}
+.ysb-sec{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:3px 8px 3px 6px;border-radius:10px;border:0;background:transparent;color:var(--t1,#EDEDED);font:inherit;cursor:pointer;text-align:left;position:relative;box-sizing:border-box}
+.ysb-sec .ysb-icb,.ysb-ph .ysb-icb{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:transparent;color:var(--t2,#B5B5B5);flex:none}
 .ysb-sec .ysb-tt{flex:1;min-width:0;display:flex;flex-direction:column}
-.ysb-sec .ysb-t1{font-size:14px;line-height:18px;font-weight:500}
-.ysb-sec .ysb-t2{font-size:11.5px;line-height:15px;color:var(--t3,#8F8F8F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ysb-sec .ysb-t1{font-size:13.5px;line-height:18px;font-weight:400}
+.ysb-sec .ysb-t2{font-size:11px;line-height:14px;color:var(--t3,#8F8F8F);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ysb-sec .ysb-chev{color:var(--t3,#8F8F8F);transition:transform .15s}
 .ysb-sec:hover{background:var(--s2,#262626)}
-.ysb-sec:hover .ysb-icb{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED)}
+.ysb-sec:hover .ysb-icb{color:var(--t1,#EDEDED)}
+.ysb-sec.on{background:var(--s3,#2C2C2C)}
+.ysb-sec.on .ysb-t1{font-weight:550}
 .ysb-sec.on .ysb-icb{background:rgba(245,158,11,.16);color:#F59E0B}
 .ysb-sec.po{background:var(--s3,#2C2C2C)}
 .ysb-sec.po .ysb-chev{transform:translateX(2px);color:var(--t1,#EDEDED)}
@@ -83,13 +85,13 @@
 .ysb-it.on{background:var(--s3,#2C2C2C)}
 .ysb-it.on .ysb-l{color:var(--t1,#EDEDED);font-weight:500}
 .ysb-it.on .ysb-l svg{color:#F59E0B}
-.ysb-it.fv .ysb-l{font-size:13.5px;color:var(--t1,#EDEDED);min-height:34px;padding:0 10px}
+.ysb-it.fv .ysb-l{font-size:13.5px;color:var(--t1,#EDEDED);min-height:32px;padding:0 10px}
 .ysb-it.fv .ysb-l svg{color:var(--t2,#B5B5B5)}
 .ysb-it.lf .ysb-l{color:var(--t1,#EDEDED);font-weight:600;font-size:12.5px}
 .ysb-it.lf .ysb-l svg{color:var(--t2,#B5B5B5)}
 .ysb-it.dis .ysb-l{opacity:.45;cursor:default}
 .ysb-ib{width:26px;height:26px;display:grid;place-items:center;border-radius:6px;border:0;padding:0;background:transparent;color:var(--t3,#8F8F8F);cursor:pointer;text-decoration:none;flex:none;opacity:0;transition:opacity .1s}
-.ysb-ib.nw{opacity:.55}
+.ysb-ib.nw{opacity:0}
 .ysb-it:hover .ysb-ib,.ysb-it.hi .ysb-ib,.ysb-ib.keep,.ysb-ib:focus-visible{opacity:1}
 .ysb-ib:hover{background:var(--s3,#2C2C2C);color:var(--t1,#EDEDED)}
 .ysb-ib.fav{opacity:1;color:#F59E0B}
@@ -171,7 +173,7 @@
 <sc-for list="{{favs}}" as="x" hint-placeholder-count="4"><div class="{{x.fcls}}"><a class="ysb-l" href="{{x.h}}" onClick="{{x.go}}" title="{{x.path}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg><span class="ysb-tx">{{x.l}}</span></a><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a class="ysb-ib nw" href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></sc-if><button type="button" class="ysb-ib rm" onClick="{{x.star}}" title="Remove from favourites" aria-label="Remove {{x.l}} from favourites"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></sc-for>
 <sc-if value="{{noFav}}" hint-placeholder-val="{{false}}"><div class="ysb-empty">Click the ☆ next to any menu to pin it here.</div></sc-if>
 <div class="ysb-cap">MENU</div>
-<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.cls}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" onMouseLeave="{{sec.out}}" aria-expanded="{{sec.po}}" aria-haspopup="menu"><span class="ysb-icb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></span><span class="ysb-tt"><span class="ysb-t1">{{sec.t}}</span><span class="ysb-t2">{{sec.sub}}</span></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ysb-chev"><path d="M9 18l6-6-6-6"/></svg></button></sc-for>
+<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.cls}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" onMouseLeave="{{sec.out}}" aria-expanded="{{sec.po}}" aria-haspopup="menu"><span class="ysb-icb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></span><span class="ysb-tt"><span class="ysb-t1">{{sec.t}}</span><sc-if value="{{sec.hasSub}}" hint-placeholder-val="{{false}}"><span class="ysb-t2">{{sec.sub}}</span></sc-if></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ysb-chev"><path d="M9 18l6-6-6-6"/></svg></button></sc-for>
 </sc-if>
 <div style="flex: 1; min-height: 18px"></div>
 <div class="ysb-foot">
@@ -454,7 +456,7 @@ class Component extends DCLogic {
     }
     const secs = MENU.map((x) => {
       const isCur = x.k === curSec; const po = popK === x.k;
-      return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : x.groups.map((g) => g.l).slice(0, 3).join(' · '),
+      return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : '', hasSub: !!(isCur && curOf[this.props.active]),
         cls: 'ysb-sec' + (isCur ? ' on' : '') + (po ? ' po' : ''), rc: 'ysb-ric' + (isCur ? ' on' : '') + (po ? ' po' : ''),
         open: openSec(x.k), hov: hoverSec(x.k), out: leave };
     });
@@ -506,7 +508,7 @@ class Component extends DCLogic {
       open: !!this.state.orgOpen,
       toggle: () => this.setState({ orgOpen: !this.state.orgOpen }),
       name: comp.name,
-      sub: user.name.split(' ')[0] + ' ' + (user.name.split(' ')[1] || '') .trim() + ' · FY ' + fyOf.label,
+      sub: 'FY ' + (/^\d{2}-\d{2}$/.test(String(fyOf.label)) ? '20' + String(fyOf.label).replace('-', '-') : fyOf.label) + (comp.city ? ' · ' + comp.city : ''),
       user: user.name, email: user.email, role: String(user.role).charAt(0) + String(user.role).slice(1).toLowerCase(),
       ini: user.name.split(' ').map((w) => w.charAt(0)).join('').slice(0, 2).toUpperCase(),
       companies: user.companies.map((x) => ({ name: x.name, city: x.city || '', on: x.id === comp.id, s: item + (x.id === comp.id ? ' background: var(--s3, #2E2E2E); font-weight: 500;' : ''),

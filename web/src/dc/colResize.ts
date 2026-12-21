@@ -26,28 +26,30 @@ body.yf-rz-hot .app thead th *{pointer-events:none!important}
 .yf-rz-line{position:fixed;z-index:2147482999;width:0;margin-left:-.5px;border-left:1px dashed #3B82F6;pointer-events:none;display:none;opacity:.9}
 .yf-rz-tip{position:fixed;z-index:2147483001;padding:2px 7px;border-radius:5px;background:#1C1B19;color:#fff;font:600 11px/18px Inter,system-ui,sans-serif;pointer-events:none;display:none;white-space:nowrap}
 .app table.yf-grid.yf-sized{table-layout:fixed;width:var(--yf-w)!important}
-.app table.yf-sized>*>tr>th,.app table.yf-sized>*>tr>td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* body cells are clipped only in the columns narrower than their content (see clipCols): clipping every cell of a
+   big report (tens of thousands) took ~20 s to draw */
+.app table.yf-sized>*>tr>th{overflow:hidden;overflow:clip;text-overflow:ellipsis;white-space:nowrap}
+.app table.yf-sized>*>tr>td{text-overflow:ellipsis;white-space:nowrap}
 .app table.yf-sized>*>tr>td input,.app table.yf-sized>*>tr>td select,.app table.yf-sized>*>tr>td textarea{max-width:100%;min-width:0}
 .app table.yf-sized>*>tr>td>span,.app table.yf-sized>*>tr>td .lkw{max-width:100%}
-.app table.yf-sized>*>tr>td>div,.app table.yf-sized>*>tr>td>a,.app table.yf-sized>*>tr>th>button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app table.yf-sized>*>tr>td>div,.app table.yf-sized>*>tr>td>a,.app table.yf-sized>*>tr>th>button{max-width:100%;overflow:hidden;overflow:clip;text-overflow:ellipsis;white-space:nowrap}
 .app table.yf-measure>*>tr>th,.app table.yf-measure>*>tr>td{white-space:nowrap!important}
 .app table.yf-measure>*>tr>*>*{max-width:none!important;overflow:visible!important}
 body.yf-rz-drag,body.yf-rz-drag *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}
 /* compact rows on every data grid, as dense as the old software's grids: about 1.5x the rows on one screen.
-   (:not(#yf_) lifts these over each screen's own row heights.) Cells keep their own heights only where they hold an editor (entry grids) or a tall block. */
+   (:not(#yf_) lifts these over each screen's own row heights.) A cell's height is a minimum, so cells holding an editor (entry grids) grow to fit. No :has() here: it is
+   checked again on every cell of every grid at each change, which took seconds on tables of thousands of rows. */
 .app table.yf-grid:not(#yf_)>thead>tr>th{height:28px!important;padding-top:2px!important;padding-bottom:2px!important;font-size:12px!important;line-height:16px!important}
 .app table.yf-grid:not(#yf_)>tbody>tr>td{height:25px!important;padding-top:1px!important;padding-bottom:1px!important;font-size:12.5px!important;line-height:17px!important}
 .app table.yf-grid:not(#yf_)>tfoot>tr>td{height:28px!important;padding-top:2px!important;padding-bottom:2px!important;font-size:12.5px!important;line-height:17px!important}
-.app table.yf-grid:not(#yf_)>tbody>tr>td:has(input:not([type=checkbox]):not([type=radio]),select,textarea){height:auto!important;padding-top:0!important;padding-bottom:0!important}
 .app table.yf-grid:not(#yf_)>tbody>tr>td .tag{height:18px!important;line-height:18px!important;font-size:11px!important;padding-top:0!important;padding-bottom:0!important}
 .app table.yf-grid:not(#yf_)>tbody>tr>td .btn.sm,.app table.yf-grid:not(#yf_)>tbody>tr>td button.sm{height:21px!important;font-size:11.5px!important;padding-top:0!important;padding-bottom:0!important}
 .app table.yf-grid:not(#yf_)>tbody>tr>td input[type=checkbox]{width:14px;height:14px;margin-top:0;margin-bottom:0}
 .app table.yf-grid:not(#yf_)>tbody>tr.more>td{height:30px!important}
 .app table.yf-grid:not(#yf_)>thead>tr>th>button{height:24px!important;min-height:0!important;line-height:16px!important;font-size:12px!important}
-.app table.yf-grid:not(#yf_)>thead>tr>th:has(>button){padding-top:1px!important;padding-bottom:1px!important}
 .app table.yf-grid:not(#yf_)>tbody>tr>td{white-space:nowrap}
 .app table.yf-grid:not(#yf_)>tbody>tr>td>.sub{display:inline;margin-left:6px;font-size:11.5px}
-.app table.yf-grid:not(#yf_)>tbody>tr>td>div:has(+.sub){display:inline}
+.app table.yf-grid:not(#yf_)>tbody>tr>td>div:not([class]){display:inline}
 `;
 
 const sized = new WeakSet<HTMLElement>(); // header cells whose width we set
@@ -129,12 +131,33 @@ function tw(t: HTMLTableElement, px: number) {
   t.style.setProperty('--yf-w', Math.ceil(px) + 'px');
 }
 
+/** each column's content width, measured while the table had automatic widths */
+const natural = new WeakMap<HTMLTableElement, number[]>();
+/** clipping ("…") only for the columns made narrower than their content: one rule per table, by column position */
+const clipRules = new Map<string, string>();
+let clipSheet: HTMLStyleElement | null = null;
+let clipSeq = 0;
+function clipCols(t: HTMLTableElement, w: number[]) {
+  const nat = natural.get(t);
+  const cols: number[] = [];
+  w.forEach((x, i) => { if (!nat || nat[i] === undefined || Math.max(MINW, Math.ceil(x - 0.01)) < nat[i] - 0.5) cols.push(i + 1); });
+  const id = t.dataset.yfc || (t.dataset.yfc = String(++clipSeq));
+  const sel = (n: number) => `.app table.yf-sized[data-yfc="${id}"]>*>tr>td:nth-child(${n})`;
+  if (cols.length) clipRules.set(id, cols.map(sel).join(',') + '{overflow:hidden;overflow:clip}'); else clipRules.delete(id);
+  // tables no longer on the page drop their rule
+  for (const k of [...clipRules.keys()]) if (!document.querySelector(`table[data-yfc="${k}"]`)) clipRules.delete(k);
+  if (!clipSheet) { clipSheet = document.createElement('style'); document.head.appendChild(clipSheet); }
+  const css = [...clipRules.values()].join('\n');
+  if (clipSheet.textContent !== css) clipSheet.textContent = css;
+}
+
 /** fixed widths for every column (current ones, or the given ones) so one column can change on its own */
 function freeze(t: HTMLTableElement, cells: HTMLTableCellElement[], widths?: number[]) {
   const w = widths ?? cells.map((c) => c.getBoundingClientRect().width);
   cells.forEach((c, i) => setW(c, w[i]));
   tw(t, w.reduce((a, b) => a + Math.max(MINW, Math.ceil(b - 0.01)), 0));
   t.classList.add('yf-sized');
+  clipCols(t, w);
 }
 
 /** widest value in column i (best fit) */
@@ -205,10 +228,16 @@ function showHandle(th: HTMLTableCellElement | null, dragging = false) {
   tip.style.top = r.top + r.height / 2 - 9 + 'px';
 }
 
-/** a table wider than its holder gets a horizontal scrollbar there (like the old grids), never cut off */
-function ensureScroll(t: HTMLTableElement) {
+/** a table wider than its holder gets a horizontal scrollbar there (like the old grids), never cut off.
+ *  Measuring a table forces the browser to lay it out (costly with thousands of rows), so it is measured only when
+ *  its content, its columns, the font or the window size changed, never on every change elsewhere on the page. */
+const scrollSig = new WeakMap<HTMLTableElement, string>();
+function ensureScroll(t: HTMLTableElement, sig: string) {
   const par = t.parentElement;
   if (!par || par.dataset.yfScroll) return;
+  const s = sig + '|' + window.innerWidth;
+  if (scrollSig.get(t) === s) return;
+  scrollSig.set(t, s);
   const ox = getComputedStyle(par).overflowX;
   if ((ox === 'visible' || ox === 'hidden' || ox === 'clip') && t.getBoundingClientRect().width > par.clientWidth + 1) {
     par.style.overflowX = 'auto';
@@ -230,6 +259,7 @@ function contentSig(t: HTMLTableElement) {
 function autoWidths(t: HTMLTableElement, cells: HTMLTableCellElement[]) {
   unsize(t);
   const w = cells.map((c) => c.getBoundingClientRect().width);
+  natural.set(t, w);
   if (w.some((x) => x > CAP)) freeze(t, cells, w.map((x) => Math.min(x + 1, CAP)));
 }
 
@@ -246,7 +276,7 @@ function scan() {
         capOf.delete(t);
         unsize(t);
         const w = load(k);
-        if (w && w.length === cells.length) { freeze(t, cells, w); userSized.add(t); }
+        if (w && w.length === cells.length) { natural.set(t, cells.map((c) => c.getBoundingClientRect().width)); freeze(t, cells, w); userSized.add(t); }
       }
       if (!userSized.has(t)) {
         // automatic widths follow the data: worked out again when the rows or their text change (loaded,
@@ -255,7 +285,7 @@ function scan() {
         if (capOf.get(t) !== ck) { capOf.set(t, ck); autoWidths(t, cells); }
       }
     }
-    ensureScroll(t);
+    ensureScroll(t, (cells ? storeKey(t, cells) : '') + '#' + gen + ':' + contentSig(t));
   }
 }
 
@@ -281,6 +311,7 @@ export function installColResize() {
     /* no font loading API */
   }
   window.addEventListener('popstate', later);
+  window.addEventListener('resize', later, { passive: true });
   later();
 
   let drag: { t: HTMLTableElement; th: HTMLTableCellElement; x: number; w: number; tw: number } | null = null;
@@ -322,8 +353,8 @@ export function installColResize() {
     document.body.classList.remove('yf-rz-drag');
     showHandle(null);
     const cells = heads(t);
-    if (cells) store(storeKey(t, cells), cells.map((c) => c.getBoundingClientRect().width));
-    ensureScroll(t);
+    if (cells) { const ws = cells.map((c) => c.getBoundingClientRect().width); store(storeKey(t, cells), ws); clipCols(t, ws); }
+    ensureScroll(t, 'drag' + Date.now());
     // the click that ends a drag must not sort or filter the column
     const stop = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
     document.addEventListener('click', stop, { capture: true, once: true });
@@ -354,6 +385,6 @@ export function installColResize() {
     freeze(t, cells, w);
     userSized.add(t);
     store(k, w);
-    ensureScroll(t);
+    ensureScroll(t, 'fit' + Date.now());
   }, true);
 }

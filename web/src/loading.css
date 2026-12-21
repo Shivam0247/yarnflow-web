@@ -5,3 +5,7 @@
 @keyframes yfrot{to{transform:rotate(360deg)}}
 @media (prefers-color-scheme: light){.yf-screen-spin{background:#F4F3F0;color:#625F59}}
 @media (prefers-reduced-motion: reduce){.yf-spin{animation-duration:2.6s}}
+/* the loading bar along the top of the window (components/LoadingBar.tsx) */
+.yf-lbar{position:fixed;top:0;left:0;right:0;height:2.5px;z-index:2147483000;pointer-events:none;transition:opacity .3s ease .05s}
+.yf-lbar-fill{height:100%;transform-origin:0 50%;background:linear-gradient(90deg,#F59E0B,#F97316 60%,#FB923C);box-shadow:0 0 8px rgba(249,115,22,.55);transition:transform .25s ease-out;border-radius:0 2px 2px 0}
+@media (prefers-reduced-motion: reduce){.yf-lbar-fill{transition:none}}

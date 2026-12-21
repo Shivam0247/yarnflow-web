@@ -14,6 +14,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { accounts, paymentFollowups } from '../db/schema.js';
 import { notFound, unprocessable } from '../lib/errors.js';
+import { memo } from '../lib/cache.js';
 import { requireRole, type Ctx } from './context.js';
 import { audit } from './documents.js';
 
@@ -31,7 +32,9 @@ async function groupCompanies(ctx: Ctx) {
 }
 
 /** old GetFollowUpList(Status, Group, …, CompanyWise, CompanyCode) */
-export async function list(ctx: Ctx, raw: unknown) {
+/** worked out once until the next save (the list reads every party's bills and receipts) */
+export const list = (ctx: Ctx, raw: unknown) => memo('pfl|' + [ctx.companyId, ctx.mcId, ctx.period].join('|') + '|' + JSON.stringify(raw ?? {}), 300_000, () => listNow(ctx, raw));
+export async function listNow(ctx: Ctx, raw: unknown) {
   const q = z.object({ status: z.enum(['OPEN', 'CLOSE']).default('OPEN'), group: z.enum(['Sale', 'Purchase']).default('Sale'), companyWise: z.enum(['0', '1']).default('1') }).parse(raw ?? {});
   const kind = q.group === 'Sale' ? 'CUSTOMER' : 'SUPPLIER';
   const cos = await groupCompanies(ctx);

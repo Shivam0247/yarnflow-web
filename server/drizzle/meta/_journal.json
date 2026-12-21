@@ -295,6 +295,20 @@
       "when": 1798612800000,
       "tag": "0041_general_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0042_speed_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798710000000,
+      "tag": "0043_party_bills_index",
+      "breakpoints": true
     }
   ]
 }

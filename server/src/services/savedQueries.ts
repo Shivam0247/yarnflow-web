@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { sql, type SQL } from 'drizzle-orm';
 import { notFound, unprocessable } from '../lib/errors.js';
 import { r2 } from '../lib/money.js';
+import { memo } from '../lib/cache.js';
 import type { Ctx } from './context.js';
 import * as rep from './reports.js';
 import * as trading from './trading.js';
@@ -68,8 +69,11 @@ function scope(ctx: Ctx, f: SqFilter, v = 'v', dateCol = 'date'): SQL {
 const N = (v: unknown) => Number(v ?? 0) || 0;
 
 /** party-group outstanding as the old PartyGroupWiseOs view: amount and the largest overdue days per group */
-async function groupOs(ctx: Ctx, asOn: string) {
-  const os = await rep.outstanding(ctx, 'receivable', { asOn });
+/** both are sums over the whole ledger, the same for every report of one day: kept until the next save */
+const groupOs = (ctx: Ctx, asOn: string) => memo(`sq-gos|${ctx.companyId}|${ctx.mcId}|${ctx.period}|${asOn}`, 600_000, () => groupOsNow(ctx, asOn));
+const balances = (ctx: Ctx, asOn: string) => memo(`sq-bal|${ctx.period}|${asOn}`, 600_000, () => balancesNow(ctx, asOn));
+async function groupOsNow(ctx: Ctx, asOn: string) {
+  const os = await rep.outstandingAsOn(ctx, 'receivable', asOn);
   const pg = await ctx.db.execute<Row>(sql`select id, coalesce(party_group_id, id) as g from accounts where company_id = ${ctx.mcId}`);
   const groupOf = new Map(pg.rows.map((r) => [Number(r.id), Number(r.g)]));
   const m = new Map<number, { amt: number; days: number }>();
@@ -82,7 +86,7 @@ async function groupOs(ctx: Ctx, asOn: string) {
   return m;
 }
 /** party balance in a company (PBALANCE): debit − credit up to the date */
-async function balances(ctx: Ctx, asOn: string) {
+async function balancesNow(ctx: Ctx, asOn: string) {
   const r = await ctx.db.execute<Row>(sql`select company_id as c, account_id as a, sum(debit - credit) as b from ledger_entries where ledger_period = ${ctx.period} and date <= ${asOn} group by 1, 2`);
   return new Map(r.rows.map((x) => [x.c + '|' + x.a, r2(N(x.b))]));
 }

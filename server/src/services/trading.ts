@@ -8,6 +8,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { r2, r3 } from '../lib/money.js';
+import { memoChan } from '../lib/cache.js';
 import type { Ctx } from './context.js';
 
 type Row = Record<string, unknown>;
@@ -120,7 +121,10 @@ function pendingPurchaseOrderSql(ctx: Ctx, f: Filters, byBrand = false) {
 }
 
 /** Final Reports → SOLD UNSOLD */
-export async function soldUnsold(ctx: Ctx, f: Filters) {
+/** kept until something that moves stock is saved (see memoChan) */
+export const soldUnsold = (ctx: Ctx, f: Filters) =>
+  memoChan('stock', 'soldUnsold|' + [ctx.companyId, ctx.mcId, ctx.fyId, ctx.period].join('|') + '|' + JSON.stringify(f ?? {}), 30 * 60_000, () => soldUnsoldNow(ctx, f));
+async function soldUnsoldNow(ctx: Ctx, f: Filters) {
   // independent queries: run together
   const [stock, so, po, items] = await Promise.all([
     ctx.db.execute<Row>(sql`select x."itemId", sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f)}) x group by 1`),
@@ -146,7 +150,10 @@ export async function soldUnsold(ctx: Ctx, f: Filters) {
 }
 
 /** Sold / Unsold per item + brand with locked stock (saved report "Brandwise Sold-UnSold Report") */
-export async function soldUnsoldByBrand(ctx: Ctx, f: Filters) {
+/** kept until something that moves stock is saved (see memoChan) */
+export const soldUnsoldByBrand = (ctx: Ctx, f: Filters) =>
+  memoChan('stock', 'soldUnsoldByBrand|' + [ctx.companyId, ctx.mcId, ctx.fyId, ctx.period].join('|') + '|' + JSON.stringify(f ?? {}), 30 * 60_000, () => soldUnsoldByBrandNow(ctx, f));
+async function soldUnsoldByBrandNow(ctx: Ctx, f: Filters) {
   const B = sql.raw(`upper(btrim(coalesce(x.brand, '')))`);
   const [stock, lock, so, po, items] = await Promise.all([
     ctx.db.execute<Row>(sql`select x."itemId", ${B} as brand, sum(x."pendingQty") as q from (${pendingPurchaseSql(ctx, f)}) x group by 1, 2`),
@@ -169,7 +176,10 @@ export async function soldUnsoldByBrand(ctx: Ctx, f: Filters) {
 }
 
 /** Purchase Stock Pending List (Pending Order Form → Stock-F9): Pending / Clear / Lock as the old screen */
-export async function purchaseStock(ctx: Ctx, f: Filters & { mode?: string; from?: string; to?: string; q?: string; all?: boolean }) {
+/** kept until something that moves stock is saved (see memoChan) */
+export const purchaseStock = (ctx: Ctx, f: Filters & { mode?: string; from?: string; to?: string; q?: string; all?: boolean }) =>
+  memoChan('stock', 'purchaseStock|' + [ctx.companyId, ctx.mcId, ctx.fyId, ctx.period].join('|') + '|' + JSON.stringify(f ?? {}), 30 * 60_000, () => purchaseStockNow(ctx, f));
+async function purchaseStockNow(ctx: Ctx, f: Filters & { mode?: string; from?: string; to?: string; q?: string; all?: boolean }) {
   // open: the old Purchase Stock List's Pending (pending quantity, not stock-cleared — locked lines too)
   const mode = f.mode === 'clear' ? 'clear' : f.mode === 'lock' ? 'lock' : f.mode === 'all' ? 'all' : f.mode === 'open' ? 'open' : 'pending';
   const like = f.q ? '%' + f.q + '%' : null;
@@ -217,7 +227,10 @@ export async function setStockClear(ctx: Ctx, body: { lineIds?: number[]; clear?
 
 const STATUS: Record<string, string> = { pending: 'PENDING', clear: 'CLEAR', lock: 'LOCK' };
 /** "Purchase Report" grid of the Pending Order form: purchase stock summed per brand + item + lot + grade + purchase type */
-export async function purchaseStockSummary(ctx: Ctx, f: Filters & { mode?: string; from?: string; to?: string }) {
+/** kept until something that moves stock is saved (see memoChan) */
+export const purchaseStockSummary = (ctx: Ctx, f: Filters & { mode?: string; from?: string; to?: string }) =>
+  memoChan('stock', 'purchaseStockSummary|' + [ctx.companyId, ctx.mcId, ctx.fyId, ctx.period].join('|') + '|' + JSON.stringify(f ?? {}), 30 * 60_000, () => purchaseStockSummaryNow(ctx, f));
+async function purchaseStockSummaryNow(ctx: Ctx, f: Filters & { mode?: string; from?: string; to?: string }) {
   const { mode, rows } = await purchaseStock(ctx, { ...f, all: true });
   type G = { brand: string; item: string; lot: string; grade: string; purType: string; status: string; w: number; d: number; p: number; box: number };
   const m = new Map<string, G>();
