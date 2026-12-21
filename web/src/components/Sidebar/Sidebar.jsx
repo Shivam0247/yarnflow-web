@@ -20,7 +20,7 @@ class Component extends DCLogic {
     try { const on = !!this.state.pop; const nav = document.querySelector('nav.ysb'); const box = nav && nav.closest('.sbw');
       if (box && box.classList.contains('ysb-open') !== on) { if (on) this._sbTop = box.scrollTop; box.classList.toggle('ysb-open', on); if (!on && this._sbTop) box.scrollTop = this._sbTop; } } catch (e) {}
   }
-  componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
+  componentWillUnmount() { clearTimeout(this._openT); clearTimeout(this._closeT); try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
   toggleTheme() {
     const t = (this.props.theme ?? 'dark') === 'light' ? 'dark' : 'light';
     try { window.localStorage.setItem('yf-theme', t); window.dispatchEvent(new Event('yf-theme')); } catch (e) {}
@@ -237,12 +237,24 @@ class Component extends DCLogic {
     const MENU = SEC.filter((x) => x.k !== 'file');
     // the panel of one old menu: all its sub-menus side by side, the long ones split over columns
     const popK = this.state.pop; const popSec = MENU.find((x) => x.k === popK);
+    const posOf = (e) => { try { const el = e.currentTarget; const r = el.getBoundingClientRect(); const nr = el.closest('nav').getBoundingClientRect(); return { top: r.top, left: nr.right, vw: window.innerWidth, vh: window.innerHeight }; } catch (x) { return null; } };
+    const stopT = () => { clearTimeout(this._openT); clearTimeout(this._closeT); };
     const openSec = (k) => (e) => {
+      stopT();
       if (this.state.pop === k && e && e.type === 'click') return this.setState({ pop: null });
-      let pos = null;
-      try { const el = e.currentTarget; const r = el.getBoundingClientRect(); const nr = el.closest('nav').getBoundingClientRect(); pos = { top: r.top, left: nr.right, vw: window.innerWidth, vh: window.innerHeight }; } catch (x) {}
-      this.setState({ pop: k, pos, orgOpen: false });
+      this.setState({ pop: k, pos: posOf(e), orgOpen: false });
     };
+    // the menus open on hover: a short pause before opening (passing over does nothing), a short grace on leaving so the
+    // pointer can cross into the panel; crossing another menu on the way into the panel does not switch
+    const hoverSec = (k) => (e) => {
+      if (this.state.q) return;
+      const pos = posOf(e); stopT();
+      if (this.state.pop === k) return;
+      // a menu crossed on the way into the open panel does not take over: it must be rested on for a moment
+      this._openT = setTimeout(() => { clearTimeout(this._closeT); this.setState({ pop: k, pos, orgOpen: false }); }, this.state.pop ? 120 : 140);
+    };
+    const leave = () => { clearTimeout(this._openT); clearTimeout(this._closeT); this._closeT = setTimeout(() => { if (this.state.pop) this.setState({ pop: null }); }, 260); };
+    const stay = () => clearTimeout(this._closeT);
     let pop = null;
     if (popSec) {
       const rows = popSec.groups.reduce((a, g) => a + g.items.length + (g.leaf ? 0 : 1), 0);
@@ -253,14 +265,14 @@ class Component extends DCLogic {
       let st;
       if (pos.vw < 761) st = 'left: 8px; right: 8px; top: 64px; max-height: calc(100vh - 72px);';
       else { const left = pos.left + 8; const w = Math.min(want, pos.vw - left - 12); const top = Math.max(8, Math.min(pos.top - 14, pos.vh - est - 10)); st = 'left: ' + left + 'px; top: ' + top + 'px; width: ' + w + 'px; max-height: ' + (pos.vh - top - 10) + 'px;'; }
-      pop = { t: popSec.t, ip: popSec.ip, style: st, cs: 'column-count: ' + ncol + ';',
+      pop = { enter: stay, leave, t: popSec.t, ip: popSec.ip, style: st, cs: 'column-count: ' + ncol + ';',
         groups: popSec.groups.map((g) => ({ ...g, hd: !g.leaf, cls: 'ysb-grp' + (g.items.length <= 10 ? ' keep' : '') })) };
     }
     const secs = MENU.map((x) => {
       const isCur = x.k === curSec; const po = popK === x.k;
       return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : x.groups.map((g) => g.l).slice(0, 3).join(' · '),
         cls: 'ysb-sec' + (isCur ? ' on' : '') + (po ? ' po' : ''), rc: 'ysb-ric' + (isCur ? ' on' : '') + (po ? ' po' : ''),
-        open: openSec(x.k), hov: (e) => { if (this.state.pop && this.state.pop !== x.k) openSec(x.k)(e); } };
+        open: openSec(x.k), hov: hoverSec(x.k), out: leave };
     });
     // favourites, in the order pinned
     const favs = fav.map((id) => byId[id]).filter(Boolean);
@@ -376,7 +388,7 @@ class SidebarView extends Component {
             {' '}
             {(v.secs || []).map((sec, $index) => (
               <Fragment key={$index}>
-                <button type="button" className={sec?.rc} onClick={sec?.open} onMouseEnter={sec?.hov} title={sec?.t} aria-label={sec?.t} aria-expanded={sec?.po}>
+                <button type="button" className={sec?.rc} onClick={sec?.open} onMouseEnter={sec?.hov} onMouseLeave={sec?.out} title={sec?.t} aria-label={sec?.t} aria-expanded={sec?.po}>
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d={sec?.ip} />
                   </svg>
@@ -708,7 +720,7 @@ class SidebarView extends Component {
                 </div>
                 {(v.secs || []).map((sec, $index) => (
                   <Fragment key={$index}>
-                    <button type="button" className={sec?.cls} onClick={sec?.open} onMouseEnter={sec?.hov} aria-expanded={sec?.po} aria-haspopup="menu">
+                    <button type="button" className={sec?.cls} onClick={sec?.open} onMouseEnter={sec?.hov} onMouseLeave={sec?.out} aria-expanded={sec?.po} aria-haspopup="menu">
                       <span className="ysb-icb">
                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d={sec?.ip} />
@@ -769,7 +781,7 @@ class SidebarView extends Component {
       {v.hasPop ? (
         <>
           <div className="ysb-back" onClick={v.closePop} aria-hidden="true" />
-          <div className="ysb-pop" style={sx(v.pop?.style)} role="menu" aria-label={v.pop?.t}>
+          <div className="ysb-pop" style={sx(v.pop?.style)} onMouseEnter={v.pop?.enter} onMouseLeave={v.pop?.leave} role="menu" aria-label={v.pop?.t}>
             <div className="ysb-ph">
               <span className="ysb-icb">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

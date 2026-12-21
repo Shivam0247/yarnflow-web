@@ -98,7 +98,7 @@
 .ysb-foot{display:flex;gap:4px;border-top:1px solid var(--bd,#262626);padding-top:8px}
 .ysb-fb{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--t2,#B5B5B5);font:inherit;font-size:12.5px;cursor:pointer}
 .ysb-fb:hover{background:var(--s2,#262626);color:var(--t1,#EDEDED)}
-.ysb-back{position:fixed;inset:0;z-index:1;background:rgba(0,0,0,.22);animation:ysbf .12s ease-out}
+.ysb-back{position:fixed;inset:0;z-index:1;background:transparent}
 .ysb-pop{position:fixed;z-index:3;box-sizing:border-box;display:flex;flex-direction:column;background:var(--s1,#1E1E1E);color:var(--t1,#EDEDED);border:1px solid var(--bd2,#383838);border-radius:14px;box-shadow:0 24px 64px rgba(0,0,0,.38);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;overflow:hidden;animation:ysbp .14s ease-out}
 .ysb-ph{display:flex;align-items:center;gap:10px;padding:12px 12px 10px 14px;border-bottom:1px solid var(--bd,#262626)}
 .ysb-ph .ysb-icb{background:rgba(245,158,11,.16);color:#F59E0B}
@@ -122,7 +122,7 @@
 <button type="button" class="{{rc.search}}" onClick="{{searchOpen}}" title="Search menu (Ctrl+K)" aria-label="Search menu"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3"/></svg></button>
 <sc-for list="{{favs}}" as="x" hint-placeholder-count="3"><a href="{{x.h}}" onClick="{{x.go}}" class="{{x.rc}}" title="{{x.l}}" aria-label="{{x.l}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg></a></sc-for>
 <span class="ysb-div"></span>
-<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.rc}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" title="{{sec.t}}" aria-label="{{sec.t}}" aria-expanded="{{sec.po}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></button></sc-for>
+<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.rc}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" onMouseLeave="{{sec.out}}" title="{{sec.t}}" aria-label="{{sec.t}}" aria-expanded="{{sec.po}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></button></sc-for>
 <span class="ysb-div"></span>
 <a href="{{h.ewb}}" class="{{rc.ewb}}" title="E-Invoice" aria-label="E-Invoice"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M9 15l2 2 4-4"/></svg></a>
 <a href="{{h.wa}}" class="{{rc.wa}}" title="Whats App" aria-label="Whats App"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></a>
@@ -171,7 +171,7 @@
 <sc-for list="{{favs}}" as="x" hint-placeholder-count="4"><div class="{{x.fcls}}"><a class="ysb-l" href="{{x.h}}" onClick="{{x.go}}" title="{{x.path}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg><span class="ysb-tx">{{x.l}}</span></a><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a class="ysb-ib nw" href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></sc-if><button type="button" class="ysb-ib rm" onClick="{{x.star}}" title="Remove from favourites" aria-label="Remove {{x.l}} from favourites"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></sc-for>
 <sc-if value="{{noFav}}" hint-placeholder-val="{{false}}"><div class="ysb-empty">Click the ☆ next to any menu to pin it here.</div></sc-if>
 <div class="ysb-cap">MENU</div>
-<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.cls}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" aria-expanded="{{sec.po}}" aria-haspopup="menu"><span class="ysb-icb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></span><span class="ysb-tt"><span class="ysb-t1">{{sec.t}}</span><span class="ysb-t2">{{sec.sub}}</span></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ysb-chev"><path d="M9 18l6-6-6-6"/></svg></button></sc-for>
+<sc-for list="{{secs}}" as="sec" hint-placeholder-count="5"><button type="button" class="{{sec.cls}}" onClick="{{sec.open}}" onMouseEnter="{{sec.hov}}" onMouseLeave="{{sec.out}}" aria-expanded="{{sec.po}}" aria-haspopup="menu"><span class="ysb-icb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sec.ip}}"/></svg></span><span class="ysb-tt"><span class="ysb-t1">{{sec.t}}</span><span class="ysb-t2">{{sec.sub}}</span></span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ysb-chev"><path d="M9 18l6-6-6-6"/></svg></button></sc-for>
 </sc-if>
 <div style="flex: 1; min-height: 18px"></div>
 <div class="ysb-foot">
@@ -182,7 +182,7 @@
 </sc-if>
 <sc-if value="{{hasPop}}" hint-placeholder-val="{{false}}">
 <div class="ysb-back" onClick="{{closePop}}" aria-hidden="true"></div>
-<div class="ysb-pop" style="{{pop.style}}" role="menu" aria-label="{{pop.t}}">
+<div class="ysb-pop" style="{{pop.style}}" onMouseEnter="{{pop.enter}}" onMouseLeave="{{pop.leave}}" role="menu" aria-label="{{pop.t}}">
 <div class="ysb-ph"><span class="ysb-icb"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pop.ip}}"/></svg></span><span class="ysb-pt">{{pop.t}}</span><span style="flex: 1"></span><kbd>Esc</kbd><button type="button" class="ysb-ib keep" onClick="{{closePop}}" title="Close" aria-label="Close"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="ysb-cols"><div class="ysb-mc" style="{{pop.cs}}">
 <sc-for list="{{pop.groups}}" as="g" hint-placeholder-count="4"><div class="{{g.cls}}"><sc-if value="{{g.hd}}" hint-placeholder-val="{{true}}"><div class="ysb-gh"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.ip}}"/></svg><span>{{g.l}}</span></div></sc-if><sc-for list="{{g.items}}" as="x" hint-placeholder-count="3"><div class="{{x.cls}}"><a class="ysb-l" href="{{x.h}}" onClick="{{x.go}}" title="{{x.tip}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{x.ip}}"/></svg><span class="ysb-tw"><span class="ysb-tx">{{x.l}}</span><sc-if value="{{x.showPath}}" hint-placeholder-val="{{false}}"><span class="ysb-pth">{{x.path}}</span></sc-if></span></a><button type="button" class="{{x.sc}}" title="{{x.ft}}" aria-label="{{x.ft}}" onClick="{{x.star}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.53 2.3a.53.53 0 0 1 .95 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z"/></svg></button><sc-if value="{{x.nw}}" hint-placeholder-val="{{false}}"><a class="ysb-ib nw" href="{{x.nh}}" onClick="{{x.ngo}}" title="{{x.nt}}" aria-label="{{x.nt}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a></sc-if></div></sc-for></div></sc-for>
@@ -204,7 +204,7 @@ class Component extends DCLogic {
     try { const on = !!this.state.pop; const nav = document.querySelector('nav.ysb'); const box = nav && nav.closest('.sbw');
       if (box && box.classList.contains('ysb-open') !== on) { if (on) this._sbTop = box.scrollTop; box.classList.toggle('ysb-open', on); if (!on && this._sbTop) box.scrollTop = this._sbTop; } } catch (e) {}
   }
-  componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
+  componentWillUnmount() { clearTimeout(this._openT); clearTimeout(this._closeT); try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
   toggleTheme() {
     const t = (this.props.theme ?? 'dark') === 'light' ? 'dark' : 'light';
     try { window.localStorage.setItem('yf-theme', t); window.dispatchEvent(new Event('yf-theme')); } catch (e) {}
@@ -421,12 +421,24 @@ class Component extends DCLogic {
     const MENU = SEC.filter((x) => x.k !== 'file');
     // the panel of one old menu: all its sub-menus side by side, the long ones split over columns
     const popK = this.state.pop; const popSec = MENU.find((x) => x.k === popK);
+    const posOf = (e) => { try { const el = e.currentTarget; const r = el.getBoundingClientRect(); const nr = el.closest('nav').getBoundingClientRect(); return { top: r.top, left: nr.right, vw: window.innerWidth, vh: window.innerHeight }; } catch (x) { return null; } };
+    const stopT = () => { clearTimeout(this._openT); clearTimeout(this._closeT); };
     const openSec = (k) => (e) => {
+      stopT();
       if (this.state.pop === k && e && e.type === 'click') return this.setState({ pop: null });
-      let pos = null;
-      try { const el = e.currentTarget; const r = el.getBoundingClientRect(); const nr = el.closest('nav').getBoundingClientRect(); pos = { top: r.top, left: nr.right, vw: window.innerWidth, vh: window.innerHeight }; } catch (x) {}
-      this.setState({ pop: k, pos, orgOpen: false });
+      this.setState({ pop: k, pos: posOf(e), orgOpen: false });
     };
+    // the menus open on hover: a short pause before opening (passing over does nothing), a short grace on leaving so the
+    // pointer can cross into the panel; crossing another menu on the way into the panel does not switch
+    const hoverSec = (k) => (e) => {
+      if (this.state.q) return;
+      const pos = posOf(e); stopT();
+      if (this.state.pop === k) return;
+      // a menu crossed on the way into the open panel does not take over: it must be rested on for a moment
+      this._openT = setTimeout(() => { clearTimeout(this._closeT); this.setState({ pop: k, pos, orgOpen: false }); }, this.state.pop ? 120 : 140);
+    };
+    const leave = () => { clearTimeout(this._openT); clearTimeout(this._closeT); this._closeT = setTimeout(() => { if (this.state.pop) this.setState({ pop: null }); }, 260); };
+    const stay = () => clearTimeout(this._closeT);
     let pop = null;
     if (popSec) {
       const rows = popSec.groups.reduce((a, g) => a + g.items.length + (g.leaf ? 0 : 1), 0);
@@ -437,14 +449,14 @@ class Component extends DCLogic {
       let st;
       if (pos.vw < 761) st = 'left: 8px; right: 8px; top: 64px; max-height: calc(100vh - 72px);';
       else { const left = pos.left + 8; const w = Math.min(want, pos.vw - left - 12); const top = Math.max(8, Math.min(pos.top - 14, pos.vh - est - 10)); st = 'left: ' + left + 'px; top: ' + top + 'px; width: ' + w + 'px; max-height: ' + (pos.vh - top - 10) + 'px;'; }
-      pop = { t: popSec.t, ip: popSec.ip, style: st, cs: 'column-count: ' + ncol + ';',
+      pop = { enter: stay, leave, t: popSec.t, ip: popSec.ip, style: st, cs: 'column-count: ' + ncol + ';',
         groups: popSec.groups.map((g) => ({ ...g, hd: !g.leaf, cls: 'ysb-grp' + (g.items.length <= 10 ? ' keep' : '') })) };
     }
     const secs = MENU.map((x) => {
       const isCur = x.k === curSec; const po = popK === x.k;
       return { t: x.t, ip: x.ip, po, sub: isCur && curOf[this.props.active] ? curOf[this.props.active] : x.groups.map((g) => g.l).slice(0, 3).join(' · '),
         cls: 'ysb-sec' + (isCur ? ' on' : '') + (po ? ' po' : ''), rc: 'ysb-ric' + (isCur ? ' on' : '') + (po ? ' po' : ''),
-        open: openSec(x.k), hov: (e) => { if (this.state.pop && this.state.pop !== x.k) openSec(x.k)(e); } };
+        open: openSec(x.k), hov: hoverSec(x.k), out: leave };
     });
     // favourites, in the order pinned
     const favs = fav.map((id) => byId[id]).filter(Boolean);
