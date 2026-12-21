@@ -12,7 +12,7 @@ import CSS from './SaleBillList.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { tab: 'All', loaded: 20, sel: [], gen: {}, toast: '' }; }
+  constructor(p) { super(p); this.state = { tab: 'All', loaded: 80, sel: [], gen: {}, toast: '' }; }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample data below is used */
   /** the register's date range (dd-mm-yyyy); default: the whole selected financial year */
   dr() {
@@ -56,7 +56,7 @@ class Component extends DCLogic {
       this.setState({ sel: [], selAll: false, excl: [], toast: ok.length + ' e-way bill' + (ok.length === 1 ? '' : 's') + ' generated · Part A filed' + (bad.length ? ' · ' + bad.length + ' failed: ' + bad.map((x) => x.error || x.number).join('; ') : ' · Part B shows once the vehicle is entered') }); await this.load(); }
     catch (e) { this.setState({ toast: api.message(e) }); }
   }
-  componentDidMount() { this.load(); this._sc = () => { try { const left = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight); if (left < 160 && !this._ld && this._more) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: this.state.loaded + 20 }); }, 400); } } catch (e) {} }; try { window.addEventListener('scroll', this._sc); } catch (e) {} }
+  componentDidMount() { this.load(); this._sc = () => { try { const left = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight); if (left < 160 && !this._ld && this._more) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: this.state.loaded + 60 }); }, 400); } } catch (e) {} }; try { window.addEventListener('scroll', this._sc); } catch (e) {} }
   componentWillUnmount() { try { window.removeEventListener('scroll', this._sc); } catch (e) {} }
 
   go(h) { try { const a = document.createElement('a'); a.href = h; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} }
@@ -70,7 +70,7 @@ class Component extends DCLogic {
     const sc = sk ? COLS.find((x) => x.k === sk) : null;
     const sorter = sc ? cmp(sc) : null;
     if (sorter) list.sort(sorter);
-    const set = (patch) => this.setState(Object.assign({ loaded: 20 }, patch));
+    const set = (patch) => this.setState(Object.assign({ loaded: 80 }, patch));
     const fmtV = (c, v) => (c.fmt && v !== '—' ? c.fmt(v) : v);
     const heads = COLS.map((c) => {
       const on = !!flt[c.k]; const open = pop === c.k; const sorted = sk === c.k;
@@ -163,14 +163,14 @@ class Component extends DCLogic {
     const allOn = SA ? EX.length === 0 : (shown.length > 0 && shown.every((r) => this.state.sel.indexOf(r.no) >= 0));
     const TC = { Ewb: '#F97316', All: '#8F8F8F', Unpaid: '#3B82F6', Overdue: '#EF4444', Paid: '#22C55E', Cancelled: '#A855F7' };
     return {
-      onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || !this._more) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 160) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: this.state.loaded + 20 }); }, 400); } },
+      onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || !this._more) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 160) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: this.state.loaded + 60 }); }, 400); } },
       cf, sfxE: sfx, theme, rows, allOn, hasSel: SA ? tabTotal - EX.length > 0 : selRows.length > 0, selCount: SA ? inr(tabTotal - EX.length, 0) + ' (all)' : selRows.length,
       selNote: selNeed.length ? selNeed.length + ' without e-way bill · Part A goes to the portal now, the transporter fills Part B' : 'All selected bills already have e-way bills',
       toggleAll: () => this.setState(allOn || SA ? { selAll: false, excl: [], sel: [] } : { selAll: true, excl: [], sel: [] }), clearSel: () => this.setState({ sel: [], selAll: false, excl: [] }),
       genSel: () => { if (LIVE) return this.genLive(selNeed.map((r) => r.id)); const g = { ...this.state.gen }; selNeed.forEach((r, i) => { g[r.no] = '3210 ' + String(8800 + Object.keys(g).length).padStart(4, '0') + ' ' + String(4410 + i * 17); }); this.setState({ gen: g, sel: [], selAll: false, excl: [], toast: selNeed.length + ' e-way bills generated · Part A filed, transporter assigned · Part B will show here once the transporter fills it' }); },
       hasToast: !!this.state.toast, toast: this.state.toast, hideToast: () => this.setState({ toast: '' }),
-      tabs: T.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + TC[k], cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, loaded: 20, sel: [], selAll: false, excl: [] }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
-      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, loaded: 20, sel: [], selAll: false, excl: [] }),
+      tabs: T.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + TC[k], cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, loaded: 80, sel: [], selAll: false, excl: [] }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, loaded: 80, sel: [], selAll: false, excl: [] }),
       tot: (() => { const F = LIVE ? 1 : vis.length ? tabTotal / vis.length : 0; return { n: inr(tabTotal, 0), q: inr(sum('q') * F, 3), amt: inr(sum('amt') * F, 2), rc: inr(sum('rc') * F, 2), bal: inr((sum('amt') - sum('rc')) * F, 2) }; })(),
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
       countLabel: vis.length + ' of ' + (T.find((t) => t[0] === tab) || [0, 0, 0])[2] + ' bills',

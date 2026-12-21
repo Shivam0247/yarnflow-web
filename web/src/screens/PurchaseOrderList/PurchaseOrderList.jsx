@@ -102,7 +102,7 @@ class Component extends DCLogic {
     const sc = sk ? COLS.find((x) => x.k === sk) : null;
     const sorter = sc ? cmp(sc) : null;
     if (sorter) list.sort(sorter);
-    const set = (patch) => this.setState(Object.assign({ loaded: 20 }, patch));
+    const set = (patch) => this.setState(Object.assign({ loaded: 80 }, patch));
     const fmtV = (c, v) => (c.fmt && v !== '—' ? c.fmt(v) : v);
     const heads = COLS.map((c) => {
       const on = !!flt[c.k]; const open = pop === c.k; const sorted = sk === c.k;
@@ -224,7 +224,7 @@ class Component extends DCLogic {
     const cf = this.cf(vis0, COLS); const vis = cf.list;
     const tabTotal0 = (tabDefs.find((t) => t[0] === tab) || [0, 0, 0])[2];
     const tabTotal = cf.filtered || LIVE ? vis.length : tabTotal0;
-    const loaded = this.state.loaded ?? 20;
+    const loaded = this.state.loaded ?? 80;
     const shown = [];
     if (LIVE) shown.push(...vis.slice(0, loaded));
     else while (vis.length && shown.length < Math.min(loaded, tabTotal)) { const r = vis[shown.length % vis.length]; const kk = Math.floor(shown.length / vis.length); const len = r.no.length - 3;
@@ -314,10 +314,10 @@ class Component extends DCLogic {
     const td = tabDefs.find((t) => t[0] === tab);
     return {
       moreLeft: shown.length < tabTotal, allLoaded: tabTotal > 0 && shown.length >= tabTotal, loadedLabel: shown.length + ' of ' + inr(tabTotal, 0) + ' loaded',
-      onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 20) + 20 }); }, 400); } },
+      onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || shown.length >= tabTotal) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 140) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: (this.state.loaded ?? 80) + 60 }); }, 400); } },
       ai, cf, sm, foot, dd, toExcel, theme, rows, tot, f, bulk, allOn,
-      tabs: tabDefs.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 20 }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
-      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 20 }),
+      tabs: tabDefs.map(([k, l, n]) => ({ k: k, l, n: inr(n, 0), c: '--c: ' + (SC[k] || '#8F8F8F'), cls: k === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k, sel: [], selAll: false, excl: [], loaded: 80 }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, sel: [], selAll: false, excl: [], loaded: 80 }),
       sideKey: 'po',
       isAppr: tab === 'Hold', lastCol: tab === 'Hold' ? 'Approve / reject' : 'Status',
       hasSel: SA ? tabTotal - EX.length > 0 : sel.length > 0, selCount: SA ? inr(tabTotal - EX.length, 0) + ' (all)' : sel.length, selQty: SA ? inr(pqA, 3) : inr(selRows.reduce((a, r) => a + Math.max(r.oq - r.rq, 0), 0), 3),

@@ -6,6 +6,8 @@
  *  - Ctrl / ⌘ + double-click that edge: back to automatic widths for the whole table
  *  - widths are remembered per screen and table (in this browser), like the old saved layouts
  *
+ * - rows are compact (25 px, 12.5 px text) on every grid, so a screen shows as many records as the old grids did
+ *
  * A "data table" is a table with a header (thead) inside a screen (.app). A table, or anything around it,
  * marked data-noresize is left alone (print pages are not screens, so they are never touched).
  */
@@ -31,6 +33,21 @@ body.yf-rz-hot .app thead th *{pointer-events:none!important}
 .app table.yf-measure>*>tr>th,.app table.yf-measure>*>tr>td{white-space:nowrap!important}
 .app table.yf-measure>*>tr>*>*{max-width:none!important;overflow:visible!important}
 body.yf-rz-drag,body.yf-rz-drag *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}
+/* compact rows on every data grid, as dense as the old software's grids: about 1.5x the rows on one screen.
+   (:not(#yf_) lifts these over each screen's own row heights.) Cells keep their own heights only where they hold an editor (entry grids) or a tall block. */
+.app table.yf-grid:not(#yf_)>thead>tr>th{height:28px!important;padding-top:2px!important;padding-bottom:2px!important;font-size:12px!important;line-height:16px!important}
+.app table.yf-grid:not(#yf_)>tbody>tr>td{height:25px!important;padding-top:1px!important;padding-bottom:1px!important;font-size:12.5px!important;line-height:17px!important}
+.app table.yf-grid:not(#yf_)>tfoot>tr>td{height:28px!important;padding-top:2px!important;padding-bottom:2px!important;font-size:12.5px!important;line-height:17px!important}
+.app table.yf-grid:not(#yf_)>tbody>tr>td:has(input:not([type=checkbox]):not([type=radio]),select,textarea){height:auto!important;padding-top:0!important;padding-bottom:0!important}
+.app table.yf-grid:not(#yf_)>tbody>tr>td .tag{height:18px!important;line-height:18px!important;font-size:11px!important;padding-top:0!important;padding-bottom:0!important}
+.app table.yf-grid:not(#yf_)>tbody>tr>td .btn.sm,.app table.yf-grid:not(#yf_)>tbody>tr>td button.sm{height:21px!important;font-size:11.5px!important;padding-top:0!important;padding-bottom:0!important}
+.app table.yf-grid:not(#yf_)>tbody>tr>td input[type=checkbox]{width:14px;height:14px;margin-top:0;margin-bottom:0}
+.app table.yf-grid:not(#yf_)>tbody>tr.more>td{height:30px!important}
+.app table.yf-grid:not(#yf_)>thead>tr>th>button{height:24px!important;min-height:0!important;line-height:16px!important;font-size:12px!important}
+.app table.yf-grid:not(#yf_)>thead>tr>th:has(>button){padding-top:1px!important;padding-bottom:1px!important}
+.app table.yf-grid:not(#yf_)>tbody>tr>td{white-space:nowrap}
+.app table.yf-grid:not(#yf_)>tbody>tr>td>.sub{display:inline;margin-left:6px;font-size:11.5px}
+.app table.yf-grid:not(#yf_)>tbody>tr>td>div:has(+.sub){display:inline}
 `;
 
 const sized = new WeakSet<HTMLElement>(); // header cells whose width we set

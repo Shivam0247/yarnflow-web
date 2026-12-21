@@ -156,7 +156,7 @@ class PurchaseStockListView extends Component {
             </button>
           </header>
           <div className="ent">
-            <section className="sec">
+            <section className="sec" style={{"flex":"1 1 auto","minHeight":"0","display":"flex","flexDirection":"column"}}>
               <div style={{"display":"flex","gap":"10px","flexWrap":"wrap","alignItems":"end"}}>
                 <div style={{"display":"flex","flexDirection":"column","gap":"4px"}}>
                   <label className="muted" style={{"fontSize":"12.5px"}}>
@@ -202,7 +202,7 @@ class PurchaseStockListView extends Component {
                   <input className="inp" type="text" aria-label="Search" value={v.f?.q} onChange={v.set?.q} placeholder="Item, party, lot, challan, Pur no." />
                 </div>
               </div>
-              <div className="tw" style={{"maxHeight":"calc(100vh - 470px)","minHeight":"200px"}}>
+              <div className="tw" style={{"flex":"1 1 auto","minHeight":"200px"}}>
                 <table className="it" style={{"whiteSpace":"nowrap"}}>
                   <thead>
                     <tr>
@@ -259,10 +259,10 @@ class PurchaseStockListView extends Component {
                   </tfoot>
                 </table>
               </div>
-              <div style={{"marginTop":"12px","fontWeight":"600","fontSize":"13.5px"}}>
+              <div style={{"marginTop":"10px","fontWeight":"600","fontSize":"13.5px","flex":"none"}}>
                 {v.dd?.title}
               </div>
-              <div className="tw" style={{"maxHeight":"200px"}}>
+              <div className="tw" style={{"flex":"none","maxHeight":"200px"}}>
                 <table className="it" style={{"whiteSpace":"nowrap"}}>
                   <thead>
                     <tr>

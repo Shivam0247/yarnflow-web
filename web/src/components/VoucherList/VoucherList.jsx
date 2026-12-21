@@ -12,7 +12,7 @@ import CSS from './VoucherList.css?raw';
 
 /* ----- screen logic (same as the design) ----- */
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { tab: 'All', loaded: 22, sel: [], selAll: false, excl: [], focus: null, toast: '', over: {} }; }
+  constructor(p) { super(p); this.state = { tab: 'All', loaded: 80, sel: [], selAll: false, excl: [], focus: null, toast: '', over: {} }; }
   /* live data (app) — on the design canvas window.YF_API is absent and the sample rows are used */
   /** the register's date range (dd-mm-yyyy); default: the whole selected financial year */
   dr() {
@@ -162,7 +162,7 @@ function makeRows(kind) {
     const sc = sk ? COLS.find((x) => x.k === sk) : null;
     const sorter = sc ? cmp(sc) : null;
     if (sorter) list.sort(sorter);
-    const set = (patch) => this.setState(Object.assign({ loaded: 20 }, patch));
+    const set = (patch) => this.setState(Object.assign({ loaded: 80 }, patch));
     const fmtV = (c, v) => (c.fmt && v !== '—' ? c.fmt(v) : v);
     const heads = COLS.map((c) => {
       const on = !!flt[c.k]; const open = pop === c.k; const sorted = sk === c.k;
@@ -293,8 +293,8 @@ function makeRows(kind) {
     return {
       theme, kind: rk, k: K, cf, rows, foot, span: String(COLS.length + 1), aiPage: { ds: 'so', gs: 'disp', sr: 'disp', gp: 'pb', pr: 'pb', dn: 'led', cn: 'led', jv: 'led', rc: 'pay', py: 'pay', rr: 'pay' }[kind],
       bk: this.bkVals(), newHref: K.entry + sfx + '.dc.html', newClick: () => { try { if (kind === 'py' || kind === 'rr') window.localStorage.setItem('yf-pay-kind', kind === 'py' ? 'p' : 'rr'); } catch (e) {} }, newLabel: { ds: 'New schedule', gs: 'New bill', sr: 'New return', gp: 'New bill', pr: 'New return', dn: 'New debit note', cn: 'New credit note', jv: 'New journal voucher', rc: 'New receipt', py: 'New payment', rr: 'New receipt return' }[kind],
-      tabs: TABS.map(([k2, l, c]) => ({ k: k2, l, n: inr(k2 === 'All' ? D.length : (counts[k2] || 0), 0), c: '--c: ' + c, cls: k2 === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k2, loaded: 22, sel: [], selAll: false, excl: [] }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
-      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, loaded: 22, sel: [], selAll: false, excl: [] }),
+      tabs: TABS.map(([k2, l, c]) => ({ k: k2, l, n: inr(k2 === 'All' ? D.length : (counts[k2] || 0), 0), c: '--c: ' + c, cls: k2 === tab ? 'tab on' : 'tab', pick: () => this.setState({ tab: k2, loaded: 80, sel: [], selAll: false, excl: [] }) })).map((x) => ({ ...x, ol: (x.l || x.label) + (x.n !== '' && x.n !== undefined && x.n !== null ? ' (' + x.n + ')' : '') })),
+      tabSel: tab, pickTab: (e) => this.setState({ tab: e.target.value, loaded: 80, sel: [], selAll: false, excl: [] }),
       allOn, hasSel: selRows.length > 0, selCount: SA ? inr(selRows.length, 0) + ' (all)' : selRows.length, selNote: note,
       toggleAll: () => this.setState(allOn || SA ? { selAll: false, excl: [], sel: [] } : { selAll: true, excl: [], sel: [] }),
       clearSel: () => this.setState({ sel: [], selAll: false, excl: [] }),
@@ -309,7 +309,7 @@ function makeRows(kind) {
             try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = K.list + '.csv'; a.click(); } catch (e) {} this.setState({ toast: 'Exported ' + selRows.length + ' ' + K.nouns }); return; }
         } if (patch) { const o = Object.assign({}, this.state.over); selRows.forEach((r) => { o[r.no] = Object.assign({}, o[r.no] || {}, patch); }); this.setState({ over: o, sel: [], selAll: false, excl: [], toast: l + ' \u2014 done for ' + selRows.length + ' ' + (selRows.length === 1 ? K.noun : K.nouns) }); } else this.setState({ toast: l + ' \u2014 ' + selRows.length + ' ' + (selRows.length === 1 ? K.noun : K.nouns) + ' sent' }); } })),
       hasToast: !!this.state.toast, toast: this.state.toast, hideToast: () => this.setState({ toast: '' }),
-      onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || !this._more) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 160) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: this.state.loaded + 20 }); }, 350); } },
+      onScroll: (e) => { const el = e.currentTarget || e.target; if (!el || this._ld || !this._more) return; if (el.scrollTop + el.clientHeight >= el.scrollHeight - 160) { this._ld = true; setTimeout(() => { this._ld = false; this.setState({ loaded: this.state.loaded + 60 }); }, 350); } },
       moreLeft: shown.length < vis.length, allLoaded: vis.length > 0 && shown.length >= vis.length, loadedLabel: shown.length + ' of ' + vis.length + ' loaded', countLabel: vis.length + ' ' + K.nouns
     };
   }
