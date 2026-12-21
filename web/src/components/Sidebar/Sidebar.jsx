@@ -16,6 +16,10 @@ class Component extends DCLogic {
     this._key = (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (this.state.col) this.setCol(false); this.setState({ pop: null, orgOpen: false }); setTimeout(() => { try { const i = document.getElementById('yf-sb-q'); i.focus(); i.select(); } catch (x) {} }, 40); return; }
       if (e.key === 'Escape' && this.state.pop) { e.preventDefault(); this.setState({ pop: null }); } };
     try { window.addEventListener('keydown', this._key); } catch (e) {} }
+  componentDidUpdate() {
+    try { const on = !!this.state.pop; const nav = document.querySelector('nav.ysb'); const box = nav && nav.closest('.sbw');
+      if (box && box.classList.contains('ysb-open') !== on) { if (on) this._sbTop = box.scrollTop; box.classList.toggle('ysb-open', on); if (!on && this._sbTop) box.scrollTop = this._sbTop; } } catch (e) {}
+  }
   componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
   toggleTheme() {
     const t = (this.props.theme ?? 'dark') === 'light' ? 'dark' : 'light';

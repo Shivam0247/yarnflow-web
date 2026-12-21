@@ -14,8 +14,9 @@
 @media (min-width:761px){.app>.sbw{position:sticky;top:0;align-self:flex-start;height:100vh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--bd2) transparent;z-index:15}}
 .fit .app>.sbw{position:relative;height:auto}
 /* ---- menu ---- */
-.app>.sbw:has(.ysb-pop){z-index:80!important;position:relative}
-@media (min-width:761px){.app>.sbw:has(.ysb-pop){position:sticky}}
+.app>.sbw:has(.ysb-pop),.app>.sbw.ysb-open{z-index:80!important;position:relative;overflow:visible!important}
+/* Safari does not paint a fixed panel that sits inside a scrolling box: while a menu panel is open the sidebar stops scrolling */
+@media (min-width:761px){.app>.sbw:has(.ysb-pop),.app>.sbw.ysb-open{position:sticky}}
 .ysb{width:100%;min-height:100%;box-sizing:border-box;background:var(--sb,#1B1B1B);color:var(--t1,#EDEDED);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;display:flex;flex-direction:column;position:relative;z-index:2}
 .ysb-main{padding:10px 10px 10px;gap:1px}
 .ysb-rail{padding:10px 0 12px;align-items:center;gap:3px}
@@ -199,6 +200,10 @@ class Component extends DCLogic {
     this._key = (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (this.state.col) this.setCol(false); this.setState({ pop: null, orgOpen: false }); setTimeout(() => { try { const i = document.getElementById('yf-sb-q'); i.focus(); i.select(); } catch (x) {} }, 40); return; }
       if (e.key === 'Escape' && this.state.pop) { e.preventDefault(); this.setState({ pop: null }); } };
     try { window.addEventListener('keydown', this._key); } catch (e) {} }
+  componentDidUpdate() {
+    try { const on = !!this.state.pop; const nav = document.querySelector('nav.ysb'); const box = nav && nav.closest('.sbw');
+      if (box && box.classList.contains('ysb-open') !== on) { if (on) this._sbTop = box.scrollTop; box.classList.toggle('ysb-open', on); if (!on && this._sbTop) box.scrollTop = this._sbTop; } } catch (e) {}
+  }
   componentWillUnmount() { try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
   toggleTheme() {
     const t = (this.props.theme ?? 'dark') === 'light' ? 'dark' : 'light';
