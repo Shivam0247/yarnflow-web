@@ -11,11 +11,13 @@ import type { RouteKit } from '../app.js';
 import { bump, bumpChan } from '../lib/cache.js';
 import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { pdfMakerOf } from '../lib/pdf.js';
+import * as admin from '../services/admin.js';
 import * as dailyRates from '../services/dailyRates.js';
 import * as portal from '../services/portal.js';
 import * as push from '../services/push.js';
 import * as salesApp from '../services/salesApp.js';
 import { sendLoginCode } from '../services/waCloud.js';
+import { sendSmsOtp, smsConfigured } from '../services/sms.js';
 
 type Q = Record<string, string | undefined>;
 const q = (req: FastifyRequest) => req.query as Q;
@@ -30,7 +32,11 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   const { db, read, write } = kit;
 
   /* ------------------------------------------------------------- Customer app: sign-in */
-  app.post('/api/portal/otp', async (req) => portal.requestOtp(db, req.body, req.ip, async (mcId, mobile, code) => { await sendLoginCode(db, mcId, mobile, code); }));
+  app.post('/api/portal/otp', async (req) => portal.requestOtp(db, req.body, req.ip, async (mcId, mobile, code, channel) => {
+    if (channel === 'sms' && smsConfigured()) { await sendSmsOtp(mobile, code); return 'sms'; }
+    await sendLoginCode(db, mcId, mobile, code);
+    return 'whatsapp';
+  }));
   app.post('/api/portal/verify', async (req) => {
     const r = await portal.verifyOtp(db, req.body);
     // a customer stays signed in for 90 days on that phone (signing out, or the mobile taken off the party, ends it)
@@ -91,6 +97,12 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/portal/sign-out', async (req) => { await customer(req); return push.unregister(db, req.body); });
 
   /* ------------------------------------------------------------- Sales app (staff) */
+  // the same sign-in as the ERP; the phone stays signed in for 30 days
+  app.post('/api/sales-app/login', async (req) => {
+    const u = await admin.verifyLogin(db, req.body);
+    const token = app.jwt.sign({ sub: u.id, role: u.role }, { expiresIn: '30d' });
+    return { token, user: await admin.profile(db, u.id) };
+  });
   app.get('/api/sales-app/home', read((ctx, req) => salesApp.home(ctx, q(req))));
   app.get('/api/sales-app/queue', read((ctx, req) => salesApp.queue(ctx, q(req))));
   app.get('/api/sales-app/orders/:id', read((ctx, req) => salesApp.review(ctx, idOf(req))));
@@ -98,6 +110,8 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/sales-app/collections', read((ctx, req) => salesApp.collections(ctx, q(req))));
   app.get('/api/sales-app/collections/:id', read((ctx, req) => salesApp.partyBills(ctx, idOf(req))));
   app.get('/api/sales-app/parties', read((ctx, req) => salesApp.parties(ctx, q(req))));
+  app.get('/api/sales-app/parties/:id', read((ctx, req) => salesApp.party(ctx, idOf(req))));
+  app.get('/api/sales-app/stock', read((ctx, req) => salesApp.stock(ctx, q(req))));
   app.get('/api/sales-app/rates', read((ctx) => dailyRates.published(ctx.db, ctx.mcId)));
   app.post('/api/sales-app/book', write((ctx, req) => salesApp.book(ctx, req.body), 201));
   app.get('/api/sales-app/target', read((ctx, req) => salesApp.target(ctx, q(req))));

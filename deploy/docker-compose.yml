@@ -33,6 +33,13 @@ services:
       TAXPRO_ASPID: ${TAXPRO_ASPID:-}
       TAXPRO_PASSWORD: ${TAXPRO_PASSWORD:-}
       TAXPRO_SANDBOX: ${TAXPRO_SANDBOX:-}
+      # Customer app login codes by SMS through MSG91 (DLT OTP template with ##OTP##); empty = codes go on WhatsApp
+      MSG91_AUTHKEY: ${MSG91_AUTHKEY:-}
+      MSG91_OTP_TEMPLATE: ${MSG91_OTP_TEMPLATE:-}
+      # phone notifications of the apps (Expo push); needed only if "enhanced push security" is on in Expo
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+      # the company group "Open an account" requests go to (empty = the first main company)
+      PORTAL_COMPANY_ID: ${PORTAL_COMPANY_ID:-}
     volumes:
       - ${EXPORT_DIR:-./export}:/export:ro
       - ./reports:/reports

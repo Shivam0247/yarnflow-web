@@ -90,7 +90,8 @@ export async function queue(ctx: Ctx, q: { all?: string; limit?: string } = {}) 
     out.push({
       id: Number(r.id), number: r.number, date: r.date, partyId: Number(r.partyId), partyName: r.partyName, city: r.city ?? null, mobile: r.mobile ?? null,
       qty: N(r.qty), amount: N(r.amount), fromApp: !!r.fromApp, createdAt: r.createdAt,
-      summary: first ? [S(first.itemName), first.brand, first.grade].filter(Boolean).join(' · ') + (ls.length > 1 ? ` +${ls.length - 1} more` : '') : '',
+      // as the design: "Reliance 80/72 DTY · A+" (brand, item, grade)
+      summary: first ? [[first.brand, S(first.itemName)].filter(Boolean).join(' '), first.grade].filter(Boolean).join(' · ') + (ls.length > 1 ? ` +${ls.length - 1} more` : '') : '',
       offer, listRate, overLimit, creditLimit: N(r.creditLimit), balance, overdue: odue?.amount ?? 0, overdueDays: odue?.days ?? 0,
       tags: [
         ...(offer !== null ? [{ kind: 'offer', label: `Offer ₹ ${offer.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` }] : []),
@@ -150,7 +151,7 @@ export async function review(ctx: Ctx, id: number) {
     const brand = l.brand ? (await ctx.db.execute<Row>(sql`select id from brands where company_id = ${ctx.mcId} and name = ${S(l.brand)} limit 1`)).rows[0] : null;
     const lr = l.itemId ? await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(l.itemId), brandId: brand ? Number(brand.id) : null, grade: (l.grade as string) ?? null, on: S(d.date) }) : null;
     const listRate = N((l.extra as Row | null)?.appListRate) || lr?.rate || null;
-    lines.push({ itemId: l.itemId, itemName: l.itemName ?? l.description, brand: l.brand ?? null, grade: l.grade ?? null, qty: N(l.qty), rate: N(l.rate), amount: N(l.amount),
+    lines.push({ itemId: l.itemId, itemName: l.itemName ?? l.description, brand: l.brand ?? null, grade: l.grade ?? null, qty: N(l.qty), rate: N(l.rate), amount: r2(N(l.taxableAmount ?? N(l.qty) * N(l.rate))),
       listRate, minRate: lr?.minRate ?? null, offer: listRate ? N(l.rate) < listRate - 0.001 : false, belowFloor: lr?.minRate ? N(l.rate) < lr.minRate - 0.001 : false });
   }
   const last = (await ctx.db.execute<Row>(sql`select v.date::text as date, v.number, v.total_qty as qty, (select l.rate from voucher_lines l where l.voucher_id = v.id order by l.line_no limit 1) as rate
@@ -221,17 +222,19 @@ export async function book(ctx: Ctx, raw: unknown) {
   if (acc.kind !== 'CUSTOMER') throw badRequest('Choose a customer');
   const person = await personOf(ctx);
   const lines = [];
+  let belowFloor = false;
   for (const l of b.lines) {
     const brand = l.brandId ? (await ctx.db.execute<Row>(sql`select name from brands where id = ${l.brandId} and company_id = ${ctx.mcId}`)).rows[0] : null;
     const lr = await rates.rateFor(ctx.db, ctx.mcId, { itemId: l.itemId, brandId: l.brandId ?? null, grade: l.grade ?? null });
     const rate = l.rate ?? lr.rate;
     if (!rate) throw unprocessable('Enter the rate: this item has no rate today');
+    if (lr.minRate && rate < lr.minRate - 0.001) belowFloor = true;
     lines.push({ itemId: l.itemId, brand: brand ? S(brand.name) : null, grade: l.grade?.toUpperCase() || null, qty: l.qty, rate, extra: { appListRate: String(lr.rate || ''), appOffer: lr.rate && rate < lr.rate ? '1' : '0' } });
   }
   const v = (await docs.createDoc(ctx, TYPES.SALES_ORDER, {
     date: today(), partyId: b.partyId, creditDays: N(acc.credit_days) || undefined, salesPersonId: person?.id ?? undefined,
     remark: ('Sales app' + (b.remark ? ': ' + b.remark : '')).slice(0, 240), lines
-  })) as Row;
+  }, belowFloor ? { pendingApproval: 'Rate below the minimum rate' } : {})) as Row;
   return { id: Number(v.id), number: v.number, status: v.status };
 }
 
@@ -276,4 +279,46 @@ export async function saveTargets(ctx: Ctx, raw: unknown) {
     }
   }
   return targets(ctx, { month: b.month });
+}
+
+/* ------------------------------------------------------------------ stock and party detail */
+
+/** stock to sell: kg by item / brand / grade, what is held for pending dispatches, and what is free.
+ *  Cost (purchase rate, value) is shown to ADMIN users only. */
+export async function stock(ctx: Ctx, q: { q?: string }) {
+  const s = await rep.stockSummary(ctx, { q: q.q || undefined });
+  const admin = ctx.role === 'ADMIN';
+  const m = new Map<string, Row & { qty: number; reserved: number; free: number; pcs: number; value: number; lots: number }>();
+  for (const r of s.rows as Row[]) {
+    const k = `${r.itemId}|${S(r.brand)}|${S(r.grade)}`;
+    const e = m.get(k) ?? { itemId: Number(r.itemId), itemName: S(r.itemName), brand: (r.brand as string) || null, grade: (r.grade as string) || null, qty: 0, reserved: 0, free: 0, pcs: 0, value: 0, lots: 0, oldestDays: 0 };
+    e.qty += N(r.qty); e.reserved += N(r.reserved); e.free += N(r.free); e.pcs += N(r.pcs); e.value += N(r.value); e.lots += 1;
+    e.oldestDays = Math.max(N(e.oldestDays), N(r.ageDays));
+    m.set(k, e);
+  }
+  const rows = [...m.values()].filter((r) => r.qty > 0.0005).map((r) => ({
+    itemId: r.itemId, itemName: r.itemName, brand: r.brand, grade: r.grade, qty: r2(r.qty), reserved: r2(r.reserved), free: r2(r.free), pcs: r2(r.pcs), lots: r.lots, oldestDays: N(r.oldestDays),
+    ...(admin ? { value: r2(r.value), rate: r.qty ? r2(r.value / r.qty) : 0 } : {})
+  })).sort((a, b) => S(a.itemName).localeCompare(S(b.itemName)) || S(a.brand).localeCompare(S(b.brand)) || S(a.grade).localeCompare(S(b.grade)));
+  return { asOn: s.asOn, rows, totals: { qty: r2(rows.reduce((t, r) => t + r.qty, 0)), free: r2(rows.reduce((t, r) => t + r.free, 0)), reserved: r2(rows.reduce((t, r) => t + r.reserved, 0)) }, showCost: admin };
+}
+
+/** one party for the Customers tab: contact, credit, balance, pending bills, recent orders */
+export async function party(ctx: Ctx, id: number) {
+  const a = (await ctx.db.execute<Row>(sql`select a.id, a.name, a.city, a.mobile, a.email, a.gstin, a.address1, a.credit_limit as "creditLimit", a.credit_days as "creditDays", a.status,
+      p.name as "salesPerson" from accounts a left join persons p on p.id = a.sales_person_id where a.id = ${id} and a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER'`)).rows[0];
+  if (!a) throw notFound('Party');
+  const os = await rep.outstanding(ctx, 'receivable', { partyId: id });
+  const p = (os.parties as Row[])[0];
+  const orders = (await ctx.db.execute<Row>(sql`select v.id, v.number, v.date::text as date, v.status, v.total_qty as qty, v.net_amount as amount,
+      (select string_agg(distinct coalesce(i.name, l.description), ', ') from voucher_lines l left join items i on i.id = l.item_id where l.voucher_id = v.id) as items
+    from vouchers v where v.party_id = ${id} and v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' order by v.date desc, v.id desc limit 10`)).rows;
+  const lastPay = (await ctx.db.execute<Row>(sql`select date::text as date, net_amount as amount from vouchers where party_id = ${id} and company_id = ${ctx.companyId} and type = 'RECEIPT' and status <> 'CANCELLED' order by date desc, id desc limit 1`)).rows[0];
+  return {
+    ...a, id: Number(a.id), creditLimit: N(a.creditLimit), creditDays: N(a.creditDays),
+    balance: N(p?.net), overdue: N(p?.overdue), oldestDays: N(p?.maxDays),
+    bills: (os.bills as Row[]).filter((b) => N(b.pending) > 0.005).map((b) => ({ id: b.id, number: b.number, date: b.date, dueDate: b.dueDate ?? null, pending: N(b.pending), overdueDays: N(b.overdueDays) })),
+    orders: orders.map((o) => ({ ...o, id: Number(o.id), qty: N(o.qty), amount: N(o.amount) })),
+    lastPayment: lastPay ? { date: lastPay.date, amount: N(lastPay.amount) } : null
+  };
 }

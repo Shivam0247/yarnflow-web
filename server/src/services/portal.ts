@@ -60,11 +60,12 @@ export async function accountFor(db: Tx, mobile: string, accountId: unknown) {
 
 /* ------------------------------------------------------------------ login code */
 const hash = (mobile: string, code: string) => crypto.createHash('sha256').update(`${mobile}:${code}:${process.env.JWT_SECRET ?? ''}`).digest('hex');
-type Sender = (mcId: number, mobile: string, code: string) => Promise<void>;
+/** sends the code; returns the channel it actually went by ('sms' asked for but no SMS provider set up → WhatsApp) */
+type Sender = (mcId: number, mobile: string, code: string, channel: 'sms' | 'whatsapp') => Promise<'sms' | 'whatsapp'>;
 
 /** send a 6-digit code to a registered mobile (at most 5 an hour, one every 30 seconds) */
 export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender) {
-  const { mobile } = z.object({ mobile: MOBILE }).parse(raw);
+  const { mobile, channel } = z.object({ mobile: MOBILE, channel: z.enum(['sms', 'whatsapp']).default('whatsapp') }).parse(raw);
   const list = await accountsOf(db, mobile);
   if (!list.length) throw notFound('This mobile number is not registered with us. Use "Open an account", or ask your sales person to add it to your firm');
   if (list.every((a) => a.status === 'BLOCKED')) throw forbidden('Your account is blocked. Please call our office');
@@ -74,9 +75,9 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
   if (recent.last && Date.now() - new Date(recent.last).getTime() < 30_000) throw conflict('Please wait 30 seconds before asking for another code');
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   await db.execute(sql`insert into portal_otps (mobile, code_hash, expires_at, ip) values (${mobile}, ${hash(mobile, code)}, now() + interval '10 minutes', ${ip.slice(0, 60)})`);
-  await send(list[0].mcId, mobile, code);
+  const went = await send(list[0].mcId, mobile, code, channel);
   // only on a test server (PORTAL_OTP_DEV=1) the code comes back in the answer, never in production
-  return { sent: true, mobile, maskedTo: 'WhatsApp ••••••' + mobile.slice(-4), expiresInSec: 600, ...(process.env.PORTAL_OTP_DEV === '1' ? { devCode: code } : {}) };
+  return { sent: true, mobile, channel: went, maskedTo: '+91 ••••• ' + mobile.slice(-5), expiresInSec: 600, ...(process.env.PORTAL_OTP_DEV === '1' && process.env.NODE_ENV !== 'production' ? { devCode: code } : {}) };
 }
 
 /** check the code: 5 tries per code, valid 10 minutes, used once */
@@ -192,7 +193,8 @@ export async function order(db: Tx, acc: PortalAccount, id: number) {
     id, number: d.number, date: d.date, status: d.status, statusLabel: statusLabel(S(d.status)), companyName: co.name, remark: d.remark ?? null,
     amount: N(d.netAmount), taxable: N(d.taxableAmount ?? d.amount), gst: r2(N(d.netAmount) - N(d.taxableAmount ?? d.amount)), qty: N(d.totalQty),
     canCancel: d.status === 'PENDING_APPROVAL',
-    lines: d.lines.map((l) => ({ itemName: l.itemName ?? l.description, brand: l.brand ?? null, grade: l.grade ?? null, qty: N(l.qty), rate: N(l.rate), amount: N(l.amount),
+    // line amounts before GST (as on the review screen); GST is shown once, in the totals
+    lines: d.lines.map((l) => ({ itemName: l.itemName ?? l.description, brand: l.brand ?? null, grade: l.grade ?? null, qty: N(l.qty), rate: N(l.rate), amount: r2(N(l.taxableAmount ?? N(l.qty) * N(l.rate))),
       listRate: N((l.extra as Row | null)?.appListRate) || null })),
     history: hist.map((h) => ({ action: h.action, reason: h.reason ?? null, at: h.at })),
     bills: billed.map((b) => ({ id: Number(b.id), number: b.number, date: b.date, qty: N(b.qty) }))
@@ -229,9 +231,10 @@ export async function home(db: Tx, acc: PortalAccount) {
     account: acc,
     outstanding: { total: os.total, overdue: os.overdue, dueSoon: os.dueSoon, net: os.net, oldestDays: os.oldestDays, bills: os.bills.length },
     lastPayment: lastPay ? { date: lastPay.date, amount: N(lastPay.amount) } : null,
-    pendingOrders: ord.filter((o) => ['PENDING_APPROVAL', 'OPEN', 'PARTIAL'].includes(S(o.status))).length,
+    pendingOrders: N((await db.execute<{ n: number }>(sql`select count(*)::int as n from vouchers where party_id = ${acc.id} and type = 'SALES_ORDER'
+      and status in ('PENDING_APPROVAL','OPEN','PARTIAL')`)).rows[0]?.n),
     recentOrders: ord,
-    rates: { date: rl.date, count: rl.rows.length, top: rl.rows.slice(0, 5) }
+    rates: { date: rl.date, count: rl.rows.length, top: rl.rows.slice(0, 5).map(forCustomer) }
   };
 }
 
@@ -291,7 +294,7 @@ export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
   if (lines.some((l) => l.belowFloor)) reasons.push('Rate offer below today’s rate');
   if (acc.creditLimit > 0 && os.net + total > acc.creditLimit) reasons.push('Over credit limit');
   if (os.overdue > 0) reasons.push('Overdue bills');
-  return { lines, qty: r2(lines.reduce((s, l) => s + l.qty, 0)), taxable: r2(lines.reduce((s, l) => s + l.taxable, 0)), gst: r2(lines.reduce((s, l) => s + l.gst, 0)), total,
+  return { lines: lines.map(({ belowFloor: _f, ...l }) => l), qty: r2(lines.reduce((s, l) => s + l.qty, 0)), taxable: r2(lines.reduce((s, l) => s + l.taxable, 0)), gst: r2(lines.reduce((s, l) => s + l.gst, 0)), total,
     outstanding: os.net, creditLimit: acc.creditLimit, overdue: os.overdue, reasons };
 }
 
@@ -339,8 +342,11 @@ export async function cancelOrder(db: Tx, acc: PortalAccount, id: number, raw: u
 
 /** today's rates for the customer (the latest published Daily Rate List) */
 export async function todaysRates(db: Tx, acc: PortalAccount) {
-  return rates.published(db, acc.mcId);
+  const l = await rates.published(db, acc.mcId);
+  return { ...l, rows: l.rows.map(forCustomer) };
 }
+/** a rate line as a customer may see it: never the minimum rate (the floor is for staff only) */
+const forCustomer = ({ minRate: _floor, ...r }: rates.PublishedRate) => r;
 
 /* ------------------------------------------------------------------ new customer */
 const KycIn = z.object({

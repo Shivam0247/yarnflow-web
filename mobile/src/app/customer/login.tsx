@@ -1,0 +1,94 @@
+/** Customer app · Log in (design: Shree Umiya Yarn · Customer App - Login) */
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiError, post } from '@/lib/api';
+import { COMPANY_LEGAL, COMPANY_NAME } from '@/lib/config';
+import { useTheme } from '@/theme';
+import { Icon } from '@/ui/Icon';
+import { Button, Input, Logo, Txt } from '@/ui/kit';
+import { Notice, Page } from '@/ui/layout';
+
+export type OtpSent = { sent: boolean; mobile: string; channel: 'sms' | 'whatsapp'; maskedTo: string; expiresInSec: number; devCode?: string };
+
+export default function Login() {
+  const { c } = useTheme();
+  const ins = useSafeAreaInsets();
+  const [mobile, setMobile] = useState('');
+  const [busy, setBusy] = useState<false | 'sms' | 'whatsapp'>(false);
+  const [error, setError] = useState<string | null>(null);
+  const digits = mobile.replace(/\D/g, '');
+  const valid = /^[6-9]\d{9}$/.test(digits);
+
+  const send = async (channel: 'sms' | 'whatsapp') => {
+    if (!valid) { setError('Enter your 10-digit mobile number'); return; }
+    setBusy(channel); setError(null);
+    try {
+      const r = await post<OtpSent>('/portal/otp', { mobile: digits, channel });
+      router.push({ pathname: '/customer/otp', params: { mobile: r.mobile, to: r.maskedTo, channel: r.channel, dev: r.devCode ?? '' } });
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not send the code. Please try again.');
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Page header={<View style={{ height: ins.top }} />} pad={24} gap={28} style={{ paddingTop: 56, paddingBottom: 32, flexGrow: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Logo size={44} />
+        <View>
+          <Txt size={17} w={600}>{COMPANY_NAME}</Txt>
+          <Txt size={13} color="t3">Customer portal</Txt>
+        </View>
+      </View>
+
+      <View style={{ gap: 8, marginTop: 24 }}>
+        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">Log in</Txt>
+        <Txt size={15} lh={22} color="t2">Use the mobile number registered with your firm. We&apos;ll send a 6-digit OTP.</Txt>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Txt size={13} color="t3" nativeID="mobLabel">Mobile number</Txt>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ height: 48, borderRadius: 10, backgroundColor: c.s2, paddingHorizontal: 14, justifyContent: 'center' }}>
+            <Txt size={16} w={500}>+91</Txt>
+          </View>
+          <Input
+            accessibilityLabelledBy="mobLabel"
+            accessibilityLabel="Mobile number"
+            value={mobile}
+            onChangeText={(t) => { setError(null); const d = t.replace(/\D/g, '').slice(0, 10); setMobile(d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d); }}
+            keyboardType="number-pad" inputMode="numeric" textContentType="telephoneNumber" autoComplete="tel"
+            placeholder="98250 47312" maxLength={11} returnKeyType="send" onSubmitEditing={() => void send('sms')}
+            invalid={!!error} style={{ flex: 1, letterSpacing: 0.32 }} autoFocus
+          />
+        </View>
+        {valid && !error && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icon name="check" size={15} color={c.ok} stroke={2.25} />
+            <Txt size={13} color="t2">The code will be sent to +91 {mobile}</Txt>
+          </View>
+        )}
+      </View>
+
+      {error ? <Notice tone="red" icon="alert" text={error} /> : null}
+
+      <View style={{ gap: 10 }}>
+        <Button primary title="Send OTP" loading={busy === 'sms'} disabled={!valid || !!busy} onPress={() => void send('sms')} />
+        <Button title="Get OTP on WhatsApp" icon="whatsapp" loading={busy === 'whatsapp'} disabled={!valid || !!busy} onPress={() => void send('whatsapp')} />
+      </View>
+
+      <View style={{ marginTop: 'auto', gap: 14, alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Txt size={14} color="t2">New customer? </Txt>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/customer/kyc')} hitSlop={8}>
+            <Txt size={14} w={500} style={{ textDecorationLine: 'underline' }}>Open an account</Txt>
+          </Pressable>
+        </View>
+        <Txt size={12} lh={17} color="t3" center style={{ maxWidth: 280 }}>
+          By continuing you agree to the Terms of Service and Privacy Policy of {COMPANY_LEGAL}.
+        </Txt>
+      </View>
+    </Page>
+  );
+}

@@ -1,0 +1,102 @@
+/** Sales app · Home (design: Shree Umiya Yarn · Sales App - Sales home) */
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { Pressable, View } from 'react-native';
+import { basket } from '@/lib/basket';
+import { greeting, kg, lakhs, num, plural } from '@/lib/format';
+import { setPendingCount } from '@/lib/pending';
+import { useSession } from '@/lib/session';
+import type { SalesHome } from '@/lib/types';
+import { useApi } from '@/lib/useApi';
+import { Button, Card, IconButton, Logo, Progress, SectionHead, Tag, Txt } from '@/ui/kit';
+import { Empty, ErrorView, Loading, Page } from '@/ui/layout';
+import { FollowLine, QueueLine } from '@/ui/salesRows';
+import { Tile } from '@/ui/bits';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '@/theme';
+
+function Header({ name, company, count }: { name: string; company: string; count: number }) {
+  const { c } = useTheme();
+  const ins = useSafeAreaInsets();
+  return (
+    <View style={{ paddingTop: Math.max(ins.top, 12) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+      <Pressable onPress={() => router.push('/sales/profile')} accessibilityRole="button" accessibilityLabel="Profile and settings" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+        <Logo size={36} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt size={15} w={600} numberOfLines={1}>{greeting()}, {name}</Txt>
+          <Txt size={12} color="t3" numberOfLines={1}>Sales · {company}</Txt>
+        </View>
+      </Pressable>
+      <IconButton name="bell" label={count ? `Notifications, ${count} new` : 'Notifications'} dot={count > 0} onPress={() => router.navigate('/sales/approvals')} />
+    </View>
+  );
+}
+
+export default function SalesHomeScreen() {
+  const { sales, company } = useSession();
+  const { data, error, loading, refreshing, reload } = useApi<SalesHome>('/sales-app/home');
+  useEffect(() => { if (data) setPendingCount(data.approvals.count); }, [data]);
+  const first = (data?.personName || data?.userName || sales?.user.name || '').split(' ')[0];
+
+  return (
+    <Page header={<Header name={first} company={data?.companyName ?? company?.name ?? ''} count={data?.approvals.count ?? 0} />} refreshing={refreshing} onRefresh={reload}>
+      {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
+        <>
+          <Card filled>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Txt size={13} color="t3">Waiting for your approval</Txt>
+                <Txt size={28} lh={34} w={600} num>{plural(data.approvals.count, 'sauda')}</Txt>
+                <Txt size={13} color="t2" num>{kg(data.approvals.qty)} · {lakhs(data.approvals.amount)}</Txt>
+              </View>
+              <Button small primary title="Review" disabled={!data.approvals.count} onPress={() => router.navigate('/sales/approvals')} />
+            </View>
+            {(data.approvals.offers > 0 || data.approvals.overLimit > 0 || data.approvals.overdue > 0) && (
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                {data.approvals.offers > 0 && <Tag tone="orange" label={plural(data.approvals.offers, 'rate offer')} />}
+                {data.approvals.overLimit > 0 && <Tag tone="red" label={`${num(data.approvals.overLimit)} over credit limit`} />}
+                {data.approvals.overdue > 0 && <Tag tone="red" label={`${num(data.approvals.overdue)} with overdue`} />}
+              </View>
+            )}
+          </Card>
+
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Tile label="Booked today" value={kg(data.bookedToday.qty)} sub={`${lakhs(data.bookedToday.amount)} · ${plural(data.bookedToday.count, 'sauda')}`} />
+              <Tile label="Overdue to collect" value={lakhs(data.overdue.amount)} sub={plural(data.overdue.parties, 'party', 'parties')} hot={data.overdue.amount > 0} onPress={() => router.navigate('/sales/collections')} />
+            </View>
+            <Card style={{ gap: 6, paddingVertical: 12, paddingHorizontal: 14 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <Txt size={12} color="t3">{data.target.monthLabel} target</Txt>
+                <Txt size={13} w={600} num>{data.target.targetKg ? `${num(data.target.achievedKg)} / ${num(data.target.targetKg)} kg` : `${num(data.target.achievedKg)} kg booked`}</Txt>
+              </View>
+              <Progress pct={data.target.pct ?? 0} />
+              <Txt size={12} color="t3">
+                {data.target.targetKg
+                  ? data.target.toGoKg > 0 ? `${data.target.pct}% · ${num(data.target.toGoKg)} kg to go in ${plural(data.target.daysLeft, 'day')}` : `${data.target.pct}% · target reached`
+                  : 'No target set for this month (ERP › Sales Targets)'}
+              </Txt>
+            </Card>
+          </View>
+
+          <View>
+            <SectionHead title="Needs your approval" link={data.approvals.count ? `All ${data.approvals.count}` : undefined} onLink={() => router.navigate('/sales/approvals')} />
+            {data.approvals.top.length ? data.approvals.top.map((q, i) => (
+              <QueueLine key={q.id} q={q} last={i === data.approvals.top.length - 1} onPress={() => router.push(`/sales/review/${q.id}`)} />
+            )) : <Empty icon="check" title="All caught up" text="No sauda is waiting for approval." />}
+          </View>
+
+          <View>
+            <SectionHead title="Follow up today" link="Collections" onLink={() => router.navigate('/sales/collections')} />
+            {data.overdue.top.length ? data.overdue.top.map((f, i) => (
+              <FollowLine key={f.partyId} f={f} last={i === data.overdue.top.length - 1} onPress={() => router.push(`/sales/party/${f.partyId}`)} />
+            )) : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>No overdue payments. </Txt>}
+          </View>
+
+          <Button title="Book a sauda" icon="plus" onPress={() => { basket.clear(); router.push('/sales/book'); }} />
+          {!data.mine && <Txt size={12} color="t3" center>Showing the whole company{data.personName ? '' : ' (your user is not linked to a sales person)'}</Txt>}
+        </>
+      ) : null}
+    </Page>
+  );
+}

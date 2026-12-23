@@ -1,0 +1,66 @@
+/**
+ * The ERP's API, as both apps use it. One place for the address, the sign-in header, the company headers (Sales app),
+ * timeouts and turning the server's errors into plain sentences.
+ */
+import { API_URL } from './config';
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string, public code?: string) { super(message); }
+  /** no connection to the server (not an answer from it) */
+  get offline() { return this.status === 0; }
+}
+
+type Auth = { token: string | null; companyId?: number | null; fyId?: number | null };
+let auth: Auth = { token: null };
+let onUnauthorized: (() => void) | null = null;
+
+/** set by the session: every request carries this sign-in */
+export const setAuth = (a: Auth) => { auth = a; };
+/** called when the server says the sign-in is no longer valid (signed out elsewhere, user disabled, expired) */
+export const setOnUnauthorized = (fn: (() => void) | null) => { onUnauthorized = fn; };
+export const authHeaders = (): Record<string, string> => ({
+  ...(auth.token ? { authorization: `Bearer ${auth.token}` } : {}),
+  ...(auth.companyId ? { 'x-company-id': String(auth.companyId) } : {}),
+  ...(auth.fyId ? { 'x-fy-id': String(auth.fyId) } : {})
+});
+export const apiUrl = (path: string) => `${API_URL}/api${path}`;
+
+export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, opts: { timeoutMs?: number; signal?: AbortSignal } = {}): Promise<T> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 30_000);
+  opts.signal?.addEventListener('abort', () => ctl.abort());
+  let res: Response;
+  try {
+    res = await fetch(apiUrl(path), {
+      method,
+      headers: { accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...authHeaders() },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ctl.signal
+    });
+  } catch (e) {
+    if (opts.signal?.aborted) throw e;
+    throw new ApiError(0, ctl.signal.aborted ? 'The server is taking too long. Please try again.' : 'No internet connection. Please check your network and try again.');
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+  if (!res.ok) {
+    const err = (data as { error?: { code?: string; message?: string; fields?: { message: string }[] } } | null)?.error;
+    // validation: the field's own message reads better than "lines.0.qty: …"
+    const msg = err?.fields?.[0]?.message || err?.message || (res.status >= 500 ? 'Something went wrong on the server. Please try again.' : `Request failed (${res.status})`);
+    if (res.status === 401 && auth.token) onUnauthorized?.();
+    throw new ApiError(res.status, msg, err?.code);
+  }
+  return data as T;
+}
+export const get = <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, { signal });
+export const post = <T>(path: string, body: unknown = {}) => request<T>('POST', path, body);
+export const put = <T>(path: string, body: unknown) => request<T>('PUT', path, body);
+
+/** a query string from the set values */
+export const qs = (o: Record<string, string | number | boolean | null | undefined>) => {
+  const p = Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return p.length ? `?${p.join('&')}` : '';
+};

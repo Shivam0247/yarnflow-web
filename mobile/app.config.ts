@@ -1,0 +1,51 @@
+/**
+ * Two apps from this one project:
+ *   APP_VARIANT=customer  → "Shree Umiya Yarn" (Customer app, for parties)
+ *   APP_VARIANT=sales     → "Umiya Sales" (Sales app, for staff)
+ * Each has its own name, icon, bundle id and store listing; both talk to the same ERP server (API_URL).
+ *
+ *   API_URL            the ERP's address, e.g. https://erp.shreeumiyayarn.com   (no /api at the end)
+ *   PORTAL_COMPANY_ID  (Customer app) the company group new-customer requests go to; empty = the server's default
+ *   EAS_PROJECT_ID     the Expo project id (from `eas init`), needed for push notifications
+ */
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+const variant = (process.env.APP_VARIANT === 'sales' ? 'sales' : 'customer') as 'customer' | 'sales';
+const isSales = variant === 'sales';
+
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: isSales ? 'Umiya Sales' : 'Shree Umiya Yarn',
+  slug: isSales ? 'umiya-sales' : 'umiya-customer',
+  scheme: isSales ? 'umiyasales' : 'umiyayarn',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: isSales ? './assets/brand/icon-sales.png' : './assets/brand/icon.png',
+  userInterfaceStyle: 'automatic',
+  ios: {
+    bundleIdentifier: isSales ? 'in.shreeumiyayarn.sales' : 'in.shreeumiyayarn.customer',
+    supportsTablet: false,
+    infoPlist: { ITSAppUsesNonExemptEncryption: false }
+  },
+  android: {
+    package: isSales ? 'in.shreeumiyayarn.sales' : 'in.shreeumiyayarn.customer',
+    adaptiveIcon: { backgroundColor: '#EA580C', foregroundImage: './assets/brand/adaptive.png' },
+    permissions: ['android.permission.POST_NOTIFICATIONS'],
+    predictiveBackGestureEnabled: false
+  },
+  web: { output: 'single', favicon: './assets/brand/favicon.png' },
+  plugins: [
+    // routes load together on every platform (phones never split them; the web preview matches the phones)
+    ['expo-router', { asyncRoutes: { web: false, default: false } }],
+    'expo-secure-store',
+    ['expo-notifications', { color: '#EA580C' }],
+    ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/brand/splash.png', imageWidth: 96, dark: { backgroundColor: '#141414' } }]
+  ],
+  experiments: { reactCompiler: true },
+  extra: {
+    variant,
+    apiUrl: (process.env.API_URL || 'http://localhost:4000').replace(/\/+$/, ''),
+    portalCompanyId: process.env.PORTAL_COMPANY_ID ? Number(process.env.PORTAL_COMPANY_ID) : null,
+    eas: process.env.EAS_PROJECT_ID ? { projectId: process.env.EAS_PROJECT_ID } : undefined
+  }
+});

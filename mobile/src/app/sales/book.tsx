@@ -1,0 +1,127 @@
+/**
+ * Sales app · Book a sauda for a party: choose the party, add items from today's rates, kg and rate, book.
+ * It becomes a Sales Order in the ERP under the normal rules (credit limit / rate offers → waiting for approval).
+ */
+import { router } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { ApiError, post, qs } from '@/lib/api';
+import { basket, lineKey, useBasket } from '@/lib/basket';
+import { initials, kg, rate, rupees } from '@/lib/format';
+import type { PartyRow, RateList } from '@/lib/types';
+import { useApi } from '@/lib/useApi';
+import { useTheme } from '@/theme';
+import { Icon } from '@/ui/Icon';
+import { Button, Field, Initials, Input, Row, SearchBox, Txt } from '@/ui/kit';
+import { BackHeader, Empty, Footer, Loading, Notice, Page } from '@/ui/layout';
+import { basketTotals, OrderLineEditor } from '@/ui/OrderBuilder';
+
+function PartyPicker({ onPicked }: { onPicked: () => void }) {
+  const [q, setQ] = useState('');
+  const [term, setTerm] = useState('');
+  useEffect(() => { const t = setTimeout(() => setTerm(q.trim()), 300); return () => clearTimeout(t); }, [q]);
+  const { data, loading } = useApi<PartyRow[]>(`/sales-app/parties${qs({ q: term, limit: 50 })}`);
+  return (
+    <View style={{ gap: 10 }}>
+      <Txt size={15} w={600}>Party</Txt>
+      <SearchBox value={q} onChangeText={setQ} placeholder="Search party" autoFocus />
+      {loading && !data ? <Loading /> : (
+        <View>
+          {(data ?? []).map((p, i, a) => (
+            <Row key={p.id} last={i === a.length - 1} onPress={() => { basket.setParty(p.id, p.name); onPicked(); }}>
+              <Initials text={initials(p.name)} />
+              <View style={{ flex: 1, minWidth: 0 }}><Txt w={500} numberOfLines={1}>{p.name}</Txt><Txt size={12} color="t3">{p.city ?? ' '}</Txt></View>
+              <Txt size={13} color="t2" num>{rupees(p.balance)}</Txt>
+            </Row>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function ItemPicker({ onDone }: { onDone: () => void }) {
+  const { c } = useTheme();
+  const { data, loading } = useApi<RateList>('/sales-app/rates');
+  const b = useBasket();
+  const [q, setQ] = useState('');
+  const rows = useMemo(() => (data?.rows ?? []).filter((r) => !q.trim() || [r.itemName, r.brandName, r.grade].some((x) => String(x ?? '').toLowerCase().includes(q.trim().toLowerCase()))), [data, q]);
+  const inB = new Set(b.lines.map((l) => l.key));
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Txt size={15} w={600}>Add items</Txt>
+        <Pressable onPress={onDone} hitSlop={8}><Txt size={13} w={500} color="t2">Done</Txt></Pressable>
+      </View>
+      <SearchBox value={q} onChangeText={setQ} placeholder="Search item, brand or grade" />
+      {loading && !data ? <Loading /> : !rows.length ? <Empty icon="yarn" title="No published rates" text="Publish today's rates in the ERP first." /> : (
+        <View>
+          {rows.map((r, i) => {
+            const on = inB.has(lineKey(r));
+            return (
+              <Row key={lineKey(r)} last={i === rows.length - 1} onPress={() => (on ? basket.remove(lineKey(r)) : basket.add({ itemId: r.itemId, itemName: r.itemName, brandId: r.brandId, brandName: r.brandName, grade: r.grade, listRate: r.rate, gstRate: r.gstRate }))}>
+                <View style={{ flex: 1, minWidth: 0 }}><Txt w={500} numberOfLines={1}>{r.itemName}</Txt><Txt size={12} color="t3">{[r.brandName, r.grade].filter(Boolean).join(' · ') || 'All brands'}</Txt></View>
+                <Txt w={600} num>{rate(r.rate)}</Txt>
+                <Icon name={on ? 'check' : 'plus'} size={18} color={on ? c.ok : c.t1} />
+              </Row>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function Book() {
+  const b = useBasket();
+  // coming from a party's page: straight to adding items
+  const [picking, setPicking] = useState(() => !!basket.get().partyId && !basket.get().lines.length);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const t = basketTotals(b.lines);
+
+  const submit = async () => {
+    if (!b.partyId || !t.ready) return;
+    setBusy(true); setError(null);
+    try {
+      const o = await post<{ id: number; number: string; status: string }>('/sales-app/book', { partyId: b.partyId, lines: basket.payload(), remark: b.remark.trim() || null });
+      basket.clear();
+      router.replace(o.status === 'PENDING_APPROVAL' ? `/sales/review/${o.id}` : `/sales/home`);
+    } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not book. Please try again.'); } finally { setBusy(false); }
+  };
+
+  return (
+    <Page
+      header={<BackHeader title="Book a sauda" subtitle={b.partyName ?? 'Choose the party'} onBack={() => { router.back(); }} />}
+      footer={b.partyId && b.lines.length && !picking ? (
+        <Footer>
+          {error ? <Notice tone="red" icon="alert" text={error} /> : null}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Txt size={13} color="t2">{kg(t.qty)}</Txt>
+            <Txt size={13} w={600} num>{rupees(t.total)} with GST</Txt>
+          </View>
+          <Button primary title="Book sauda" loading={busy} disabled={!t.ready} onPress={submit} />
+        </Footer>
+      ) : undefined}
+      gap={12}>
+      {!b.partyId ? <PartyPicker onPicked={() => setPicking(true)} /> : (
+        <>
+          <Row last onPress={() => { basket.setParty(null, null); }}>
+            <Initials text={initials(b.partyName)} />
+            <View style={{ flex: 1 }}><Txt w={600}>{b.partyName}</Txt><Txt size={12} color="t3">Tap to change party</Txt></View>
+            <Icon name="x" size={18} />
+          </Row>
+          {picking ? <ItemPicker onDone={() => setPicking(false)} /> : (
+            <>
+              {b.lines.map((l) => <OrderLineEditor key={l.key} l={l} offerLabel="Different rate" anyRate />)}
+              <Button small title={b.lines.length ? 'Add another item' : 'Add items'} icon="plus" onPress={() => setPicking(true)} />
+              {b.lines.length > 0 && !t.ready && <Notice text="Enter the quantity (kg) for every item." />}
+              <Field label="Note"><Input value={b.remark} onChangeText={basket.setRemark} maxLength={180} placeholder="Optional" /></Field>
+              <Txt size={12} color="t3">A rate below today&apos;s, or a party over its credit limit, sends the sauda for approval.</Txt>
+            </>
+          )}
+        </>
+      )}
+    </Page>
+  );
+}

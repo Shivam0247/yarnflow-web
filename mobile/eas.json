@@ -1,0 +1,56 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "node": "22.11.0",
+      "env": {
+        "API_URL": "https://REPLACE-WITH-YOUR-ERP-ADDRESS"
+      }
+    },
+    "customer-apk": {
+      "extends": "base",
+      "distribution": "internal",
+      "channel": "customer",
+      "env": {
+        "APP_VARIANT": "customer"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "sales-apk": {
+      "extends": "base",
+      "distribution": "internal",
+      "channel": "sales",
+      "env": {
+        "APP_VARIANT": "sales"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "customer": {
+      "extends": "base",
+      "channel": "customer",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "customer"
+      }
+    },
+    "sales": {
+      "extends": "base",
+      "channel": "sales",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "sales"
+      }
+    }
+  },
+  "submit": {
+    "customer": {},
+    "sales": {}
+  }
+}

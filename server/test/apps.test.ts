@@ -44,8 +44,10 @@ describe('Customer app sign-in', () => {
   it('sends a code on WhatsApp, refuses a wrong one, signs in with the right one', async () => {
     const { app } = await getApp();
     const anon = new Client(app);
-    const r = await anon.ok(anon.post('/portal/otp', { mobile: MOBILE }));
+    // "Send OTP" (SMS) with no SMS provider set up: sent on WhatsApp, and the answer says so
+    const r = await anon.ok(anon.post('/portal/otp', { mobile: MOBILE, channel: 'sms' }));
     expect(r.devCode).toMatch(/^\d{6}$/);
+    expect(r.channel).toBe('whatsapp');
     // queued for the desktop WhatsApp sender, and shown hidden in the ERP's message list
     const m = (await w.db.execute<any>(sql`select body from whatsapp_messages where form_type = 'PORTAL_OTP' and mobile = ${'91' + MOBILE} order by id desc limit 1`)).rows[0];
     expect(m.body).toContain(r.devCode);
@@ -69,6 +71,9 @@ describe('Customer app ordering', () => {
   it('shows today’s published rates', async () => {
     const r = await cust.ok(cust.get('/portal/rates'));
     expect(r.rows.find((x: any) => x.itemId === w.item.id).rate).toBe(150);
+    // the floor price is for staff only
+    expect(JSON.stringify(r)).not.toContain('minRate');
+    expect((await w.api.ok(w.api.get('/sales-app/rates'))).rows[0].minRate).toBe(145);
   });
   it('prices an offer and says it needs approval', async () => {
     const qt = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }] }));
@@ -76,6 +81,7 @@ describe('Customer app ordering', () => {
     expect(qt.lines[0].offer).toBe(true);
     expect(qt.taxable).toBe(70000);
     expect(qt.reasons.join()).toMatch(/offer/i);
+    expect(JSON.stringify(qt)).not.toMatch(/belowFloor|minRate/);
   });
   it('places it in the APP ORDER series, waiting for approval', async () => {
     const o = await cust.ok(cust.post('/portal/orders', { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }], remark: 'urgent' }));
@@ -124,10 +130,41 @@ describe('Customer app ordering', () => {
     const h = await cust.ok(cust.get('/portal/home?accountId=' + w.customer.id));
     expect(h.account.id).toBe(w.customer.id);
     expect(h.rates.count).toBe(1);
-    expect(h.pendingOrders).toBeGreaterThanOrEqual(1);
+    const inProgress = await cust.ok(cust.get('/portal/orders?status=PENDING&limit=200&accountId=' + w.customer.id));
+    expect(h.pendingOrders).toBe(inProgress.length);
     await cust.ok(cust.get('/portal/outstanding?accountId=' + w.customer.id));
     const l = await cust.ok(cust.get('/portal/ledger?accountId=' + w.customer.id));
     expect(l.companyId).toBe(w.company.id);
+  });
+});
+
+describe('Sales app', () => {
+  it('signs staff in for 30 days; a customer token cannot', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const r = await anon.ok(anon.post('/sales-app/login', { email: w.admin.email, password: w.admin.password }));
+    expect(r.user.companies.some((c: any) => c.id === w.company.id)).toBe(true);
+    expect((await cust.req('GET', '/sales-app/home', undefined, { 'x-company-id': String(w.company.id) })).status).toBe(401);
+  });
+  it('books a sauda below the minimum rate: it waits for approval', async () => {
+    const o = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 200, rate: 140 }] }));
+    expect(o.status).toBe('PENDING_APPROVAL');
+    const ok = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 200 }] }));
+    expect(ok.status).not.toBe('PENDING_APPROVAL');
+    const d = await w.api.ok(w.api.get('/vouchers/sales-orders/' + ok.id));
+    expect(d.lines[0].rate).toBe(150); // today's rate when none is given
+  });
+  it('gives stock by item / brand / grade and a party in full', async () => {
+    const st = await w.api.ok(w.api.get('/sales-app/stock'));
+    expect(st.rows.length).toBeGreaterThan(0);
+    expect(st.showCost).toBe(true);
+    for (const r of st.rows) expect(r.free).toBeLessThanOrEqual(r.qty);
+    const p = await w.api.ok(w.api.get('/sales-app/parties/' + w.customer.id));
+    expect(p.name).toBe('Surat Weavers');
+    expect(p.orders.length).toBeGreaterThan(0);
+    expect((await w.api.get('/sales-app/parties/' + w.supplier.id)).status).toBe(404);
+    const list = await w.api.ok(w.api.get('/sales-app/parties?q=surat'));
+    expect(list.some((x: any) => x.id === w.customer.id)).toBe(true);
   });
 });
 
