@@ -156,7 +156,7 @@ export function TabsLayout({ tabs }: { tabs: TabDef[] }) {
     <HeadlessTabs style={{ flex: 1, backgroundColor: c.bg }}>
       <TabSlot style={{ flex: 1 }} />
       <TabList asChild>
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingTop: 8, paddingHorizontal: 2, paddingBottom: Math.max(ins.bottom, 14), borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: 2, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
           {tabs.map((t) => (
             <TabTrigger key={t.name} name={t.name} href={t.href as never} asChild>
               <TabButton tab={t} />

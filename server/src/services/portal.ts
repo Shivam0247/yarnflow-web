@@ -63,6 +63,22 @@ const hash = (mobile: string, code: string) => crypto.createHash('sha256').updat
 /** sends the code; returns the channel it actually went by ('sms' asked for but no SMS provider set up → WhatsApp) */
 type Sender = (mcId: number, mobile: string, code: string, channel: 'sms' | 'whatsapp') => Promise<'sms' | 'whatsapp'>;
 
+/** Login screen (as the design): the firm a mobile belongs to, shown under the number before the code is sent.
+ *  At most 30 lookups per device (IP) in 10 minutes, so numbers cannot be scanned. */
+const lookups = new Map<string, number[]>();
+export async function lookupFirm(db: Tx, raw: unknown, ip: string) {
+  const { mobile } = z.object({ mobile: MOBILE }).parse(raw);
+  const now = Date.now();
+  const recent = (lookups.get(ip) ?? []).filter((t) => now - t < 600_000);
+  if (recent.length >= 30) throw conflict('Too many tries. Please wait a few minutes');
+  recent.push(now);
+  lookups.set(ip, recent);
+  if (lookups.size > 5000) for (const [k, v] of lookups) if (!v.some((t) => now - t < 600_000)) lookups.delete(k);
+  const list = (await accountsOf(db, mobile)).filter((a) => a.status !== 'BLOCKED');
+  if (!list.length) throw notFound('This number is not registered with us');
+  return { name: list[0].name, gstin: list[0].gstin, more: list.length - 1 };
+}
+
 /** send a 6-digit code to a registered mobile (at most 5 an hour, one every 30 seconds) */
 export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender) {
   const { mobile, channel } = z.object({ mobile: MOBILE, channel: z.enum(['sms', 'whatsapp']).default('whatsapp') }).parse(raw);

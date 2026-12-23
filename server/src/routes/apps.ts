@@ -44,6 +44,7 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
     return { token, mobile: r.mobile, accounts: r.accounts };
   });
   app.post('/api/portal/kyc', async (req) => portal.kyc(db, req.body));
+  app.post('/api/portal/lookup', async (req) => portal.lookupFirm(db, req.body, req.ip));
 
   /** the signed-in customer's mobile (a staff token is refused here) */
   const customer = async (req: FastifyRequest) => {

@@ -14,14 +14,14 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { BRAND, useTheme, weight, type Tone } from '@/theme';
 import { Icon, type IconName } from './Icon';
 
-/* ------------------------------------------------------------------ text */
+/* ------------------------------------------------------------------ text (line height 20 px unless set, as the designs' body) */
 type TxtProps = TextProps & { size?: number; w?: 400 | 500 | 600 | 700; color?: 't1' | 't2' | 't3' | 'hot' | 'ok' | 'it'; lh?: number; num?: boolean; center?: boolean };
 export function Txt({ size = 14, w = 400, color = 't1', lh, num, center, style, ...rest }: TxtProps) {
   const { c } = useTheme();
   return (
     <Text
       {...rest}
-      style={[{ fontFamily: weight(w), fontSize: size, lineHeight: lh ?? Math.round(size * 1.42), color: c[color] }, num && { fontVariant: ['tabular-nums'] }, center && { textAlign: 'center' }, style]}
+      style={[{ fontFamily: weight(w), fontSize: size, lineHeight: lh ?? (size <= 18 ? 20 : Math.round(size * 1.25)), color: c[color] }, num && { fontVariant: ['tabular-nums'] }, center && { textAlign: 'center' }, style]}
     />
   );
 }

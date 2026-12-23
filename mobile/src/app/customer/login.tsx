@@ -1,6 +1,6 @@
 /** Customer app · Log in (design: Shree Umiya Yarn · Customer App - Login) */
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
@@ -20,6 +20,20 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const digits = mobile.replace(/\D/g, '');
   const valid = /^[6-9]\d{9}$/.test(digits);
+
+  // as the design: once 10 digits are in, the firm registered on the number shows under it
+  const [firm, setFirm] = useState<{ mobile: string; name?: string; gstin?: string | null; more?: number; message?: string } | null>(null);
+  useEffect(() => {
+    if (!valid) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      post<{ name: string; gstin: string | null; more: number }>('/portal/lookup', { mobile: digits }).then(
+        (f) => { if (alive) setFirm({ mobile: digits, ...f }); },
+        (e) => { if (alive) setFirm({ mobile: digits, message: e instanceof ApiError ? e.message : 'Could not check this number' }); }
+      );
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+  }, [digits, valid]);
 
   const send = async (channel: 'sms' | 'whatsapp') => {
     if (!valid) { setError('Enter your 10-digit mobile number'); return; }
@@ -50,7 +64,7 @@ export default function Login() {
       <View style={{ gap: 8 }}>
         <Txt size={13} color="t3" nativeID="mobLabel">Mobile number</Txt>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ height: 48, borderRadius: 10, backgroundColor: c.s2, paddingHorizontal: 14, justifyContent: 'center' }}>
+          <View style={{ height: 48, borderRadius: 10, borderWidth: 1, borderColor: 'transparent', backgroundColor: c.s2, paddingHorizontal: 14, justifyContent: 'center' }}>
             <Txt size={16} w={500}>+91</Txt>
           </View>
           <Input
@@ -63,11 +77,18 @@ export default function Login() {
             invalid={!!error} style={{ flex: 1, letterSpacing: 0.32 }} autoFocus
           />
         </View>
-        {valid && !error && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon name="check" size={15} color={c.ok} stroke={2.25} />
-            <Txt size={13} color="t2">The code will be sent to +91 {mobile}</Txt>
-          </View>
+        {valid && !error && firm && firm.mobile === digits && (
+          firm.name ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="check" size={15} color={c.ok} stroke={2.25} />
+              <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>{firm.name}{firm.more ? ` +${firm.more} more` : ''}{firm.gstin ? ` · GSTIN ${firm.gstin}` : ''}</Txt>
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="alert" size={15} color={c.hot} stroke={2.25} />
+              <Txt size={13} color="hot" numberOfLines={1} style={{ flexShrink: 1 }}>{firm.message}</Txt>
+            </View>
+          )
         )}
       </View>
 

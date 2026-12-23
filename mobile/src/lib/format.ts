@@ -43,10 +43,9 @@ export function time(iso: string | null | undefined) {
 /** today in India, YYYY-MM-DD */
 export const todayIso = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 
-/** first letters for the round party badge: "Laxmi Creation" → "LC" */
+/** the letter in the row badge, as the design: "Laxmi Creation" → "L" */
 export function initials(name: string | null | undefined) {
-  const w = String(name ?? '').replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
-  return ((w[0]?.[0] ?? '') + (w[1]?.[0] ?? w[0]?.[1] ?? '')).toUpperCase() || '·';
+  return (String(name ?? '').match(/[A-Za-z0-9]/)?.[0] ?? '·').toUpperCase();
 }
 /** 98250 47312 */
 export function mobile(m: string | null | undefined) {

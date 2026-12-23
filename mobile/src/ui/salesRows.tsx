@@ -1,6 +1,6 @@
 /** Sales app rows from the design: "Needs your approval" queue row and "Follow up today" row */
 import { Linking, View } from 'react-native';
-import { initials, kg, lakhs, rupees } from '@/lib/format';
+import { initials, kg, rupees } from '@/lib/format';
 import type { FollowRow, QueueRow, Tag as TagT } from '@/lib/types';
 import { IconButton, Initials, Row, Tag, Txt } from './kit';
 
@@ -16,8 +16,8 @@ export function QueueLine({ q, last, onPress, allTags }: { q: QueueRow; last?: b
         <Txt size={12} color="t3" numberOfLines={1}>{q.summary} · {kg(q.qty)}</Txt>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
-        <Txt w={600} num>{lakhs(q.amount)}</Txt>
-        {tags.length ? <View style={{ flexDirection: 'row', gap: 4 }}>{tags.map((t) => <Tag key={t.kind} tone={tagTone(t)} label={t.label} />)}</View> : <Tag tone="green" label="Clean" />}
+        <Txt w={600} num>{rupees(q.amount)}</Txt>
+        {tags.length ? <View style={{ flexDirection: 'row', gap: 4 }}>{tags.map((t) => <Tag key={t.kind} tone={tagTone(t)} label={t.label} />)}</View> : null}
       </View>
     </Row>
   );

@@ -41,6 +41,14 @@ describe('Customer app sign-in', () => {
   it('refuses a mobile that is not on any party', async () => {
     expect((await w.api.req('POST', '/portal/otp', { mobile: '9000000001' }, { authorization: '' })).status).toBe(404);
   });
+  it('shows the firm of a registered number on the login screen', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const f = await anon.ok(anon.post('/portal/lookup', { mobile: MOBILE }));
+    expect(f.name).toBe('Surat Weavers');
+    expect(f.gstin).toBe('24AABCK1234F1Z5');
+    expect((await anon.post('/portal/lookup', { mobile: '9000000002' })).status).toBe(404);
+  });
   it('sends a code on WhatsApp, refuses a wrong one, signs in with the right one', async () => {
     const { app } = await getApp();
     const anon = new Client(app);
