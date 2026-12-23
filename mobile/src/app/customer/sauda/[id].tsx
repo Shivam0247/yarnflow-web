@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { ApiError, post, qs } from '@/lib/api';
-import { amt2, dmy, hm, rupees } from '@/lib/format';
+import { amt2, dmy, hm, rupees, dmyAt } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
@@ -109,7 +109,7 @@ export default function TrackScreen() {
                 <View><Txt w={600}>Dispatch {d.no}</Txt><Txt size={12} color="t3">{dmy(d.date)}{d.createdAt ? ` · ${hm(d.createdAt)}` : ''}</Txt></View>
                 <T label={d.label} tone={d.tone} />
               </View>
-              {d.label === 'In transit' && d.ewbValidTill ? <Txt size={13} w={500} color="ok">E-way bill valid till {dmy(d.ewbValidTill.slice(0, 10))}</Txt> : null}
+              {d.label === 'In transit' && d.ewbValidTill ? <Txt size={13} w={500} color="ok">E-way bill valid till {dmyAt(d.ewbValidTill)}</Txt> : null}
               <Kv k="Sale bill">
                 <Txt size={13}><Txt size={13} w={500} style={{ textDecorationLine: 'underline' }} onPress={() => openBill(d.billId)}>{d.billNo}</Txt> · <Txt size={13} num>{rupees(d.amount)}</Txt></Txt>
               </Kv>

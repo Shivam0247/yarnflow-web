@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { dmy, hm, rupees } from '@/lib/format';
+import { hm, rupees, dmyAt } from '@/lib/format';
 import { sauda, type SaudaDraft } from '@/lib/sauda';
 import { useTheme } from '@/theme';
 import { KV, T } from '@/ui/d';
@@ -40,7 +40,7 @@ export default function Sent() {
           <T tone={waiting ? 'orange' : 'green'} label={d?.offer ? 'Rate offered' : waiting ? 'Waiting approval' : 'Confirmed'} />
         </View>
         <View style={{ height: 1, backgroundColor: c.bd }} />
-        <KV k="Sent" v={`${dmy(iso.slice(0, 10))} · ${hm(iso)}`} />
+        <KV k="Sent" v={`${dmyAt(iso)} · ${hm(iso)}`} />
         {d && <KV k="Yarn" v={`${d.company} ${d.denier}`} />}
         {d && <KV k="Grade · lot" v={`${d.grade} · ${d.lot ?? 'Any lot'}`} />}
         {d && <KV k="Quantity" v={`${d.qty.toLocaleString('en-IN')} kg`} />}

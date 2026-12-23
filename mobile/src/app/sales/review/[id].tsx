@@ -48,7 +48,7 @@ function Opt({ on, title, sub, value, onPress }: { on: boolean; title: string; s
 export default function ReviewScreen() {
   const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: o, error, loading, reload } = useApi<Review>(`/sales-app/review/${id}`);
+  const { data: o, error, loading, reload } = useApi<Review>(/^\d+$/.test(String(id ?? '')) ? `/sales-app/review/${id}` : null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [counter, setCounter] = useState('');
   const [busy, setBusy] = useState(false);

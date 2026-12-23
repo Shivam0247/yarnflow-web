@@ -1,5 +1,6 @@
 /** Sales app · Approved (design: Approved) — also the "rate sent" confirmation after a counter offer */
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { hm } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
@@ -29,7 +30,10 @@ function Kv({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
 export default function Approved() {
   const { c, dark } = useTheme();
   const p = useLocalSearchParams<{ id: string; action?: string; by?: string; at?: string; rate?: string; next?: string; left?: string; app?: string }>();
-  const { data: o } = useApi<OrderCard & { gstRate: number; party: { name: string } }>(`/sales-app/review/${p.id}`);
+  const ok = /^\d+$/.test(String(p.id ?? ''));
+  // opened without a sauda (a reload or an old link): back to the approvals list
+  useEffect(() => { if (!ok) router.replace('/sales/approvals'); }, [ok]);
+  const { data: o } = useApi<OrderCard & { gstRate: number; party: { name: string } }>(ok ? `/sales-app/review/${p.id}` : null);
   const counter = p.action === 'counter';
   const left = Number(p.left ?? 0);
   const rate = counter ? Number(p.rate) : o?.rate ?? 0;

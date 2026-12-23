@@ -29,7 +29,6 @@ export default function CustomerLayout() {
         <Stack.Screen name="sent" options={{ gestureEnabled: false }} />
         <Stack.Screen name="sauda/[id]" />
         <Stack.Screen name="invoice/[id]" />
-        <Stack.Screen name="pay" />
         <Stack.Screen name="documents" />
         <Stack.Screen name="addresses" />
         <Stack.Screen name="yarns" />

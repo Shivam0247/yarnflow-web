@@ -72,7 +72,7 @@ export default function HomeScreen() {
             </>
           )}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button primary flex title="Pay dues" onPress={() => router.push('/customer/pay')} />
+            <Button primary flex title="View bills" onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
             <Button flex title="View ledger" onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'ledger' } })} />
           </View>
           {o.creditLimit > 0 && (

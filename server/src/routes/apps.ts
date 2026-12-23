@@ -83,7 +83,6 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/portal/saudas', cRead((acc, req) => custApp.saudas(db, acc, q(req))));
   app.get('/api/portal/saudas/:id', cRead((acc, req) => custApp.track(db, acc, idOf(req))));
   app.get('/api/portal/notes', cRead((acc) => custApp.notes(db, acc)));
-  app.get('/api/portal/pay', cRead((acc) => custApp.payInfo(db, acc)));
   app.get('/api/portal/invoice/:id', cRead((acc, req) => custApp.invoice(db, acc, idOf(req))));
   app.get('/api/portal/addresses', cRead((acc) => custApp.addresses(db, acc)));
   app.get('/api/portal/profile', cRead(async (acc, req) => custApp.profile(db, acc, req.user.mobile!)));

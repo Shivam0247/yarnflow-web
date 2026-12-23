@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Share, View } from 'react-native';
-import { dmy, hm } from '@/lib/format';
+import { hm, dmyAt } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
 import { IB, Pills, T } from '@/ui/d';
@@ -49,7 +49,7 @@ export default function StockReport() {
   const share = () => {
     if (!data) return;
     const s = data.summary;
-    void Share.share({ message: `Stock ${dmy(data.at.slice(0, 10))} ${hm(data.at)} · all companies\nFree to sell: ${kg(s.free)} kg\nIn godown: ${kg(s.total)} kg · ${s.lots} active lots\nReserved ${kg(s.reserved)} · Pending ${kg(s.pending)}\n\n${data.companies.map((x) => `${x.name}: ${kg(x.free)} kg free`).join('\n')}` });
+    void Share.share({ message: `Stock ${dmyAt(data.at)} ${hm(data.at)} · all companies\nFree to sell: ${kg(s.free)} kg\nIn godown: ${kg(s.total)} kg · ${s.lots} active lots\nReserved ${kg(s.reserved)} · Pending ${kg(s.pending)}\n\n${data.companies.map((x) => `${x.name}: ${kg(x.free)} kg free`).join('\n')}` });
   };
 
   const body = () => {
@@ -181,7 +181,7 @@ export default function StockReport() {
       header={
         <View style={{ paddingTop: 44, paddingHorizontal: 16, gap: 10, backgroundColor: c.bg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <View><Txt size={22} lh={28} w={600} accessibilityRole="header">Stock</Txt><Txt size={13} color="t3">{data ? `${dmy(data.at.slice(0, 10))} · ${hm(data.at)} · all companies` : ' '}</Txt></View>
+            <View><Txt size={22} lh={28} w={600} accessibilityRole="header">Stock</Txt><Txt size={13} color="t3">{data ? `${dmyAt(data.at)} · ${hm(data.at)} · all companies` : ' '}</Txt></View>
             <IB icon="share" label="Share stock report" dim onPress={share} />
           </View>
           <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: c.bd, marginHorizontal: -16, paddingHorizontal: 16 }}>

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { ApiError, post, qs } from '@/lib/api';
-import { dmy, mobile } from '@/lib/format';
+import { mobile, dmyAt } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { KINDS, PickError, pickDocument, type Kind, type Source } from '@/lib/upload';
 import { useApi } from '@/lib/useApi';
@@ -61,7 +61,7 @@ export default function Documents() {
             {rows.map(([k, v]) => (
               <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 22 }}><Txt color="t3">{k}</Txt><Txt num style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
             ))}
-            {data.submittedAt ? <Txt size={12} color="t3">KYC sent {dmy(String(data.submittedAt).slice(0, 10))}{data.decidedAt ? ` · checked ${dmy(String(data.decidedAt).slice(0, 10))}` : ''}</Txt> : null}
+            {data.submittedAt ? <Txt size={12} color="t3">KYC sent {dmyAt(data.submittedAt)}{data.decidedAt ? ` · checked ${dmyAt(data.decidedAt)}` : ''}</Txt> : null}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <Txt size={15} w={600}>Documents</Txt><Txt size={13} color="t3">{byKind.size} of {KINDS.length}</Txt>

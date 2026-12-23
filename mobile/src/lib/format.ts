@@ -68,13 +68,24 @@ export function dmy(d: string | null | undefined) {
 }
 /** 20-10 (short) */
 export const dm = (d: string | null | undefined) => (d ? dmy(d).slice(0, 5) : '');
-/** 5:02 PM */
+/** a timestamp from the server (ISO, or Postgres text "2026-12-23 15:43:19.974865+00") as a Date */
+function at(iso: unknown) {
+  const t = new Date(String(iso).trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d{2})$/, '$1:00'));
+  return Number.isNaN(t.getTime()) ? null : t;
+}
+/** 24-12-2026: the Indian date of a timestamp (a date alone is shown as it is), so it always agrees with hm() */
+export function dmyAt(iso: unknown) {
+  if (!iso) return '';
+  const s = String(iso).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return dmy(s);
+  const t = at(s);
+  return t ? dmy(new Date(t.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10)) : '';
+}
+/** 5:02 PM (Indian time) */
 export function hm(iso: unknown) {
   if (!iso) return '';
-  // Postgres text timestamps: "2026-12-23 15:43:19.974865+00" → ISO the JS parser accepts
-  const s = String(iso).trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d{2})$/, '$1:00');
-  const t = new Date(s);
-  if (Number.isNaN(t.getTime())) return '';
+  const t = at(iso);
+  if (!t) return '';
   return t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 }
 /** 1,41,500.00 (two decimals, no ₹) */

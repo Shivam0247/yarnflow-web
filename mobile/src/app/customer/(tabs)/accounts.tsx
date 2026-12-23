@@ -236,7 +236,7 @@ function OutstandingView({ accountId }: { accountId: number }) {
 }
 
 /** Outstanding of every firm on this number (a party group): together, then firm by firm with its bills */
-function AllFirms({ onPay }: { onPay: (firmId: number, billIds: number[]) => void }) {
+function AllFirms() {
   const { c, dark } = useTheme();
   const { data, error, loading } = useApi<Firms>('/portal/firms');
   const hot = dark ? '#F87171' : '#B91C1C';
@@ -289,11 +289,6 @@ function AllFirms({ onPay }: { onPay: (firmId: number, billIds: number[]) => voi
             );
           })}
           {Math.abs(f.onAccount) > 0.5 ? <Txt size={12} color="t3">{f.onAccount > 0 ? `Opening balance ₹ ${inr0(f.onAccount)} Dr (not against a bill)` : `Advance ₹ ${inr0(-f.onAccount)} Cr`}</Txt> : null}
-          {f.net > 0.5 ? (
-            <Pressable onPress={() => onPay(f.id, f.bills.filter((b) => b.overdueDays > 0).map((b) => b.id))} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
-              <Txt size={13} w={500} style={{ textDecorationLine: 'underline' }}>Pay for {f.name}</Txt>
-            </Pressable>
-          ) : null}
         </View>
       ))}
       {!owing.length ? <Empty icon="check" title="Nothing pending" text="None of your firms owes anything." /> : null}
@@ -303,7 +298,7 @@ function AllFirms({ onPay }: { onPay: (firmId: number, billIds: number[]) => voi
 
 export default function Accounts() {
   const { c } = useTheme();
-  const { account, customer, selectAccount } = useSession();
+  const { account, customer } = useSession();
   const p = useLocalSearchParams<{ tab?: Sec; all?: string }>();
   const [sec, setSec] = useState<Sec>(p.tab ?? 'ledger');
   const [all, setAll] = useState(p.all === '1');
@@ -352,7 +347,7 @@ export default function Accounts() {
         </View>
       ) : null}
       {!account ? null : sec === 'ledger' ? <LedgerView accountId={id} onError={setMsg} /> : sec === 'notes' ? <NotesView accountId={id} onError={setMsg} />
-        : all && many ? <AllFirms onPay={(fid, bills) => { void selectAccount(fid).then(() => router.push({ pathname: '/customer/pay', params: bills.length ? { bills: bills.join(',') } : {} })); }} />
+        : all && many ? <AllFirms />
         : <OutstandingView accountId={id} />}
     </Page>
   );

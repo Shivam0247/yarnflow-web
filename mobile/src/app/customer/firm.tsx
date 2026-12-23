@@ -16,7 +16,7 @@ export default function Firm() {
   if (!customer) return null;
   const group = data?.groups.length === 1 && data.firms.every((f) => f.groupId === data.groups[0].id) ? data.groups[0].name : null;
   return (
-    <Page header={<Hdr><IB icon="left" label="Back" onPress={back} /><View style={{ flex: 1 }}><Txt size={17} w={600}>{group ?? 'Your firms'}</Txt><Txt size={12} color="t3">Choose the firm to book and pay for</Txt></View></Hdr>} gap={12}>
+    <Page header={<Hdr><IB icon="left" label="Back" onPress={back} /><View style={{ flex: 1 }}><Txt size={17} w={600}>{group ?? 'Your firms'}</Txt><Txt size={12} color="t3">Choose the firm to book for</Txt></View></Hdr>} gap={12}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>

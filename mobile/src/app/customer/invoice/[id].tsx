@@ -1,9 +1,9 @@
-/** Customer app · Tax invoice (design: Invoice — the sale bill in full, PDF / WhatsApp, Pay) */
+/** Customer app · Tax invoice (design: Invoice — the sale bill in full, PDF / WhatsApp) */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { ApiError, qs } from '@/lib/api';
-import { amt2, dmy, hm, mobile, rupees, todayIso } from '@/lib/format';
+import { amt2, dmy, hm, mobile, todayIso, dmyAt } from '@/lib/format';
 import { openPdf } from '@/lib/pdf';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -93,9 +93,7 @@ export default function InvoiceScreen() {
       }
       footer={v ? (
         <Bar gap={10}>
-          <Button large icon="download" title="PDF" loading={busy} onPress={() => void pdf()} style={{ flex: 1 }} />
-          {v.paid ? <Button large primary title="Paid" disabled style={{ flex: 2 }} />
-            : <Button large primary title={`Pay ${rupees(v.pending)}`} onPress={() => router.push({ pathname: '/customer/pay', params: { bills: String(v.id) } })} style={{ flex: 2 }} />}
+          <Button large primary icon="download" title="Download PDF" loading={busy} onPress={() => void pdf()} style={{ flex: 1 }} />
         </Bar>
       ) : undefined}
       gap={10}>
@@ -134,7 +132,7 @@ export default function InvoiceScreen() {
               <View style={{ gap: 4 }}>
                 <Txt size={12}><Txt size={12} color="t3">IRN </Txt>{v.irn.length > 12 ? `${v.irn.slice(0, 4)}…${v.irn.slice(-4)}` : v.irn}</Txt>
                 {v.ackNo ? <Txt size={12} num><Txt size={12} color="t3">Ack no. </Txt>{v.ackNo.replace(/(\d{4})(?=\d)/g, '$1 ')}</Txt> : null}
-                {v.ackDate ? <Txt size={12} num><Txt size={12} color="t3">Ack date </Txt>{dmy(String(v.ackDate).slice(0, 10))} {hm(v.ackDate)}</Txt> : null}
+                {v.ackDate ? <Txt size={12} num><Txt size={12} color="t3">Ack date </Txt>{dmyAt(v.ackDate)} {hm(v.ackDate)}</Txt> : null}
               </View>
             </Bx>
           ) : null}
@@ -156,7 +154,7 @@ export default function InvoiceScreen() {
             <G2 items={[
               ['Transporter', v.transporter ?? '—'], ['Transporter ID', v.transporterId ?? '—'],
               ['LR no. · date', v.lrNo ? `${v.lrNo}${v.lrDate ? ` · ${dmy(v.lrDate)}` : ''}` : '—'], ['Vehicle no.', v.vehicleNo ?? '—'],
-              ['E-way bill no.', v.ewbNo ? v.ewbNo.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3') : '—'], ['Valid till', v.ewbValidTill ? dmy(String(v.ewbValidTill).slice(0, 10)) : '—']
+              ['E-way bill no.', v.ewbNo ? v.ewbNo.replace(/(\d{4})(\d{4})(\d{4})/, '$1 $2 $3') : '—'], ['Valid till', v.ewbValidTill ? dmyAt(v.ewbValidTill) : '—']
             ]} />
           </Bx>
 

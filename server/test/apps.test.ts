@@ -169,14 +169,12 @@ describe('Customer app screens', () => {
     }
     expect(txt).not.toContain('belowFloor');
   });
-  it('gives the ledger with particulars, notes, pay details and the tax invoice of its own bills only', async () => {
+  it('gives the ledger with particulars, notes and the tax invoice of its own bills only', async () => {
     const l = await cust.ok(cust.get('/portal/ledger?' + q()));
     for (const e of l.entries) expect(typeof e.particulars).toBe('string');
     const n = await cust.ok(cust.get('/portal/notes?' + q()));
     expect(n.credit.count + n.debit.count).toBe(n.rows.length);
-    const p = await cust.ok(cust.get('/portal/pay?' + q()));
-    expect(p.accountName).toBeTruthy();
-    expect(typeof p.net).toBe('number');
+    expect((await cust.get('/portal/pay?' + q())).status).toBe(404);
     const other = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.outCustomer.id, lines: [{ itemId: w.item.id, qty: 5, rate: 150 }] }));
     expect((await cust.get(`/portal/invoice/${other.id}?` + q())).status).toBe(404);
   });

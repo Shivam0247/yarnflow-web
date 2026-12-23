@@ -119,18 +119,6 @@ export async function notes(db: Tx, acc: PortalAccount) {
   return { credit: { total: sum('credit'), count: list.filter((n) => n.kind === 'credit').length }, debit: { total: sum('debit'), count: list.filter((n) => n.kind === 'debit').length }, rows: list };
 }
 
-/** Pay: the supplier's bank account and UPI id, from the ERP company master */
-export async function payInfo(db: Tx, acc: PortalAccount) {
-  const co = (await db.execute<Row>(sql`select name, legal_name as "legalName", bank_name as "bankName", bank_account_no as "accountNo", ifsc, extra->>'upiId' as upi,
-    extra->>'bankBranch' as branch from companies where id = ${acc.mcId}`)).rows[0];
-  const os = await portal.outstanding(db, acc);
-  return {
-    accountName: S(co?.legalName || co?.name), bankName: (co?.bankName as string) || null, branch: (co?.branch as string) || null,
-    accountNo: (co?.accountNo as string) || null, ifsc: (co?.ifsc as string) || null, upiId: (co?.upi as string) || null,
-    bills: os.bills, total: os.total, overdue: os.overdue, onAccount: os.onAccount, net: os.net
-  };
-}
-
 /** the terms printed on the sale bill (web/src/print/PrintPage.tsx), unless the company master has its own (extra.invoiceTerms, one per line) */
 const BILL_TERMS = [
   'All transactions are subject to SURAT Jurisdiction.',
