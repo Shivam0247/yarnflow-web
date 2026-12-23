@@ -387,6 +387,24 @@ async function uniqueCheck(ctx: Ctx, def: MasterDef, data: Record<string, unknow
   }
 }
 
+/**
+ * One number, one party group: the app signs a group in by its number, so a phone already saved on another party group
+ * is refused (a number kept unchanged from the old software is not checked again on edit).
+ */
+async function groupPhoneCheck(ctx: Ctx, def: MasterDef, data: Record<string, unknown>, existing?: Record<string, unknown>) {
+  if (!PERSON_ROLES[def.slug] || !data.phone) return;
+  const role = (data.role ?? existing?.role ?? PERSON_ROLES[def.slug][0]) as string;
+  if (role !== 'PARTY_GROUP') return;
+  const rows = (await ctx.db.execute<{ name: string; code: string | null; m: string[] }>(sql`
+    select g.name, g.code, array(select x from unnest(mobiles_of(g.phone)) x where x = any(mobiles_of(${data.phone as string}))) as m
+    from persons g where g.company_id = ${cid(ctx, def)} and g.role = 'PARTY_GROUP' and g.id <> ${(existing?.id as number) ?? 0}
+      and mobiles_of(g.phone) && mobiles_of(${data.phone as string}) order by g.name limit 3`)).rows;
+  if (rows.length) {
+    const r = rows[0];
+    throw conflict(`Mobile ${r.m[0]} is already saved on party group ${r.name}${r.code ? ` (${r.code})` : ''}. One number can belong to one party group only`);
+  }
+}
+
 function deriveAccount(data: Record<string, unknown>) {
   // GSTIN → state code + PAN
   const g = data.gstin as string | null | undefined;
@@ -404,6 +422,7 @@ export async function createMaster(ctx: Ctx, def: MasterDef, raw: unknown) {
   if (def.slug === 'accounts') data = deriveAccount(data);
   await checkRefs(ctx, def, data);
   await uniqueCheck(ctx, def, data);
+  await groupPhoneCheck(ctx, def, data);
   if (data.isDefault) await clearDefault(ctx, def, data);
   const [row] = await ctx.db.insert(def.table).values({ ...(PERSON_ROLES[def.slug] && !data.role ? { role: PERSON_ROLES[def.slug][0] } : {}), ...(VALUE_KINDS[def.slug] ? { kind: VALUE_KINDS[def.slug] } : {}), ...data, companyId: cid(ctx, def) } as never).returning();
   await audit(ctx, def.slug, (row as { id: number }).id, 'CREATE', `${def.label} ${(data.name ?? data.number ?? data.code) as string} created`);
@@ -445,6 +464,7 @@ export async function updateMaster(ctx: Ctx, def: MasterDef, id: number, raw: un
   }
   await checkRefs(ctx, def, data);
   await uniqueCheck(ctx, def, data, id);
+  await groupPhoneCheck(ctx, def, data, existing);
   if (data.isDefault) await clearDefault(ctx, def, data);
   const t = def.table;
   await ctx.db.update(t).set({ ...data, updatedAt: new Date() } as never).where(and(eq(col(t, 'id'), id), eq(col(t, 'companyId'), cid(ctx, def))));

@@ -56,10 +56,12 @@ export async function accountsOf(db: Tx, mobile: string) {
   // would show one customer's accounts to another, so it does not sign in until the party master is corrected
   // (ERP list: /api/portal-access/shared-numbers)
   const owners = new Set(list.map((a) => (a.groupId ? `g${a.groupId}` : `p${a.id}`)));
-  if (owners.size > 1) throw forbidden(SHARED_NUMBER);
+  // every party group that has this number counts, even one with no firms yet: the number must be in no other group
+  for (const g of (await db.execute<Row>(sql`select g.id from persons g where is_app_group(g) and ${m} = any(mobiles_of(g.phone))`)).rows) owners.add(`g${g.id}`);
+  if (owners.size > 1 && list.length) throw forbidden(SHARED_NUMBER);
   return list;
 }
-export const SHARED_NUMBER = 'This number is saved on firms of more than one owner in our records, so it cannot be used to log in. Please call our office to correct it.';
+export const SHARED_NUMBER = 'This number is saved on more than one party group or firm in our records, so it cannot be used to log in. Please call our office to correct it.';
 export type PortalAccount = Awaited<ReturnType<typeof accountsOf>>[number];
 
 /** the firm a request is about: one of the signed-in mobile's, else refused */

@@ -367,6 +367,25 @@ describe('party groups: one owner, several firms', () => {
     expect((await w.api.ok(w.api.get('/sales-app/customers'))).groups.some((x: any) => x.id === gid)).toBe(false);
     await w.db.execute(sql`update persons set extra = extra - 'App_NotGroup' where id = ${gid}`);
   });
+  it('a number on another party group (even one with no firms) does not sign in; the master refuses a second group with it', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    // a second party group with the same number, no firms yet: the number is no longer one owner's
+    const pg = await w.api.ok(w.api.post('/masters/party-groups', { name: 'Kanvi Second ' + GMOB.slice(-4), phone: '96' + GMOB.slice(-8) }));
+    expect((await w.api.post('/masters/party-groups', { name: 'Kanvi Copy ' + GMOB.slice(-4), phone: '+91 ' + GMOB })).status).toBe(409);
+    const edit = await w.api.patch('/masters/party-groups/' + pg.id, { phone: GMOB + ' / 0261 2233445' });
+    expect(edit.status).toBe(409);
+    expect(JSON.stringify(edit.body)).toMatch(/already saved on party group Kanvi Group/);
+    // the old software's duplicate (already in the data) is refused at sign-in
+    await w.db.execute(sql`update persons set phone = ${GMOB} where id = ${pg.id}`);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    expect((await anon.post('/portal/otp', { mobile: GMOB })).status).toBe(403);
+    // and an unchanged number does not stop other edits of that old record
+    await w.api.ok(w.api.patch('/masters/party-groups/' + pg.id, { phone: GMOB, city: 'Surat' }));
+    await w.db.execute(sql`delete from persons where id = ${pg.id}`);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    expect((await anon.post('/portal/otp', { mobile: GMOB })).status).toBe(200);
+  });
   it('shows the group in the Sales app, and numbers shared by different owners to the office', async () => {
     const c = await w.api.ok(w.api.get('/sales-app/customers'));
     const grp = c.groups.find((x: any) => x.id === gid);
