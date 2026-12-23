@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sales · Reliance 80/72 DTY stock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.light{--bg:#FFFFFF;--s1:#F7F7F7;--s2:#F1F1F1;--s3:#E9E9E9;--bd:#ECECEC;--bd2:#DDDDDD;--t1:#171717;--t2:#525252;--t3:#6B6B6B;--ib:#171717;--it:#FFFFFF;color-scheme:light}
+.dark{--bg:#141414;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+.ib{width:40px;height:40px;border-radius:10px;background:var(--s2);border:0;display:grid;place-items:center;color:var(--t1);flex:none;cursor:pointer;position:relative}
+.badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ib);color:var(--it);font-size:11px;font-weight:600;display:grid;place-items:center;border:2px solid var(--bg)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--s1);border-radius:10px;padding:3px;gap:2px}
+.seg.s4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg button{border:0;background:transparent;height:34px;border-radius:8px;color:var(--t3);font-size:14px;font-weight:500;cursor:pointer}
+.seg button.on{background:var(--bg);color:var(--t1);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dark .seg button.on{background:var(--s3)}
+.fchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px 0 10px;border-radius:999px;border:0;background:var(--s2);font-size:12px;font-weight:500;cursor:pointer;color:var(--t1)}
+.chip{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--bd);font-size:14px;cursor:pointer;background:var(--bg);color:var(--t2);white-space:nowrap}
+.chip.on{background:var(--ib);border-color:var(--ib);color:var(--it);font-weight:500}
+.sh{display:flex;align-items:center;gap:8px;padding:18px 0 2px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--t3);text-transform:uppercase}
+.sh i{flex:1;height:1px;background:var(--bd)}
+.lg{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;font-size:13px;font-weight:600;background:var(--s2);color:var(--t2);flex:none}
+.card{border:1px solid var(--bd);border-radius:14px;margin-top:10px;overflow:hidden;background:var(--bg)}
+.chd{display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.tt{display:block;font-size:16px;line-height:21px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:block;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--bd)}
+.cell{display:flex;flex-direction:column;gap:1px;padding:8px 10px 10px;border-left:1px solid var(--bd);min-width:0}
+.cell:first-child{border-left:0}
+.cell:hover{background:var(--s1)}
+.cell .gl{font-size:11px;line-height:14px;font-weight:600;color:var(--t3)}
+.cell .gr{font-size:15px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .gs{font-size:11px;line-height:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cell.na .gr{color:var(--t3);font-weight:500}
+.fl{font-size:13px;font-weight:600;color:var(--t1);margin:0 0 10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 16px;border-radius:10px;border:0;font-size:15px;font-weight:500;cursor:pointer;background:var(--s2);color:var(--t1)}
+.btn.pr{background:var(--ib);color:var(--it)}
+.tg{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);cursor:pointer;text-align:left}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--s3);position:relative;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--ib)}.sw.on i{left:19px;background:var(--it)}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11px;font-weight:600;white-space:nowrap}
+.t-o{background:rgba(234,88,12,.12);color:#C2410C}.t-g{background:rgba(22,163,74,.12);color:#15803D}.t-n{background:var(--s2);color:var(--t2)}.t-r{background:rgba(220,38,38,.12);color:#B91C1C}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.t2{color:var(--t2)}
+.ok{color:#4ADE80}.light .ok{color:#15803D}
+.warn{color:#FB923C}.light .warn{color:#C2410C}
+.hot{color:#F87171}.light .hot{color:#B91C1C}
+.srch{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:10px;background:var(--s2);color:var(--t3)}
+.srch input{flex:1;min-width:0;border:0;background:transparent;font-size:15px;color:var(--t1);outline:0}
+.pcs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}
+.pcs::-webkit-scrollbar{display:none}
+.pc{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--bd);background:var(--bg);font-size:14px;font-weight:500;color:var(--t2);cursor:pointer;white-space:nowrap}
+.pc .pn{font-size:12px;font-weight:500;color:var(--t3)}
+.pc.on{background:var(--ib);border-color:var(--ib);color:var(--it)}
+.pc.on .pn{color:var(--it);opacity:.7}
+.gbar{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:10px;margin:0 -16px;padding:10px 16px;border-bottom:1px solid var(--bd)}
+.gbl{font-size:12px;font-weight:600;color:var(--t3);flex:none}
+.gps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.gps::-webkit-scrollbar{display:none}
+.gp{flex:none;height:30px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);font-size:13px;font-weight:600;color:var(--t2);cursor:pointer}
+.gp.on{background:var(--s2);border-color:var(--t1);color:var(--t1);box-shadow:inset 0 0 0 1px var(--t1)}
+.th{display:flex;justify-content:space-between;padding:10px 0 6px;font-size:11px;font-weight:600;color:var(--t3);letter-spacing:.02em;border-bottom:1px solid var(--bd)}
+.tr{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.tr:hover{background:var(--s1)}
+.nm{flex:1;min-width:0}
+.nmt{display:block;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nms{display:block;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rc{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.rv{font-size:16px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rv.na{font-size:13px;color:var(--t3);font-weight:400}
+.rs{font-size:12px;line-height:16px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.gsc{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:0 16px 2px;scrollbar-width:none}
+.gsc::-webkit-scrollbar{display:none}
+.gb{flex:none;width:86px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 10px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);cursor:pointer;text-align:left;min-width:0}
+.gb.on{border-color:var(--t1);background:var(--s1);box-shadow:inset 0 0 0 1px var(--t1)}
+.gb.na{cursor:default;opacity:.55}
+.gb .gl{font-size:13px;font-weight:600}
+.gb .gr{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gb .gs{font-size:11px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sec{font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec>span{font-size:12px;font-weight:400;color:var(--t3);white-space:nowrap}
+.ct{border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.cr{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));align-items:center;border-top:1px solid var(--bd)}
+.cr:first-child{border-top:0}
+.cr .nm{padding:8px 10px;min-width:0}
+.cr .nm b{display:block;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr .nm i{display:block;font-style:normal;font-size:11px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc{text-align:right;padding:8px 8px;font-size:13px;font-variant-numeric:tabular-nums;height:100%;display:flex;align-items:center;justify-content:flex-end}
+.cc.h{font-size:11px;font-weight:600;color:var(--t3)}
+.cc.on{background:var(--s1);font-weight:600}
+.cc.dim{color:var(--t3);font-weight:400}
+.crw{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--bd)}
+.crw:first-child{border-top:0}
+
+.lot{border:1px solid var(--bd);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--s3)}
+.bar i{display:block;height:100%}
+.lgd{display:flex;gap:12px;font-size:12px;color:var(--t2);flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.lgd span{display:inline-flex;align-items:center;gap:5px}
+.lgd b{width:8px;height:8px;border-radius:2px;display:inline-block}
+.bk{display:flex;align-items:center;gap:8px;font-size:12px;padding-top:8px;border-top:1px solid var(--bd)}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--s1);border-radius:12px}
+.mini div{padding:10px 12px}
+.mini .v{display:block;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.mini .k{display:block;font-size:12px;color:var(--t3)}
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--t1); overflow: hidden">
+<header style="padding: 44px 16px 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--bd)">
+<a class="ib" href="StockReport.dc.html" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+<div style="flex: 1; min-width: 0"><div class="muted" style="font-size: 13px">Reliance · semi dull · raw white</div><div style="font-size: 18px; line-height: 24px; font-weight: 600">80/72 DTY</div></div>
+<button class="ib" type="button" aria-label="Share rates on WhatsApp"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg></button>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 20px">
+<div class="mini">
+<div><span class="v">{{dFree}}</span><span class="k">kg free</span></div>
+<div><span class="v">{{dRes}}</span><span class="k">kg reserved</span></div>
+<div><span class="v">{{dPend}}</span><span class="k">kg pending</span></div>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<div class="sec"><div>Grade</div><span>{{gCount}} grades · rate + free kg</span></div>
+<div class="gsc" role="group" aria-label="Grade">
+<sc-for list="{{grades}}" as="g" hint-placeholder-count="4"><button type="button" class="{{g.cls}}" onClick="{{g.pick}}" aria-pressed="{{g.on}}"><span class="gl">{{g.g}}</span><span class="gr">{{g.r}}</span><span class="{{g.sc}}">{{g.s}}</span></button></sc-for>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<div class="sec"><div>Active lots · {{grade}}</div><span>{{lotNote}}</span></div>
+<sc-for list="{{lots}}" as="l" hint-placeholder-count="2">
+<div class="lot">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<div style="flex: 1; min-width: 0"><div style="display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600">{{l.no}}<sc-for list="{{l.tags}}" as="t" hint-placeholder-count="1"><span class="{{t.c}}">{{t.l}}</span></sc-for></div><div class="muted" style="font-size: 12px">{{l.m}}</div></div>
+<div style="text-align: right"><div class="{{l.fc}}" style="font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums">{{l.free}}</div><div class="muted" style="font-size: 12px">kg free</div></div>
+</div>
+<div class="bar" aria-hidden="true"><i style="{{l.wr}}"></i><i style="{{l.wp}}"></i></div>
+<div class="lgd"><span><b style="background: var(--t1)"></b>Reserved {{l.res}}</span><span><b style="background: #EA580C"></b>Pending {{l.pend}}</span><span><b style="background: var(--s3)"></b>Total {{l.tot}}</span></div>
+<sc-for list="{{l.bk}}" as="b" hint-placeholder-count="1">
+<a class="bk" href="{{b.h}}"><span class="{{b.tc}}">{{b.k}}</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><b style="font-weight: 600">{{b.so}}</b> · {{b.who}}</span><span class="num" style="font-weight: 500">{{b.kg}} kg</span></a>
+</sc-for>
+</div>
+</sc-for>
+<sc-if value="{{noLots}}" hint-placeholder-val="{{false}}"><div style="background: var(--s1); border-radius: 12px; padding: 12px 14px; font-size: 13px" class="t2">No stock in {{grade}}. Customers can still book. Approve, and the sauda is filled from the next lot.</div></sc-if>
+<sc-for list="{{waits}}" as="b" hint-placeholder-count="0">
+<a class="bk" href="Review.dc.html" style="border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px"><span class="tag t-n">Waiting</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><b style="font-weight: 600">{{b.so}}</b> · {{b.who}}</span><span class="num" style="font-weight: 500">{{b.kg}} kg</span></a>
+</sc-for>
+</section>
+
+</main>
+<dc-import name="TabBar" active="stock" hint-size="390px,76px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { grade: 'A+', lot: '' }; }
+  renderVals() {
+    const inr = (n) => { const s = String(Math.round(n)); const a = s.slice(-3), b = s.slice(0, -3); return (b ? b.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '') + a; };
+    const GR = ['A+', 'A1', 'A2', 'A3', 'PQ', 'CLQ'];
+    const BASE = Date.UTC(2026, 9, 20);
+    const made = (age) => { const d = new Date(BASE - age * 864e5); return String(d.getUTCDate()).padStart(2, '0') + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + d.getUTCFullYear(); };
+    const sumq = (a) => (a || []).reduce((s, x) => s + x[2], 0);
+    const lotFree = (l) => l.tot - sumq(l.res) - sumq(l.pend);
+    const gFree = (gg) => (gg ? gg.lots.reduce((s, l) => s + lotFree(l), 0) : 0);
+    const DATA = [
+      { co: 'Reliance', yarns: [
+        { d: '80/72 DTY', t: 'Semi dull · raw white', ch: 2, g: {
+          'A+': { r: 142, lots: [{ no: 'L-2417', age: 8, tot: 4260, res: [['SO-1043', 'Patel Textiles', 1000]] }, { no: 'L-2421', age: 4, tot: 1800 }] },
+          'A1': { r: 140.5, lots: [{ no: 'L-2398', age: 18, tot: 1140 }, { no: 'L-2402', age: 15, tot: 3880, res: [['SO-1038', 'Patel Textiles', 1000]] }] },
+          'A2': { r: 138, lots: [{ no: 'L-2361', age: 29, tot: 270 }] },
+          'A3': { r: 134, lots: [{ no: 'L-2340', age: 36, tot: 960 }] },
+          'PQ': { r: 129, lots: [{ no: 'L-2388', age: 24, tot: 1300 }] } } },
+        { d: '75/36 FDY', t: 'Semi dull · raw white', ch: 0, g: {
+          'A+': { r: 156, lots: [{ no: 'L-2425', age: 2, tot: 360 }] },
+          'A1': { r: 153, lots: [{ no: 'L-2410', age: 12, tot: 2500, pend: [['SO-1046', 'Radhe Textiles', 1000]] }] },
+          'A2': { r: 148, lots: [], wait: [['SO-1047', 'Ambika Silk Mills', 800], ['SO-1035', 'Radhe Textiles', 500]] },
+          'A3': null } },
+        { d: '150/48 DTY', t: 'Semi dull · raw white', ch: -1, g: {
+          'A+': { r: 127, lots: [{ no: 'L-2408', age: 14, tot: 3400, res: [['SO-1036', 'Jay Bhavani Fab', 1000]] }] },
+          'A1': { r: 125, lots: [{ no: 'L-2390', age: 22, tot: 1800 }] },
+          'A2': { r: 123, lots: [{ no: 'L-2372', age: 41, tot: 600 }] },
+          'A3': { r: 121, lots: [{ no: 'L-2355', age: 79, tot: 450 }] } } }
+      ] },
+      { co: 'Welknown', yarns: [
+        { d: '150/48 DTY', t: 'Semi dull · raw white', ch: -1.5, g: {
+          'A+': { r: 128, lots: [{ no: 'W-1182', age: 10, tot: 2580, pend: [['SO-1045', 'Om Sai Weaving', 1500]] }] },
+          'A1': { r: 126, lots: [{ no: 'W-1185', age: 7, tot: 1880, res: [['SO-1039', 'Shiv Shakti Fabrics', 500]] }, { no: 'W-1188', age: 5, tot: 1200 }] },
+          'A2': { r: 122, lots: [{ no: 'W-1171', age: 33, tot: 900 }] },
+          'A3': null } },
+        { d: '80/72 DTY', t: 'Semi dull · raw white', ch: 0.5, g: {
+          'A+': null,
+          'A1': { r: 137.5, lots: [{ no: 'W-1190', age: 3, tot: 1200 }] },
+          'A2': { r: 134, lots: [{ no: 'W-1176', age: 26, tot: 840 }] },
+          'A3': { r: 131, lots: [{ no: 'W-1160', age: 84, tot: 300 }] } } }
+      ] },
+      { co: 'Durga', yarns: [
+        { d: '300/96 DTY', t: 'Bright · raw white', ch: 0.75, g: {
+          'A+': { r: 121, lots: [{ no: 'D-560', age: 9, tot: 2700, res: [['SO-1040', 'Laxmi Creation', 600]] }, { no: 'D-563', age: 6, tot: 1800 }] },
+          'A1': { r: 119.5, lots: [{ no: 'D-552', age: 16, tot: 4340, pend: [['SO-1044', 'Krishna Textiles', 2000]] }] },
+          'A2': { r: 117, lots: [{ no: 'D-541', age: 31, tot: 1200 }] },
+          'A3': { r: 115, lots: [{ no: 'D-530', age: 92, tot: 720 }] } } },
+        { d: '80/72 DTY', t: 'Black dope dyed', ch: 0, g: {
+          'A+': null,
+          'A1': { r: 137, lots: [{ no: 'D-558', age: 11, tot: 1740 }] },
+          'A2': { r: 133, lots: [{ no: 'D-545', age: 24, tot: 960 }] },
+          'A3': { r: 130, lots: [{ no: 'D-533', age: 65, tot: 480 }] } } }
+      ] }
+    ];
+    const EXTRA = {
+      Reliance: [['50/36 DTY', 'Semi dull · raw white', [168, 165, 161, 0]], ['75/36 DTY', 'Semi dull · raw white', [150, 148, 145, 141]], ['75/72 DTY', 'Semi dull · raw white', [149, 147, 144, 0]], ['100/36 DTY', 'Semi dull · raw white', [138, 136, 133, 130]], ['100/144 DTY', 'Semi dull · raw white', [146, 144, 0, 0]], ['150/144 DTY', 'Semi dull · raw white', [133, 131, 128, 125]], ['200/96 DTY', 'Semi dull · raw white', [125, 123, 120, 0]], ['300/96 DTY', 'Semi dull · raw white', [120, 118.5, 116, 113]], ['450/144 DTY', 'Semi dull · raw white', [118, 116, 0, 0]], ['150/48 FDY', 'Bright · raw white', [132, 130, 127, 0]], ['50/24 FDY', 'Semi dull · raw white', [172, 169, 0, 0]]],
+      Welknown: [['75/36 DTY', 'Semi dull · raw white', [149, 147, 144, 0]], ['100/36 DTY', 'Semi dull · raw white', [137, 135, 132, 129]], ['150/144 DTY', 'Semi dull · raw white', [132, 130, 127, 0]], ['200/96 DTY', 'Semi dull · raw white', [124, 122, 0, 0]], ['300/96 DTY', 'Semi dull · raw white', [119.5, 118, 115, 112]], ['75/36 FDY', 'Semi dull · raw white', [155, 152, 0, 0]], ['150/48 FDY', 'Bright · raw white', [131, 129, 126, 0]]],
+      Durga: [['75/36 DTY', 'Semi dull · raw white', [148, 146, 143, 0]], ['100/36 DTY', 'Semi dull · raw white', [136, 134, 131, 128]], ['150/48 DTY', 'Bright · raw white', [126, 124, 121, 118]], ['150/144 DTY', 'Semi dull · raw white', [131, 129, 0, 0]], ['200/96 DTY', 'Bright · raw white', [123, 121, 118, 0]], ['450/144 DTY', 'Semi dull · raw white', [117, 115, 0, 0]]]
+    };
+    DATA.forEach((c, ci) => {
+      (EXTRA[c.co] || []).forEach((x, i) => {
+        const g = {};
+        GR.slice(0, 4).forEach((gr, gi) => {
+          if (!x[2][gi]) { g[gr] = null; return; }
+          const k = i * 7 + gi * 3 + ci;
+          g[gr] = { r: x[2][gi], lots: (k % 9 === 4) ? [] : [{ no: ({ Reliance: 'L', Welknown: 'W', Durga: 'D' })[c.co] + '-' + ((c.co === 'Reliance' ? 2430 : c.co === 'Welknown' ? 1200 : 570) + i * 6 + gi), age: 3 + (i * 11 + gi * 17 + ci * 5) % 58, tot: 400 + ((i * 37 + gi * 113 + ci * 29) % 28) * 100 }] };
+        });
+        c.yarns.push({ d: x[0], t: x[1], ch: [0, 0.5, -0.5, 1, 0, -1, 0.25][(i + ci) % 7], g });
+      });
+      c.yarns.sort((a, b) => (a.d.split(' ')[1] === b.d.split(' ')[1] ? 0 : a.d.split(' ')[1] === 'DTY' ? -1 : 1) || parseInt(a.d) - parseInt(b.d) || parseInt(a.d.split('/')[1]) - parseInt(b.d.split('/')[1]));
+    });
+    DATA.forEach((c, ci) => c.yarns.forEach((y, i) => {
+      const base = y.g['A3'] || y.g['A2'] || y.g['A1'];
+      const lot = (pre, k) => [{ no: ({ Reliance: 'L', Welknown: 'W', Durga: 'D' })[c.co] + '-' + ((c.co === 'Reliance' ? 2300 : c.co === 'Welknown' ? 1100 : 480) + i * 3 + k), age: 18 + (i * 13 + k * 7) % 40, tot: 300 + ((i * 53 + ci * 17 + k * 11) % 20) * 100 }];
+      if (y.g['PQ'] === undefined) y.g['PQ'] = base && (i + ci) % 4 !== 3 ? { r: base.r - 5, lots: (i + ci) % 5 === 2 ? [] : lot('P', 0) } : null;
+      if (y.g['CLQ'] === undefined) y.g['CLQ'] = base && (i + ci) % 3 !== 1 ? { r: base.r - 11, lots: lot('C', 1) } : null;
+    }));
+
+    const CUST = false;
+    const CO = 'Reliance', YD = '80/72 DTY';
+    const Y = DATA.find((c) => c.co === CO).yarns.find((y) => y.d === YD);
+    const st = this.state, grade = st.grade, GG = Y.g[grade];
+    const lvl = (f) => (f <= 0 ? 'muted' : f < 500 ? 'warn' : 'ok');
+    const grades = GR.map((g) => {
+      const x = Y.g[g], f = gFree(x);
+      return { g, r: x ? '₹ ' + x.r.toFixed(2) : '—', s: !x ? (CUST ? 'Not sold' : 'Not made') : CUST ? 'per kg' : f > 0 ? inr(f) + ' kg' : 'No stock', sc: 'gs ' + (CUST ? 'muted' : lvl(x ? f : 0)), on: g === grade ? 'true' : 'false', cls: g === grade ? 'gb on' : x ? 'gb' : 'gb na', pick: () => (x ? this.setState({ grade: g, lot: '' }) : null) };
+    });
+    grades.splice(0, grades.length, ...grades.filter((g) => Y.g[g.g]));
+    const den = YD.split(' ')[0];
+    const cmpRows = [];
+    DATA.forEach((c) => c.yarns.filter((y) => y.d.split(' ')[0] === den).forEach((y) => {
+      const x = y.g[grade], f = gFree(x);
+      cmpRows.push({ co: c.co, t: c.co === CO ? 'This yarn' : y.t.split(' · ')[0], rs: c.co === CO ? 'font-weight: 700' : '',
+        v: x ? '₹ ' + x.r.toFixed(2) : 'Not in ' + grade, vc: x ? 'rv' : 'rv na',
+        s: !CUST && x ? (f > 0 ? inr(f) + ' kg free' : 'No stock') : '', sc: 'rs ' + (f <= 0 ? 'muted' : f < 500 ? 'warn' : 'ok') });
+    }));
+    const cmpHead = [];
+
+    let dFree = 0, dRes = 0, dPend = 0;
+    GR.forEach((g) => { const x = Y.g[g]; if (x) x.lots.forEach((l) => { dFree += lotFree(l); dRes += sumq(l.res); dPend += sumq(l.pend); }); });
+    const L = GG ? GG.lots : [];
+    const lots = L.map((l) => {
+      const f = lotFree(l), r = sumq(l.res), p = sumq(l.pend);
+      const tags = [];
+      if (l.age <= 10) tags.push({ l: 'Fresh', c: 'tag t-g' });
+      if (l.age >= 60) tags.push({ l: 'Old · sell first', c: 'tag t-o' });
+      if (f > 0 && f < 500) tags.push({ l: 'Low', c: 'tag t-o' });
+      return {
+        no: l.no, tags, m: 'Made ' + made(l.age) + ' · ' + l.age + ' days · ≈ ' + Math.round(l.tot / 30) + ' boxes',
+        free: inr(f), fc: f <= 0 ? 'muted' : f < 500 ? 'warn' : 'ok',
+        res: inr(r), pend: inr(p), tot: inr(l.tot),
+        wr: 'width: ' + (r / l.tot * 100).toFixed(1) + '%; background: var(--t1)',
+        wp: 'width: ' + (p / l.tot * 100).toFixed(1) + '%; background: #EA580C',
+        bk: (l.res || []).map((x) => ({ k: 'Reserved', tc: 'tag t-n', so: x[0], who: x[1], kg: inr(x[2]), h: 'Customer.dc.html' }))
+          .concat((l.pend || []).map((x) => ({ k: 'Pending', tc: 'tag t-o', so: x[0], who: x[1], kg: inr(x[2]), h: 'Review.dc.html' })))
+      };
+    });
+    const gFreeNow = GG ? gFree(GG) : 0;
+    return {
+      theme: this.props.theme ?? 'light', gCount: String(grades.filter((g) => g.cls !== 'gb na').length), grades, lots, cmpHead, cmpRows, grade,
+      cmpTitle: den + ' at all companies', 
+      dFree: inr(dFree), dRes: inr(dRes), dPend: inr(dPend),
+      lotNote: L.length ? L.length + (L.length === 1 ? ' lot · ' : ' lots · ') + inr(gFreeNow) + ' kg free' : 'No lots',
+      noLots: L.length === 0,
+      waits: (GG && GG.wait ? GG.wait : []).map((x) => ({ so: x[0], who: x[1], kg: inr(x[2]) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

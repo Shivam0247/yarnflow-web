@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sales · Collections</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.light{--bg:#FFFFFF;--s1:#F7F7F7;--s2:#F1F1F1;--s3:#E9E9E9;--bd:#ECECEC;--bd2:#DDDDDD;--t1:#171717;--t2:#525252;--t3:#6B6B6B;--ib:#171717;--it:#FFFFFF;color-scheme:light}
+.dark{--bg:#141414;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+.seg{display:flex;background:var(--s1);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;height:34px;border-radius:8px;color:var(--t3);font-size:13px;cursor:pointer}
+.seg button.on{background:var(--bg);color:var(--t1);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dark .seg button.on{background:var(--s3)}
+.stat{border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.stat span:first-child{font-size:12px;color:var(--t3)}.stat span:nth-child(2){font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.card{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.lg{width:36px;height:36px;border-radius:9px;display:inline-grid;place-items:center;font-size:13px;font-weight:600;background:var(--s2);color:var(--t2);flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;border-radius:9px;border:0;font-size:13px;font-weight:500;cursor:pointer;background:var(--s2);color:var(--t1)}
+.btn.pr{background:var(--ib);color:var(--it)}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.t-green{background:rgba(34,197,94,.15);color:#4ADE80}.light .t-green{color:#15803D}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.t2{color:var(--t2)}
+.hot{color:#F87171}.light .hot{color:#B91C1C}
+.ok{color:#4ADE80}.light .ok{color:#15803D}
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--t1); overflow: hidden">
+<header style="padding: 44px 16px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--bd)">
+<div><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Collections</h1><div class="muted" style="font-size: 13px">Your customers · 20-10-2026</div></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div class="stat"><span>Overdue</span><span class="hot">₹ 9.68 L</span></div>
+<div class="stat"><span>Due this week</span><span>₹ 4.20 L</span></div>
+<div class="stat"><span>Got in Oct</span><span class="ok">₹ 18.6 L</span></div>
+</div>
+<div class="seg" role="group" aria-label="Show">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" class="{{t.cls}}" onClick="{{t.pick}}" aria-pressed="{{t.on}}">{{t.l}}</button></sc-for>
+</div>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<article class="card">
+<div style="display: flex; align-items: center; gap: 10px">
+<span class="lg">{{r.i}}</span>
+<a href="Customer.dc.html" style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{r.n}}</span><span class="{{r.sc}}" style="display: block; font-size: 12px">{{r.s}}</span></a>
+<span class="num" style="font-weight: 600">₹ {{r.a}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span class="muted" style="flex: 1; font-size: 12px">{{r.note}}</span>
+<a class="btn" href="#" aria-label="{{r.callL}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>Call</a>
+<sc-if value="{{r.canSend}}" hint-placeholder-val="{{true}}"><button class="btn pr" type="button" onClick="{{r.send}}">Remind</button></sc-if>
+<sc-if value="{{r.sent}}" hint-placeholder-val="{{false}}"><span class="tag t-green">Reminder sent</span></sc-if>
+</div>
+</article>
+</sc-for>
+</main>
+<dc-import name="TabBar" active="coll" hint-size="390px,76px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'over', sent: {} }; }
+  renderVals() {
+    const data = {
+      over: [
+        { n: 'Laxmi Creation', a: '3,36,900', s: 'Oldest bill 96 days', note: 'Last paid 22-08 · ₹ 75,000', hot: true },
+        { n: 'Krishna Textiles', a: '3,10,250', s: 'Oldest bill 79 days', note: 'Promised last week · not paid', hot: true },
+        { n: 'Ambika Silk Mills', a: '2,08,400', s: 'Oldest bill 112 days', note: 'No sauda since 30-06', hot: true },
+        { n: 'Patel Textiles', a: '1,12,400', s: 'SI-0798, SI-0821 · 40–53 days', note: 'Usually pays in 34 days', hot: true }
+      ],
+      week: [
+        { n: 'Shiv Shakti Fabrics', a: '2,44,375', s: 'Due 24-10 · 2 bills', note: 'Pays on time' },
+        { n: 'Om Sai Weaving', a: '1,75,625', s: 'Due 25-10 · 1 bill', note: 'Pays on time' }
+      ],
+      prom: [
+        { n: 'Krishna Textiles', a: '1,50,000', s: 'Promised for 25-10 by RTGS', note: 'Told on call 18-10' },
+        { n: 'Laxmi Creation', a: '75,000', s: 'Promised for 28-10 · cheque', note: 'Cheque 018822 · SBI' }
+      ]
+    };
+    const tab = this.state.tab, sent = this.state.sent;
+    const rows = data[tab].map((r) => { const k = tab + r.n; return { ...r, i: r.n[0], sc: r.hot ? 'hot' : 'muted', callL: 'Call ' + r.n, sent: !!sent[k], canSend: !sent[k], send: () => this.setState({ sent: { ...sent, [k]: true } }) }; });
+    const tabs = [['over', 'Overdue 4'], ['week', 'This week 2'], ['prom', 'Promised 2']].map(([k, l]) => ({ l, on: k === tab ? 'true' : 'false', cls: k === tab ? 'on' : '', pick: () => this.setState({ tab: k }) }));
+    return { theme: this.props.theme ?? 'light', rows, tabs };
+  }
+}
+</script>
+</body>
+</html>

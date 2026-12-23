@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shree Umiya Yarn · My saudas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.light{--bg:#FFFFFF;--s1:#F7F7F7;--s2:#F1F1F1;--s3:#E9E9E9;--bd:#ECECEC;--bd2:#DDDDDD;--t1:#171717;--t2:#525252;--t3:#6B6B6B;--ib:#171717;--it:#FFFFFF;color-scheme:light}
+.dark{--bg:#141414;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:8px;border:0;font-size:13px;font-weight:500;cursor:pointer;background:var(--s2);color:var(--t1)}
+.btn.pr{background:var(--ib);color:var(--it)}
+.ib{width:40px;height:40px;border-radius:10px;background:var(--s2);border:0;display:grid;place-items:center;color:var(--t2);flex:none}
+.seg{display:flex;background:var(--s1);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;height:34px;border-radius:8px;color:var(--t3);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--s3);color:var(--t1);font-weight:500}
+.seg .n{font-size:12px;background:var(--s2);border-radius:6px;padding:0 6px;color:var(--t2)}
+.card{border:1px solid var(--bd);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.lg{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;font-size:13px;font-weight:600;background:var(--s2);color:var(--t2);flex:none}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.t-orange{background:rgba(249,115,22,.15);color:#FB923C}.t-blue{background:rgba(59,130,246,.15);color:#60A5FA}.t-green{background:rgba(34,197,94,.15);color:#4ADE80}
+.light .t-orange{color:#C2410C}.light .t-blue{color:#1D4ED8}.light .t-green{color:#15803D}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.t2{color:var(--t2)}
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--t1); overflow: hidden">
+<header style="padding: 44px 16px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--bd)">
+<div style="display: flex; align-items: center; justify-content: space-between"><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">My saudas</h1><button class="ib" type="button" aria-label="Search saudas"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button></div>
+<div class="seg" role="group" aria-label="Sauda status">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" class="{{t.cls}}" onClick="{{t.pick}}" aria-pressed="{{t.on}}">{{t.l}} <span class="n">{{t.n}}</span></button></sc-for>
+</div>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{rows}}" as="o" hint-placeholder-count="3">
+<article class="card">
+<div style="display: flex; justify-content: space-between; align-items: flex-start"><div><div style="font-size: 15px; font-weight: 600">{{o.no}}</div><div class="muted" style="font-size: 12px">{{o.dt}}</div></div><span class="{{o.tc}}">{{o.st}}</span></div>
+<div style="display: flex; align-items: center; gap: 10px"><span class="lg">{{o.i}}</span><div style="flex: 1; min-width: 0"><div style="font-weight: 500">{{o.y}}</div><div class="muted" style="font-size: 12px">{{o.d}}</div></div></div>
+<div style="height: 4px; border-radius: 2px; background: var(--s3); overflow: hidden"><i style="{{o.bar}}"></i></div>
+<div class="t2" style="font-size: 13px">{{o.note}}</div>
+<div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--bd); padding-top: 10px"><span class="num" style="font-size: 16px; font-weight: 600">{{o.a}}</span><a class="{{o.bc}}" href="{{o.h}}">{{o.cta}}</a></div>
+</article>
+</sc-for>
+</main>
+<dc-import name="TabBar" active="saudas" hint-size="390px,76px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'active' }; }
+  renderVals() {
+    const S = { 'Rate offered': [1, 'tag t-orange'], 'Pending approval': [1, 'tag t-orange'], 'Approved': [2, 'tag t-blue'], 'Packed': [3, 'tag t-blue'], 'Part dispatched': [3.4, 'tag t-blue'], 'Dispatched': [4, 'tag t-blue'], 'Delivered': [5, 'tag t-green'] };
+    const mk = (no, dt, i, y, d, a, st, note, h, cta) => ({ no, dt, i, y, d, a, st, note, h, cta, tc: S[st][1], bar: 'display: block; height: 4px; background: var(--t1); width: ' + S[st][0] * 20 + '%', bc: st === 'Dispatched' || st === 'Part dispatched' ? 'btn pr' : 'btn' });
+    const active = [
+      mk('SO-1043', '20-10-2026 · 5:02 PM', 'R', 'Reliance 80/72 DTY', 'A+ · L-2417 · 1,000 kg', '₹ 1,48,575', 'Rate offered', 'You offered ₹ 141.50/kg (list ₹ 142.00) · sales will confirm', 'Booked.dc.html', 'Details'),
+      mk('SO-1041', '18-10-2026 · 11:40 AM', 'R', 'Reliance 75/36 FDY', 'A+ · L-2390 · 360 kg', '₹ 58,968', 'Packed', 'Packed & weighed · transporter shown after e-way bill', 'Track.dc.html', 'Details'),
+      mk('SO-1038', '16-10-2026 · 10:24 AM', 'D', 'Durga 300/96 DTY', 'A1 · D-552 · 3,000 kg', '₹ 3,81,150', 'Part dispatched', '2,040 of 3,000 kg dispatched · 2 bills · 960 kg pending', 'Track.dc.html', 'Track')
+    ];
+    const done = [
+      mk('SO-1031', '10-10-2026', 'W', 'Welknown 150/48 DTY', 'A1 · W-1160 · 750 kg', '₹ 99,225', 'Delivered', 'Delivered 12-10-2026 · sale bill SI-0852', 'Invoice.dc.html', 'Sale bill'),
+      mk('SO-1024', '02-10-2026', 'R', 'Reliance 80/72 DTY', 'A+ · L-2361 · 1,080 kg', '₹ 1,52,099', 'Delivered', 'Delivered 05-10-2026 · sale bill SI-0861', 'Invoice.dc.html', 'Sale bill')
+    ];
+    const tab = this.state.tab;
+    const tabs = [['active', 'Active', 3], ['done', 'Delivered', 8], ['all', 'All', 12]].map(([k, l, n]) => ({ l, n, on: k === tab ? 'true' : 'false', cls: k === tab ? 'on' : '', pick: () => this.setState({ tab: k }) }));
+    const rows = tab === 'active' ? active : tab === 'done' ? done : active.concat(done);
+    return { theme: this.props.theme ?? 'light', tabs, rows };
+  }
+}
+</script>
+</body>
+</html>

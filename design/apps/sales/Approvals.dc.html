@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sales · Approval queue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.light{--bg:#FFFFFF;--s1:#F7F7F7;--s2:#F1F1F1;--s3:#E9E9E9;--bd:#ECECEC;--bd2:#DDDDDD;--t1:#171717;--t2:#525252;--t3:#6B6B6B;--ib:#171717;--it:#FFFFFF;color-scheme:light}
+.dark{--bg:#141414;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+.seg{display:flex;background:var(--s1);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;height:34px;border-radius:8px;color:var(--t3);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px}
+.seg button.on{background:var(--bg);color:var(--t1);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dark .seg button.on{background:var(--s3)}
+.seg .n{font-size:11px;background:var(--s2);border-radius:6px;padding:0 5px;color:var(--t2)}
+.card{border:1px solid var(--bd);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.lg{width:34px;height:34px;border-radius:9px;display:inline-grid;place-items:center;font-size:13px;font-weight:600;background:var(--s2);color:var(--t2);flex:none}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.t-red{background:rgba(239,68,68,.15);color:#F87171}.t-orange{background:rgba(249,115,22,.15);color:#FB923C}.t-green{background:rgba(34,197,94,.15);color:#4ADE80}.t-gray{background:var(--s2);color:var(--t2)}
+.light .t-red{color:#B91C1C}.light .t-orange{color:#C2410C}.light .t-green{color:#15803D}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 14px;border-radius:9px;border:0;font-size:14px;font-weight:500;cursor:pointer;background:var(--s2);color:var(--t1)}
+.btn.pr{background:var(--ib);color:var(--it)}
+.rate{display:flex;justify-content:space-between;align-items:center;background:var(--s1);border-radius:10px;padding:8px 12px;font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.t2{color:var(--t2)}
+.ok{color:#4ADE80}.light .ok{color:#15803D}
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--t1); overflow: hidden">
+<header style="padding: 44px 16px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--bd)">
+<div><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Approvals</h1><div class="muted" style="font-size: 13px">Saudas from your customers</div></div>
+<div class="seg" role="group" aria-label="Queue">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" class="{{t.cls}}" onClick="{{t.pick}}" aria-pressed="{{t.on}}">{{t.l}} <span class="n">{{t.n}}</span></button></sc-for>
+</div>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{rows}}" as="o" hint-placeholder-count="3">
+<article class="card">
+<div style="display: flex; align-items: center; gap: 10px"><span class="lg">{{o.i}}</span><div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{o.c}}</div><div class="muted" style="font-size: 12px">{{o.id}} · {{o.at}}</div></div><span class="num" style="font-weight: 600">{{o.v}}</span></div>
+<div style="font-size: 14px"><span style="font-weight: 500">{{o.y}}</span> <span class="muted">· {{o.g}}</span></div>
+<div class="rate"><span class="muted">{{o.rl}}</span><span class="num" style="{{o.rs}}">{{o.r}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{o.flags}}" as="f" hint-placeholder-count="2"><span class="{{f.c}}">{{f.l}}</span></sc-for></div>
+<sc-if value="{{o.open}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; gap: 8px; border-top: 1px solid var(--bd); padding-top: 10px">
+<button class="btn" type="button" onClick="{{o.reject}}" style="flex: 1">Reject</button>
+<sc-if value="{{o.quick}}" hint-placeholder-val="{{false}}"><button class="btn pr" type="button" onClick="{{o.approve}}" style="flex: 1.4">Approve</button></sc-if>
+<sc-if value="{{o.needsReview}}" hint-placeholder-val="{{true}}"><a class="btn pr" href="Review.dc.html" style="flex: 1.4">Review</a></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{o.done}}" hint-placeholder-val="{{false}}"><div style="border-top: 1px solid var(--bd); padding-top: 10px; display: flex; align-items: center; gap: 8px"><span class="{{o.dc}}">{{o.dl}}</span><span class="muted" style="font-size: 12px">{{o.dn}}</span></div></sc-if>
+</article>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><p class="muted" style="text-align: center; margin: 48px 0 0">All caught up.</p></sc-if>
+</main>
+<dc-import name="TabBar" active="appr" hint-size="390px,76px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'pending', act: {} }; }
+  renderVals() {
+    const red = 'tag t-red', grn = 'tag t-green', org = 'tag t-orange', gry = 'tag t-gray';
+    const base = [
+      { id: 'SO-1043', i: 'P', c: 'Patel Textiles', at: '20-10 · 5:02 PM', v: '₹ 1,48,575', y: 'Reliance 80/72 DTY', g: 'A+ · L-2417 · 1,000 kg', offer: true, rl: 'Offer vs list ₹ 142.00', r: '₹ 141.50  (−0.50)', flags: [{ l: 'Overdue ₹ 1,12,400', c: red }, { l: 'Limit left ₹ 1,15,175', c: gry }] },
+      { id: 'SO-1044', i: 'K', c: 'Krishna Textiles', at: '20-10 · 3:40 PM', v: '₹ 2,50,950', y: 'Durga 300/96 DTY', g: 'A1 · D-552 · 2,000 kg', offer: false, rl: 'List rate', r: '₹ 119.50', flags: [{ l: 'Over limit by ₹ 1,33,300', c: red }, { l: '61–90 days ₹ 3,10,250', c: red }] },
+      { id: 'SO-1045', i: 'O', c: 'Om Sai Weaving', at: '20-10 · 1:15 PM', v: '₹ 2,00,419', y: 'Welknown 150/48 DTY', g: 'A+ · W-1182 · 1,500 kg', offer: true, rl: 'Offer vs list ₹ 128.00', r: '₹ 127.25  (−0.75)', flags: [{ l: 'No overdue', c: grn }, { l: 'Limit left ₹ 3,87,440', c: gry }] },
+      { id: 'SO-1046', i: 'R', c: 'Radhe Textiles', at: '20-10 · 11:05 AM', v: '₹ 80,325', y: 'Reliance 75/36 FDY', g: 'A1 · L-2390 · 500 kg', offer: false, rl: 'List rate', r: '₹ 153.00', flags: [{ l: 'No overdue', c: grn }, { l: 'Limit left ₹ 3,04,675', c: gry }] }
+    ];
+    const earlier = [
+      { id: 'SO-1040', i: 'S', c: 'Shiv Shakti Fabrics', at: '20-10 · 10:10 AM', v: '₹ 2,68,800', y: 'Reliance 80/72 DTY', g: 'A1 · L-2398 · 1,800 kg', rl: 'Approved at offer', r: '₹ 140.00', flags: [{ l: 'No overdue', c: grn }], was: 'ok' },
+      { id: 'SO-1039', i: 'J', c: 'Jay Bhavani Fab', at: '20-10 · 9:30 AM', v: '₹ 1,32,300', y: 'Durga 80/72 DTY', g: 'A2 · D-561 · 1,000 kg', rl: 'List rate', r: '₹ 126.00', flags: [{ l: 'No overdue', c: grn }], was: 'ok' }
+    ];
+    const act = this.state.act;
+    const mk = (o) => {
+      const d = act[o.id] || o.was;
+      const red2 = o.flags.some((f) => f.c === red);
+      return {
+        ...o,
+        rs: o.offer ? 'font-weight: 600; color: var(--t1)' : 'font-weight: 600',
+        open: !d, done: !!d,
+        quick: !d && !o.offer && !red2, needsReview: !d && (o.offer || red2),
+        dl: d === 'ok' ? 'Approved' : 'Rejected', dc: d === 'ok' ? grn : red,
+        dn: d === 'ok' ? 'Customer notified on WhatsApp' : 'Customer will get a call from you',
+        approve: () => this.setState({ act: { ...act, [o.id]: 'ok' } }),
+        reject: () => this.setState({ act: { ...act, [o.id]: 'no' } })
+      };
+    };
+    const pend = base.map(mk);
+    const open = pend.filter((o) => o.open);
+    const tab = this.state.tab;
+    const rows = tab === 'pending' ? pend : tab === 'offers' ? pend.filter((o) => o.offer) : earlier.map(mk).concat(pend.filter((o) => o.done));
+    const tabs = [['pending', 'Pending', open.length], ['offers', 'Rate offers', open.filter((o) => o.offer).length], ['done', 'Done today', 2 + pend.filter((o) => o.done).length]]
+      .map(([k, l, n]) => ({ l, n, on: k === tab ? 'true' : 'false', cls: k === tab ? 'on' : '', pick: () => this.setState({ tab: k }) }));
+    return { theme: this.props.theme ?? 'light', tabs, rows, empty: rows.length === 0 };
+  }
+}
+</script>
+</body>
+</html>

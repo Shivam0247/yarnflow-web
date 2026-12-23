@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shree Umiya Yarn · Ledger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.light{--bg:#FFFFFF;--s1:#F7F7F7;--s2:#F1F1F1;--s3:#E9E9E9;--bd:#ECECEC;--bd2:#DDDDDD;--t1:#171717;--t2:#525252;--t3:#6B6B6B;--ib:#171717;--it:#FFFFFF;color-scheme:light}
+.dark{--bg:#141414;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+a{color:inherit;text-decoration:none}
+button,input,select{font:inherit;color:inherit}
+.ib{width:40px;height:40px;border-radius:10px;background:var(--s2);border:0;display:grid;place-items:center;color:var(--t2);flex:none}
+.seg{display:flex;background:var(--s1);border-radius:10px;padding:3px;gap:2px}
+.seg a{flex:1;height:34px;border-radius:8px;color:var(--t3);font-size:14px;display:grid;place-items:center}
+.seg a.on{background:var(--s3);color:var(--t1);font-weight:500}
+.sel{height:34px;border-radius:8px;border:0;background:var(--s2);padding:0 10px;font-size:13px;color:var(--t1);min-width:0}
+.dot{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;font-weight:500}.dot::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#8F8F8F)}
+.c-gray{--c:#8F8F8F}.c-blue{--c:#3B82F6}.c-green{--c:#22C55E}.c-orange{--c:#F97316}
+.ent{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--bd)}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.t2{color:var(--t2)}
+.dr{color:var(--t1)}
+.cr{color:#4ADE80}.light .cr{color:#15803D}
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--t1); overflow: hidden">
+<header style="padding: 44px 16px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--bd)">
+<div style="display: flex; align-items: center; justify-content: space-between"><div><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Accounts</h1><div class="muted" style="font-size: 12px">Patel Textiles · ACC-SD-0412</div></div><button class="ib" type="button" aria-label="Download statement"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg></button></div>
+<nav class="seg" aria-label="Accounts sections"><a class="on" href="Ledger.dc.html" aria-current="page">Ledger</a><a href="Notes.dc.html">Dr / Cr notes</a><a href="Outstanding.dc.html">Outstanding</a></nav>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+<section style="border: 1px solid var(--bd); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<div><div class="muted" style="font-size: 13px">Closing balance · 20-10-2026</div><div class="num" style="font-size: 24px; line-height: 30px; font-weight: 600">₹ 4,86,250.00 <span class="muted" style="font-size: 14px; font-weight: 500">Dr</span></div></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--bd); padding-top: 10px">
+<div><div class="muted" style="font-size: 12px">Opening</div><div class="num" style="font-size: 13px; font-weight: 500">2,60,060.00</div></div>
+<div><div class="muted" style="font-size: 12px">Debit</div><div class="num" style="font-size: 13px; font-weight: 500">3,80,915.00</div></div>
+<div><div class="muted" style="font-size: 12px">Credit</div><div class="num" style="font-size: 13px; font-weight: 500">1,54,725.00</div></div>
+</div>
+</section>
+
+<div style="display: flex; gap: 6px">
+<select class="sel" aria-label="Period" style="flex: 1.4"><option>01-10-2026 – 20-10-2026</option><option>This FY 26-27</option><option>Last month</option></select>
+<select class="sel" aria-label="Voucher type" style="flex: 1"><option>All vouchers</option><option>Sales</option><option>Receipt</option><option>Credit note</option><option>Debit note</option></select>
+</div>
+
+<div>
+<sc-for list="{{rows}}" as="e" hint-placeholder-count="6">
+<a class="ent" href="{{e.h}}">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; gap: 8px; align-items: center"><span class="{{e.dc}}">{{e.t}}</span><span class="muted" style="font-size: 12px">{{e.no}}</span></div>
+<div class="t2" style="font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{e.p}}</div>
+<div class="muted" style="font-size: 12px">{{e.d}}</div>
+</div>
+<div style="text-align: right; display: flex; flex-direction: column; gap: 3px">
+<span class="{{e.ac}}" style="font-weight: 600">{{e.a}}</span>
+<span class="muted num" style="font-size: 12px">{{e.b}}</span>
+</div>
+</a>
+</sc-for>
+</div>
+</main>
+<dc-import name="TabBar" active="acc" hint-size="390px,76px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = { Sales: 'dot c-blue', Receipt: 'dot c-green', 'Credit note': 'dot c-orange', Opening: 'dot c-gray' };
+    const mk = (d, t, no, p, a, dr, b, h) => ({ d, t, no, p, a: a ? (dr ? '+ ' : '− ') + a : '', b: 'Bal ' + b + ' Dr', dc: C[t], ac: dr ? 'num dr' : 'num cr', h: h || '#' });
+    return {
+      theme: this.props.theme ?? 'light',
+      rows: [
+        mk('19-10-2026', 'Sales', 'SI-0871', 'Durga 300/96 DTY · 34 boxes', '1,29,591.00', true, '4,86,250.00', 'Invoice.dc.html'),
+        mk('15-10-2026', 'Sales', 'SI-0861', 'Reliance 80/72 DTY · 36 boxes', '1,52,099.00', true, '3,56,659.00', 'Invoice.dc.html'),
+        mk('13-10-2026', 'Receipt', 'RC-0466', 'HDFC · RTGS UTR ••4412', '1,50,000.00', false, '2,04,560.00'),
+        mk('12-10-2026', 'Credit note', 'CN-0042', 'Rate difference on SI-0852', '4,725.00', false, '3,54,560.00', 'Notes.dc.html'),
+        mk('10-10-2026', 'Sales', 'SI-0852', 'Welknown 150/48 DTY · 25 boxes', '99,225.00', true, '3,59,285.00', 'Invoice.dc.html'),
+        mk('01-10-2026', 'Opening', '—', 'Balance brought forward', '', true, '2,60,060.00')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

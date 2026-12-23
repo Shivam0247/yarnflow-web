@@ -12,6 +12,8 @@ import { bump, bumpChan } from '../lib/cache.js';
 import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { pdfMakerOf } from '../lib/pdf.js';
 import * as admin from '../services/admin.js';
+import * as catalog from '../services/catalog.js';
+import * as custApp from '../services/custApp.js';
 import * as dailyRates from '../services/dailyRates.js';
 import * as portal from '../services/portal.js';
 import * as push from '../services/push.js';
@@ -44,6 +46,9 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
     return { token, mobile: r.mobile, accounts: r.accounts };
   });
   app.post('/api/portal/kyc', async (req) => portal.kyc(db, req.body));
+  app.post('/api/portal/kyc/:id/files', { bodyLimit: 9 * 1024 * 1024 }, async (req) => portal.kycFile(db, idOf(req), req.body));
+  app.get('/api/portal/brokers', async (req) => portal.kycBrokers(db, req.query));
+  app.post('/api/portal/gstin', async (req) => portal.gstinForKyc(db, req.body, req.ip));
   app.post('/api/portal/lookup', async (req) => portal.lookupFirm(db, req.body, req.ip));
 
   /** the signed-in customer's mobile (a staff token is refused here) */
@@ -74,6 +79,17 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   });
   app.get('/api/portal/home', cRead((acc) => portal.home(db, acc)));
   app.get('/api/portal/rates', cRead((acc) => portal.todaysRates(db, acc)));
+  app.get('/api/portal/saudas', cRead((acc, req) => custApp.saudas(db, acc, q(req))));
+  app.get('/api/portal/saudas/:id', cRead((acc, req) => custApp.track(db, acc, idOf(req))));
+  app.get('/api/portal/notes', cRead((acc) => custApp.notes(db, acc)));
+  app.get('/api/portal/pay', cRead((acc) => custApp.payInfo(db, acc)));
+  app.get('/api/portal/invoice/:id', cRead((acc, req) => custApp.invoice(db, acc, idOf(req))));
+  app.get('/api/portal/addresses', cRead((acc) => custApp.addresses(db, acc)));
+  app.get('/api/portal/profile', cRead(async (acc, req) => custApp.profile(db, acc, req.user.mobile!)));
+  app.get('/api/portal/documents', cRead((acc) => custApp.documents(db, acc)));
+  app.post('/api/portal/documents', { bodyLimit: 9 * 1024 * 1024 }, cWrite((tx, acc, req) => custApp.uploadDocument(tx, acc, req.body)));
+  app.put('/api/portal/prefs', cWrite((tx, acc, req) => custApp.savePrefs(tx, acc, req.user.mobile!, req.body)));
+  app.get('/api/portal/catalog', cRead((acc) => catalog.build(db, acc.mcId, { staff: false })));
   app.get('/api/portal/outstanding', cRead((acc) => portal.outstanding(db, acc)));
   app.get('/api/portal/ledger', cRead((acc, req) => portal.ledger(db, acc, q(req))));
   app.get('/api/portal/orders', cRead((acc, req) => portal.orders(db, acc, q(req))));
@@ -84,11 +100,25 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
     const mobile = await customer(req);
     const acc = await portal.accountFor(db, mobile, accountIdOf(req));
     const id = idOf(req);
-    const companyId = await portal.billCompany(db, acc, id);
+    const { companyId, link } = await portal.billPrint(db, acc, id);
     const make = pdfMakerOf();
     if (!make) throw conflict('Bill PDFs are not available on this server right now');
-    const pdf = await make(`/print/sale-bills/${id}`, companyId);
+    const pdf = await make(link, companyId);
     reply.header('content-type', 'application/pdf').header('content-disposition', `inline; filename="bill-${id}.pdf"`);
+    return reply.send(pdf);
+  });
+  // the customer's ledger statement, printed by the ERP's own ledger print (same layout the office sends)
+  app.get('/api/portal/statement/pdf', async (req: FastifyRequest, reply: FastifyReply) => {
+    const mobile = await customer(req);
+    const acc = await portal.accountFor(db, mobile, accountIdOf(req));
+    const qq = q(req);
+    const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+    const l = await portal.ledger(db, acc, { from: day(qq.from) ?? undefined, to: day(qq.to) ?? undefined });
+    const make = pdfMakerOf();
+    if (!make) throw conflict('Statements are not available on this server right now');
+    const p = new URLSearchParams({ format: 'Account Multiple Ledger Details', from: String(l.from), to: String(l.to), companies: String(l.companyId), accounts: String(acc.id) });
+    const pdf = await make(`/print/ledgers?${p}`, l.companyId);
+    reply.header('content-type', 'application/pdf').header('content-disposition', `inline; filename="statement-${l.from}-${l.to}.pdf"`);
     return reply.send(pdf);
   });
   app.post('/api/portal/quote', cRead((acc, req) => portal.quote(db, acc, req.body)));
@@ -113,6 +143,7 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/sales-app/parties', read((ctx, req) => salesApp.parties(ctx, q(req))));
   app.get('/api/sales-app/parties/:id', read((ctx, req) => salesApp.party(ctx, idOf(req))));
   app.get('/api/sales-app/stock', read((ctx, req) => salesApp.stock(ctx, q(req))));
+  app.get('/api/sales-app/catalog', read((ctx) => catalog.build(ctx.db, ctx.mcId, { staff: true })));
   app.get('/api/sales-app/rates', read((ctx) => dailyRates.published(ctx.db, ctx.mcId)));
   app.post('/api/sales-app/book', write((ctx, req) => salesApp.book(ctx, req.body), 201));
   app.get('/api/sales-app/target', read((ctx, req) => salesApp.target(ctx, q(req))));

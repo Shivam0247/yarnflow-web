@@ -1,0 +1,188 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Approvals.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "approve",
+      "title": "Approval queue",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Approved.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "approve",
+      "title": "Sauda approved",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "Collections.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "money",
+      "title": "Collections",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Customer.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "customers",
+      "title": "Customer 360 · overview, saudas, ledger, bills",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Customers.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "customers",
+      "title": "My customers",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "approve",
+      "title": "Sales home",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Rates.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "stock",
+      "title": "Rates & stock · company or denier view",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Review.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "approve",
+      "title": "Review sauda · rate decision",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Stock.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "stock",
+      "title": "Denier stock · grades, active lots, reserved",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "StockReport.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "stock",
+      "title": "Stock report",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "TabBar.dc.html": {
+      "h": 76,
+      "is_interactive": true,
+      "page": "components",
+      "title": "Component · Sales tab bar",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-23T06:25:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "approve",
+    "view": "canvas"
+  },
+  "notes": {
+    "t_ap": {
+      "kind": "title1",
+      "maxW": 1800,
+      "page": "approve",
+      "text": "Sales app · approve saudas",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_cu": {
+      "kind": "title1",
+      "maxW": 860,
+      "page": "customers",
+      "text": "Customers · everything about a party",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_mo": {
+      "kind": "title1",
+      "maxW": 860,
+      "page": "money",
+      "text": "Collections",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_st": {
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "stock",
+      "text": "Rates & stock · company → denier → grade → lot",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Approvals.dc.html",
+    "Review.dc.html",
+    "Approved.dc.html",
+    "Customers.dc.html",
+    "Customer.dc.html",
+    "Collections.dc.html",
+    "Rates.dc.html",
+    "Stock.dc.html",
+    "StockReport.dc.html",
+    "TabBar.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "approve",
+      "name": "Home & approvals"
+    },
+    {
+      "id": "customers",
+      "name": "Customers"
+    },
+    {
+      "id": "money",
+      "name": "Collections"
+    },
+    {
+      "id": "stock",
+      "name": "Rates & stock"
+    },
+    {
+      "id": "components",
+      "name": "Components"
+    }
+  ],
+  "title": "Shree Umiya Yarn · Sales App"
+}

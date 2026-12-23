@@ -336,7 +336,7 @@ export async function saveSettings(ctx: Ctx, raw: unknown) {
 }
 
 const TOKENS = new Map<string, { token: string; till: number }>();
-async function taxpro(ctx: Ctx) {
+async function taxpro(ctx: Pick<Ctx, 'db' | 'companyId'>) {
   const aspid = process.env.TAXPRO_ASPID, password = process.env.TAXPRO_PASSWORD;
   if (!aspid || !password) throw unprocessable('TaxPro is not set up on the server (TAXPRO_ASPID / TAXPRO_PASSWORD). Use Export Json and upload it on the portal.');
   const [co] = await ctx.db.select().from(companies).where(eq(companies.id, ctx.companyId));
@@ -367,6 +367,8 @@ async function taxpro(ctx: Ctx) {
   const base0 = () => ({ aspid, password, Gstin: gstin, user_name: user });
   return {
     async irn(body: unknown) { const j = await call('/eicore/dec/v1.03/Invoice', { ...base0(), AuthToken: await token(), QrCodeSize: '250' }, body); if (n(j.Status) !== 1) throw new Error(errOf(j)); return (j.Data ?? {}) as Record<string, unknown>; },
+    /** the GST portal's record of a GSTIN (e-invoice master API): legal / trade name, address, status */
+    async gstin(no: string) { const j = await call('/eivital/dec/v1.03/Master/gstin', { ...base0(), AuthToken: await token(), param1: no }); if (n(j.Status) !== 1) throw new Error(errOf(j)); return (j.Data ?? {}) as Record<string, unknown>; },
     async ewbByIrn(body: unknown) { const j = await call('/eiewb/dec/v1.03/ewaybill', { ...base0(), AuthToken: await token() }, body); if (n(j.Status) !== 1) throw new Error(errOf(j)); return (j.Data ?? {}) as Record<string, unknown>; },
     async ewb(body: unknown) {
       const q0 = { aspid, password, gstin, username: user, ewbpwd: pwd };
@@ -417,4 +419,15 @@ export async function file(ctx: Ctx, raw: unknown) {
     } catch (err) { res.push({ id, number: no, ok: false, error: (err as Error).message }); }
   }
   return res;
+}
+
+/** GSTIN details for the Customer app's KYC form, through the company's TaxPro e-invoice user */
+export async function gstinDetails(db: Ctx['db'], companyId: number, gstin: string) {
+  const tp = await taxpro({ db, companyId });
+  let d: Record<string, unknown>;
+  try { d = await tp.gstin(gstin); } catch (e) { throw unprocessable(`GST portal: ${(e as Error).message}`); }
+  const address = [d.AddrBno, d.AddrFlno, d.AddrBnm, d.AddrSt, d.AddrLoc].map(s).filter(Boolean).join(', ');
+  return { gstin, legalName: s(d.LegalName) || null, tradeName: s(d.TradeName) || null, address: address || null, city: s(d.AddrLoc) || null,
+    pincode: d.AddrPncd ? String(d.AddrPncd) : null, stateCode: d.StateCode ? String(d.StateCode).padStart(2, '0') : null, status: s(d.Status) || null,
+    blocked: s(d.BlkStatus).toUpperCase() === 'B', type: s(d.TxpType) || null };
 }

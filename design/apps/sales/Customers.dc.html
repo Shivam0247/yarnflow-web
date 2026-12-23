@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sales · My customers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.light{--bg:#FFFFFF;--s1:#F7F7F7;--s2:#F1F1F1;--s3:#E9E9E9;--bd:#ECECEC;--bd2:#DDDDDD;--t1:#171717;--t2:#525252;--t3:#6B6B6B;--ib:#171717;--it:#FFFFFF;color-scheme:light}
+.dark{--bg:#141414;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+.seg{display:flex;background:var(--s1);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;height:34px;border-radius:8px;color:var(--t3);font-size:13px;cursor:pointer}
+.seg button.on{background:var(--bg);color:var(--t1);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dark .seg button.on{background:var(--s3)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--bd)}
+.lg{width:38px;height:38px;border-radius:10px;display:inline-grid;place-items:center;font-size:14px;font-weight:600;background:var(--s2);color:var(--t2);flex:none}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.t-red{background:rgba(239,68,68,.15);color:#F87171}.t-green{background:rgba(34,197,94,.15);color:#4ADE80}.t-orange{background:rgba(249,115,22,.15);color:#FB923C}
+.light .t-red{color:#B91C1C}.light .t-green{color:#15803D}.light .t-orange{color:#C2410C}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.t2{color:var(--t2)}
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--t1); overflow: hidden">
+<header style="padding: 44px 16px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--bd)">
+<div style="display: flex; justify-content: space-between; align-items: flex-end"><div><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">My customers</h1><div class="muted" style="font-size: 13px">8 parties · ₹ 37.62 L outstanding</div></div></div>
+<label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 10px; background: var(--s2); color: var(--t3)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" aria-label="Search customers" placeholder="Search party, city or mobile" style="flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 14px; color: var(--t1)"></label>
+<div class="seg" role="group" aria-label="Show">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" class="{{t.cls}}" onClick="{{t.pick}}" aria-pressed="{{t.on}}">{{t.l}}</button></sc-for>
+</div>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 0 16px 16px">
+<sc-for list="{{rows}}" as="c" hint-placeholder-count="6">
+<a class="row" href="Customer.dc.html">
+<span class="lg">{{c.i}}</span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{c.n}}</span><span class="muted" style="display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.city}} · {{c.last}}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><span class="num" style="font-weight: 600">₹ {{c.o}}</span><span class="{{c.tc}}">{{c.t}}</span></span>
+</a>
+</sc-for>
+</main>
+<dc-import name="TabBar" active="cust" hint-size="390px,76px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { f: 'all' }; }
+  renderVals() {
+    const red = 'tag t-red', grn = 'tag t-green', org = 'tag t-orange';
+    const all = [
+      { n: 'Laxmi Creation', city: 'Bhiwandi', last: '22-08', o: '5,46,900', t: 'Overdue ₹ 3,36,900', tc: red, k: 'over' },
+      { n: 'Krishna Textiles', city: 'Surat', last: '20-10', o: '4,82,350', t: 'Over limit', tc: red, k: 'over limit' },
+      { n: 'Patel Textiles', city: 'Sachin GIDC', last: '20-10', o: '4,86,250', t: 'Overdue ₹ 1,12,400', tc: red, k: 'over' },
+      { n: 'Ambika Silk Mills', city: 'Surat', last: '30-06', o: '2,08,400', t: '90+ days', tc: red, k: 'over' },
+      { n: 'Shiv Shakti Fabrics', city: 'Sachin GIDC', last: '20-10', o: '7,84,200', t: 'Near limit', tc: org, k: 'limit' },
+      { n: 'Om Sai Weaving', city: 'Pandesara', last: '20-10', o: '6,12,560', t: 'On time', tc: grn, k: '' },
+      { n: 'Jay Bhavani Fab', city: 'Kamrej', last: '20-10', o: '3,26,400', t: 'On time', tc: grn, k: '' },
+      { n: 'Radhe Textiles', city: 'Kadodara', last: '20-10', o: '3,15,000', t: 'On time', tc: grn, k: '' }
+    ];
+    const f = this.state.f;
+    const rows = all.filter((c) => f === 'all' || c.k.includes(f)).map((c) => ({ ...c, i: c.n[0] }));
+    const tabs = [['all', 'All 8'], ['over', 'Overdue 4'], ['limit', 'Credit limit 2']].map(([k, l]) => ({ l, on: k === f ? 'true' : 'false', cls: k === f ? 'on' : '', pick: () => this.setState({ f: k }) }));
+    return { theme: this.props.theme ?? 'light', rows, tabs };
+  }
+}
+</script>
+</body>
+</html>

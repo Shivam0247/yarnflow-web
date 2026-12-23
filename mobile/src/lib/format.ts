@@ -59,3 +59,25 @@ export function greeting() {
   const h = new Date(Date.now() + 5.5 * 3_600_000).getUTCHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
+
+/** 20-10-2026 (the designs' date format) */
+export function dmy(d: string | null | undefined) {
+  if (!d) return '';
+  const { y, m, day } = parse(d);
+  return `${String(day).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}`;
+}
+/** 20-10 (short) */
+export const dm = (d: string | null | undefined) => (d ? dmy(d).slice(0, 5) : '');
+/** 5:02 PM */
+export function hm(iso: unknown) {
+  if (!iso) return '';
+  // Postgres text timestamps: "2026-12-23 15:43:19.974865+00" → ISO the JS parser accepts
+  const s = String(iso).trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d{2})$/, '$1:00');
+  const t = new Date(s);
+  if (Number.isNaN(t.getTime())) return '';
+  return t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+}
+/** 1,41,500.00 (two decimals, no ₹) */
+export const amt2 = (n: number | null | undefined) => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n ?? 0));
+/** ₹ 142.00 */
+export const r2s = (n: number | null | undefined) => `₹ ${Number(n ?? 0).toFixed(2)}`;

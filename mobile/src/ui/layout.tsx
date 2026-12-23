@@ -149,14 +149,14 @@ function TabButton({ isFocused, tab, ...rest }: TabButtonProps) {
 }
 
 /** a tabs layout: the screens, then the design's tab bar */
-export function TabsLayout({ tabs }: { tabs: TabDef[] }) {
+export function TabsLayout({ tabs, padH = 2 }: { tabs: TabDef[]; padH?: number }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
   return (
     <HeadlessTabs style={{ flex: 1, backgroundColor: c.bg }}>
       <TabSlot style={{ flex: 1 }} />
       <TabList asChild>
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: 2, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: padH, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
           {tabs.map((t) => (
             <TabTrigger key={t.name} name={t.name} href={t.href as never} asChild>
               <TabButton tab={t} />
@@ -165,6 +165,17 @@ export function TabsLayout({ tabs }: { tabs: TabDef[] }) {
         </View>
       </TabList>
     </HeadlessTabs>
+  );
+}
+
+/** the same tab bar on a screen pushed over the tabs (the designs keep it on e.g. Track): tapping goes back to that tab */
+export function StaticTabBar({ tabs, active, padH = 2 }: { tabs: TabDef[]; active: string; padH?: number }) {
+  const { c } = useTheme();
+  const ins = useSafeAreaInsets();
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: padH, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
+      {tabs.map((t) => <TabButton key={t.name} tab={t} isFocused={t.name === active} onPress={() => router.dismissTo(t.href as never)} />)}
+    </View>
   );
 }
 

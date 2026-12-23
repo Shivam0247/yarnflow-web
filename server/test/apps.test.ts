@@ -146,6 +146,68 @@ describe('Customer app ordering', () => {
   });
 });
 
+describe('Customer app screens', () => {
+  const q = () => 'accountId=' + w.customer.id;
+  it('lists saudas by Active / Delivered / All with the design\'s labels, and tracks one', async () => {
+    const all = await cust.ok(cust.get('/portal/saudas?filter=all&' + q()));
+    expect(all.counts.all).toBeGreaterThan(0);
+    expect(all.rows.length).toBe(all.counts.all);
+    const labels = new Set(['Rate offered', 'Waiting approval', 'Not approved', 'Cancelled', 'Delivered', 'Part dispatched', 'Packed', 'Confirmed']);
+    for (const r of all.rows) expect(labels.has(r.label)).toBe(true);
+    const t = await cust.ok(cust.get(`/portal/saudas/${all.rows[0].id}?` + q()));
+    expect(t.pending).toBeGreaterThanOrEqual(0);
+    expect(Array.isArray(t.dispatches)).toBe(true);
+  });
+  it('shows the catalog without floors or stock figures to a customer', async () => {
+    const c = await cust.ok(cust.get('/portal/catalog?' + q()));
+    const txt = JSON.stringify(c);
+    expect(c.companies.length).toBeGreaterThan(0);
+    for (const co of c.companies) for (const d of co.deniers) for (const g of Object.values<any>(d.grades)) {
+      expect(g.minRate ?? null).toBeNull();
+      expect(g.reserved ?? 0).toBe(0);
+      for (const l of g.lots) { expect(l.res ?? []).toEqual([]); expect(l.pend ?? []).toEqual([]); }
+    }
+    expect(txt).not.toContain('belowFloor');
+  });
+  it('gives the ledger with particulars, notes, pay details and the tax invoice of its own bills only', async () => {
+    const l = await cust.ok(cust.get('/portal/ledger?' + q()));
+    for (const e of l.entries) expect(typeof e.particulars).toBe('string');
+    const n = await cust.ok(cust.get('/portal/notes?' + q()));
+    expect(n.credit.count + n.debit.count).toBe(n.rows.length);
+    const p = await cust.ok(cust.get('/portal/pay?' + q()));
+    expect(p.accountName).toBeTruthy();
+    expect(typeof p.net).toBe('number');
+    const other = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.outCustomer.id, lines: [{ itemId: w.item.id, qty: 5, rate: 150 }] }));
+    expect((await cust.get(`/portal/invoice/${other.id}?` + q())).status).toBe(404);
+  });
+  it('keeps preferences, lists addresses and takes a document', async () => {
+    const pr = await cust.ok(cust.put('/portal/prefs?' + q(), { alerts: false, savedYarns: [{ itemId: w.item.id, grade: null }] }));
+    expect(pr.alerts).toBe(false);
+    const prof = await cust.ok(cust.get('/portal/profile?' + q()));
+    expect(prof.savedYarns).toBe(1);
+    expect(prof.prefs.alerts).toBe(false);
+    expect((await cust.put('/portal/prefs?' + q(), { language: 'Klingon' })).status).toBe(422);
+    const a = await cust.ok(cust.get('/portal/addresses?' + q()));
+    expect(a[0].own).toBe(true);
+    const tiny = Buffer.from('%PDF-1.4 test document').toString('base64');
+    expect((await cust.post('/portal/documents?' + q(), { kind: 'passport', fileName: 'x.pdf', contentType: 'application/pdf', data: tiny })).status).toBe(422);
+    expect((await cust.post('/portal/documents?' + q(), { kind: 'pan', fileName: 'x.exe', contentType: 'application/x-msdownload', data: tiny })).status).toBe(422);
+    await cust.ok(cust.post('/portal/documents?' + q(), { kind: 'pan', fileName: 'pan.pdf', contentType: 'application/pdf', data: tiny }));
+    await cust.ok(cust.post('/portal/documents?' + q(), { kind: 'pan', fileName: 'pan2.pdf', contentType: 'application/pdf', data: tiny }));
+    const d = await cust.ok(cust.get('/portal/documents?' + q()));
+    expect(d.files.filter((f: any) => f.kind === 'pan').map((f: any) => f.fileName)).toEqual(['pan2.pdf']);
+    expect(JSON.stringify(d)).not.toContain(tiny); // the file itself never comes back in the list
+  });
+  it('refuses the GSTIN check for a bad GSTIN and lists brokers by name', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    expect((await anon.post('/portal/gstin', { gstin: '24ABC' })).status).toBe(422);
+    const b = await anon.ok(anon.get('/portal/brokers?companyId=' + w.company.id));
+    expect(Array.isArray(b)).toBe(true);
+    for (const x of b) expect(Object.keys(x).sort()).toEqual(['id', 'name']);
+  });
+});
+
 describe('Sales app', () => {
   it('signs staff in for 30 days; a customer token cannot', async () => {
     const { app } = await getApp();

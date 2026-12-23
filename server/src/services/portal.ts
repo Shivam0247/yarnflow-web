@@ -79,6 +79,32 @@ export async function lookupFirm(db: Tx, raw: unknown, ip: string) {
   return { name: list[0].name, gstin: list[0].gstin, more: list.length - 1 };
 }
 
+/** KYC form: verify a GSTIN with the GST portal and fill the firm name and address (rate-limited like the lookup) */
+export async function gstinForKyc(db: Tx, raw: unknown, ip: string) {
+  const b = z.object({ gstin: z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'Enter a valid GSTIN'), companyId: z.coerce.number().int().positive().optional() }).parse(raw);
+  const now = Date.now();
+  const recent = (lookups.get(`g|${ip}`) ?? []).filter((t) => now - t < 600_000);
+  if (recent.length >= 15) throw conflict('Too many tries. Please wait a few minutes');
+  recent.push(now);
+  lookups.set(`g|${ip}`, recent);
+  const want = b.companyId || Number(process.env.PORTAL_COMPANY_ID) || 0;
+  const co = (await db.execute<{ id: number }>(sql`select c.id from companies c where ${want ? sql`c.id = ${want}` : sql`c.master_company_id is null`} order by c.id limit 1`)).rows[0];
+  if (!co) throw notFound('Company');
+  const { gstinDetails } = await import('./ewaymulti.js');
+  const d = await gstinDetails(db as never, Number(co.id), b.gstin);
+  if (d.blocked || (d.status && !/^act/i.test(d.status))) throw unprocessable('This GSTIN is not active on the GST portal');
+  return { ...d, pan: b.gstin.slice(2, 12) };
+}
+
+/** KYC form: the brokers a new customer can name (names only) */
+export async function kycBrokers(db: Tx, raw: unknown) {
+  const want = Number((raw as Row | null)?.companyId) || Number(process.env.PORTAL_COMPANY_ID) || 0;
+  const co = (await db.execute<{ id: number }>(sql`select coalesce(c.master_company_id, c.id) as id from companies c where ${want ? sql`c.id = ${want}` : sql`c.master_company_id is null`} order by c.id limit 1`)).rows[0];
+  if (!co) return [];
+  return (await db.execute<{ id: number; name: string }>(sql`select id, name from persons where company_id = ${Number(co.id)} and role = 'BROKER' and not is_blocked order by name limit 300`)).rows
+    .map((r) => ({ id: Number(r.id), name: S(r.name) }));
+}
+
 /** send a 6-digit code to a registered mobile (at most 5 an hour, one every 30 seconds) */
 export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender) {
   const { mobile, channel } = z.object({ mobile: MOBILE, channel: z.enum(['sms', 'whatsapp']).default('whatsapp') }).parse(raw);
@@ -157,7 +183,9 @@ export async function outstanding(db: Tx, acc: PortalAccount) {
   const overdue = r2(bills.filter((b) => N(b.overdueDays) > 0).reduce((s, b) => s + N(b.pending), 0));
   const t = today(), week = new Date(Date.parse(t) + 7 * 86_400_000).toISOString().slice(0, 10);
   const dueSoon = r2(bills.filter((b) => N(b.overdueDays) === 0 && b.dueDate && S(b.dueDate).slice(0, 10) >= t && S(b.dueDate).slice(0, 10) <= week).reduce((s, b) => s + N(b.pending), 0));
-  return { total, overdue, dueSoon, onAccount: r2(onAccount), net: r2(total + onAccount), oldestDays: bills.length ? Math.max(...bills.map((b) => N(b.ageDays))) : 0,
+  // aging, as the designs: 0–30 / 31–60 / 61–90 / 90+ days from the bill date
+  const aging = [[0, 30], [31, 60], [61, 90], [91, 1e9]].map(([lo, hi]) => r2(bills.filter((b) => N(b.ageDays) >= lo && N(b.ageDays) <= hi).reduce((s, b) => s + N(b.pending), 0)));
+  return { total, overdue, dueSoon, aging, onAccount: r2(onAccount), net: r2(total + onAccount), oldestDays: bills.length ? Math.max(...bills.map((b) => N(b.ageDays))) : 0,
     creditLimit: acc.creditLimit, creditDays: acc.creditDays, bills };
 }
 
@@ -167,7 +195,28 @@ export async function ledger(db: Tx, acc: PortalAccount, q: { companyId?: string
   const co = cos.find((c) => c.id === Number(q.companyId)) ?? cos[0];
   if (!co) throw notFound('Company');
   const l = await rep.ledger(await ctxOf(db, acc.mcId, co), acc.id, q.from || undefined, q.to || undefined);
-  return { companyId: co.id, companyName: co.name, companies: cos.map((c) => ({ id: c.id, name: c.name })), ...l };
+  // what each entry is, in the customer's words: the yarn and boxes on a bill, the bank and UTR on a receipt, the reason on a note
+  const ids = [...new Set((l.entries as Row[]).map((e) => Number(e.voucherId)).filter(Boolean))];
+  const part = new Map<number, string>();
+  if (ids.length) {
+    const rows = (await db.execute<Row>(sql`
+      select v.id, v.type, v.total_pcs as boxes, v.instrument_no as instr, coalesce(nullif(v.reason, ''), nullif(v.remark, '')) as reason, v.ref_no as "refNo",
+        ba.name as bank, v.extra->>'payMode' as mode,
+        (select string_agg(distinct trim(coalesce(nullif(l.brand, '') || ' ', '') || coalesce(i.name, l.description, '')), ', ') from voucher_lines l left join items i on i.id = l.item_id where l.voucher_id = v.id and (l.item_id is not null or l.qty > 0)) as items
+      from vouchers v left join accounts ba on ba.id = v.bank_account_id
+      where v.id in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)).rows;
+    for (const r of rows) {
+      const t = S(r.type);
+      const s = t === 'SALE_BILL' || t === 'GENERAL_SALE' ? [r.items, N(r.boxes) ? `${N(r.boxes)} boxes` : null]
+        : t === 'RECEIPT' ? [r.bank, [r.mode, r.instr ? `UTR ••${S(r.instr).slice(-4)}` : null].filter(Boolean).join(' ') || null]
+        : t === 'CREDIT_NOTE' || t === 'DEBIT_NOTE' || t.endsWith('RETURN') ? [r.reason, r.refNo ? `on ${r.refNo}` : null]
+        : [r.reason];
+      const txt = s.filter(Boolean).join(' · ');
+      if (txt) part.set(Number(r.id), txt);
+    }
+  }
+  const entries = (l.entries as Row[]).map((e) => ({ ...e, particulars: part.get(Number(e.voucherId)) ?? S(e.narration) }));
+  return { companyId: co.id, companyName: co.name, companies: cos.map((c) => ({ id: c.id, name: c.name })), ...l, entries };
 }
 
 /** the party's orders (newest first) with what has been billed against each line */
@@ -232,10 +281,13 @@ export async function bills(db: Tx, acc: PortalAccount, q: { limit?: string }) {
 }
 
 /** a sale bill of the party (for its PDF): the company it is in, else refused */
-export async function billCompany(db: Tx, acc: PortalAccount, id: number) {
-  const v = (await db.execute<Row>(sql`select company_id, party_id, type from vouchers where id = ${id}`)).rows[0];
-  if (!v || Number(v.party_id) !== acc.id || v.type !== 'SALE_BILL') throw notFound('Bill');
-  return Number(v.company_id);
+/** the ERP print page of one of the party's own bills or Dr / Cr notes */
+const PRINT_SLUG: Record<string, string> = { SALE_BILL: 'sale-bills', CREDIT_NOTE: 'credit-notes', DEBIT_NOTE: 'debit-notes' };
+export async function billPrint(db: Tx, acc: PortalAccount, id: number) {
+  const v = (await db.execute<Row>(sql`select company_id, party_id, type, status from vouchers where id = ${id}`)).rows[0];
+  const slug = v && PRINT_SLUG[S(v.type)];
+  if (!v || !slug || Number(v.party_id) !== acc.id || v.status === 'CANCELLED') throw notFound('Bill');
+  return { companyId: Number(v.company_id), link: `/print/${slug}/${id}` };
 }
 
 /** home: what the customer looks at first */
@@ -245,7 +297,8 @@ export async function home(db: Tx, acc: PortalAccount) {
     where v.party_id = ${acc.id} and v.type = 'RECEIPT' and v.status <> 'CANCELLED' order by v.date desc, v.id desc limit 1`)).rows[0];
   return {
     account: acc,
-    outstanding: { total: os.total, overdue: os.overdue, dueSoon: os.dueSoon, net: os.net, oldestDays: os.oldestDays, bills: os.bills.length },
+    outstanding: { total: os.total, overdue: os.overdue, dueSoon: os.dueSoon, net: os.net, onAccount: os.onAccount, aging: os.aging, oldestDays: os.oldestDays, bills: os.bills.length,
+      creditLimit: acc.creditLimit, creditDays: acc.creditDays, creditLeft: acc.creditLimit > 0 ? Math.round((acc.creditLimit - os.net) * 100) / 100 : null },
     lastPayment: lastPay ? { date: lastPay.date, amount: N(lastPay.amount) } : null,
     pendingOrders: N((await db.execute<{ n: number }>(sql`select count(*)::int as n from vouchers where party_id = ${acc.id} and type = 'SALES_ORDER'
       and status in ('PENDING_APPROVAL','OPEN','PARTIAL')`)).rows[0]?.n),
@@ -261,11 +314,15 @@ const OrderIn = z.object({
     itemId: z.coerce.number().int().positive(),
     brandId: z.coerce.number().int().positive().nullable().optional(),
     grade: z.string().trim().max(40).nullable().optional(),
+    /** a lot the customer picked; empty = any lot of that grade (the office picks) */
+    lotNo: z.string().trim().max(40).nullable().optional(),
     qty: z.coerce.number().positive('Enter the quantity').max(1_000_000),
     /** the customer's offer; empty = the listed rate */
     rate: z.coerce.number().positive().max(100000).nullable().optional()
   })).min(1, 'Add at least one item').max(20),
   remark: z.string().trim().max(200).nullable().optional(),
+  /** ship to one of the party's delivery parties; empty = the party's own address */
+  shipToId: z.coerce.number().int().positive().nullable().optional(),
   /** asked again after the duplicate warning */
   confirmDuplicate: z.boolean().optional()
 });
@@ -290,7 +347,11 @@ async function orderCompany(db: Tx, acc: PortalAccount) {
 /** price an order without saving it (the review screen): the day's rate, the offer, GST, what needs approval */
 export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
   const b = OrderIn.parse(raw);
-  const its = (await db.execute<Row>(sql`select i.id, i.name, i.gst_rate as "gstRate", i.company_id as cid from items i where i.id in ${sql.raw('(' + b.lines.map((l) => l.itemId).join(',') + ')')}`)).rows;
+  const its = (await db.execute<Row>(sql`select i.id, i.name, i.gst_rate as "gstRate", i.company_id as cid, i.lustre, br.name as company from items i left join brands br on br.id = i.brand_id
+    where i.id in ${sql.raw('(' + b.lines.map((l) => l.itemId).join(',') + ')')}`)).rows;
+  // GST: inside the state CGST + SGST, else IGST (party's state against the company's)
+  const st = (await db.execute<Row>(sql`select (select state_code from companies where id = ${acc.mcId}) as co, state_code as party, name, gstin from accounts where id = ${acc.id}`)).rows[0];
+  const interState = !!(st?.co && st?.party && S(st.co) !== S(st.party));
   const brandNames = new Map((await db.execute<Row>(sql`select id, name from brands where company_id = ${acc.mcId}`)).rows.map((r) => [Number(r.id), S(r.name)]));
   const lines = [];
   for (const l of b.lines) {
@@ -301,8 +362,8 @@ export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
     const rate = l.rate ?? lr.rate;
     const taxable = r2(rate * l.qty);
     const gst = r2((taxable * N(it.gstRate)) / 100);
-    lines.push({ itemId: l.itemId, itemName: S(it.name), brandId: l.brandId ?? null, brandName: l.brandId ? brandNames.get(l.brandId) ?? null : null, grade: l.grade?.toUpperCase() || null,
-      qty: l.qty, listRate: lr.rate, rate, offer: rate < lr.rate, belowFloor: rate < lr.minRate, gstRate: N(it.gstRate), taxable, gst, amount: r2(taxable + gst) });
+    lines.push({ itemId: l.itemId, itemName: S(it.name), company: (it.company as string) || null, lustre: (it.lustre as string) || null, brandId: l.brandId ?? null, brandName: l.brandId ? brandNames.get(l.brandId) ?? null : null, grade: l.grade?.toUpperCase() || null,
+      lotNo: l.lotNo || null, qty: l.qty, listRate: lr.rate, rate, offer: rate < lr.rate, belowFloor: rate < lr.minRate, gstRate: N(it.gstRate), taxable, gst, amount: r2(taxable + gst) });
   }
   const total = r2(lines.reduce((s, l) => s + l.amount, 0));
   const os = await outstanding(db, acc);
@@ -310,7 +371,11 @@ export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
   if (lines.some((l) => l.belowFloor)) reasons.push('Rate offer below today’s rate');
   if (acc.creditLimit > 0 && os.net + total > acc.creditLimit) reasons.push('Over credit limit');
   if (os.overdue > 0) reasons.push('Overdue bills');
-  return { lines: lines.map(({ belowFloor: _f, ...l }) => l), qty: r2(lines.reduce((s, l) => s + l.qty, 0)), taxable: r2(lines.reduce((s, l) => s + l.taxable, 0)), gst: r2(lines.reduce((s, l) => s + l.gst, 0)), total,
+  const gst = r2(lines.reduce((s, l) => s + l.gst, 0));
+  const gstRates = [...new Set(lines.map((l) => l.gstRate))];
+  return { lines: lines.map(({ belowFloor: _f, ...l }) => l), qty: r2(lines.reduce((s, l) => s + l.qty, 0)), taxable: r2(lines.reduce((s, l) => s + l.taxable, 0)), gst, total,
+    interState, gstRate: gstRates.length === 1 ? gstRates[0] : null, cgst: interState ? 0 : r2(gst / 2), sgst: interState ? 0 : r2(gst - r2(gst / 2)), igst: interState ? gst : 0,
+    billTo: { name: S(st?.name), gstin: (st?.gstin as string) || null }, creditDays: acc.creditDays,
     outstanding: os.net, creditLimit: acc.creditLimit, overdue: os.overdue, reasons };
 }
 
@@ -328,14 +393,21 @@ export async function placeOrder(db: Tx, acc: PortalAccount, raw: unknown) {
     const dup = recent.find((r) => S(r.sig) === sig);
     if (dup) throw conflict(`DUPLICATE:You placed the same order (${S(dup.number)}) a few minutes ago. Place it again?`);
   }
+  // ship to: only the party's own delivery parties (those used on its orders and bills)
+  let shipTo: number | null = null;
+  if (b.shipToId) {
+    const ok = (await db.execute(sql`select 1 from vouchers where party_id = ${acc.id} and delivery_party_id = ${b.shipToId} limit 1`)).rows.length;
+    if (!ok) throw badRequest('Choose one of your delivery addresses');
+    shipTo = b.shipToId;
+  }
   const co = await orderCompany(db, acc);
   const ctx = await ctxOf(db, acc.mcId, co);
   ctx.role = 'ADMIN';
   const bookId = await ensureAppOrderBook(db, co.id);
   const v = (await docs.createDoc(ctx, TYPES.SALES_ORDER, {
-    date: today(), partyId: acc.id, bookId, creditDays: acc.creditDays || undefined,
+    date: today(), partyId: acc.id, bookId, creditDays: acc.creditDays || undefined, deliveryPartyId: shipTo ?? undefined,
     remark: ('Customer app' + (b.remark ? ': ' + b.remark : '')).slice(0, 240),
-    lines: qt.lines.map((l) => ({ itemId: l.itemId, brand: l.brandName, grade: l.grade, qty: l.qty, rate: l.rate,
+    lines: qt.lines.map((l) => ({ itemId: l.itemId, brand: l.brandName ?? l.company, grade: l.grade, lotNo: l.lotNo ?? undefined, qty: l.qty, rate: l.rate,
       extra: { appListRate: String(l.listRate), appOffer: l.offer ? '1' : '0' } }))
   }, { pendingApproval: ['Customer app order', ...qt.reasons].join('; ') })) as Row;
   // the sales person of the party and every approver hear of it at once
@@ -378,7 +450,11 @@ const KycIn = z.object({
   pincode: z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit pincode').optional().nullable().or(z.literal('').transform(() => null)),
   businessType: z.string().trim().max(60).optional().nullable(),
   monthlyKg: z.coerce.number().int().min(0).max(10_000_000).optional().nullable(),
-  referredBy: z.string().trim().max(120).optional().nullable()
+  referredBy: z.string().trim().max(120).optional().nullable(),
+  /** the design's other sections: looms, loom type, other mobile, gaam, sakh, samaj, residence, reference, broker,
+   *  bank, account no., IFSC, security cheques, Aadhaar (masked) — kept as filled for the office to verify */
+  details: z.record(z.string(), z.union([z.string().max(300), z.number(), z.boolean(), z.null(),
+    z.array(z.record(z.string(), z.string().max(120))).max(5)])).optional().nullable()
 });
 
 /** "Open an account": the request waits in the ERP (New customer requests) until someone opens the party */
@@ -391,12 +467,30 @@ export async function kyc(db: Tx, raw: unknown) {
   if (!mc) throw notFound('Company');
   const open = (await db.execute<{ n: number }>(sql`select count(*)::int as n from portal_kyc where mobile = ${b.mobile} and status = 'PENDING' and company_id = ${Number(mc.id)}`)).rows[0];
   if (N(open.n) > 0) throw conflict('We already have your request. Our team will call you soon');
+  // Aadhaar is kept masked: only the last 4 digits
+  const details = b.details ? { ...b.details } : null;
+  if (details && typeof details.aadhaar === 'string') details.aadhaar = 'XXXX XXXX ' + details.aadhaar.replace(/\D/g, '').slice(-4);
+  const key = crypto.randomBytes(24).toString('hex');
   const r = (await db.execute<{ id: number }>(sql`
-    insert into portal_kyc (company_id, firm_name, gstin, pan, contact_person, mobile, email, address1, city, state, pincode, business_type, monthly_kg, referred_by)
+    insert into portal_kyc (company_id, firm_name, gstin, pan, contact_person, mobile, email, address1, city, state, pincode, business_type, monthly_kg, referred_by, details, draft_key)
     values (${Number(mc.id)}, ${b.firmName}, ${b.gstin ?? null}, ${b.pan ?? null}, ${b.contactPerson}, ${b.mobile}, ${b.email ?? null}, ${b.address1 ?? null}, ${b.city},
-      ${b.state ?? null}, ${b.pincode ?? null}, ${b.businessType ?? null}, ${b.monthlyKg ?? null}, ${b.referredBy ?? null}) returning id`)).rows[0];
+      ${b.state ?? null}, ${b.pincode ?? null}, ${b.businessType ?? null}, ${b.monthlyKg ?? null}, ${b.referredBy ?? null}, ${details ? JSON.stringify(details) : null}::jsonb, ${key}) returning id`)).rows[0];
   await notify(db, { staffOfCompany: Number(mc.id) }, { title: 'New customer request', body: `${b.firmName}, ${b.city} · ${b.contactPerson} ${b.mobile}`, data: { kind: 'kyc', id: Number(r.id) } }).catch(() => null);
-  return { id: Number(r.id), status: 'PENDING' };
+  return { id: Number(r.id), status: 'PENDING', uploadKey: key };
+}
+
+export const FILE_KINDS = ['gst_certificate', 'aadhaar_front', 'aadhaar_back', 'pan', 'cancelled_cheque', 'factory_photo'] as const;
+/** a KYC document (PDF or photo, up to 6 MB), with the key the request returned */
+export async function kycFile(db: Tx, id: number, raw: unknown) {
+  const b = z.object({ key: z.string().length(48), kind: z.enum(FILE_KINDS), fileName: z.string().trim().min(1).max(200),
+    contentType: z.string().regex(/^(application\/pdf|image\/(jpeg|png|webp|heic))$/, 'Send a PDF or a photo'), data: z.string().min(10) }).parse(raw);
+  const k = (await db.execute<Row>(sql`select id, draft_key from portal_kyc where id = ${id}`)).rows[0];
+  if (!k || !k.draft_key || !crypto.timingSafeEqual(Buffer.from(S(k.draft_key)), Buffer.from(b.key))) throw forbidden('This upload link is not valid');
+  const buf = Buffer.from(b.data, 'base64');
+  if (buf.length > 6 * 1024 * 1024) throw unprocessable('The file is larger than 6 MB');
+  await db.execute(sql`delete from portal_files where kyc_id = ${id} and kind = ${b.kind}`);
+  await db.execute(sql`insert into portal_files (kyc_id, kind, file_name, content_type, size, data) values (${id}, ${b.kind}, ${b.fileName}, ${b.contentType}, ${buf.length}, ${buf})`);
+  return { kind: b.kind, size: buf.length };
 }
 
 /** the ERP list of new-customer requests */

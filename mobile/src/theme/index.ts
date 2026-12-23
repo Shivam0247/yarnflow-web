@@ -10,18 +10,18 @@ export const palettes = {
     t1: '#171717', t2: '#525252', t3: '#6B6B6B', ib: '#171717', it: '#FFFFFF',
     ok: '#15803D', hot: '#B91C1C',
     red: { bg: 'rgba(239,68,68,0.15)', fg: '#B91C1C' }, orange: { bg: 'rgba(249,115,22,0.15)', fg: '#C2410C' }, green: { bg: 'rgba(34,197,94,0.15)', fg: '#15803D' },
-    grey: { bg: '#F1F1F1', fg: '#525252' }
+    grey: { bg: '#F1F1F1', fg: '#525252' }, blue: { bg: 'rgba(59,130,246,0.15)', fg: '#60A5FA' }
   },
   dark: {
     bg: '#141414', s1: '#1E1E1E', s2: '#262626', s3: '#2E2E2E', bd: '#262626', bd2: '#383838',
     t1: '#EDEDED', t2: '#B5B5B5', t3: '#8F8F8F', ib: '#F5F5F5', it: '#171717',
     ok: '#4ADE80', hot: '#F87171',
     red: { bg: 'rgba(239,68,68,0.15)', fg: '#F87171' }, orange: { bg: 'rgba(249,115,22,0.15)', fg: '#FB923C' }, green: { bg: 'rgba(34,197,94,0.15)', fg: '#4ADE80' },
-    grey: { bg: '#262626', fg: '#B5B5B5' }
+    grey: { bg: '#262626', fg: '#B5B5B5' }, blue: { bg: 'rgba(59,130,246,0.15)', fg: '#60A5FA' }
   }
 };
 export type Palette = typeof palettes.light;
-export type Tone = 'red' | 'orange' | 'green' | 'grey';
+export type Tone = 'red' | 'orange' | 'green' | 'grey' | 'blue';
 
 /** brand gradient of the logo */
 export const BRAND = ['#F59E0B', '#EA580C'] as const;

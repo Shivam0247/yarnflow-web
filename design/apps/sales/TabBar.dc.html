@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sales · Tab bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Main" style="width: 390px; height: 76px; box-sizing: border-box; display: flex; padding: 8px 2px 14px; border-top: 1px solid var(--bd, #ECECEC); background: var(--bg, #FFFFFF); font-family: Inter, system-ui, sans-serif">
+<a href="Main.dc.html" style="{{s.home}}" aria-current="{{cur.home}}"><span style="{{p.home}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span>Home</a>
+<a href="Approvals.dc.html" style="{{s.appr}}" aria-current="{{cur.appr}}"><span style="{{p.appr}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><i style="position: absolute; top: -4px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #EA580C; color: #fff; font-size: 10px; font-style: normal; font-weight: 600; line-height: 16px; text-align: center">4</i></span>Approvals</a>
+<a href="Customers.dc.html" style="{{s.cust}}" aria-current="{{cur.cust}}"><span style="{{p.cust}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Customers</a>
+<a href="Collections.dc.html" style="{{s.coll}}" aria-current="{{cur.coll}}"><span style="{{p.coll}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>Collections</a>
+<a href="Rates.dc.html" style="{{s.rates}}" aria-current="{{cur.rates}}"><span style="{{p.rates}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.5 6.5c4.5.5 9 4.5 10.5 12"/><path d="M3.4 10.5c4 0 7.8 3.2 8.8 10"/><path d="M9.5 3.3c3.5 2 6.6 6 7.6 11.6"/></svg></span>Rates</a>
+<a href="StockReport.dc.html" style="{{s.stock}}" aria-current="{{cur.stock}}"><span style="{{p.stock}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>Stock</a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","default":"home","options":["home","appr","cust","coll","rates","stock"]},"$preview":{"width":390,"height":76}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'home';
+    const s = {}, p = {}, cur = {};
+    ['home', 'appr', 'cust', 'coll', 'rates', 'stock'].forEach((k) => {
+      const on = k === a;
+      s[k] = 'flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; line-height: 14px; text-decoration: none; min-width: 0; white-space: nowrap; ' + (on ? 'font-weight: 600; color: var(--t1, #171717)' : 'font-weight: 500; color: var(--t3, #6B6B6B)');
+      p[k] = 'position: relative; width: 48px; height: 30px; border-radius: 999px; display: grid; place-items: center; background: ' + (on ? 'var(--s2, #F1F1F1)' : 'transparent');
+      cur[k] = on ? 'page' : 'false';
+    });
+    return { s, p, cur };
+  }
+}
+</script>
+</body>
+</html>

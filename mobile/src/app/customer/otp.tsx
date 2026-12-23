@@ -6,11 +6,16 @@ import { ApiError, post } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { PortalAccount } from '@/lib/types';
 import { useTheme, weight } from '@/theme';
+import { mobile } from '@/lib/format';
+import { IB } from '@/ui/d';
+import { Icon } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
-import { BackHeader, Notice, Page } from '@/ui/layout';
+import { Notice, Page } from '@/ui/layout';
+import { COMPANY_NAME } from '@/lib/config';
 import type { OtpSent } from './login';
 
 const WAIT = 30;
+const company = COMPANY_NAME;
 
 export default function Otp() {
   const { c } = useTheme();
@@ -57,22 +62,23 @@ export default function Otp() {
     } finally { setResending(false); }
   };
 
+  const full = `+91 ${mobile(p.mobile)}`;
   return (
-    <Page header={<BackHeader title="" />} pad={24} gap={24} style={{ paddingTop: 24 }}>
+    <Page header={<View />} pad={24} gap={28} style={{ paddingTop: 48, paddingBottom: 32, flexGrow: 1 }}>
+      <IB icon="left" label="Back" onPress={() => router.back()} />
       <View style={{ gap: 8 }}>
         <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">Enter OTP</Txt>
-        <Txt size={15} lh={22} color="t2">We sent a 6-digit code {channel === 'sms' ? 'by SMS' : 'on WhatsApp'} to {to}. It is valid for 10 minutes.</Txt>
-        <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="link">
-          <Txt size={14} w={500} style={{ textDecorationLine: 'underline' }}>Change number</Txt>
-        </Pressable>
+        <Txt size={15} lh={22} color="t2" accessibilityLabel={`Sent ${channel === 'sms' ? 'by SMS' : 'on WhatsApp'} to ${to || full}`}>
+          Sent to {full} · <Txt size={15} lh={22} w={500} style={{ textDecorationLine: 'underline' }} onPress={() => router.back()} accessibilityRole="link">Change</Txt>
+        </Txt>
       </View>
 
-      <Pressable onPress={() => input.current?.focus()} accessibilityLabel="One-time code" style={{ flexDirection: 'row', gap: 8 }}>
+      <Pressable onPress={() => input.current?.focus()} accessibilityLabel="6-digit OTP" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {Array.from({ length: 6 }, (_, i) => {
-          const active = i === Math.min(code.length, 5);
+          const on = !busy && i === Math.min(code.length, 5) && code.length < 6;
           return (
-            <View key={i} style={{ flex: 1, height: 56, borderRadius: 10, backgroundColor: c.s2, borderWidth: 1, borderColor: error ? c.hot : active ? c.t1 : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              <Txt size={22} w={600}>{code[i] ?? ''}</Txt>
+            <View key={i} style={{ width: 48, height: 56, borderRadius: 10, backgroundColor: on ? c.bg : c.s2, borderWidth: 1, borderColor: error ? c.hot : on ? c.t1 : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+              <Txt size={22} lh={28} w={600}>{code[i] ?? ''}</Txt>
             </View>
           );
         })}
@@ -87,20 +93,27 @@ export default function Otp() {
         />
       </Pressable>
 
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: -8 }}>
+        <Txt color="t2">Didn&apos;t get it?</Txt>
+        {left > 0 ? (
+          <Txt color="t3">Resend in <Txt w={600} num>00:{String(left).padStart(2, '0')}</Txt></Txt>
+        ) : resending ? <Txt color="t3">Sending…</Txt> : (
+          <Txt color="t3">
+            <Txt w={500} style={{ textDecorationLine: 'underline' }} onPress={() => void resend('sms')} accessibilityRole="button">Resend SMS</Txt>
+            {'  ·  '}
+            <Txt w={500} style={{ textDecorationLine: 'underline' }} onPress={() => void resend('whatsapp')} accessibilityRole="button">WhatsApp</Txt>
+          </Txt>
+        )}
+      </View>
+
       {dev ? <Notice tone="orange" text={`Test server: the code is ${dev}`} /> : null}
       {error ? <Notice tone="red" icon="alert" text={error} /> : null}
 
-      <Button large primary title="Verify and continue" loading={busy} disabled={code.length !== 6} onPress={() => void verify(code)} />
+      <Button large primary title="Verify & continue" loading={busy} disabled={code.length !== 6} onPress={() => void verify(code)} />
 
-      <View style={{ alignItems: 'center', gap: 12 }}>
-        {left > 0 ? (
-          <Txt size={14} color="t3">Didn&apos;t get it? Send again in 0:{String(left).padStart(2, '0')}</Txt>
-        ) : (
-          <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
-            <Button flex title="Send by SMS" loading={resending === 'sms'} disabled={!!resending} onPress={() => void resend('sms')} />
-            <Button flex title="On WhatsApp" icon="whatsapp" loading={resending === 'whatsapp'} disabled={!!resending} onPress={() => void resend('whatsapp')} />
-          </View>
-        )}
+      <View style={{ marginTop: 'auto', flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: c.bd, borderRadius: 12 }}>
+        <Icon name="shield" size={18} color={c.t2} />
+        <Txt size={13} lh={19} color="t2" style={{ flex: 1 }}>{company} never asks for your OTP on a call. Don&apos;t share it with anyone.</Txt>
       </View>
     </Page>
   );

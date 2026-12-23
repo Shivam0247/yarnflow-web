@@ -1,60 +1,148 @@
-/** Customer app · Today's rates (the ERP's latest published Daily Rate List); ＋ puts a line in the order */
+/** Customer app · Yarn rates (design: Catalog — company view, all grades) */
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { qs } from '@/lib/api';
-import { basket, lineKey, useBasket } from '@/lib/basket';
-import { dateLong, time } from '@/lib/format';
-import { useSession } from '@/lib/session';
-import type { RateList, RateRow } from '@/lib/types';
-import { useApi } from '@/lib/useApi';
-import { useTheme } from '@/theme';
-import { RateLine } from '@/ui/bits';
-import { Button, IconButton, SearchBox, Txt } from '@/ui/kit';
-import { Empty, ErrorView, Footer, Loading, Page, TitleHeader } from '@/ui/layout';
+import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCatalog, type Denier } from '@/lib/catalog';
+import { dmy, r2s } from '@/lib/format';
+import { useTheme, weight } from '@/theme';
+import { Hdr, IB, Pills, GradePills } from '@/ui/d';
+import { Icon } from '@/ui/Icon';
+import { Button, Txt } from '@/ui/kit';
+import { ErrorView, Loading, Page } from '@/ui/layout';
 
-export default function Rates() {
+const kindOf = (name: string) => (/\bFDY\b/i.test(name) ? 'FDY' : /\bDTY\b/i.test(name) ? 'DTY' : /\bTEX\b/i.test(name) ? 'TEX' : 'Other');
+
+export function RatesList({ staff }: { staff?: boolean }) {
   const { c } = useTheme();
-  const { account } = useSession();
-  const b = useBasket();
-  const { data, error, loading, refreshing, reload } = useApi<RateList & { publishedAt: string | null }>(account ? `/portal/rates${qs({ accountId: account.id })}` : null);
+  const ins = useSafeAreaInsets();
+  const cat = useCatalog();
+  const [co, setCo] = useState<string | null>(null);
+  const [grade, setGrade] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [type, setType] = useState('All');
+  const [inStock, setInStock] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const groups = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const rows = (data?.rows ?? []).filter((r) => !needle || [r.itemName, r.brandName, r.grade, r.groupName].some((x) => String(x ?? '').toLowerCase().includes(needle)));
-    const m = new Map<string, RateRow[]>();
-    for (const r of rows) { const g = r.groupName || 'Yarn'; m.set(g, [...(m.get(g) ?? []), r]); }
-    return [...m.entries()];
-  }, [data, q]);
-
-  const inBasket = new Set(b.lines.map((l) => l.key));
-  const add = (r: RateRow) => basket.add({ itemId: r.itemId, itemName: r.itemName, brandId: r.brandId, brandName: r.brandName, grade: r.grade, listRate: r.rate, gstRate: r.gstRate });
+  const companies = cat.data?.companies ?? [];
+  const company = companies.find((x) => x.name === co) ?? companies[0];
+  const grades = cat.data?.grades ?? [];
+  const g = grade && grades.includes(grade) ? grade : grades.includes('A+') ? 'A+' : grades[0];
+  const types = useMemo(() => ['All', ...[...new Set((cat.data?.companies ?? []).flatMap((x) => x.deniers.map((d) => kindOf(d.name))))].sort()], [cat.data]);
+  const ok = (d: Denier) => (type === 'All' || kindOf(d.name) === type) && (!q.trim() || d.name.toLowerCase().includes(q.trim().toLowerCase()))
+    && (!inStock || (d.grades[g]?.free ?? 0) > 0);
+  const rows = (company?.deniers ?? []).filter(ok);
+  const active = [...(type !== 'All' ? [{ l: type, clear: () => setType('All') }] : []), ...(inStock ? [{ l: 'In stock', clear: () => setInStock(false) }] : [])];
 
   return (
-    <Page
-      header={<TitleHeader title="Today's rates" subtitle={data?.date ? `${dateLong(data.date)}${data.publishedAt ? ' · updated ' + time(data.publishedAt) : ''} · per kg, GST extra` : 'Per kg, GST extra'} />}
-      footer={b.lines.length ? (
-        <Footer><Button primary title={`Continue order · ${b.lines.length} ${b.lines.length === 1 ? 'item' : 'items'}`} onPress={() => router.push('/customer/order/new')} /></Footer>
-      ) : undefined}
-      refreshing={refreshing} onRefresh={reload} gap={14}>
-      <SearchBox value={q} onChangeText={setQ} placeholder="Search item, brand or grade" />
-      {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : !data?.rows.length ? (
-        <Empty icon="yarn" title="Rates are not out yet" text="Today's rates will show here as soon as we publish them. You'll get a notification." />
-      ) : !groups.length ? (
-        <Empty icon="search" title="Nothing matches" text={`No rate for “${q}”.`} />
-      ) : groups.map(([g, rows]) => (
-        <View key={g}>
-          <Txt size={12} w={600} color="t3" style={{ textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 }}>{g}</Txt>
-          {rows.map((r, i) => {
-            const on = inBasket.has(lineKey(r));
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Hdr border={false} column gap={10}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View>
+            <Txt size={22} lh={28} w={600} accessibilityRole="header">{staff ? 'Rates' : 'Yarn rates'}</Txt>
+            <Txt size={13} color="t3">{cat.data?.date ? `${staff ? '' : 'Today, '}${dmy(cat.data.date)} · ₹ per kg + GST` : '₹ per kg + GST'}</Txt>
+          </View>
+          <IB icon="filter" label="Filters" badge={active.length || undefined} onPress={() => setOpen(true)} />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12, borderRadius: 10, backgroundColor: c.s2 }}>
+          <Icon name="search" size={18} color={c.t3} />
+          <TextInput value={q} onChangeText={setQ} placeholder="Search denier, e.g. 80/72" placeholderTextColor={c.t3} accessibilityLabel="Search denier"
+            style={{ flex: 1, minWidth: 0, fontSize: 15, color: c.t1, fontFamily: weight(400), height: 42, outlineStyle: 'none' } as object} />
+        </View>
+        {companies.length > 0 && (
+          <Pills value={company?.name ?? ''} onChange={setCo} items={companies.map((x) => ({ key: x.name, label: x.name, n: x.deniers.length }))} />
+        )}
+        {active.length > 0 && (
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            {active.map((a) => (
+              <Pressable key={a.l} onPress={a.clear} accessibilityLabel={`Remove filter ${a.l}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingLeft: 10, paddingRight: 8, borderRadius: 999, backgroundColor: c.s2 }}>
+                <Txt size={12} w={500}>{a.l}</Txt><Icon name="x" size={14} color={c.t2} />
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </Hdr>
+
+      {cat.loading && !cat.data ? <Loading /> : cat.error && !cat.data ? <ErrorView error={cat.error} onRetry={cat.reload} /> : !companies.length ? (
+        <View style={{ padding: 40, alignItems: 'center', gap: 8 }}>
+          <Icon name="yarn" size={28} />
+          <Txt size={15} w={600} center>Today&apos;s rates are not out yet</Txt>
+          <Txt size={13} color="t2" center>You&apos;ll get a notification as soon as we publish them.</Txt>
+        </View>
+      ) : (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: -16, paddingVertical: 10, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
+            <Txt size={12} w={600} color="t3">Grade</Txt>
+            <GradePills grades={grades} value={g ?? ''} onChange={setGrade} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+            <Txt size={11} lh={14} w={600} color="t3" style={{ letterSpacing: 0.22 }}>{company?.name} · {rows.length} {rows.length === 1 ? 'denier' : 'deniers'}</Txt>
+            <Txt size={11} lh={14} w={600} color="t3" style={{ letterSpacing: 0.22 }}>₹/kg · {g}</Txt>
+          </View>
+          {rows.map((d) => {
+            const cell = g ? d.grades[g] : undefined;
+            const f = cell?.free ?? 0;
             return (
-              <RateLine key={lineKey(r)} r={r} last={i === rows.length - 1} onPress={() => (on ? router.push('/customer/order/new') : add(r))}
-                right={<IconButton size={36} name={on ? 'check' : 'plus'} label={on ? 'In your order' : `Add ${r.itemName} to order`} color={on ? c.ok : c.t1} onPress={() => (on ? router.push('/customer/order/new') : add(r))} />} />
+              <Pressable key={d.itemId} onPress={() => router.push({ pathname: staff ? '/sales/denier' : '/customer/denier', params: { itemId: String(d.itemId), grade: cell ? g : Object.keys(d.grades)[0] } })}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: pressed ? c.s1 : 'transparent' })}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt size={15} w={600} numberOfLines={1}>{d.name}</Txt>
+                  <Txt size={12} lh={16} w={500} numberOfLines={1}>
+                    <Txt size={12} lh={16} w={500} color="t3">{(d.lustre ?? d.type.split(' · ')[0])} · {Object.keys(d.grades).length} {Object.keys(d.grades).length === 1 ? 'grade' : 'grades'}</Txt>
+                    {cell?.change ? <Txt size={12} lh={16} w={500} color={cell.change > 0 ? 'ok' : 'hot'}>{' '}{cell.change > 0 ? '▲' : '▼'} {Math.abs(cell.change).toFixed(2)}</Txt> : null}
+                  </Txt>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  {cell ? <Txt size={16} lh={22} w={600} num>{r2s(cell.rate)}</Txt> : <Txt size={13} color="t3">Not in {g}</Txt>}
+                  {staff && cell ? <Txt size={12} lh={16} w={500} num style={{ color: f <= 0 ? c.t3 : f < 500 ? '#C2410C' : c.ok }}>{f > 0 ? `${Math.round(f).toLocaleString('en-IN')} kg free` : 'No stock'}</Txt> : null}
+                </View>
+                <Icon name="right" size={16} color={c.t3} />
+              </Pressable>
             );
           })}
+          {!rows.length && <Txt color="t3" center style={{ marginTop: 40 }}>No denier matches.</Txt>}
+          <Txt size={12} color="t3" center style={{ marginTop: 16 }}>{rows.length} of {company?.deniers.length ?? 0} deniers · tap a denier for all grades and lots</Txt>
+        </ScrollView>
+      )}
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel="Close filters" />
+          <View accessibilityRole="none" style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 20 }}>
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Txt size={18} w={600}>Filters</Txt>
+              <Pressable onPress={() => { setType('All'); setInStock(false); }} hitSlop={8}><Txt size={14} w={500} color="t2" style={{ textDecorationLine: 'underline' }}>Reset</Txt></Pressable>
+            </View>
+            <View>
+              <Txt size={13} w={600} style={{ marginBottom: 10 }}>Yarn type</Txt>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                {types.map((t) => {
+                  const on = t === type;
+                  return (
+                    <Pressable key={t} onPress={() => setType(t)} accessibilityState={{ selected: on }}
+                      style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? c.ib : c.bd, backgroundColor: on ? c.ib : c.bg, justifyContent: 'center' }}>
+                      <Txt size={14} w={on ? 500 : 400} style={{ color: on ? c.it : c.t2 }}>{t}</Txt>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+            {staff && (
+              <Pressable onPress={() => setInStock(!inStock)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
+                <Txt w={500}>In stock only</Txt>
+                <View style={{ width: 40, height: 24, borderRadius: 12, backgroundColor: inStock ? c.ib : c.s3 }}><View style={{ position: 'absolute', top: 3, left: inStock ? 19 : 3, width: 18, height: 18, borderRadius: 9, backgroundColor: inStock ? c.it : '#fff' }} /></View>
+              </Pressable>
+            )}
+            <Button large primary title={`Show ${rows.length} results`} onPress={() => setOpen(false)} />
+          </View>
         </View>
-      ))}
-    </Page>
+      </Modal>
+    </View>
   );
+}
+
+export default function Rates() {
+  return <Page scroll={false} header={<View />}><RatesList /></Page>;
 }

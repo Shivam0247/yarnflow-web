@@ -1,70 +1,106 @@
-/** Customer app · Home: what we owe each other, today's rates, my orders */
+/** Customer app · Home (design: Customer App › Home) */
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { qs } from '@/lib/api';
-import { date, greeting, kg, lakhs, plural, rupees } from '@/lib/format';
+import { useCatalog } from '@/lib/catalog';
+import { initials, rupees, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import type { CustomerHome } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
-import { OrderLine, RateLine, Tile } from '@/ui/bits';
-import { Button, Card, IconButton, SectionHead, Tag, Txt } from '@/ui/kit';
-import { BrandHeader, Empty, ErrorView, Loading, Page } from '@/ui/layout';
+import { useTheme } from '@/theme';
+import { AGING, Hh, SaudaRowView, type SaudaRow } from '@/ui/cust';
+import { Box, Chg, Dot, Hdr, IB, Lg, T } from '@/ui/d';
+import { Button, Logo, Txt } from '@/ui/kit';
+import { ErrorView, Loading, Page } from '@/ui/layout';
 
-export default function Home() {
+type Home = { outstanding: { total: number; overdue: number; net: number; aging: number[]; creditLimit: number; creditDays: number; creditLeft: number | null } };
+
+export default function HomeScreen() {
+  const { c } = useTheme();
   const { account, customer } = useSession();
-  const { data, error, loading, refreshing, reload } = useApi<CustomerHome>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
+  const home = useApi<Home>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
+  const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 2 })}` : null);
+  const cat = useCatalog();
+  const o = home.data?.outstanding;
+
+  // Today's A+ rates: A+ when sold (else the first grade), one denier from each company
+  const grade = cat.data?.grades.includes('A+') ? 'A+' : cat.data?.grades[0];
+  const rates = grade ? (cat.data?.companies ?? []).flatMap((co) => {
+    const d = co.deniers.find((x) => x.grades[grade]);
+    return d ? [{ co: co.name, d: d.name, itemId: d.itemId, rate: d.grades[grade].rate, change: d.grades[grade].change }] : [];
+  }).slice(0, 3) : [];
+  const total = o ? o.aging.reduce((a, b) => a + b, 0) : 0;
   const many = (customer?.accounts.length ?? 0) > 1;
 
   return (
     <Page
-      header={<BrandHeader title={account?.name ?? ''} subtitle={`${greeting()} · ${account?.companyName ?? ''}`}
-        right={many ? <IconButton name="building" label="Switch firm" onPress={() => router.push('/customer/firm')} /> : undefined} />}
-      refreshing={refreshing} onRefresh={reload}>
-      {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
-        <>
-          <Card filled>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Txt size={13} color="t3">{data.outstanding.net < 0 ? 'Your advance with us' : 'Your outstanding'}</Txt>
-                <Txt size={28} lh={34} w={600} num>{rupees(Math.abs(data.outstanding.net))}</Txt>
-                <Txt size={13} color="t2">{data.outstanding.bills ? plural(data.outstanding.bills, 'bill') + ' to pay' : data.outstanding.net > 0 ? 'Earlier balance to pay' : 'Nothing to pay'}{data.lastPayment ? ` · last paid ${date(data.lastPayment.date)}` : ''}</Txt>
-              </View>
-              <Button primary title="Details" onPress={() => router.push('/customer/outstanding')} />
+      header={
+        <Hdr>
+          <Pressable onPress={many ? () => router.push('/customer/firm') : undefined} disabled={!many} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+            <Logo size={36} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt size={15} w={600} numberOfLines={1}>{account?.name}</Txt>
+              <Txt size={12} color="t3" numberOfLines={1}>{[account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
             </View>
-            {(data.outstanding.overdue > 0 || data.outstanding.dueSoon > 0) && (
-              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-                {data.outstanding.overdue > 0 && <Tag tone="red" label={`${lakhs(data.outstanding.overdue)} overdue`} />}
-                {data.outstanding.dueSoon > 0 && <Tag tone="orange" label={`${lakhs(data.outstanding.dueSoon)} due this week`} />}
+          </Pressable>
+          <IB icon="bell" label="Notifications" dim onPress={() => router.navigate('/customer/saudas')} />
+        </Hdr>
+      }
+      gap={20} refreshing={home.refreshing} onRefresh={() => { void home.reload(); void sd.reload(); void cat.reload(); }}>
+      {home.loading && !home.data ? <Loading /> : home.error && !home.data ? <ErrorView error={home.error} onRetry={home.reload} /> : o ? (
+        <Box>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+            <View>
+              <Txt size={13} color="t3">{o.net < 0 ? 'Advance' : 'Outstanding'}</Txt>
+              <Txt size={26} lh={34} w={600} num style={{ letterSpacing: -0.26 }}>{rupees(Math.abs(o.net))} <Txt size={15} w={500} color="t3">{o.net < 0 ? 'Cr' : 'Dr'}</Txt></Txt>
+            </View>
+            {o.overdue > 0 && <T tone="red" label={`${rupees(o.overdue)} overdue`} />}
+          </View>
+          {total > 0 && (
+            <>
+              <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 }} accessibilityRole="image" accessibilityLabel="Outstanding by age">
+                {o.aging.map((v, i) => (v > 0 ? <View key={i} style={{ flex: v / total, backgroundColor: AGING[i].color }} /> : null))}
               </View>
-            )}
-          </Card>
-
+              <View style={{ flexDirection: 'row', columnGap: 16, rowGap: 4, flexWrap: 'wrap' }}>
+                {o.aging.map((v, i) => (v > 0 ? <Dot key={i} color={AGING[i].color}>{AGING[i].label} {rupees(v)}</Dot> : null))}
+              </View>
+            </>
+          )}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Tile label="Today's rates" value={data.rates.count ? plural(data.rates.count, 'rate') : 'Not out yet'} sub={data.rates.date ? `Updated ${date(data.rates.date)}` : 'Check back soon'} onPress={() => router.push('/customer/rates')} />
-            <Tile label="Orders in progress" value={String(data.pendingOrders)} sub="Waiting or not yet dispatched" onPress={() => router.push('/customer/orders')} />
+            <Button primary flex title="Pay dues" onPress={() => router.push('/customer/pay')} />
+            <Button flex title="View ledger" onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'ledger' } })} />
           </View>
-
-          <Button primary title="Place an order" icon="plus" onPress={() => router.push('/customer/order/new')} />
-
-          <View>
-            <SectionHead title="Today's rates" link={data.rates.count ? `All ${data.rates.count}` : undefined} onLink={() => router.push('/customer/rates')} />
-            {data.rates.top.length ? data.rates.top.map((r, i) => (
-              <RateLine key={`${r.itemId}|${r.brandId}|${r.grade}`} r={r} last={i === data.rates.top.length - 1} onPress={() => router.push('/customer/rates')} />
-            )) : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>Today&apos;s rates are not out yet.</Txt>}
-          </View>
-
-          <View>
-            <SectionHead title="Recent orders" link="All orders" onLink={() => router.push('/customer/orders')} />
-            {data.recentOrders.length ? data.recentOrders.map((o, i) => (
-              <OrderLine key={o.id} o={o} last={i === data.recentOrders.length - 1} onPress={() => router.push(`/customer/order/${o.id}`)} />
-            )) : <Empty icon="orders" title="No orders yet" text={`Your orders with ${data.account.companyName} will show here.`} />}
-          </View>
-          {(() => {
-            const toCome = data.recentOrders.filter((o) => ['PENDING_APPROVAL', 'OPEN', 'PARTIAL'].includes(o.status)).reduce((s, o) => s + o.pending, 0);
-            return toCome > 0 ? <Txt size={12} color="t3" center>{kg(toCome)} still to be dispatched on your recent orders</Txt> : null;
-          })()}
-        </>
+          {o.creditLimit > 0 && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
+              <Txt size={12} color="t3">Credit limit {rupees(o.creditLimit)}{o.creditDays ? ` · ${o.creditDays} days` : ''}</Txt>
+              <Txt size={12} w={500} color={(o.creditLeft ?? 0) > 0 ? 'ok' : 'hot'}>{rupees(Math.abs(o.creditLeft ?? 0))} {(o.creditLeft ?? 0) >= 0 ? 'left' : 'over'}</Txt>
+            </View>
+          )}
+        </Box>
       ) : null}
+
+      <View style={{ gap: 4 }}>
+        <Hh title={`Today's ${grade ?? ''} rates`} sub="₹/kg + GST" link="All grades" onLink={() => router.navigate('/customer/rates')} />
+        {cat.loading && !cat.data ? <Loading /> : rates.length ? rates.map((r, i) => (
+          <Pressable key={r.itemId} onPress={() => router.push({ pathname: '/customer/denier', params: { itemId: String(r.itemId), grade } })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: i === rates.length - 1 ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
+            <Lg text={initials(r.co)} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt w={500}>{r.d}</Txt>
+              <Txt size={12} color="t3">{r.co}</Txt>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Txt w={600} num>{r2s(r.rate)}</Txt>
+              <Chg v={r.change} />
+            </View>
+          </Pressable>
+        )) : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>Today&apos;s rates are not out yet.</Txt>}
+      </View>
+
+      <View style={{ gap: 4 }}>
+        <Hh title="Recent saudas" link="View all" onLink={() => router.navigate('/customer/saudas')} />
+        {sd.data?.rows.length ? sd.data.rows.map((s, i) => <SaudaRowView key={s.id} s={s} last={i === sd.data!.rows.length - 1} />)
+          : sd.loading ? <Loading /> : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>No saudas yet. Book one from Yarn rates.</Txt>}
+      </View>
     </Page>
   );
 }

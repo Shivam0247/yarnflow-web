@@ -1,0 +1,248 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Booked.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "order",
+      "title": "Sauda sent",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Catalog.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "order",
+      "title": "Yarn rates · company or denier view, all grades",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Confirm.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "order",
+      "title": "Confirm sauda",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "Home.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "order",
+      "title": "Home",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Invoice.dc.html": {
+      "h": 2140,
+      "is_interactive": true,
+      "page": "saudas",
+      "title": "Sale bill · full tax invoice",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Kyc.dc.html": {
+      "h": 2400,
+      "is_interactive": true,
+      "page": "onboarding",
+      "title": "New customer KYC",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Ledger.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "accounts",
+      "title": "Ledger",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "onboarding",
+      "title": "Login",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Notes.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "accounts",
+      "title": "Debit & credit notes",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Otp.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "onboarding",
+      "title": "Verify OTP",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Outstanding.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "accounts",
+      "title": "Outstanding",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Pay.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "accounts",
+      "title": "Pay · RTGS/NEFT or UPI",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "Product.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "order",
+      "title": "Denier · grade → active lots → kg · counter offer",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Profile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "accounts",
+      "title": "Profile",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Saudas.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "saudas",
+      "title": "My saudas",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "TabBar.dc.html": {
+      "h": 76,
+      "is_interactive": true,
+      "page": "components",
+      "title": "Component · Tab bar",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Track.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "page": "saudas",
+      "title": "Track sauda · part dispatches & bills",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-10-27T09:30:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "order",
+    "view": "canvas"
+  },
+  "notes": {
+    "t_ac": {
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "accounts",
+      "text": "Accounts · ledger, notes, outstanding, pay",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_on": {
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "onboarding",
+      "text": "Login & KYC",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_or": {
+      "kind": "title1",
+      "maxW": 2270,
+      "page": "order",
+      "text": "Book a sauda · company → denier → grade → lot → kg",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t_sa": {
+      "kind": "title1",
+      "maxW": 1330,
+      "page": "saudas",
+      "text": "Saudas, tracking & sale bill",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Otp.dc.html",
+    "Kyc.dc.html",
+    "TabBar.dc.html",
+    "Home.dc.html",
+    "Catalog.dc.html",
+    "Product.dc.html",
+    "Confirm.dc.html",
+    "Booked.dc.html",
+    "Saudas.dc.html",
+    "Track.dc.html",
+    "Invoice.dc.html",
+    "Ledger.dc.html",
+    "Notes.dc.html",
+    "Outstanding.dc.html",
+    "Pay.dc.html",
+    "Profile.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "onboarding",
+      "name": "Login & KYC"
+    },
+    {
+      "id": "order",
+      "name": "Book sauda"
+    },
+    {
+      "id": "saudas",
+      "name": "Saudas & tracking"
+    },
+    {
+      "id": "accounts",
+      "name": "Accounts"
+    },
+    {
+      "id": "components",
+      "name": "Components"
+    }
+  ],
+  "title": "Shree Umiya Yarn · Customer App"
+}

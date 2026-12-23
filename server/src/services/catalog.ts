@@ -1,0 +1,134 @@
+/**
+ * The yarn catalogue the apps are built on (designs: Yarn rates, Denier, Rates & stock, Denier stock):
+ *   company (the item's brand) → denier (the item) → grade → today's rate (latest published Daily Rate List)
+ *   and active lots (stock by lot no.), each with what is reserved (open orders, dispatch schedules) and pending
+ *   (orders waiting for approval).
+ * The Customer app gets rates and lot numbers only; stock figures, buyers and minimum rates are for staff.
+ */
+import { sql } from 'drizzle-orm';
+import type { Tx } from '../db/index.js';
+import * as rates from './dailyRates.js';
+
+type Row = Record<string, unknown>;
+const N = (v: unknown) => Number(v ?? 0) || 0;
+const S = (v: unknown) => String(v ?? '');
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+/** the ERP's lustre codes in the words the designs use ("Semi dull · raw white") */
+const LUSTRE: Record<string, string> = { SD: 'Semi dull', FD: 'Full dull', BR: 'Bright', BRT: 'Bright', TBR: 'Trilobal bright', RW: 'Raw white', DD: 'Dope dyed', BLK: 'Black' };
+export const lustreWords = (code: unknown) => { const c = S(code).trim(); return LUSTRE[c.toUpperCase()] ?? c; };
+
+export type Hold = { so: string; party: string; qty: number };
+export type Lot = { no: string; made: string | null; ageDays: number; total: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
+export type GradeCell = { rate: number; minRate: number | null; change: number | null; lots: Lot[]; free: number; reserved: number; pending: number };
+export type Denier = { itemId: number; name: string; type: string; lustre: string | null; description: string | null; gstRate: number; change: number | null; grades: Record<string, GradeCell> };
+export type Company = { name: string; brandId: number | null; deniers: Denier[] };
+
+/** the grade order of the Grade master (A+, A1, A2 … as kept in the ERP) */
+async function gradeOrder(db: Tx, mcId: number) {
+  const r = await db.execute<{ name: string }>(sql`select name from master_values where company_id = ${mcId} and kind = 'GRADE' and is_active order by id`);
+  return r.rows.map((x) => S(x.name).toUpperCase());
+}
+
+/** every company / denier / grade with today's rate and its lots */
+export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
+  const pub = await rates.published(db, mcId);
+  const items = (await db.execute<Row>(sql`
+    select i.id, i.name, i.description, i.lustre, i.extra, i.gst_rate as "gstRate", i.brand_id as "brandId", b.name as brand
+    from items i left join brands b on b.id = i.brand_id where i.company_id = ${mcId} and i.is_active and i.type <> 'SERVICE'`)).rows;
+  const itemById = new Map(items.map((i) => [Number(i.id), i]));
+  const cos = (await db.execute<{ id: number }>(sql`select id from companies where id = ${mcId} or master_company_id = ${mcId}`)).rows.map((r) => Number(r.id));
+  const coList = sql.raw('(' + cos.join(',') + ')');
+
+  // stock by lot (all companies of the group)
+  const lots = (await db.execute<Row>(sql`
+    select s.item_id as "itemId", upper(coalesce(nullif(s.grade, ''), '')) as grade, coalesce(nullif(s.lot_no, ''), '—') as lot,
+      sum(s.qty_in - s.qty_out) as qty, min(s.date) filter (where s.qty_in > 0) as made
+    from stock_entries s where s.company_id in ${coList}
+    group by 1, 2, 3 having sum(s.qty_in - s.qty_out) > 0.5`)).rows;
+
+  // what is held: open orders / dispatch schedules not yet billed (reserved), orders waiting for approval (pending)
+  const holds = (await db.execute<Row>(sql`
+    select l.item_id as "itemId", upper(coalesce(l.grade, '')) as grade, coalesce(nullif(l.lot_no, ''), '') as lot, v.status, v.number, a.name as party,
+      greatest(l.qty - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
+        where c.source_line_id = l.id and cv.type in ('SALE_BILL','DISPATCH_SCHEDULE') and cv.status <> 'CANCELLED'), 0), 0) as qty
+    from voucher_lines l join vouchers v on v.id = l.voucher_id left join accounts a on a.id = v.party_id
+    where v.company_id in ${coList} and (
+      (v.type = 'SALES_ORDER' and v.status in ('OPEN','PARTIAL','PENDING_APPROVAL')) or (v.type = 'DISPATCH_SCHEDULE' and v.status in ('OPEN','PARTIAL')))`)).rows
+    .filter((h) => N(h.qty) > 0.5);
+
+  const grades = await gradeOrder(db, mcId);
+  const t = today();
+  const age = (d: unknown) => (d ? Math.max(0, Math.round((Date.parse(t) - Date.parse(S(d).slice(0, 10))) / 86_400_000)) : 0);
+
+  // rates: the most exact published line for item / grade (brand lines count when the brand is the item's own)
+  type R = { rate: number; minRate: number | null; change: number | null };
+  const rateOf = new Map<string, R>();
+  const anyGrade = new Map<number, R>();
+  for (const r of pub.rows) {
+    const it = itemById.get(r.itemId);
+    if (!it) continue;
+    if (r.brandId && Number(it.brandId) !== r.brandId) continue;
+    const v = { rate: r.rate, minRate: r.minRate || null, change: r.change };
+    if (r.grade) {
+      const k = `${r.itemId}|${r.grade.toUpperCase()}`;
+      if (!rateOf.has(k) || r.brandId) rateOf.set(k, v);
+    } else if (!anyGrade.has(r.itemId) || r.brandId) anyGrade.set(r.itemId, v);
+  }
+
+  const lotsOf = new Map<string, Lot[]>();
+  for (const l of lots) {
+    const k = `${l.itemId}|${S(l.grade)}`;
+    const mine = holds.filter((h) => Number(h.itemId) === Number(l.itemId) && S(h.grade) === S(l.grade) && S(h.lot) === S(l.lot));
+    const res = mine.filter((h) => h.status !== 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
+    const pend = mine.filter((h) => h.status === 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
+    const total = r2(N(l.qty)), reserved = r2(res.reduce((s, x) => s + x.qty, 0)), pending = r2(pend.reduce((s, x) => s + x.qty, 0));
+    const lot: Lot = { no: S(l.lot), made: l.made ? S(l.made).slice(0, 10) : null, ageDays: age(l.made), total, reserved, pending, free: r2(Math.max(0, total - reserved - pending)), res, pend };
+    lotsOf.set(k, [...(lotsOf.get(k) ?? []), lot]);
+  }
+  for (const v of lotsOf.values()) v.sort((a, b) => a.ageDays - b.ageDays || a.no.localeCompare(b.no));
+
+  const byCo = new Map<string, Company>();
+  for (const it of items) {
+    const id = Number(it.id);
+    const cells: Record<string, GradeCell> = {};
+    const gradesHere = new Set<string>([...rateOf.keys()].filter((k) => k.startsWith(id + '|')).map((k) => k.split('|')[1]));
+    for (const k of lotsOf.keys()) if (k.startsWith(id + '|') && k.split('|')[1]) gradesHere.add(k.split('|')[1]);
+    for (const g of gradesHere) {
+      const r = rateOf.get(`${id}|${g}`) ?? anyGrade.get(id);
+      if (!r) continue; // a grade with stock but no rate today is not offered
+      const ls = lotsOf.get(`${id}|${g}`) ?? [];
+      cells[g] = { rate: r.rate, minRate: r.minRate, change: r.change, lots: ls, free: r2(ls.reduce((s, x) => s + x.free, 0)), reserved: r2(ls.reduce((s, x) => s + x.reserved, 0)), pending: r2(ls.reduce((s, x) => s + x.pending, 0)) };
+    }
+    // a rate for all grades and no stock in any grade: offered as the first grade of the master
+    if (!Object.keys(cells).length && anyGrade.has(id)) {
+      const r = anyGrade.get(id)!;
+      cells[grades[0] ?? 'A+'] = { rate: r.rate, minRate: r.minRate, change: r.change, lots: [], free: 0, reserved: 0, pending: 0 };
+    }
+    if (!Object.keys(cells).length) continue;
+    const coName = S(it.brand) || 'Other';
+    const co = byCo.get(coName) ?? { name: coName, brandId: it.brandId ? Number(it.brandId) : null, deniers: [] };
+    const first = Object.values(cells)[0];
+    co.deniers.push({
+      itemId: id, name: S(it.name), type: [lustreWords(it.lustre), it.extra && (it.extra as Row).shade ? S((it.extra as Row).shade) : 'raw white'].filter(Boolean).join(' · '), lustre: it.lustre ? lustreWords(it.lustre) : null,
+      description: (it.description as string) || null,
+      gstRate: N(it.gstRate), change: first.change, grades: cells
+    });
+    byCo.set(coName, co);
+  }
+  const den = (n: string) => { const m = n.match(/(\d+)\s*\/\s*(\d+)/); return m ? [Number(m[1]), Number(m[2])] : [9999, 9999]; };
+  const companies = [...byCo.values()].map((c) => ({ ...c, deniers: c.deniers.sort((a, b) => den(a.name)[0] - den(b.name)[0] || den(a.name)[1] - den(b.name)[1] || a.name.localeCompare(b.name)) }))
+    .sort((a, b) => b.deniers.length - a.deniers.length || a.name.localeCompare(b.name));
+  const used = new Set(companies.flatMap((c) => c.deniers.flatMap((d) => Object.keys(d.grades))));
+  const gradeList = [...grades.filter((g) => used.has(g)), ...[...used].filter((g) => !grades.includes(g)).sort()];
+
+  if (!opts.staff) {
+    // customers: rates and lot numbers only
+    for (const c of companies) for (const d of c.deniers) for (const g of Object.values(d.grades)) {
+      g.minRate = null; g.free = 0; g.reserved = 0; g.pending = 0;
+      g.lots = g.lots.filter((l) => l.free > 0.5).map((l) => ({ no: l.no, made: l.made, ageDays: l.ageDays, total: 0, reserved: 0, pending: 0, free: 0, res: [], pend: [] }));
+    }
+  }
+  return { date: pub.date, publishedAt: pub.publishedAt, grades: gradeList, companies };
+}

@@ -38,6 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // routes load together on every platform (phones never split them; the web preview matches the phones)
     ['expo-router', { asyncRoutes: { web: false, default: false } }],
     'expo-secure-store',
+    ['expo-image-picker', { photosPermission: 'Choose a photo of your KYC documents (GST certificate, PAN, Aadhaar, cheque).', cameraPermission: 'Take a photo of your KYC documents.', microphonePermission: false }],
     ['expo-notifications', { color: '#EA580C' }],
     ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/brand/splash.png', imageWidth: 96, dark: { backgroundColor: '#141414' } }]
   ],

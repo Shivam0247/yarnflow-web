@@ -1,0 +1,37 @@
+/** Customer app · Delivery addresses (Profile): the party's own address and the delivery parties it has used */
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { qs } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { useApi } from '@/lib/useApi';
+import { useTheme } from '@/theme';
+import { Hdr, IB, T } from '@/ui/d';
+import { Icon } from '@/ui/Icon';
+import { Txt } from '@/ui/kit';
+import { ErrorView, Loading, Page } from '@/ui/layout';
+
+type Addr = { id: number | null; name: string; address: string; own: boolean };
+
+export default function Addresses() {
+  const { c } = useTheme();
+  const { account } = useSession();
+  const { data, error, loading, reload } = useApi<Addr[]>(account ? `/portal/addresses${qs({ accountId: account.id })}` : null);
+  return (
+    <Page header={<Hdr><IB icon="left" label="Back" onPress={() => router.back()} /><View style={{ flex: 1 }}><Txt size={17} w={600}>Delivery addresses</Txt><Txt size={12} color="t3">Choose one on Confirm sauda</Txt></View></Hdr>} gap={10}>
+      {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : (
+        <>
+          {(data ?? []).map((a) => (
+            <View key={String(a.id)} style={{ flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
+              <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}><Icon name="pin" size={16} color={c.t2} /></View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Txt w={600} style={{ flexShrink: 1 }}>{a.own ? 'Registered address' : a.name}</Txt>{a.own ? <T small tone="gray" label="Default" /> : null}</View>
+                <Txt size={13} color="t2">{a.address}</Txt>
+              </View>
+            </View>
+          ))}
+          <Txt size={12} lh={17} color="t3">To add a new delivery address (another unit or a job worker), tell your sales contact — the office adds it as a delivery party.</Txt>
+        </>
+      )}
+    </Page>
+  );
+}

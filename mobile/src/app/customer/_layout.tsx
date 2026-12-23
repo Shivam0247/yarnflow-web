@@ -15,11 +15,15 @@ export default function CustomerLayout() {
       </Stack.Protected>
       <Stack.Protected guard={!!customer}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="order/new" />
-        <Stack.Screen name="order/review" />
-        <Stack.Screen name="order/[id]" />
-        <Stack.Screen name="ledger" />
-        <Stack.Screen name="outstanding" />
+        <Stack.Screen name="denier" />
+        <Stack.Screen name="confirm" />
+        <Stack.Screen name="sent" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="sauda/[id]" />
+        <Stack.Screen name="invoice/[id]" />
+        <Stack.Screen name="pay" />
+        <Stack.Screen name="documents" />
+        <Stack.Screen name="addresses" />
+        <Stack.Screen name="yarns" />
         <Stack.Screen name="firm" options={{ presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>

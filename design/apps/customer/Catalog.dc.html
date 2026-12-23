@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shree Umiya Yarn · Yarn rates</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
+.light{--bg:#FFFFFF;--s1:#F7F7F7;--s2:#F1F1F1;--s3:#E9E9E9;--bd:#ECECEC;--bd2:#DDDDDD;--t1:#171717;--t2:#525252;--t3:#6B6B6B;--ib:#171717;--it:#FFFFFF;color-scheme:light}
+.dark{--bg:#141414;--s1:#1E1E1E;--s2:#262626;--s3:#2E2E2E;--bd:#262626;--bd2:#383838;--t1:#EDEDED;--t2:#B5B5B5;--t3:#8F8F8F;--ib:#F5F5F5;--it:#171717;color-scheme:dark}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+.ib{width:40px;height:40px;border-radius:10px;background:var(--s2);border:0;display:grid;place-items:center;color:var(--t1);flex:none;cursor:pointer;position:relative}
+.badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ib);color:var(--it);font-size:11px;font-weight:600;display:grid;place-items:center;border:2px solid var(--bg)}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--s1);border-radius:10px;padding:3px;gap:2px}
+.seg.s4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.seg button{border:0;background:transparent;height:34px;border-radius:8px;color:var(--t3);font-size:14px;font-weight:500;cursor:pointer}
+.seg button.on{background:var(--bg);color:var(--t1);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.dark .seg button.on{background:var(--s3)}
+.fchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px 0 10px;border-radius:999px;border:0;background:var(--s2);font-size:12px;font-weight:500;cursor:pointer;color:var(--t1)}
+.chip{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--bd);font-size:14px;cursor:pointer;background:var(--bg);color:var(--t2);white-space:nowrap}
+.chip.on{background:var(--ib);border-color:var(--ib);color:var(--it);font-weight:500}
+.sh{display:flex;align-items:center;gap:8px;padding:18px 0 2px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--t3);text-transform:uppercase}
+.sh i{flex:1;height:1px;background:var(--bd)}
+.lg{width:32px;height:32px;border-radius:8px;display:inline-grid;place-items:center;font-size:13px;font-weight:600;background:var(--s2);color:var(--t2);flex:none}
+.card{border:1px solid var(--bd);border-radius:14px;margin-top:10px;overflow:hidden;background:var(--bg)}
+.chd{display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.tt{display:block;font-size:16px;line-height:21px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:block;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--bd)}
+.cell{display:flex;flex-direction:column;gap:1px;padding:8px 10px 10px;border-left:1px solid var(--bd);min-width:0}
+.cell:first-child{border-left:0}
+.cell:hover{background:var(--s1)}
+.cell .gl{font-size:11px;line-height:14px;font-weight:600;color:var(--t3)}
+.cell .gr{font-size:15px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell .gs{font-size:11px;line-height:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cell.na .gr{color:var(--t3);font-weight:500}
+.fl{font-size:13px;font-weight:600;color:var(--t1);margin:0 0 10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 16px;border-radius:10px;border:0;font-size:15px;font-weight:500;cursor:pointer;background:var(--s2);color:var(--t1)}
+.btn.pr{background:var(--ib);color:var(--it)}
+.tg{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);cursor:pointer;text-align:left}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--s3);position:relative;flex:none}
+.sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--ib)}.sw.on i{left:19px;background:var(--it)}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;font-size:11px;font-weight:600;white-space:nowrap}
+.t-o{background:rgba(234,88,12,.12);color:#C2410C}.t-g{background:rgba(22,163,74,.12);color:#15803D}.t-n{background:var(--s2);color:var(--t2)}.t-r{background:rgba(220,38,38,.12);color:#B91C1C}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--t3)}.t2{color:var(--t2)}
+.ok{color:#4ADE80}.light .ok{color:#15803D}
+.warn{color:#FB923C}.light .warn{color:#C2410C}
+.hot{color:#F87171}.light .hot{color:#B91C1C}
+.srch{display:flex;align-items:center;gap:8px;height:42px;padding:0 12px;border-radius:10px;background:var(--s2);color:var(--t3)}
+.srch input{flex:1;min-width:0;border:0;background:transparent;font-size:15px;color:var(--t1);outline:0}
+.pcs{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}
+.pcs::-webkit-scrollbar{display:none}
+.pc{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--bd);background:var(--bg);font-size:14px;font-weight:500;color:var(--t2);cursor:pointer;white-space:nowrap}
+.pc .pn{font-size:12px;font-weight:500;color:var(--t3)}
+.pc.on{background:var(--ib);border-color:var(--ib);color:var(--it)}
+.pc.on .pn{color:var(--it);opacity:.7}
+.gbar{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:10px;margin:0 -16px;padding:10px 16px;border-bottom:1px solid var(--bd)}
+.gbl{font-size:12px;font-weight:600;color:var(--t3);flex:none}
+.gps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.gps::-webkit-scrollbar{display:none}
+.gp{flex:none;height:30px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);font-size:13px;font-weight:600;color:var(--t2);cursor:pointer}
+.gp.on{background:var(--s2);border-color:var(--t1);color:var(--t1);box-shadow:inset 0 0 0 1px var(--t1)}
+.th{display:flex;justify-content:space-between;padding:10px 0 6px;font-size:11px;font-weight:600;color:var(--t3);letter-spacing:.02em;border-bottom:1px solid var(--bd)}
+.tr{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.tr:hover{background:var(--s1)}
+.nm{flex:1;min-width:0}
+.nmt{display:block;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nms{display:block;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.rc{display:flex;flex-direction:column;align-items:flex-end;flex:none}
+.rv{font-size:16px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rv.na{font-size:13px;color:var(--t3);font-weight:400}
+.rs{font-size:12px;line-height:16px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+</style>
+</helmet>
+<div class="{{theme}}" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--bg); color: var(--t1); overflow: hidden; position: relative">
+<header style="padding: 44px 16px 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Yarn rates</h1><div class="muted" style="font-size: 13px">Today, 20-10-2026 · ₹ per kg + GST</div></div>
+<button class="ib" type="button" onClick="{{openSheet}}" aria-label="Filters"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg><sc-if value="{{hasF}}" hint-placeholder-val="{{false}}"><span class="badge">{{fCount}}</span></sc-if></button>
+</div>
+<label class="srch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" value="{{q}}" onChange="{{setQ}}" placeholder="Search denier, e.g. 80/72" aria-label="Search denier"></label>
+<div class="pcs" role="group" aria-label="Choose">
+<sc-for list="{{chips}}" as="p" hint-placeholder-count="5"><button type="button" class="{{p.cls}}" onClick="{{p.pick}}" aria-pressed="{{p.on}}">{{p.l}}<span class="pn">{{p.n}}</span></button></sc-for>
+</div>
+<sc-if value="{{hasF}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{active}}" as="a" hint-placeholder-count="1"><button type="button" class="fchip" onClick="{{a.clear}}" aria-label="Remove filter {{a.l}}">{{a.l}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></sc-for>
+</div>
+</sc-if>
+
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 0 16px 16px; position: relative">
+<div class="gbar">
+<span class="gbl">Grade</span>
+<div class="gps" role="group" aria-label="Grade"><sc-for list="{{gpills}}" as="g" hint-placeholder-count="6"><button type="button" class="{{g.cls}}" onClick="{{g.pick}}" aria-pressed="{{g.on}}">{{g.l}}</button></sc-for></div>
+</div>
+<div class="th"><span>{{colName}}</span><span>{{rateHead}}</span></div>
+<sc-for list="{{rows}}" as="x" hint-placeholder-count="10">
+<a class="tr" href="{{x.h}}">
+<span class="nm"><span class="nmt">{{x.n}}</span><span class="nms"><span class="muted">{{x.sub}} · {{x.more}}</span> <span class="{{x.cc}}">{{x.chg}}</span></span></span>
+<span class="rc"><span class="{{x.rc}}">{{x.r}}</span><span class="{{x.sc}}">{{x.s}}</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--t3)"><path d="m9 18 6-6-6-6"/></svg>
+</a>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><p class="muted" style="text-align: center; margin: 40px 0 0">No denier matches.</p></sc-if>
+
+<p class="muted" style="font-size: 12px; text-align: center; margin: 16px 0 0">{{found}} · tap a denier for all grades and lots</p>
+</main>
+<dc-import name="TabBar" active="rates" hint-size="390px,76px"></dc-import>
+<sc-if value="{{open}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,.4); display: flex; flex-direction: column; justify-content: flex-end; z-index: 5">
+<button type="button" onClick="{{closeSheet}}" aria-label="Close filters" style="flex: 1; border: 0; background: transparent; cursor: pointer"></button>
+<section role="dialog" aria-label="Filters" style="background: var(--bg); border-radius: 20px 20px 0 0; padding: 10px 16px 28px; display: flex; flex-direction: column; gap: 20px">
+<span style="width: 40px; height: 4px; border-radius: 2px; background: var(--bd2); align-self: center"></span>
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 18px; font-weight: 600">Filters</span><button type="button" onClick="{{reset}}" style="border: 0; background: transparent; font-size: 14px; font-weight: 500; color: var(--t2); cursor: pointer; text-decoration: underline; text-underline-offset: 3px">Reset</button></div>
+<div><p class="fl">Yarn type</p><div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{fType}}" as="o" hint-placeholder-count="3"><button type="button" class="{{o.cls}}" onClick="{{o.pick}}" aria-pressed="{{o.on}}">{{o.l}}</button></sc-for></div></div>
+<button type="button" class="btn pr" onClick="{{closeSheet}}">Show {{count}} results</button>
+</section>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'co', co: 'Reliance', den: '80/72 DTY', grade: 'A+', q: '', type: 'All', inStock: false, open: false }; }
+  renderVals() {
+    const inr = (n) => { const s = String(Math.round(n)); const a = s.slice(-3), b = s.slice(0, -3); return (b ? b.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '') + a; };
+    const GR = ['A+', 'A1', 'A2', 'A3', 'PQ', 'CLQ'];
+    const BASE = Date.UTC(2026, 9, 20);
+    const made = (age) => { const d = new Date(BASE - age * 864e5); return String(d.getUTCDate()).padStart(2, '0') + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + d.getUTCFullYear(); };
+    const sumq = (a) => (a || []).reduce((s, x) => s + x[2], 0);
+    const lotFree = (l) => l.tot - sumq(l.res) - sumq(l.pend);
+    const gFree = (gg) => (gg ? gg.lots.reduce((s, l) => s + lotFree(l), 0) : 0);
+    const DATA = [
+      { co: 'Reliance', yarns: [
+        { d: '80/72 DTY', t: 'Semi dull · raw white', ch: 2, g: {
+          'A+': { r: 142, lots: [{ no: 'L-2417', age: 8, tot: 4260, res: [['SO-1043', 'Patel Textiles', 1000]] }, { no: 'L-2421', age: 4, tot: 1800 }] },
+          'A1': { r: 140.5, lots: [{ no: 'L-2398', age: 18, tot: 1140 }, { no: 'L-2402', age: 15, tot: 3880, res: [['SO-1038', 'Patel Textiles', 1000]] }] },
+          'A2': { r: 138, lots: [{ no: 'L-2361', age: 29, tot: 270 }] },
+          'A3': { r: 134, lots: [{ no: 'L-2340', age: 36, tot: 960 }] },
+          'PQ': { r: 129, lots: [{ no: 'L-2388', age: 24, tot: 1300 }] } } },
+        { d: '75/36 FDY', t: 'Semi dull · raw white', ch: 0, g: {
+          'A+': { r: 156, lots: [{ no: 'L-2425', age: 2, tot: 360 }] },
+          'A1': { r: 153, lots: [{ no: 'L-2410', age: 12, tot: 2500, pend: [['SO-1046', 'Radhe Textiles', 1000]] }] },
+          'A2': { r: 148, lots: [], wait: [['SO-1047', 'Ambika Silk Mills', 800], ['SO-1035', 'Radhe Textiles', 500]] },
+          'A3': null } },
+        { d: '150/48 DTY', t: 'Semi dull · raw white', ch: -1, g: {
+          'A+': { r: 127, lots: [{ no: 'L-2408', age: 14, tot: 3400, res: [['SO-1036', 'Jay Bhavani Fab', 1000]] }] },
+          'A1': { r: 125, lots: [{ no: 'L-2390', age: 22, tot: 1800 }] },
+          'A2': { r: 123, lots: [{ no: 'L-2372', age: 41, tot: 600 }] },
+          'A3': { r: 121, lots: [{ no: 'L-2355', age: 79, tot: 450 }] } } }
+      ] },
+      { co: 'Welknown', yarns: [
+        { d: '150/48 DTY', t: 'Semi dull · raw white', ch: -1.5, g: {
+          'A+': { r: 128, lots: [{ no: 'W-1182', age: 10, tot: 2580, pend: [['SO-1045', 'Om Sai Weaving', 1500]] }] },
+          'A1': { r: 126, lots: [{ no: 'W-1185', age: 7, tot: 1880, res: [['SO-1039', 'Shiv Shakti Fabrics', 500]] }, { no: 'W-1188', age: 5, tot: 1200 }] },
+          'A2': { r: 122, lots: [{ no: 'W-1171', age: 33, tot: 900 }] },
+          'A3': null } },
+        { d: '80/72 DTY', t: 'Semi dull · raw white', ch: 0.5, g: {
+          'A+': null,
+          'A1': { r: 137.5, lots: [{ no: 'W-1190', age: 3, tot: 1200 }] },
+          'A2': { r: 134, lots: [{ no: 'W-1176', age: 26, tot: 840 }] },
+          'A3': { r: 131, lots: [{ no: 'W-1160', age: 84, tot: 300 }] } } }
+      ] },
+      { co: 'Durga', yarns: [
+        { d: '300/96 DTY', t: 'Bright · raw white', ch: 0.75, g: {
+          'A+': { r: 121, lots: [{ no: 'D-560', age: 9, tot: 2700, res: [['SO-1040', 'Laxmi Creation', 600]] }, { no: 'D-563', age: 6, tot: 1800 }] },
+          'A1': { r: 119.5, lots: [{ no: 'D-552', age: 16, tot: 4340, pend: [['SO-1044', 'Krishna Textiles', 2000]] }] },
+          'A2': { r: 117, lots: [{ no: 'D-541', age: 31, tot: 1200 }] },
+          'A3': { r: 115, lots: [{ no: 'D-530', age: 92, tot: 720 }] } } },
+        { d: '80/72 DTY', t: 'Black dope dyed', ch: 0, g: {
+          'A+': null,
+          'A1': { r: 137, lots: [{ no: 'D-558', age: 11, tot: 1740 }] },
+          'A2': { r: 133, lots: [{ no: 'D-545', age: 24, tot: 960 }] },
+          'A3': { r: 130, lots: [{ no: 'D-533', age: 65, tot: 480 }] } } }
+      ] }
+    ];
+    const EXTRA = {
+      Reliance: [['50/36 DTY', 'Semi dull · raw white', [168, 165, 161, 0]], ['75/36 DTY', 'Semi dull · raw white', [150, 148, 145, 141]], ['75/72 DTY', 'Semi dull · raw white', [149, 147, 144, 0]], ['100/36 DTY', 'Semi dull · raw white', [138, 136, 133, 130]], ['100/144 DTY', 'Semi dull · raw white', [146, 144, 0, 0]], ['150/144 DTY', 'Semi dull · raw white', [133, 131, 128, 125]], ['200/96 DTY', 'Semi dull · raw white', [125, 123, 120, 0]], ['300/96 DTY', 'Semi dull · raw white', [120, 118.5, 116, 113]], ['450/144 DTY', 'Semi dull · raw white', [118, 116, 0, 0]], ['150/48 FDY', 'Bright · raw white', [132, 130, 127, 0]], ['50/24 FDY', 'Semi dull · raw white', [172, 169, 0, 0]]],
+      Welknown: [['75/36 DTY', 'Semi dull · raw white', [149, 147, 144, 0]], ['100/36 DTY', 'Semi dull · raw white', [137, 135, 132, 129]], ['150/144 DTY', 'Semi dull · raw white', [132, 130, 127, 0]], ['200/96 DTY', 'Semi dull · raw white', [124, 122, 0, 0]], ['300/96 DTY', 'Semi dull · raw white', [119.5, 118, 115, 112]], ['75/36 FDY', 'Semi dull · raw white', [155, 152, 0, 0]], ['150/48 FDY', 'Bright · raw white', [131, 129, 126, 0]]],
+      Durga: [['75/36 DTY', 'Semi dull · raw white', [148, 146, 143, 0]], ['100/36 DTY', 'Semi dull · raw white', [136, 134, 131, 128]], ['150/48 DTY', 'Bright · raw white', [126, 124, 121, 118]], ['150/144 DTY', 'Semi dull · raw white', [131, 129, 0, 0]], ['200/96 DTY', 'Bright · raw white', [123, 121, 118, 0]], ['450/144 DTY', 'Semi dull · raw white', [117, 115, 0, 0]]]
+    };
+    DATA.forEach((c, ci) => {
+      (EXTRA[c.co] || []).forEach((x, i) => {
+        const g = {};
+        GR.slice(0, 4).forEach((gr, gi) => {
+          if (!x[2][gi]) { g[gr] = null; return; }
+          const k = i * 7 + gi * 3 + ci;
+          g[gr] = { r: x[2][gi], lots: (k % 9 === 4) ? [] : [{ no: ({ Reliance: 'L', Welknown: 'W', Durga: 'D' })[c.co] + '-' + ((c.co === 'Reliance' ? 2430 : c.co === 'Welknown' ? 1200 : 570) + i * 6 + gi), age: 3 + (i * 11 + gi * 17 + ci * 5) % 58, tot: 400 + ((i * 37 + gi * 113 + ci * 29) % 28) * 100 }] };
+        });
+        c.yarns.push({ d: x[0], t: x[1], ch: [0, 0.5, -0.5, 1, 0, -1, 0.25][(i + ci) % 7], g });
+      });
+      c.yarns.sort((a, b) => (a.d.split(' ')[1] === b.d.split(' ')[1] ? 0 : a.d.split(' ')[1] === 'DTY' ? -1 : 1) || parseInt(a.d) - parseInt(b.d) || parseInt(a.d.split('/')[1]) - parseInt(b.d.split('/')[1]));
+    });
+    DATA.forEach((c, ci) => c.yarns.forEach((y, i) => {
+      const base = y.g['A3'] || y.g['A2'] || y.g['A1'];
+      const lot = (pre, k) => [{ no: ({ Reliance: 'L', Welknown: 'W', Durga: 'D' })[c.co] + '-' + ((c.co === 'Reliance' ? 2300 : c.co === 'Welknown' ? 1100 : 480) + i * 3 + k), age: 18 + (i * 13 + k * 7) % 40, tot: 300 + ((i * 53 + ci * 17 + k * 11) % 20) * 100 }];
+      if (y.g['PQ'] === undefined) y.g['PQ'] = base && (i + ci) % 4 !== 3 ? { r: base.r - 5, lots: (i + ci) % 5 === 2 ? [] : lot('P', 0) } : null;
+      if (y.g['CLQ'] === undefined) y.g['CLQ'] = base && (i + ci) % 3 !== 1 ? { r: base.r - 11, lots: lot('C', 1) } : null;
+    }));
+
+    const SALES = false, LINK = 'Product.dc.html';
+    const st = this.state;
+    const q = (st.q || '').trim().toLowerCase();
+    const typeOk = (y) => st.type === 'All' || y.d.endsWith(st.type);
+    const stockOk = (y) => !st.inStock || gFree(y.g[GR.includes(st.grade) ? st.grade : GR[0]]) > 0;
+    const grade = GR.includes(st.grade) ? st.grade : GR[0];
+    const row = (co, y, byDen) => {
+      const gg = y.g[grade], f = gFree(gg);
+      return {
+        n: byDen ? co : y.d, sub: y.t.split(' · ')[0],
+        chg: y.ch > 0 ? '▲ ' + y.ch.toFixed(2) : y.ch < 0 ? '▼ ' + Math.abs(y.ch).toFixed(2) : '',
+        cc: y.ch > 0 ? 'ok' : 'hot', h: LINK,
+        r: gg ? '₹ ' + gg.r.toFixed(2) : 'Not in ' + grade, rc: gg ? 'rv' : 'rv na',
+        s: gg && SALES ? (f > 0 ? inr(f) + ' kg free' : 'No stock') : '', sc: 'rs ' + (f <= 0 ? 'muted' : f < 500 ? 'warn' : 'ok'),
+        more: (GR.filter((g) => y.g[g]).length) + ' grades', has: !!gg
+      };
+    };
+    const allDen = [];
+    DATA.forEach((c) => c.yarns.forEach((y) => { if (!allDen.includes(y.d)) allDen.push(y.d); }));
+    allDen.sort((a, b) => (a.split(' ')[1] === b.split(' ')[1] ? 0 : a.split(' ')[1] === 'DTY' ? -1 : 1) || parseInt(a) - parseInt(b) || parseInt(a.split('/')[1]) - parseInt(b.split('/')[1]));
+    let chips, rows, colName, found;
+    if (st.view === 'co') {
+      const co = DATA.find((c) => c.co === st.co) || DATA[0];
+      chips = DATA.map((c) => ({ l: c.co, n: String(c.yarns.length), cls: c.co === co.co ? 'pc on' : 'pc', on: c.co === co.co ? 'true' : 'false', pick: () => this.setState({ co: c.co }) }));
+      rows = co.yarns.filter((y) => typeOk(y) && stockOk(y) && (!q || y.d.toLowerCase().includes(q))).map((y) => row(co.co, y, false));
+      colName = co.co + ' · ' + rows.length + ' deniers';
+      found = rows.length + ' of ' + co.yarns.length + ' deniers';
+    } else {
+      const dens = allDen.filter((d) => (st.type === 'All' || d.endsWith(st.type)) && (!q || d.toLowerCase().includes(q)));
+      const den = dens.includes(st.den) ? st.den : (dens[0] || '');
+      chips = dens.map((d) => { const n = DATA.filter((c) => c.yarns.some((y) => y.d === d)).length; return { l: d, n: String(n), cls: d === den ? 'pc on' : 'pc', on: d === den ? 'true' : 'false', pick: () => this.setState({ den: d }) }; });
+      rows = [];
+      DATA.forEach((c) => c.yarns.forEach((y) => { if (y.d === den && stockOk(y)) rows.push(row(c.co, y, true)); }));
+      colName = den + ' · ' + rows.length + (rows.length === 1 ? ' company' : ' companies');
+      found = rows.length + (rows.length === 1 ? ' company' : ' companies') + ' make ' + den;
+    }
+    const opt = (key, list) => list.map((l) => ({ l, on: st[key] === l ? 'true' : 'false', cls: st[key] === l ? 'chip on' : 'chip', pick: () => this.setState({ [key]: l }) }));
+    const active = [];
+    if (st.type !== 'All') active.push({ l: st.type, clear: () => this.setState({ type: 'All' }) });
+    if (st.inStock) active.push({ l: 'In stock', clear: () => this.setState({ inStock: false }) });
+    const listVals = {
+      chips, rows, colName, grade, rateHead: '₹/kg · ' + grade,
+      gpills: GR.map((g) => ({ l: g, cls: g === grade ? 'gp on' : 'gp', on: g === grade ? 'true' : 'false', pick: () => this.setState({ grade: g }) })), found, empty: rows.length === 0, q: st.q || '',
+      setQ: (e) => this.setState({ q: String(e.target.value) }),
+      views: [['co', 'By company'], ['den', 'By denier']].map(([k, l]) => ({ l, on: st.view === k ? 'true' : 'false', cls: st.view === k ? 'on' : '', pick: () => this.setState({ view: k }) })),
+      open: st.open, openSheet: () => this.setState({ open: true }), closeSheet: () => this.setState({ open: false }),
+      reset: () => this.setState({ type: 'All', inStock: false }),
+      active, hasF: active.length > 0, fCount: active.length, count: rows.length,
+      fType: opt('type', ['All', 'DTY', 'FDY']),
+      inStockOn: st.inStock ? 'true' : 'false', swCls: st.inStock ? 'sw on' : 'sw', toggleStock: () => this.setState({ inStock: !st.inStock })
+    };
+
+    return Object.assign({ theme: this.props.theme ?? 'light' }, listVals);
+  }
+}
+</script>
+</body>
+</html>
