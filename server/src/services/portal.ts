@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/index.js';
-import { badRequest, conflict, forbidden, notFound, unauthorized, unprocessable } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound, unauthorized, unprocessable, AppError } from '../lib/errors.js';
 import { periodOf, type Ctx } from './context.js';
 import * as docs from './documents.js';
 import * as rep from './reports.js';
@@ -45,21 +45,40 @@ export async function accountsOf(db: Tx, mobile: string) {
       where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' and (${m} = any(party_mobiles(a)) or (is_app_group(g) and ${m} = any(mobiles_of(g.phone))))
     )
     select a.id, a.name, a.company_id as "mcId", a.city, a.gstin, a.credit_limit as "creditLimit", a.credit_days as "creditDays", a.status,
-      c.name as "companyName", case when is_app_group(g) then g.id end as "groupId", case when is_app_group(g) then g.name end as "groupName"
+      c.name as "companyName", case when is_app_group(g) then g.id end as "groupId", case when is_app_group(g) then g.name end as "groupName",
+      coalesce(g.is_blocked, false) as "groupBlocked"
     from accounts a join companies c on c.id = a.company_id left join persons g on g.id = a.party_group_id
     where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
       and (a.id in (select id from hit where gid is null) or (is_app_group(g) and g.id in (select gid from hit where gid is not null)))
     order by g.name nulls last, a.name`)).rows.map((r) => ({ id: Number(r.id), name: S(r.name), mcId: Number(r.mcId), city: r.city ?? null, gstin: r.gstin ?? null,
       creditLimit: N(r.creditLimit), creditDays: N(r.creditDays), status: S(r.status), companyName: S(r.companyName),
-      groupId: r.groupId ? Number(r.groupId) : null, groupName: (r.groupName as string) || null }));
+      groupId: r.groupId ? Number(r.groupId) : null, groupName: (r.groupName as string) || null, groupBlocked: !!r.groupBlocked }));
   // one number, one owner: a number typed on firms of different owners (a broker's, an accountant's, our own office's)
   // would show one customer's accounts to another, so it does not sign in until the party master is corrected
   // (ERP list: /api/portal-access/shared-numbers)
   const owners = new Set(list.map((a) => (a.groupId ? `g${a.groupId}` : `p${a.id}`)));
   // every party group that has this number counts, even one with no firms yet: the number must be in no other group
   for (const g of (await db.execute<Row>(sql`select g.id from persons g where is_app_group(g) and ${m} = any(mobiles_of(g.phone))`)).rows) owners.add(`g${g.id}`);
-  if (owners.size > 1 && list.length) throw forbidden(SHARED_NUMBER);
-  return list;
+  if (owners.size > 1 && list.length) throw new AppError(403, 'SHARED_NUMBER', SHARED_NUMBER);
+  // a blocked firm (Party Master status Blocked), or every firm of a blocked party group, is not in the app at all:
+  // no sign-in, no screens, no orders; a number whose firms are all blocked is told so
+  const open = list.filter((a) => a.status !== 'BLOCKED' && !a.groupBlocked).map(({ groupBlocked: _b, ...a }) => a);
+  if (list.length && !open.length) throw new AppError(403, 'ACCOUNT_BLOCKED', BLOCKED);
+  return open;
+}
+export const BLOCKED = 'Your account is blocked. Please call our office';
+/**
+ * Why a firm may not book or have an order approved from the apps: the firm is blocked, or its party group is
+ * (a firm on hold may sign in and see its accounts, but not order)
+ */
+export async function orderBlock(db: Tx, partyId: number) {
+  const r = (await db.execute<Row>(sql`select a.name, a.status, g.name as grp, coalesce(g.is_blocked, false) as gb
+    from accounts a left join persons g on g.id = a.party_group_id where a.id = ${partyId}`)).rows[0];
+  if (!r) return null;
+  if (r.gb) return `Party group ${S(r.grp)} is blocked: no orders for ${S(r.name)}`;
+  if (r.status === 'BLOCKED') return `${S(r.name)} is blocked: no orders`;
+  if (r.status === 'ON_HOLD') return `${S(r.name)} is on hold: no orders`;
+  return null;
 }
 export const SHARED_NUMBER = 'This number is saved on more than one party group or firm in our records, so it cannot be used to log in. Please call our office to correct it.';
 export type PortalAccount = Awaited<ReturnType<typeof accountsOf>>[number];
@@ -90,7 +109,7 @@ export async function lookupFirm(db: Tx, raw: unknown, ip: string) {
   recent.push(now);
   lookups.set(ip, recent);
   if (lookups.size > 5000) for (const [k, v] of lookups) if (!v.some((t) => now - t < 600_000)) lookups.delete(k);
-  const list = (await accountsOf(db, mobile)).filter((a) => a.status !== 'BLOCKED');
+  const list = await accountsOf(db, mobile);
   if (!list.length) throw notFound('This number is not registered with us');
   // a party group's number: the group's name and how many firms (the login screen shows "Kanvi Corporation · 2 firms")
   const groups = new Set(list.map((a) => a.groupId));
@@ -129,7 +148,6 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
   const { mobile, channel } = z.object({ mobile: MOBILE, channel: z.enum(['sms', 'whatsapp']).default('whatsapp') }).parse(raw);
   const list = await accountsOf(db, mobile);
   if (!list.length) throw notFound('This mobile number is not registered with us. Use "Open an account", or ask your sales person to add it to your firm');
-  if (list.every((a) => a.status === 'BLOCKED')) throw forbidden('Your account is blocked. Please call our office');
   const recent = (await db.execute<{ n: number; last: string | null }>(sql`
     select count(*)::int as n, max(created_at)::text as last from portal_otps where mobile = ${mobile} and created_at > now() - interval '1 hour'`)).rows[0];
   if (N(recent.n) >= 5) throw conflict('Too many codes asked for. Please try again after an hour');
@@ -336,7 +354,7 @@ export async function home(db: Tx, acc: PortalAccount) {
 
 /** All firms: every firm of the signed-in mobile with what it owes, and the totals (Home › Your firms, Accounts › All firms) */
 export async function firms(db: Tx, mobile: string) {
-  const list = (await accountsOf(db, mobile)).filter((a) => a.status !== 'BLOCKED');
+  const list = await accountsOf(db, mobile);
   const rows = await Promise.all(list.map(async (a) => {
     const os = await outstanding(db, a);
     const saudas = N((await db.execute<{ n: number }>(sql`select count(*)::int as n from vouchers where party_id = ${a.id} and type = 'SALES_ORDER' and status in ('PENDING_APPROVAL','OPEN','PARTIAL')`)).rows[0]?.n);

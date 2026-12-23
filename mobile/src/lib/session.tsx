@@ -24,7 +24,10 @@ type Ctx = {
   selectAccount: (id: number) => Promise<void>;
   signInSales: (token: string, user: StaffUser) => Promise<void>;
   selectCompany: (id: number) => Promise<void>;
-  signOut: () => Promise<void>;
+  signOut: (reason?: string) => Promise<void>;
+  /** why the app signed out by itself (the firm was blocked …), shown once on the login screen */
+  signedOutReason: string | null;
+  clearSignedOutReason: () => void;
 };
 const SessionCtx = createContext<Ctx | null>(null);
 const KEY = VARIANT === 'sales' ? 'yf.sales.session' : 'yf.customer.session';
@@ -40,6 +43,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [customer, setCustomer] = useState<CustomerState | null>(null);
   const [sales, setSales] = useState<SalesState | null>(null);
+  const [signedOutReason, setSignedOutReason] = useState<string | null>(null);
+  const clearSignedOutReason = useCallback(() => setSignedOutReason(null), []);
 
   const apply = useCallback((c: CustomerState | null, s: SalesState | null) => {
     setCustomer(c);
@@ -47,7 +52,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setAuth(c ? { token: c.token } : s ? { token: s.token, companyId: s.companyId, fyId: s.fyId } : { token: null });
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (reason?: string) => {
+    setSignedOutReason(reason ?? null);
     await unregisterPush();
     apply(null, null);
     await setJson(KEY, null);
@@ -55,7 +61,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // start-up: the saved sign-in, checked with the server (firms / companies may have changed since)
   useEffect(() => {
-    setOnUnauthorized(() => { void signOut(); });
+    setOnUnauthorized((reason) => { void signOut(reason); });
     void (async () => {
       const saved = await getJson<CustomerState & SalesState>(KEY);
       if (saved?.token) {
@@ -67,7 +73,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             const next = { ...saved, accounts: me.accounts, accountId };
             apply(next, null);
             await setJson(KEY, next);
-          } catch (e) { if (e instanceof ApiError && e.status === 401) await signOut(); }
+          } catch (e) {
+            if (e instanceof ApiError && e.status === 401) await signOut();
+            else if (e instanceof ApiError && (e.code === 'ACCOUNT_BLOCKED' || e.code === 'SHARED_NUMBER')) await signOut(e.message);
+          }
         } else if (VARIANT === 'sales' && saved.user) {
           apply(null, saved);
           try {
@@ -86,6 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [apply, signOut]);
 
   const signInCustomer = useCallback(async (token: string, mobile: string, accounts: PortalAccount[]) => {
+    setSignedOutReason(null);
     const c = { token, mobile, accounts, accountId: accounts[0]?.id ?? 0 };
     apply(c, null);
     await setJson(KEY, c);
@@ -119,8 +129,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ready, customer, sales,
     account: customer?.accounts.find((a) => a.id === customer.accountId) ?? null,
     company: sales?.user.companies.find((c) => c.id === sales.companyId) ?? null,
-    signInCustomer, selectAccount, signInSales, selectCompany, signOut
-  }), [ready, customer, sales, signInCustomer, selectAccount, signInSales, selectCompany, signOut]);
+    signInCustomer, selectAccount, signInSales, selectCompany, signOut, signedOutReason, clearSignedOutReason
+  }), [ready, customer, sales, signInCustomer, selectAccount, signInSales, selectCompany, signOut, signedOutReason, clearSignedOutReason]);
 
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
 }

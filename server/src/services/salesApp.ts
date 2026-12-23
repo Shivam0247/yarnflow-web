@@ -14,6 +14,7 @@ import type { Ctx } from './context.js';
 import * as docs from './documents.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
+import { orderBlock } from './portal.js';
 import { TYPES } from './types.js';
 
 type Row = Record<string, unknown>;
@@ -167,10 +168,18 @@ export async function review(ctx: Ctx, id: number) {
   };
 }
 
+/** a blocked firm's (or blocked party group's) order is not approved from the apps; it can still be rejected */
+export async function noOrderIfBlocked(ctx: Ctx, orderId: number) {
+  const v = (await ctx.db.execute<Row>(sql`select party_id from vouchers where id = ${orderId} and company_id = ${ctx.companyId}`)).rows[0];
+  const stop = v ? await orderBlock(ctx.db as never, Number(v.party_id)) : null;
+  if (stop) throw unprocessable(stop);
+}
+
 /** approve or reject from the app (the same rules as Sales Order Apporval in the ERP; a reject needs a reason) */
 export async function decide(ctx: Ctx, id: number, raw: unknown) {
   const b = z.object({ action: z.enum(['approve', 'reject']), reason: z.string().trim().max(240).optional() }).parse(raw);
   if (b.action === 'reject' && !b.reason) throw unprocessable('Give a reason for rejecting');
+  if (b.action === 'approve') await noOrderIfBlocked(ctx, id);
   await docs.docAction(ctx, TYPES.SALES_ORDER, id, b.action, b.reason);
   return { id, status: b.action === 'approve' ? 'OPEN' : 'REJECTED' };
 }
@@ -220,6 +229,8 @@ export async function book(ctx: Ctx, raw: unknown) {
   const acc = (await ctx.db.execute<Row>(sql`select id, credit_days, kind from accounts where id = ${b.partyId} and company_id = ${ctx.mcId}`)).rows[0];
   if (!acc) throw notFound('Party');
   if (acc.kind !== 'CUSTOMER') throw badRequest('Choose a customer');
+  const stop = await orderBlock(ctx.db as never, b.partyId);
+  if (stop) throw unprocessable(stop);
   const person = await personOf(ctx);
   const lines = [];
   let belowFloor = false;

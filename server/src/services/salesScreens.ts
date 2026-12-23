@@ -17,7 +17,7 @@ import { customerMobiles, notify } from './push.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
 import { rightsOf } from './rights.js';
-import { personOf } from './salesApp.js';
+import { noOrderIfBlocked, personOf } from './salesApp.js';
 import * as share from './share.js';
 import { TYPES } from './types.js';
 
@@ -187,6 +187,7 @@ export async function decide(ctx: Ctx, id: number, raw: unknown) {
   if (!card) throw notFound('Order');
   if (card.status !== 'PENDING_APPROVAL') throw conflict(`${card.number} is not waiting for approval`);
   if (card.counterRate) throw conflict(`${card.number} has your rate of ₹ ${card.counterRate.toFixed(2)} with the customer`);
+  if (b.action !== 'reject') await noOrderIfBlocked(ctx, id);
   const me = S((await ctx.db.execute<Row>(sql`select name from users where id = ${ctx.userId}`)).rows[0]?.name);
   if (b.action === 'counter') {
     if (!b.rate) throw unprocessable('Enter your rate');
@@ -534,6 +535,7 @@ export async function answerCounter(ctxOfOrder: Ctx, id: number, accept: boolean
   if (!v) throw notFound('Order');
   const x = (v.extra ?? {}) as Record<string, string>;
   if (v.status !== 'PENDING_APPROVAL' || !x.counterRate) throw conflict('There is no new rate waiting on this sauda');
+  if (accept) await noOrderIfBlocked(ctxOfOrder, id);
   const rate = N(x.counterRate);
   const by = N(x.counterBy);
   const clear = sql`update vouchers set extra = (coalesce(extra, '{}'::jsonb) - 'counterRate' - 'counterBy' - 'counterAt') || ${JSON.stringify({ counterAnswer: accept ? 'ACCEPTED' : 'DECLINED', counterAnsweredRate: x.counterRate })}::jsonb where id = ${id}`;

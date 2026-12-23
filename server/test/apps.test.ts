@@ -386,6 +386,37 @@ describe('party groups: one owner, several firms', () => {
     await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
     expect((await anon.post('/portal/otp', { mobile: GMOB })).status).toBe(200);
   });
+  it('a blocked party group or a blocked firm is out of the apps: no sign-in, no screens, no orders', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const ask = async () => { await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`); return anon.post('/portal/otp', { mobile: GMOB }); };
+    const pend = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 100, rate: 1 }] }));
+    await w.db.execute(sql`update vouchers set status = 'PENDING_APPROVAL' where id = ${pend.id}`);
+    // the group is blocked: its number does not sign in, a firm's number signed in already is shut out, no booking, no approving
+    await w.db.execute(sql`update persons set is_blocked = true where id = ${gid}`);
+    const r = await ask();
+    expect(r.status).toBe(403);
+    expect(JSON.stringify(r.body)).toMatch(/blocked/);
+    expect((await anon.post('/portal/lookup', { mobile: GMOB })).status).toBe(403);
+    expect((await cust.get('/portal/home?accountId=' + w.customer.id)).status).toBe(403);
+    const bk = await w.api.post('/sales-app/book', { partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 100 }] });
+    expect(bk.status).toBe(422);
+    expect(JSON.stringify(bk.body)).toMatch(/Party group Kanvi Group is blocked/);
+    expect((await w.api.post(`/sales-app/review/${pend.id}/decide`, { action: 'approve' })).status).toBe(422);
+    expect((await w.api.post(`/sales-app/review/${pend.id}/decide`, { action: 'counter', rate: 2 })).status).toBe(422);
+    await w.db.execute(sql`update persons set is_blocked = false where id = ${gid}`);
+    // one firm of the group is blocked: the group signs in to the other firm only, and the blocked one is refused
+    await w.db.execute(sql`update accounts set status = 'BLOCKED' where id = ${w.outCustomer.id}`);
+    expect((await ask()).status).toBe(200);
+    expect((await cust.ok(cust.get('/portal/firms'))).firms.map((x: any) => x.id)).toEqual([w.customer.id]);
+    expect((await cust.get('/portal/home?accountId=' + w.outCustomer.id)).status).toBe(403);
+    expect((await w.api.post('/sales-app/book', { partyId: w.outCustomer.id, lines: [{ itemId: w.item.id, qty: 100 }] })).status).toBe(422);
+    // every firm blocked: the number is told it is blocked
+    await w.db.execute(sql`update accounts set status = 'BLOCKED' where id = ${w.customer.id}`);
+    expect((await ask()).status).toBe(403);
+    await w.db.execute(sql`update accounts set status = 'ACTIVE' where id in (${w.customer.id}, ${w.outCustomer.id})`);
+    await w.api.ok(w.api.post(`/sales-app/review/${pend.id}/decide`, { action: 'reject', reason: 'test' }));
+  });
   it('shows the group in the Sales app, and numbers shared by different owners to the office', async () => {
     const c = await w.api.ok(w.api.get('/sales-app/customers'));
     const grp = c.groups.find((x: any) => x.id === gid);

@@ -1,11 +1,20 @@
 /** Customer app: sign-in screens when signed out, everything else only when signed in. */
-import { Stack } from 'expo-router';
+import { router, Stack, useSegments } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/theme';
 
 export default function CustomerLayout() {
-  const { customer } = useSession();
+  const { customer, signedOutReason } = useSession();
+  const seg = useSegments() as string[];
   const { c } = useTheme();
+  // signed out (by the user, or by the app because the firm / party group was blocked): always to Log in,
+  // where the reason shows, not to whichever signed-out screen comes first
+  const was = useRef(!!customer);
+  useEffect(() => {
+    if (!customer && (was.current || (signedOutReason && seg[1] !== 'login'))) router.replace('/customer/login');
+    was.current = !!customer;
+  }, [customer, signedOutReason, seg]);
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }}>
       <Stack.Protected guard={!customer}>

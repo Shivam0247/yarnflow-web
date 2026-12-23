@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
 import { COMPANY_LEGAL, COMPANY_NAME } from '@/lib/config';
+import { useSession } from '@/lib/session';
 import { useTheme } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Button, Input, Logo, Txt } from '@/ui/kit';
@@ -17,7 +18,9 @@ export default function Login() {
   const ins = useSafeAreaInsets();
   const [mobile, setMobile] = useState('');
   const [busy, setBusy] = useState<false | 'sms' | 'whatsapp'>(false);
-  const [error, setError] = useState<string | null>(null);
+  // signed out by the app itself (the firm or its party group was blocked): the reason shows until they type
+  const { signedOutReason, clearSignedOutReason } = useSession();
+  const [error, setError] = useState<string | null>(signedOutReason);
   const digits = mobile.replace(/\D/g, '');
   const valid = /^[6-9]\d{9}$/.test(digits);
 
@@ -71,7 +74,7 @@ export default function Login() {
             accessibilityLabelledBy="mobLabel"
             accessibilityLabel="Mobile number"
             value={mobile}
-            onChangeText={(t) => { setError(null); const d = t.replace(/\D/g, '').slice(0, 10); setMobile(d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d); }}
+            onChangeText={(t) => { setError(null); clearSignedOutReason(); const d = t.replace(/\D/g, '').slice(0, 10); setMobile(d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d); }}
             keyboardType="number-pad" inputMode="numeric" textContentType="telephoneNumber" autoComplete="tel"
             placeholder="98250 47312" maxLength={11} returnKeyType="send" onSubmitEditing={() => void send('sms')}
             invalid={!!error} style={{ flex: 1, letterSpacing: 0.32 }} autoFocus

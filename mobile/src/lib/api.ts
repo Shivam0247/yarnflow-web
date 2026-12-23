@@ -12,12 +12,14 @@ export class ApiError extends Error {
 
 type Auth = { token: string | null; companyId?: number | null; fyId?: number | null };
 let auth: Auth = { token: null };
-let onUnauthorized: (() => void) | null = null;
+let onUnauthorized: ((reason?: string) => void) | null = null;
+/** the server's answers that end a customer's sign-in for good: the firm / party group is blocked, or the number is shared */
+const SIGN_OUT_CODES = ['ACCOUNT_BLOCKED', 'SHARED_NUMBER'];
 
 /** set by the session: every request carries this sign-in */
 export const setAuth = (a: Auth) => { auth = a; };
 /** called when the server says the sign-in is no longer valid (signed out elsewhere, user disabled, expired) */
-export const setOnUnauthorized = (fn: (() => void) | null) => { onUnauthorized = fn; };
+export const setOnUnauthorized = (fn: ((reason?: string) => void) | null) => { onUnauthorized = fn; };
 export const authHeaders = (): Record<string, string> => ({
   ...(auth.token ? { authorization: `Bearer ${auth.token}` } : {}),
   ...(auth.companyId ? { 'x-company-id': String(auth.companyId) } : {}),
@@ -51,6 +53,7 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path
     // validation: the field's own message reads better than "lines.0.qty: …"
     const msg = err?.fields?.[0]?.message || err?.message || (res.status >= 500 ? 'Something went wrong on the server. Please try again.' : `Request failed (${res.status})`);
     if (res.status === 401 && auth.token) onUnauthorized?.();
+    else if (res.status === 403 && auth.token && err?.code && SIGN_OUT_CODES.includes(err.code)) onUnauthorized?.(msg);
     throw new ApiError(res.status, msg, err?.code);
   }
   return data as T;
