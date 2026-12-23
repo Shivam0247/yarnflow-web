@@ -130,7 +130,9 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
     const l = await portal.ledger(db, acc, { from: day(qq.from) ?? undefined, to: day(qq.to) ?? undefined });
     const make = pdfMakerOf();
     if (!make) throw conflict('Statements are not available on this server right now');
-    const p = new URLSearchParams({ format: 'Account Multiple Ledger Details', from: String(l.from), to: String(l.to), companies: String(l.companyId), accounts: String(acc.id) });
+    // every company of the group the firm deals with, in one statement (the print shows the company of each entry)
+    const cos = (await portal.firmCompanies(db, acc)).map((c) => c.id);
+    const p = new URLSearchParams({ format: 'Account Multiple Ledger Details', from: String(l.from), to: String(l.to), companies: cos.join(','), accounts: String(acc.id) });
     const pdf = await make(`/print/ledgers?${p}`, l.companyId);
     reply.header('content-type', 'application/pdf').header('content-disposition', `inline; filename="statement-${l.from}-${l.to}.pdf"`);
     return reply.send(pdf);

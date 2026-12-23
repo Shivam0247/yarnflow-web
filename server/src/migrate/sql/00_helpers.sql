@@ -3,13 +3,14 @@
 CREATE SCHEMA IF NOT EXISTS mig;
 
 -- exact decimal from the exported text ('' / NULL -> NULL, '1E-05' -> 0.00001)
+-- (the old software sometimes kept the word "Null" in a number column: SalesMst.Sal_NoParcel)
 CREATE OR REPLACE FUNCTION mig.num(t text) RETURNS numeric LANGUAGE sql IMMUTABLE AS $$
-  SELECT CASE WHEN t IS NULL OR btrim(t) = '' THEN NULL ELSE btrim(t)::numeric END $$;
+  SELECT CASE WHEN t IS NULL OR btrim(t) = '' OR upper(btrim(t)) = 'NULL' THEN NULL ELSE btrim(t)::numeric END $$;
 -- same, but 0 instead of NULL (for NOT NULL amount columns; the archive still has the original)
 CREATE OR REPLACE FUNCTION mig.num0(t text) RETURNS numeric LANGUAGE sql IMMUTABLE AS $$
   SELECT coalesce(mig.num(t), 0) $$;
 CREATE OR REPLACE FUNCTION mig.int(t text) RETURNS integer LANGUAGE sql IMMUTABLE AS $$
-  SELECT CASE WHEN t IS NULL OR btrim(t) = '' THEN NULL ELSE trunc(btrim(t)::numeric)::integer END $$;
+  SELECT CASE WHEN t IS NULL OR btrim(t) = '' OR upper(btrim(t)) = 'NULL' THEN NULL ELSE trunc(btrim(t)::numeric)::integer END $$;
 -- 'yyyy-mm-dd hh:mm:ss.fff' -> date (calendar date exactly as stored)
 CREATE OR REPLACE FUNCTION mig.d(t text) RETURNS date LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN t IS NULL OR btrim(t) = '' THEN NULL ELSE left(btrim(t), 10)::date END $$;

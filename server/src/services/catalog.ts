@@ -116,13 +116,26 @@ export async function stockByLot(db: Tx, mcId: number) {
     from stock_entries s where s.company_id in ${coList}
     group by 1, 2, 3 having sum(s.qty_in - s.qty_out) > 0.5`)).rows;
 
-  // what is held: open orders / dispatch schedules not yet billed (reserved), orders waiting for approval (pending)
+  // what is held: open orders / dispatch schedules not yet billed (reserved), orders waiting for approval (pending).
+  // A schedule holds what is not yet billed from it (bills point at the schedule line); an order holds what is neither
+  // billed (bill lines carry the order line) nor on one of its open schedules — so nothing is held twice. A schedule
+  // made here points at the order line; the old software's names the order (orderCode) with the yarn.
   const holds = (await db.execute<Row>(sql`
+    with sched as (
+      select d.id, d.qty, d.order_line_id, d.item_id, d.extra->>'orderCode' as "orderCode", dv.company_id,
+        greatest(d.qty - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
+          where c.source_line_id = d.id and cv.type = 'SALE_BILL' and cv.status <> 'CANCELLED'), 0), 0) as open
+      from voucher_lines d join vouchers dv on dv.id = d.voucher_id
+      where dv.company_id in ${coList} and dv.type = 'DISPATCH_SCHEDULE' and dv.status in ('OPEN','PARTIAL') and coalesce(d.line_status, '') <> 'CLOSED')
     select l.item_id as "itemId", upper(coalesce(l.grade, '')) as grade, coalesce(nullif(l.lot_no, ''), '') as lot, v.id as "voucherId", v.type, v.status, v.number, a.name as party,
-      greatest(l.qty - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
-        where c.source_line_id = l.id and cv.type in ('SALE_BILL','DISPATCH_SCHEDULE') and cv.status <> 'CANCELLED'), 0), 0) as qty
+      case when v.type = 'DISPATCH_SCHEDULE' then (select open from sched where sched.id = l.id)
+      else greatest(l.qty
+        - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
+            where c.order_line_id = l.id and cv.type = 'SALE_BILL' and cv.status <> 'CANCELLED'), 0)
+        - coalesce((select sum(open) from sched where sched.order_line_id = l.id
+            or (sched.order_line_id is null and v.legacy_code is not null and sched."orderCode" = v.legacy_code and sched.company_id = v.company_id and sched.item_id = l.item_id)), 0), 0) end as qty
     from voucher_lines l join vouchers v on v.id = l.voucher_id left join accounts a on a.id = v.party_id
-    where v.company_id in ${coList} and (
+    where v.company_id in ${coList} and coalesce(l.line_status, '') <> 'CLOSED' and (
       (v.type = 'SALES_ORDER' and v.status in ('OPEN','PARTIAL','PENDING_APPROVAL')) or (v.type = 'DISPATCH_SCHEDULE' and v.status in ('OPEN','PARTIAL')))`)).rows
     .filter((h) => N(h.qty) > 0.5);
 

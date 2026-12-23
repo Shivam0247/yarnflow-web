@@ -1,6 +1,7 @@
 /** Dates travel as 'YYYY-MM-DD' strings everywhere (API and DB). */
 export const isoDate = (d: Date) => d.toISOString().slice(0, 10);
-export const today = () => isoDate(new Date());
+/** today in India (the business's day): the server's clock is UTC, which is still "yesterday" until 5:30 AM IST */
+export const today = () => isoDate(new Date(Date.now() + 5.5 * 3_600_000));
 export function addDays(date: string, days: number) {
   const d = new Date(date + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + days);

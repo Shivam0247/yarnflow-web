@@ -118,7 +118,7 @@ export async function orderDecided(db: Tx, voucherId: number, decision: 'APPROVE
 export async function ratesPublished(db: Tx, mcId: number, count: number) {
   const rows = (await db.execute<{ mobile: string }>(sql`select distinct pt.mobile from push_tokens pt where pt.app = 'customer' and pt.mobile is not null and exists (
     select 1 from accounts a where a.company_id = ${mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
-      and (pt.mobile = any(party_mobiles(a)) or pt.mobile = any(mobiles_of((select g.phone from persons g where g.id = a.party_group_id and is_app_group(g))))))`)).rows;
+      and (firm_mobiles(a.mobile, a.phone, a.extra) @> array[pt.mobile]::text[] or a.party_group_id in (select g.id from persons g where g.role = 'PARTY_GROUP' and mobiles_of(g.phone) @> array[pt.mobile]::text[] and is_app_group(g))))`)).rows;
   if (!rows.length) return { sent: 0 };
   return notify(db, { mobiles: rows.map((r) => r.mobile) }, { title: 'Today’s rates are out', body: `${count} rates updated. Tap to see today’s rates and book your order.`, data: { kind: 'rates' } });
 }

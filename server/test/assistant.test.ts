@@ -4,7 +4,7 @@ import { getApp, makeWorld, type World } from './helpers.js';
 let w: World;
 beforeAll(async () => {
   w = await makeWorld('Assistant');
-  const bill = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: new Date().toISOString().slice(0, 10), partyId: w.customer.id, lines: [{ itemId: w.item2.id, lotNo: 'M1', grade: 'A', qty: 100, rate: 140 }] }));
+  const bill = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10), partyId: w.customer.id, lines: [{ itemId: w.item2.id, lotNo: 'M1', grade: 'A', qty: 100, rate: 140 }] }));
   expect(bill.number).toBeTruthy();
 });
 afterAll(async () => (await getApp()).close());

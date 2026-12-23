@@ -2,7 +2,7 @@
  * Customer app screens beyond the basics in portal.ts (designs: Home, My saudas, Track sauda, Dr / Cr notes,
  * Outstanding, Pay, Sale bill, Profile, Confirm sauda's ship-to). Everything is read for the signed-in party only.
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/index.js';
 import { notFound, unprocessable } from '../lib/errors.js';
@@ -28,25 +28,33 @@ export function saudaStatus(status: string, offer: boolean, scheduled: boolean, 
   return { label: 'Confirmed', tone: 'green' };
 }
 
-/** the sale bills made from an order's lines (directly, or through a dispatch schedule) */
+/**
+ * the sale bills made from an order's lines. Every line made from an order, directly or through a dispatch schedule,
+ * carries the order line (order_line_id) — the old software's bills too — so this is the ERP's own link (and indexed)
+ */
 const billsOfOrder = (ids: number[]) => sql`
   select ol.voucher_id as "orderId", sv.id, sv.number, sv.date::text as date, sv.created_at as "createdAt", sv.net_amount as amount, sv.total_pcs as boxes,
     sum(sl.qty) as qty, sv.ewb_no as "ewbNo", sv.ewb_valid_till as "ewbValidTill", sv.lr_no as "lrNo", sv.lr_date::text as "lrDate", sv.vehicle_no as "vehicleNo",
     sv.driver_name as "driverName", sv.extra->>'driverMobile' as "driverMobile", sv.extra->>'deliveredAt' as "deliveredAt", t.name as transporter
   from voucher_lines ol
-  join voucher_lines sl on sl.source_line_id = ol.id or sl.source_line_id in (select dl.id from voucher_lines dl where dl.source_line_id = ol.id)
+  join voucher_lines sl on sl.order_line_id = ol.id
   join vouchers sv on sv.id = sl.voucher_id and sv.type = 'SALE_BILL' and sv.status <> 'CANCELLED'
   left join transporters t on t.id = sv.transporter_id
   where ol.voucher_id in ${sql.raw('(' + (ids.length ? ids.join(',') : '0') + ')')}
   group by ol.voucher_id, sv.id, t.name`;
+
+/** a dispatch schedule is made for the order: one made here points at the order line; the old software's names the order (orderCode) */
+export const scheduledOf = (v: SQL) => sql`(exists(select 1 from voucher_lines ol join voucher_lines dl on dl.order_line_id = ol.id join vouchers dv on dv.id = dl.voucher_id
+    where ol.voucher_id = ${v}.id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED')
+  or (${v}.legacy_code is not null and exists(select 1 from voucher_lines dl join vouchers dv on dv.id = dl.voucher_id
+    where dl.extra ? 'orderCode' and dl.extra->>'orderCode' = ${v}.legacy_code and dv.company_id = ${v}.company_id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED')))`;
 
 /** My saudas: Active (waiting, open, part dispatched) / Delivered / All, newest first */
 export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; limit?: string }) {
   const rows = (await db.execute<Row>(sql`
     select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark, v.extra->>'counterRate' as "counterRate",
       exists(select 1 from voucher_lines l where l.voucher_id = v.id and l.extra->>'appOffer' = '1') as offer,
-      exists(select 1 from voucher_lines dl join voucher_lines ol on ol.id = dl.source_line_id join vouchers dv on dv.id = dl.voucher_id
-        where ol.voucher_id = v.id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED') as scheduled,
+      ${scheduledOf(sql`v`)} as scheduled,
       (select reason from approval_logs where voucher_id = v.id and action in ('REJECTED','CANCELLED') order by id desc limit 1) as reason
     from vouchers v where v.party_id = ${acc.id} and v.type = 'SALES_ORDER'
     order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 100, 300)}`)).rows;

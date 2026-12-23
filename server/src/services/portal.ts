@@ -39,17 +39,24 @@ export async function accountsOf(db: Tx, mobile: string) {
   // Group-wise sign-in: a party group (old Mistry) is one owner — the group's phone, or a number on any of its firms,
   // opens all the group's firms. Firms with no group (or in a bucket "group" marked Not one owner) sign in firm by firm.
   const list = (await db.execute<Row>(sql`
-    with hit as (
+    with grp as (
+      -- party groups whose own phone is this number
+      select g.id from persons g where g.role = 'PARTY_GROUP' and mobiles_of(g.phone) @> array[${m}]::text[] and is_app_group(g)
+    ), hit as (
+      -- firms with this number (each index-read), and the groups of those firms
       select a.id, case when is_app_group(g) then g.id end as gid
       from accounts a left join persons g on g.id = a.party_group_id
-      where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' and (${m} = any(party_mobiles(a)) or (is_app_group(g) and ${m} = any(mobiles_of(g.phone))))
+      where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' and firm_mobiles(a.mobile, a.phone, a.extra) @> array[${m}]::text[]
+    ), ids as (
+      select id from hit where gid is null
+      union select a.id from accounts a where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
+        and a.party_group_id in (select gid from hit where gid is not null union select id from grp)
     )
     select a.id, a.name, a.company_id as "mcId", a.city, a.gstin, a.credit_limit as "creditLimit", a.credit_days as "creditDays", a.status,
       c.name as "companyName", case when is_app_group(g) then g.id end as "groupId", case when is_app_group(g) then g.name end as "groupName",
       coalesce(g.is_blocked, false) as "groupBlocked"
     from accounts a join companies c on c.id = a.company_id left join persons g on g.id = a.party_group_id
-    where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
-      and (a.id in (select id from hit where gid is null) or (is_app_group(g) and g.id in (select gid from hit where gid is not null)))
+    where a.id in (select id from ids)
     order by g.name nulls last, a.name`)).rows.map((r) => ({ id: Number(r.id), name: S(r.name), mcId: Number(r.mcId), city: r.city ?? null, gstin: r.gstin ?? null,
       creditLimit: N(r.creditLimit), creditDays: N(r.creditDays), status: S(r.status), companyName: S(r.companyName),
       groupId: r.groupId ? Number(r.groupId) : null, groupName: (r.groupName as string) || null, groupBlocked: !!r.groupBlocked }));
@@ -58,7 +65,7 @@ export async function accountsOf(db: Tx, mobile: string) {
   // (ERP list: /api/portal-access/shared-numbers)
   const owners = new Set(list.map((a) => (a.groupId ? `g${a.groupId}` : `p${a.id}`)));
   // every party group that has this number counts, even one with no firms yet: the number must be in no other group
-  for (const g of (await db.execute<Row>(sql`select g.id from persons g where is_app_group(g) and ${m} = any(mobiles_of(g.phone))`)).rows) owners.add(`g${g.id}`);
+  for (const g of (await db.execute<Row>(sql`select g.id from persons g where g.role = 'PARTY_GROUP' and mobiles_of(g.phone) @> array[${m}]::text[] and is_app_group(g)`)).rows) owners.add(`g${g.id}`);
   if (owners.size > 1 && list.length) throw new AppError(403, 'SHARED_NUMBER', SHARED_NUMBER);
   // a blocked firm (Party Master status Blocked), or every firm of a blocked party group, is not in the app at all:
   // no sign-in, no screens, no orders; a number whose firms are all blocked is told so
@@ -205,13 +212,27 @@ async function ctxOf(db: Tx, mcId: number, co: { id: number; fyId: number; start
   return { db, userId: await appUser(db), role: 'VIEWER', companyId: co.id, fyId: co.fyId, mcId, period: periodOf(co.start) };
 }
 
-/** the party's outstanding (receivable) in every company of the group, bill by bill */
-export async function outstanding(db: Tx, acc: PortalAccount) {
+/**
+ * The companies of the group this firm has dealt with (a ledger entry with an amount), latest first. The old software
+ * kept a zero opening row for every party in every company, so those do not count; a firm with none gets the main company.
+ */
+export async function firmCompanies(db: Tx, acc: PortalAccount) {
   const cos = await companiesOf(db, acc.mcId);
+  const used = (await db.execute<Row>(sql`select company_id as id, max(date)::text as last from ledger_entries
+    where account_id = ${acc.id} and (debit <> 0 or credit <> 0) group by company_id`)).rows;
+  const last = new Map(used.map((u) => [Number(u.id), S(u.last)]));
+  const mine = cos.filter((c) => last.has(c.id)).sort((x, y) => (last.get(y.id) ?? '').localeCompare(last.get(x.id) ?? '') || x.id - y.id);
+  return mine.length ? mine : cos.slice(0, 1);
+}
+
+/** the party's outstanding (receivable) in every company of the group it deals with, bill by bill */
+export async function outstanding(db: Tx, acc: PortalAccount) {
+  const cos = await firmCompanies(db, acc);
   const bills: Row[] = [];
   let onAccount = 0;
-  for (const co of cos) {
-    const o = await rep.outstanding(await ctxOf(db, acc.mcId, co), 'receivable', { partyId: acc.id });
+  // each company's report on its own connection, side by side
+  const each = await Promise.all(cos.map(async (co) => [co, await rep.outstanding(await ctxOf(db, acc.mcId, co), 'receivable', { partyId: acc.id })] as const));
+  for (const [co, o] of each) {
     for (const b of o.bills as Row[]) if (N(b.pending) > 0.005)
       bills.push({ companyId: co.id, companyName: co.name, id: b.id, number: b.number, date: b.date, dueDate: b.dueDate ?? null, amount: N(b.net), pending: N(b.pending),
         ageDays: N(b.ageDays), overdueDays: N(b.overdueDays), type: b.type });
@@ -253,9 +274,12 @@ export async function particulars(db: Tx, voucherIds: number[]) {
   return part;
 }
 
-/** the party's ledger in one company (default: the group's main company) for a period (default: this year) */
+/**
+ * the party's ledger in one company for a period (default: this year). The companies offered are those the firm deals
+ * with; without a choice, the one with its latest entry.
+ */
 export async function ledger(db: Tx, acc: PortalAccount, q: { companyId?: string; from?: string; to?: string }) {
-  const cos = await companiesOf(db, acc.mcId);
+  const cos = await firmCompanies(db, acc);
   const co = cos.find((c) => c.id === Number(q.companyId)) ?? cos[0];
   if (!co) throw notFound('Company');
   const l = await rep.ledger(await ctxOf(db, acc.mcId, co), acc.id, q.from || undefined, q.to || undefined);
@@ -273,9 +297,8 @@ export async function orders(db: Tx, acc: PortalAccount, q: { status?: string; l
   const rows = (await db.execute<Row>(sql`
     select v.id, v.number, v.date::text as date, v.status, v.net_amount as amount, v.total_qty as qty, v.remark, c.name as "companyName", v.company_id as "companyId",
       (b.name = 'APP ORDER') as "fromApp",
-      (select coalesce(sum(sl.qty), 0) from voucher_lines ol join voucher_lines sl on sl.source_line_id = ol.id
-         or sl.source_line_id in (select dl.id from voucher_lines dl where dl.source_line_id = ol.id)
-         join vouchers sv on sv.id = sl.voucher_id and sv.type = 'SALE_BILL' where ol.voucher_id = v.id) as billed,
+      (select coalesce(sum(sl.qty), 0) from voucher_lines ol join voucher_lines sl on sl.order_line_id = ol.id
+         join vouchers sv on sv.id = sl.voucher_id and sv.type = 'SALE_BILL' and sv.status <> 'CANCELLED' where ol.voucher_id = v.id) as billed,
       (select string_agg(trim(coalesce(i.name, l.description, '')) || coalesce(' · ' || nullif(l.brand, ''), '') || coalesce(' · ' || nullif(l.grade, ''), ''), ', ' order by l.line_no)
          from voucher_lines l left join items i on i.id = l.item_id where l.voucher_id = v.id) as items,
       (select reason from approval_logs where voucher_id = v.id and action in ('REJECTED','CANCELLED') order by id desc limit 1) as reason
@@ -296,8 +319,8 @@ export async function order(db: Tx, acc: PortalAccount, id: number) {
   const hist = (await db.execute<Row>(sql`select action, reason, at from approval_logs where voucher_id = ${id} order by id`)).rows;
   const billed = (await db.execute<Row>(sql`
     select sv.id, sv.number, sv.date::text as date, sum(sl.qty) as qty from voucher_lines ol
-    join voucher_lines sl on sl.source_line_id = ol.id or sl.source_line_id in (select dl.id from voucher_lines dl where dl.source_line_id = ol.id)
-    join vouchers sv on sv.id = sl.voucher_id and sv.type = 'SALE_BILL'
+    join voucher_lines sl on sl.order_line_id = ol.id
+    join vouchers sv on sv.id = sl.voucher_id and sv.type = 'SALE_BILL' and sv.status <> 'CANCELLED'
     where ol.voucher_id = ${id} group by sv.id, sv.number, sv.date order by sv.date`)).rows;
   return {
     id, number: d.number, date: d.date, status: d.status, statusLabel: statusLabel(S(d.status)), companyName: co.name, remark: d.remark ?? null,

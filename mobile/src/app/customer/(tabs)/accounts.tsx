@@ -16,7 +16,7 @@ import { Empty, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 
 type Sec = 'ledger' | 'notes' | 'outstanding';
 type Entry = { id: number; date: string; debit: number; credit: number; voucherId: number | null; type: string; number: string; particulars: string; balance: number; balanceType: 'DR' | 'CR' };
-type Ledger = { companyId: number; account: { name: string; code: string | null }; from: string; to: string; opening: number; openingType: 'DR' | 'CR'; entries: Entry[];
+type Ledger = { companyId: number; companyName: string; companies: { id: number; name: string }[]; account: { name: string; code: string | null }; from: string; to: string; opening: number; openingType: 'DR' | 'CR'; entries: Entry[];
   totalDebit: number; totalCredit: number; closing: number; closingType: 'DR' | 'CR' };
 type Note = { id: number; kind: 'credit' | 'debit'; number: string; date: string; amount: number; reason: string; detail: string | null; against: string | null; fy: string | null };
 type Notes = { credit: { total: number; count: number }; debit: { total: number; count: number }; rows: Note[] };
@@ -57,8 +57,11 @@ function LedgerView({ accountId, onError }: { accountId: number; onError: (m: st
   const ps = periods();
   const [p, setP] = useState('month');
   const [vt, setVt] = useState('all');
+  // the companies of the group this firm deals with (the server opens the one with its latest entry)
+  const [co, setCo] = useState<number | null>(null);
   const per = ps.find((x) => x.key === p)!;
-  const { data, error, loading } = useApi<Ledger>(`/portal/ledger${qs({ accountId, from: per.from, to: per.to })}`);
+  const { data, error, loading } = useApi<Ledger>(`/portal/ledger${qs({ accountId, companyId: co, from: per.from, to: per.to })}`);
+  const cos = data?.companies ?? [];
   const cr = dark ? '#4ADE80' : '#15803D';
   const rows = (data?.entries ?? []).filter((e) => vt === 'all' || e.type === vt || (vt === 'SALE_BILL' && e.type === 'GENERAL_SALE')).slice().reverse();
   return (
@@ -66,6 +69,7 @@ function LedgerView({ accountId, onError }: { accountId: number; onError: (m: st
       <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 10 }}>
         <View>
           <Txt size={13} color="t3">Closing balance · {dmy(data?.to && data.to < todayIso() ? data.to : todayIso())}</Txt>
+          {cos.length > 1 && data ? <Txt size={12} color="t3" numberOfLines={1}>{data.companyName}</Txt> : null}
           <Txt size={24} lh={30} w={600} num>₹ {amt2(data?.closing ?? 0)} <Txt size={14} w={500} color="t3">{data?.closingType === 'CR' ? 'Cr' : 'Dr'}</Txt></Txt>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
@@ -74,6 +78,9 @@ function LedgerView({ accountId, onError }: { accountId: number; onError: (m: st
           ))}
         </View>
       </View>
+      {cos.length > 1 && data ? (
+        <Sel title="Company" items={cos.map((x) => ({ key: x.id, label: x.name }))} value={data.companyId} onChange={(k) => setCo(k)} />
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <Sel title="Period" items={ps} value={p} onChange={setP} style={{ flex: 1.4 }} />
         <Sel title="Voucher type" items={VTYPES} value={vt} onChange={setVt} style={{ flex: 1 }} />
@@ -346,7 +353,7 @@ export default function Accounts() {
           ))}
         </View>
       ) : null}
-      {!account ? null : sec === 'ledger' ? <LedgerView accountId={id} onError={setMsg} /> : sec === 'notes' ? <NotesView accountId={id} onError={setMsg} />
+      {!account ? null : sec === 'ledger' ? <LedgerView key={id} accountId={id} onError={setMsg} /> : sec === 'notes' ? <NotesView accountId={id} onError={setMsg} />
         : all && many ? <AllFirms />
         : <OutstandingView accountId={id} />}
     </Page>

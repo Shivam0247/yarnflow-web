@@ -7,7 +7,8 @@
  */
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Client, getApp, makeWorld, type World } from './helpers.js';
+import { Client, getApp, login, makeUser, makeWorld, type World } from './helpers.js';
+import { createCompany } from '../src/services/setup.js';
 
 let w: World;
 let cust: Client;
@@ -148,6 +149,31 @@ describe('Customer app ordering', () => {
 
 describe('Customer app screens', () => {
   const q = () => 'accountId=' + w.customer.id;
+  it('follows an order through its dispatch schedule to the bill: dispatched, status, stock held once', async () => {
+    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+    const held = async () => { const d = (await w.api.ok(w.api.get('/sales-app/stock-report'))).deniers.find((x: any) => x.itemId === w.item.id); return (d?.reserved ?? 0) + (d?.pending ?? 0); };
+    const before = await held();
+    const o = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item.id, grade: 'A+', qty: 1000, rate: 150 }] }));
+    const ol = (await w.api.ok(w.api.get('/vouchers/sales-orders/' + o.id))).lines[0];
+    expect((await held()) - before).toBeCloseTo(1000, 0);
+    // 600 kg scheduled from the order, 400 kg of it billed
+    const ds = await w.api.ok(w.api.post('/vouchers/dispatch-schedules', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item.id, grade: 'A+', qty: 600, rate: 150, sourceLineId: ol.id }] }));
+    const dl = (await w.api.ok(w.api.get('/vouchers/dispatch-schedules/' + ds.id))).lines[0];
+    expect((await held()) - before).toBeCloseTo(1000, 0); // the schedule's 600 is part of the order's 1000, not on top
+    const sb = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 400, rate: 150, sourceLineId: dl.id }] }));
+    expect((await held()) - before).toBeCloseTo(600, 0); // 1000 ordered − 400 billed
+    const row = (await cust.ok(cust.get('/portal/saudas?filter=all&' + q()))).rows.find((r: any) => r.id === o.id);
+    expect(row.dispatched).toBeCloseTo(400, 1);
+    expect(row.label).toBe('Part dispatched');
+    const t = await cust.ok(cust.get(`/portal/saudas/${o.id}?` + q()));
+    expect(t.dispatches.map((d: any) => d.billNo)).toContain(sb.number);
+    expect(t.pending).toBeCloseTo(600, 1);
+    const ord = (await cust.ok(cust.get('/portal/orders?' + q()))).find((r: any) => r.id === o.id);
+    expect(ord.billed).toBeCloseTo(400, 1);
+    // tidy: the bill and schedule go, the order is cancelled
+    for (const [slug, id] of [['sale-bills', sb.id], ['dispatch-schedules', ds.id]] as const) await w.api.ok(w.api.del(`/vouchers/${slug}/${id}`));
+    await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${o.id}`);
+  });
   it('lists saudas by Active / Delivered / All with the design\'s labels, and tracks one', async () => {
     const all = await cust.ok(cust.get('/portal/saudas?filter=all&' + q()));
     expect(all.counts.all).toBeGreaterThan(0);
@@ -441,6 +467,41 @@ describe('party groups: one owner, several firms', () => {
     expect((await cust.get('/portal/home?accountId=' + w.customer.id)).status).toBe(403);
     await w.db.execute(sql`update accounts set extra = extra - 'P_OMobile' where id = ${w.outCustomer.id}`);
     await w.db.execute(sql`update accounts set party_group_id = null where id = ${w.customer.id}`);
+  });
+});
+
+describe('a firm that deals with a group company other than the main one', () => {
+  it('opens its ledger in that company, offers only the companies it deals with, and totals its outstanding there', async () => {
+    const { db, app } = await getApp();
+    const { company: b, fy: bfy } = await db.transaction((tx) => createCompany(tx, { name: 'Polyyarn ' + Date.now(), gstin: '24AAKCP4471M1Z5', stateCode: '24', city: 'Surat', fyLabel: '26-27' }));
+    await db.execute(sql`update companies set master_company_id = ${w.company.id} where id = ${b.id}`);
+    const u = await makeUser(db, 'ADMIN', [w.company.id, b.id]);
+    const api = await login(app, u.email, u.password, b.id, bfy.id);
+    const mob = '93' + String(Date.now()).slice(-8);
+    const p = await w.api.ok(w.api.post('/masters/accounts', { name: 'Only Polyyarn ' + mob.slice(-4), kind: 'CUSTOMER', groupId: w.g('Sundry Debtors'), mobile: mob, city: 'Surat', stateCode: '24' }));
+    const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+    await api.ok(api.post('/vouchers/opening-stock', { date: bfy.startDate ?? '2026-04-01', lines: [{ itemId: w.item.id, lotNo: 'PY1', qty: 500, rate: 140 }] }));
+    const sb = await api.ok(api.post('/vouchers/sale-bills', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, lotNo: 'PY1', qty: 100, rate: 150 }] }));
+    const anon = new Client(app);
+    await db.execute(sql`delete from portal_otps where mobile = ${mob}`);
+    const code = (await anon.ok(anon.post('/portal/otp', { mobile: mob }))).devCode;
+    const c = new Client(app, (await anon.ok(anon.post('/portal/verify', { mobile: mob, code }))).token);
+    const l = await c.ok(c.get('/portal/ledger?accountId=' + p.id));
+    expect(l.companyId).toBe(b.id);
+    expect(l.companies.map((x: any) => x.id)).toEqual([b.id]);
+    expect(l.entries.some((e: any) => e.voucherId === sb.id)).toBe(true);
+    // the ERP's own report in that company agrees
+    expect((await api.ok(api.get('/reports/outstanding?partyId=' + p.id))).bills.map((x: any) => x.id)).toContain(sb.id);
+    const os = await c.ok(c.get('/portal/outstanding?accountId=' + p.id));
+    expect(os.net).toBeCloseTo(15750, 0);
+    expect(os.bills.map((x: any) => x.id)).toContain(sb.id);
+    // a bill in the main company too: both offered, the latest first; a company the firm never dealt with is not
+    const sb2 = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 10, rate: 150 }] }));
+    const l2 = await c.ok(c.get('/portal/ledger?accountId=' + p.id));
+    expect(l2.companies.map((x: any) => x.id).sort()).toEqual([w.company.id, b.id].sort());
+    const main = await c.ok(c.get(`/portal/ledger?accountId=${p.id}&companyId=${w.company.id}`));
+    expect(main.entries.some((e: any) => e.voucherId === sb2.id)).toBe(true);
+    expect((await c.ok(c.get('/portal/outstanding?accountId=' + p.id))).bills.length).toBe(2);
   });
 });
 

@@ -171,8 +171,8 @@ FROM (SELECT 'UMIYA20' db, 'RecSubBilladjustMst' tbl, count(*) n FROM legacy_umi
       UNION ALL SELECT 'UMIYA24', 'RecSubBilladjustMst', count(*) FROM legacy_umiya24."RecSubBilladjustMst"
       UNION ALL SELECT 'UMIYA20', 'SalPurBillAdustMst', count(*) FROM legacy_umiya20."SalPurBillAdustMst"
       UNION ALL SELECT 'UMIYA24', 'SalPurBillAdustMst', count(*) FROM legacy_umiya24."SalPurBillAdustMst"
-      UNION ALL SELECT 'UMIYA20', 'JVBillAdustMst', count(*) FROM legacy_umiya20."JVBillAdustMst"
-      UNION ALL SELECT 'UMIYA24', 'JVBillAdustMst', count(*) FROM legacy_umiya24."JVBillAdustMst"
+      UNION ALL SELECT 'UMIYA20', 'JVBillAdustMst', count(*) FROM legacy_umiya20."JVBillAdustMst" WHERE "JVS_Type" IS DISTINCT FROM 'OTHERBILL'
+      UNION ALL SELECT 'UMIYA24', 'JVBillAdustMst', count(*) FROM legacy_umiya24."JVBillAdustMst" WHERE "JVS_Type" IS DISTINCT FROM 'OTHERBILL'
       UNION ALL SELECT 'UMIYA20', 'PendingAdjustmentSubMst', count(*) FROM legacy_umiya20."PendingAdjustmentSubMst"
       UNION ALL SELECT 'UMIYA24', 'PendingAdjustmentSubMst', count(*) FROM legacy_umiya24."PendingAdjustmentSubMst") o;
 INSERT INTO mig.recon (area, check_name, scope, old_value, new_value)
@@ -181,10 +181,18 @@ FROM (SELECT 'UMIYA20' db, 'RecSubBilladjustMst' tbl, sum(mig.num0("RecSS_BillRe
       UNION ALL SELECT 'UMIYA24', 'RecSubBilladjustMst', sum(mig.num0("RecSS_BillRecAmt")) FROM legacy_umiya24."RecSubBilladjustMst"
       UNION ALL SELECT 'UMIYA20', 'SalPurBillAdustMst', sum(mig.num0("Adj_BillRecAmt")) FROM legacy_umiya20."SalPurBillAdustMst"
       UNION ALL SELECT 'UMIYA24', 'SalPurBillAdustMst', sum(mig.num0("Adj_BillRecAmt")) FROM legacy_umiya24."SalPurBillAdustMst"
-      UNION ALL SELECT 'UMIYA20', 'JVBillAdustMst', sum(mig.num0("JVS_BillRecAmt")) FROM legacy_umiya20."JVBillAdustMst"
-      UNION ALL SELECT 'UMIYA24', 'JVBillAdustMst', sum(mig.num0("JVS_BillRecAmt")) FROM legacy_umiya24."JVBillAdustMst"
+      UNION ALL SELECT 'UMIYA20', 'JVBillAdustMst', sum(mig.num0("JVS_BillRecAmt")) FROM legacy_umiya20."JVBillAdustMst" WHERE "JVS_Type" IS DISTINCT FROM 'OTHERBILL'
+      UNION ALL SELECT 'UMIYA24', 'JVBillAdustMst', sum(mig.num0("JVS_BillRecAmt")) FROM legacy_umiya24."JVBillAdustMst" WHERE "JVS_Type" IS DISTINCT FROM 'OTHERBILL'
       UNION ALL SELECT 'UMIYA20', 'PendingAdjustmentSubMst', sum(mig.num0("OthS_Amount")) FROM legacy_umiya20."PendingAdjustmentSubMst"
       UNION ALL SELECT 'UMIYA24', 'PendingAdjustmentSubMst', sum(mig.num0("OthS_Amount")) FROM legacy_umiya24."PendingAdjustmentSubMst") o;
+
+-- the old Pending Bill Adjustment also wrote each adjusted bill into JVBillAdustMst (JVS_Type OTHERBILL): the same fact as its
+-- PendingAdjustmentSubMst row, kept once as the PENDING allocation (07zc). The copies are counted here, against the PENDING rows
+INSERT INTO mig.recon (area, check_name, scope, old_value, new_value)
+SELECT 'Settlements', 'journal copies of pending bill adjustments (kept once, as the pending adjustment)', o.db, o.n,
+  (SELECT count(*) FROM public.bill_allocations a WHERE a.extra->>'_db' = o.db AND a.extra->>'_table' = 'PendingAdjustmentSubMst')
+FROM (SELECT 'UMIYA20' db, count(*) n FROM legacy_umiya20."JVBillAdustMst" WHERE "JVS_Type" = 'OTHERBILL'
+      UNION ALL SELECT 'UMIYA24', count(*) FROM legacy_umiya24."JVBillAdustMst" WHERE "JVS_Type" = 'OTHERBILL') o;
 
 /* 7. outstanding per sale bill per database — the old view SaleBillRecAmt recomputed from the archive */
 CREATE TEMP TABLE adj_all AS
