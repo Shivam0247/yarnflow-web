@@ -6,7 +6,7 @@ import { date, kg, mobile, rupees } from '@/lib/format';
 import type { PartyDetail } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
 import { StatusTag } from '@/ui/bits';
-import { Button, Card, KV, Row, SectionHead, Tag, Txt } from '@/ui/kit';
+import { Button, Card, Initials, KV, Row, SectionHead, Tag, Txt } from '@/ui/kit';
 import { BackHeader, ErrorView, Footer, Loading, Page } from '@/ui/layout';
 import { call } from '@/ui/salesRows';
 
@@ -25,8 +25,8 @@ export default function Party() {
         <>
           {m.length === 10 && (
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button small flex title={`Call ${mobile(m)}`} icon="phone" onPress={() => call(m)} />
-              <Button small flex title="WhatsApp" icon="whatsapp" onPress={() => void Linking.openURL(`https://wa.me/91${m}`)} />
+              <Button flex title={`Call ${mobile(m)}`} icon="phone" onPress={() => call(m)} />
+              <Button flex title="WhatsApp" icon="whatsapp" onPress={() => void Linking.openURL(`https://wa.me/91${m}`)} />
             </View>
           )}
           <Card filled style={{ gap: 2 }}>
@@ -44,6 +44,7 @@ export default function Party() {
             <SectionHead title={`Bills to collect${p.bills.length ? ` · ${p.bills.length}` : ''}`} />
             {p.bills.length ? p.bills.map((b, i) => (
               <Row key={b.id} last={i === p.bills.length - 1}>
+                <Initials icon="file" />
                 <View style={{ flex: 1 }}><Txt w={500}>{b.number}</Txt><Txt size={12} color="t3">{date(b.date)}{b.dueDate ? ` · due ${date(b.dueDate)}` : ''}</Txt></View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
                   <Txt w={600} num>{rupees(b.pending)}</Txt>
@@ -57,6 +58,7 @@ export default function Party() {
             <SectionHead title="Recent saudas" />
             {p.orders.length ? p.orders.map((o, i) => (
               <Row key={o.id} last={i === p.orders.length - 1} onPress={o.status === 'PENDING_APPROVAL' ? () => router.push(`/sales/review/${o.id}`) : undefined}>
+                <Initials icon="orders" />
                 <View style={{ flex: 1, minWidth: 0 }}><Txt w={500}>{o.number}</Txt><Txt size={12} color="t3" numberOfLines={1}>{date(o.date)} · {o.items || '—'}</Txt></View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
                   <Txt w={600} num>{kg(o.qty)}</Txt>

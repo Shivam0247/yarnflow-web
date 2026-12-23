@@ -18,7 +18,7 @@ export default function Orders() {
   const { data, error, loading, refreshing, reload } = useApi<OrderRow[]>(account ? `/portal/orders${qs({ accountId: account.id, status: f === 'ALL' ? '' : f, limit: 100 })}` : null);
 
   return (
-    <Page header={<TitleHeader title="My orders" subtitle={account?.name} right={<Button small primary title="New" icon="plus" onPress={() => router.push('/customer/order/new')} />} />}
+    <Page header={<TitleHeader title="My orders" subtitle={account?.name} right={<Button primary title="New" icon="plus" onPress={() => router.push('/customer/order/new')} />} />}
       refreshing={refreshing} onRefresh={reload} gap={12}>
       <Segments<F> value={f} onChange={setF} options={[{ value: 'PENDING', label: 'In progress' }, { value: 'DONE', label: 'Dispatched' }, { value: 'CANCELLED', label: 'Cancelled' }, { value: 'ALL', label: 'All' }]} />
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : !data?.length ? (

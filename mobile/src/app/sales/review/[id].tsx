@@ -3,11 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { ApiError, post } from '@/lib/api';
-import { date, dateLong, kg, rate, rupees } from '@/lib/format';
+import { date, dateLong, initials, kg, rate, rupees } from '@/lib/format';
 import type { Review } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
 import { StatusTag } from '@/ui/bits';
-import { Button, Card, Divider, IconButton, KV, Row, SectionHead, Tag, Txt } from '@/ui/kit';
+import { Button, Card, Divider, IconButton, Initials, KV, Row, SectionHead, Tag, Txt } from '@/ui/kit';
 import { BackHeader, ConfirmSheet, ErrorView, Footer, Loading, Notice, Page } from '@/ui/layout';
 import { call } from '@/ui/salesRows';
 
@@ -59,6 +59,7 @@ export default function ReviewScreen() {
             <SectionHead title="Sauda" />
             {data.lines.map((l, i) => (
               <Row key={i} last={i === data.lines.length - 1}>
+                {l.brand ? <Initials text={initials(l.brand)} /> : <Initials icon="yarn" />}
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Txt w={500} numberOfLines={1}>{[l.brand, l.itemName].filter(Boolean).join(' ')}</Txt>
                   <Txt size={12} color="t3">{[l.grade, kg(l.qty)].filter(Boolean).join(' · ')}</Txt>
@@ -85,7 +86,7 @@ export default function ReviewScreen() {
             {p.status && p.status !== 'ACTIVE' && <KV k="Status" v={p.status} tone="hot" />}
             <Divider />
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-              <Button small title="Party details" onPress={() => router.push(`/sales/party/${p.id}`)} />
+              <Button title="Party details" onPress={() => router.push(`/sales/party/${p.id}`)} />
             </View>
           </Card>
 
@@ -107,6 +108,7 @@ export default function ReviewScreen() {
               <SectionHead title="Last bills" />
               {data.lastBills.map((b, i) => (
                 <Row key={b.number} last={i === data.lastBills.length - 1}>
+                  <Initials icon="file" />
                   <View style={{ flex: 1 }}><Txt w={500}>{b.number}</Txt><Txt size={12} color="t3">{date(b.date)}</Txt></View>
                   <Txt size={13} color="t2" num>{kg(b.qty)} @ {rate(b.rate)}</Txt>
                 </Row>

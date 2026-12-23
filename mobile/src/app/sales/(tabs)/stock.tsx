@@ -2,10 +2,10 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { qs } from '@/lib/api';
-import { dateLong, kg, rate } from '@/lib/format';
+import { dateLong, initials, kg, rate } from '@/lib/format';
 import type { Stock } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
-import { Card, KV, Row, SearchBox, Txt } from '@/ui/kit';
+import { Card, Initials, KV, Row, SearchBox, Txt } from '@/ui/kit';
 import { Empty, ErrorView, Loading, Page, TitleHeader } from '@/ui/layout';
 
 export default function StockScreen() {
@@ -30,6 +30,7 @@ export default function StockScreen() {
         <View>
           {data.rows.map((r, i) => (
             <Row key={`${r.itemId}|${r.brand}|${r.grade}`} last={i === data.rows.length - 1}>
+              {r.brand ? <Initials text={initials(r.brand)} /> : <Initials icon="stock" />}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt w={500} numberOfLines={1}>{[r.brand, r.itemName].filter(Boolean).join(' ')}</Txt>
                 <Txt size={12} color="t3" numberOfLines={1}>

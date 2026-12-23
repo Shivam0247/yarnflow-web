@@ -29,7 +29,7 @@ export default function Home() {
                 <Txt size={28} lh={34} w={600} num>{rupees(Math.abs(data.outstanding.net))}</Txt>
                 <Txt size={13} color="t2">{data.outstanding.bills ? plural(data.outstanding.bills, 'bill') + ' to pay' : data.outstanding.net > 0 ? 'Earlier balance to pay' : 'Nothing to pay'}{data.lastPayment ? ` · last paid ${date(data.lastPayment.date)}` : ''}</Txt>
               </View>
-              <Button small primary title="Details" onPress={() => router.push('/customer/outstanding')} />
+              <Button primary title="Details" onPress={() => router.push('/customer/outstanding')} />
             </View>
             {(data.outstanding.overdue > 0 || data.outstanding.dueSoon > 0) && (
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>

@@ -3,12 +3,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { ApiError, post, qs } from '@/lib/api';
-import { date, dateLong, kg, rate, rupees, time } from '@/lib/format';
+import { date, dateLong, initials, kg, rate, rupees, time } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import type { OrderDetail } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
 import { StatusTag } from '@/ui/bits';
-import { Button, Card, Divider, KV, Row, SectionHead, Tag, Txt } from '@/ui/kit';
+import { Button, Card, Divider, Initials, KV, Row, SectionHead, Tag, Txt } from '@/ui/kit';
 import { BackHeader, ConfirmSheet, ErrorView, Footer, Loading, Notice, Page } from '@/ui/layout';
 
 const ACTION: Record<string, string> = { SUBMITTED: 'Placed, waiting for approval', APPROVED: 'Approved', REJECTED: 'Not approved', CANCELLED: 'Cancelled', CREATED: 'Created' };
@@ -47,6 +47,7 @@ export default function Order() {
             <SectionHead title="Items" />
             {data.lines.map((l, i) => (
               <Row key={i} last={i === data.lines.length - 1}>
+                {l.brand ? <Initials text={initials(l.brand)} /> : <Initials icon="yarn" />}
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt w={500} numberOfLines={1}>{l.itemName}</Txt>
                   <Txt size={12} color="t3">{[l.brand, l.grade].filter(Boolean).join(' · ') || 'Any brand'} · {kg(l.qty)} × {rate(l.rate)}</Txt>
@@ -70,6 +71,7 @@ export default function Order() {
               <SectionHead title="Dispatched" link="Bills" onLink={() => router.navigate('/customer/bills')} />
               {data.bills.map((bl, i) => (
                 <Row key={bl.id} last={i === data.bills.length - 1}>
+                  <Initials icon="truck" />
                   <View style={{ flex: 1 }}><Txt w={500}>Bill {bl.number}</Txt><Txt size={12} color="t3">{date(bl.date)}</Txt></View>
                   <Txt w={600} num>{kg(bl.qty)}</Txt>
                 </Row>

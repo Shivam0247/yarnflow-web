@@ -5,7 +5,7 @@ import { date, plural, rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import type { Outstanding as Os } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
-import { Card, Divider, KV, Row, Tag, Txt } from '@/ui/kit';
+import { Card, Divider, Initials, KV, Row, Tag, Txt } from '@/ui/kit';
 import { BackHeader, Empty, ErrorView, Loading, Page } from '@/ui/layout';
 
 export default function Outstanding() {
@@ -34,6 +34,7 @@ export default function Outstanding() {
               <Txt size={15} w={600} style={{ marginBottom: 2 }}>{plural(data.bills.length, 'bill')} to pay</Txt>
               {data.bills.map((b, i) => (
                 <Row key={`${b.companyId}-${b.id}`} last={i === data.bills.length - 1}>
+                  <Initials icon="file" />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt w={500} numberOfLines={1}>{b.number}</Txt>
                     <Txt size={12} color="t3" numberOfLines={1}>{date(b.date)}{b.dueDate ? ` · due ${date(b.dueDate)}` : ''}{many ? ` · ${b.companyName}` : ''}</Txt>

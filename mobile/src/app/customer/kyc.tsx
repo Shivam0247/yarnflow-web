@@ -61,7 +61,7 @@ export default function Kyc() {
         <Txt size={15} lh={22} color="t2" center style={{ maxWidth: 300 }}>
           Thank you, {f.contactPerson.trim()}. Our team will call you on +91 {mob.slice(0, 5)} {mob.slice(5)} to open your account. You can log in once it is open.
         </Txt>
-        <Button primary title="Back to log in" onPress={() => router.replace('/customer/login')} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+        <Button large primary title="Back to log in" onPress={() => router.replace('/customer/login')} style={{ alignSelf: 'stretch', marginTop: 12 }} />
       </Page>
     );
   }
@@ -69,7 +69,7 @@ export default function Kyc() {
   return (
     <Page
       header={<BackHeader title="Open an account" subtitle={COMPANY_NAME} />}
-      footer={<Footer><Button primary title="Send request" loading={busy} onPress={submit} /></Footer>}
+      footer={<Footer><Button large primary title="Send request" loading={busy} onPress={submit} /></Footer>}
       gap={16}>
       <Txt size={15} lh={22} color="t2">Tell us about your firm. We&apos;ll check the details and call you to open your account.</Txt>
 

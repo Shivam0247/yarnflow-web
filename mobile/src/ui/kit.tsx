@@ -5,9 +5,9 @@
  *   .ib (40 px icon button), .hh (section head with a link), logo (orange gradient, yarn mark).
  */
 import * as Haptics from 'expo-haptics';
-import { forwardRef, useState, type ReactNode } from 'react';
+import { forwardRef, useId, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type TextStyle, type ViewStyle
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -29,11 +29,13 @@ export function Txt({ size = 14, w = 400, color = 't1', lh, num, center, style, 
 /* ------------------------------------------------------------------ logo */
 export function Logo({ size = 44 }: { size?: number }) {
   const r = Math.round(size / 4);
+  // each logo its own gradient id: on web, screens kept alive in other tabs would otherwise share (and hide) it
+  const gid = 'brand' + useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Defs><LinearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={BRAND[0]} /><Stop offset="1" stopColor={BRAND[1]} /></LinearGradient></Defs>
-        <Rect width={size} height={size} rx={r} fill="url(#lg)" />
+        <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={BRAND[0]} /><Stop offset="1" stopColor={BRAND[1]} /></LinearGradient></Defs>
+        <Rect width={size} height={size} rx={r} fill={`url(#${gid})`} />
       </Svg>
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
         <Icon name="yarn" size={Math.round(size * 0.55)} color="#fff" stroke={2} />
@@ -44,9 +46,9 @@ export function Logo({ size = 44 }: { size?: number }) {
 
 /* ------------------------------------------------------------------ buttons */
 type BtnProps = Omit<PressableProps, 'style' | 'children'> & {
-  title: string; primary?: boolean; danger?: boolean; small?: boolean; icon?: IconName; loading?: boolean; style?: StyleProp<ViewStyle>; flex?: boolean;
+  title: string; primary?: boolean; danger?: boolean; /** 48 px (login screens, as the Login design); in-app buttons are 40 px (.btn) */ large?: boolean; icon?: IconName; loading?: boolean; style?: StyleProp<ViewStyle>; flex?: boolean;
 };
-export function Button({ title, primary, danger, small, icon, loading, disabled, style, flex, onPress, ...rest }: BtnProps) {
+export function Button({ title, primary, danger, large, icon, loading, disabled, style, flex, onPress, ...rest }: BtnProps) {
   const { c } = useTheme();
   const bg = primary ? c.ib : danger ? c.red.bg : c.s2;
   const fg = primary ? c.it : danger ? c.red.fg : c.t1;
@@ -58,12 +60,12 @@ export function Button({ title, primary, danger, small, icon, loading, disabled,
       disabled={off}
       onPress={(e) => { if (Platform.OS !== 'web') void Haptics.selectionAsync(); onPress?.(e); }}
       style={({ pressed }) => [
-        { height: small ? 40 : 48, paddingHorizontal: small ? 14 : 16, borderRadius: 10, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: small ? 7 : 8 },
+        { height: large ? 48 : 40, paddingHorizontal: large ? 16 : 14, borderRadius: 10, backgroundColor: bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: large ? 8 : 7 },
         flex && { flex: 1 }, pressed && { opacity: 0.85 }, off && { opacity: 0.5 }, style
       ]}
       {...rest}>
-      {loading ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={small ? 16 : 17} color={fg} /> : null}
-      <Txt size={small ? 14 : 15} w={500} style={{ color: fg }}>{title}</Txt>
+      {loading ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={large ? 17 : 16} color={fg} /> : null}
+      <Txt size={large ? 15 : 14} w={500} style={{ color: fg }}>{title}</Txt>
     </Pressable>
   );
 }
@@ -125,12 +127,12 @@ export function Tag({ label, tone = 'grey' }: { label: string; tone?: Tone }) {
   );
 }
 
-/** .lg — the 34 px initials badge */
-export function Initials({ text, size = 34 }: { text: string; size?: number }) {
+/** .lg — the 34 px badge at the start of a row: initials, or an icon */
+export function Initials({ text, icon, size = 34 }: { text?: string; icon?: IconName; size?: number }) {
   const { c } = useTheme();
   return (
     <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.26), backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
-      <Txt size={13} w={600} color="t2">{text}</Txt>
+      {icon ? <Icon name={icon} size={17} color={c.t2} /> : <Txt size={13} w={600} color="t2">{text}</Txt>}
     </View>
   );
 }
@@ -174,21 +176,21 @@ export function Progress({ pct }: { pct: number }) {
   );
 }
 
-/** segmented filter (All / Pending / Done …) */
+/** filter chips (All / Offers / …): the design's .btn shapes, the chosen one as .btn.pr */
 export function Segments<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: c.s2, borderRadius: 10, padding: 3, gap: 3 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} style={{ flexGrow: 0 }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)}
-            style={{ flex: 1, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.bg : 'transparent' }}>
-            <Txt size={13} w={on ? 600 : 500} color={on ? 't1' : 't3'} numberOfLines={1}>{o.label}</Txt>
+            style={({ pressed }) => ({ height: 32, paddingHorizontal: 12, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ib : c.s2, opacity: pressed ? 0.85 : 1 })}>
+            <Txt size={13} w={500} style={{ color: on ? c.it : c.t2 }} numberOfLines={1}>{o.label}</Txt>
           </Pressable>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -196,10 +198,10 @@ export function Segments<T extends string>({ value, options, onChange }: { value
 export function SearchBox(props: TextInputProps) {
   const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.s2, borderRadius: 10, paddingHorizontal: 12, height: 42, gap: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.s2, borderRadius: 10, paddingHorizontal: 12, height: 40, gap: 8 }}>
       <Icon name="search" size={17} color={c.t3} />
       <TextInput placeholderTextColor={c.t3} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" {...props}
-        style={[{ flex: 1, fontSize: 15, color: c.t1, fontFamily: weight(400), height: 42 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
+        style={[{ flex: 1, fontSize: 15, color: c.t1, fontFamily: weight(400), height: 40 }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
     </View>
   );
 }

@@ -12,7 +12,7 @@ import { ConfirmSheet, Page, TitleHeader } from '@/ui/layout';
 function MenuRow({ icon, label, sub, onPress, last }: { icon: IconName; label: string; sub?: string; onPress: () => void; last?: boolean }) {
   return (
     <Row onPress={onPress} last={last}>
-      <Icon name={icon} size={20} />
+      <Initials icon={icon} />
       <View style={{ flex: 1 }}><Txt w={500}>{label}</Txt>{sub ? <Txt size={12} color="t3">{sub}</Txt> : null}</View>
       <Icon name="right" size={18} />
     </Row>

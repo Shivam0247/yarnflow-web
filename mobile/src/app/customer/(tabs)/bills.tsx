@@ -9,7 +9,7 @@ import type { BillRow } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
 import { Icon } from '@/ui/Icon';
-import { Row, Tag, Txt } from '@/ui/kit';
+import { Initials, Row, Tag, Txt } from '@/ui/kit';
 import { Empty, ErrorView, Loading, Notice, Page, TitleHeader } from '@/ui/layout';
 
 export default function Bills() {
@@ -35,6 +35,7 @@ export default function Bills() {
         <View>
           {data.map((b, i) => (
             <Row key={b.id} last={i === data.length - 1} onPress={() => void open(b)}>
+              <Initials icon="file" />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt w={500} numberOfLines={1}>{b.number}</Txt>
                 <Txt size={12} color="t3" numberOfLines={1}>{date(b.date)} · {kg(b.qty)}{b.transporter ? ` · ${b.transporter}` : ''}{b.lrNo ? ` LR ${b.lrNo}` : ''}</Txt>

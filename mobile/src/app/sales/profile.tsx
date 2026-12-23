@@ -29,11 +29,11 @@ export default function Profile() {
       <View>
         {u.companies.length > 1 && (
           <Row onPress={() => router.push('/sales/company')}>
-            <Icon name="building" /><View style={{ flex: 1 }}><Txt w={500}>Switch company</Txt><Txt size={12} color="t3">{u.companies.length} companies</Txt></View><Icon name="right" size={18} />
+            <Initials icon="building" /><View style={{ flex: 1 }}><Txt w={500}>Switch company</Txt><Txt size={12} color="t3">{u.companies.length} companies</Txt></View><Icon name="right" size={18} />
           </Row>
         )}
         <Row onPress={() => setOut(true)} last>
-          <Icon name="logout" /><View style={{ flex: 1 }}><Txt w={500}>Sign out</Txt></View>
+          <Initials icon="logout" /><View style={{ flex: 1 }}><Txt w={500}>Sign out</Txt></View>
         </Row>
       </View>
       <Txt size={12} color="t3" center>Version {Constants.expoConfig?.version ?? '1.0.0'}</Txt>

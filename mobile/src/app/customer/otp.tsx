@@ -90,15 +90,15 @@ export default function Otp() {
       {dev ? <Notice tone="orange" text={`Test server: the code is ${dev}`} /> : null}
       {error ? <Notice tone="red" icon="alert" text={error} /> : null}
 
-      <Button primary title="Verify and continue" loading={busy} disabled={code.length !== 6} onPress={() => void verify(code)} />
+      <Button large primary title="Verify and continue" loading={busy} disabled={code.length !== 6} onPress={() => void verify(code)} />
 
       <View style={{ alignItems: 'center', gap: 12 }}>
         {left > 0 ? (
           <Txt size={14} color="t3">Didn&apos;t get it? Send again in 0:{String(left).padStart(2, '0')}</Txt>
         ) : (
           <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
-            <Button small flex title="Send by SMS" loading={resending === 'sms'} disabled={!!resending} onPress={() => void resend('sms')} />
-            <Button small flex title="On WhatsApp" icon="whatsapp" loading={resending === 'whatsapp'} disabled={!!resending} onPress={() => void resend('whatsapp')} />
+            <Button flex title="Send by SMS" loading={resending === 'sms'} disabled={!!resending} onPress={() => void resend('sms')} />
+            <Button flex title="On WhatsApp" icon="whatsapp" loading={resending === 'whatsapp'} disabled={!!resending} onPress={() => void resend('whatsapp')} />
           </View>
         )}
       </View>

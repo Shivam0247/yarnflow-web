@@ -60,6 +60,7 @@ function ItemPicker({ onDone }: { onDone: () => void }) {
             const on = inB.has(lineKey(r));
             return (
               <Row key={lineKey(r)} last={i === rows.length - 1} onPress={() => (on ? basket.remove(lineKey(r)) : basket.add({ itemId: r.itemId, itemName: r.itemName, brandId: r.brandId, brandName: r.brandName, grade: r.grade, listRate: r.rate, gstRate: r.gstRate }))}>
+                {r.brandName ? <Initials text={initials(r.brandName)} /> : <Initials icon="yarn" />}
                 <View style={{ flex: 1, minWidth: 0 }}><Txt w={500} numberOfLines={1}>{r.itemName}</Txt><Txt size={12} color="t3">{[r.brandName, r.grade].filter(Boolean).join(' · ') || 'All brands'}</Txt></View>
                 <Txt w={600} num>{rate(r.rate)}</Txt>
                 <Icon name={on ? 'check' : 'plus'} size={18} color={on ? c.ok : c.t1} />
@@ -114,7 +115,7 @@ export default function Book() {
           {picking ? <ItemPicker onDone={() => setPicking(false)} /> : (
             <>
               {b.lines.map((l) => <OrderLineEditor key={l.key} l={l} offerLabel="Different rate" anyRate />)}
-              <Button small title={b.lines.length ? 'Add another item' : 'Add items'} icon="plus" onPress={() => setPicking(true)} />
+              <Button title={b.lines.length ? 'Add another item' : 'Add items'} icon="plus" onPress={() => setPicking(true)} />
               {b.lines.length > 0 && !t.ready && <Notice text="Enter the quantity (kg) for every item." />}
               <Field label="Note"><Input value={b.remark} onChangeText={basket.setRemark} maxLength={180} placeholder="Optional" /></Field>
               <Txt size={12} color="t3">A rate below today&apos;s, or a party over its credit limit, sends the sauda for approval.</Txt>

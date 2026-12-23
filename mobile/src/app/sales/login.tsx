@@ -34,7 +34,7 @@ export default function SalesLogin() {
   };
 
   return (
-    <Page header={<View style={{ height: ins.top }} />} pad={24} gap={28} style={{ paddingTop: 56, paddingBottom: 32, flexGrow: 1 }}>
+    <Page header={<View />} pad={24} gap={28} style={{ paddingTop: Math.max(56, ins.top + 16), paddingBottom: Math.max(32, ins.bottom + 16), flexGrow: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Logo size={44} />
         <View>
@@ -57,7 +57,7 @@ export default function SalesLogin() {
         </Field>
       </View>
       {error ? <Notice tone="red" icon="alert" text={error} /> : null}
-      <Button primary title="Sign in" loading={busy} disabled={!ok} onPress={submit} />
+      <Button large primary title="Sign in" loading={busy} disabled={!ok} onPress={submit} />
       <Txt size={12} lh={17} color="t3" center style={{ marginTop: 'auto' }}>Forgot your password? Ask the ERP admin to reset it in Users.</Txt>
     </Page>
   );

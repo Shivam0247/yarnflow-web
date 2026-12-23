@@ -19,7 +19,7 @@ function Header({ name, company, count }: { name: string; company: string; count
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <View style={{ paddingTop: Math.max(ins.top, 12) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+    <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd }}>
       <Pressable onPress={() => router.push('/sales/profile')} accessibilityRole="button" accessibilityLabel="Profile and settings" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
         <Logo size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -49,7 +49,7 @@ export default function SalesHomeScreen() {
                 <Txt size={28} lh={34} w={600} num>{plural(data.approvals.count, 'sauda')}</Txt>
                 <Txt size={13} color="t2" num>{kg(data.approvals.qty)} · {lakhs(data.approvals.amount)}</Txt>
               </View>
-              <Button small primary title="Review" disabled={!data.approvals.count} onPress={() => router.navigate('/sales/approvals')} />
+              <Button primary title="Review" disabled={!data.approvals.count} onPress={() => router.navigate('/sales/approvals')} />
             </View>
             {(data.approvals.offers > 0 || data.approvals.overLimit > 0 || data.approvals.overdue > 0) && (
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>

@@ -6,7 +6,7 @@ import { date, dateLong, rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import type { Ledger as L } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
-import { Card, KV, Row, Segments, Txt } from '@/ui/kit';
+import { Card, Initials, KV, Row, Segments, Txt } from '@/ui/kit';
 import { BackHeader, Empty, ErrorView, Loading, Page } from '@/ui/layout';
 
 const TYPE: Record<string, string> = {
@@ -38,6 +38,7 @@ export default function Ledger() {
             <View>
               {data.entries.map((e, i) => (
                 <Row key={e.id} last={i === data.entries.length - 1}>
+                  <Initials icon={e.credit > 0 ? 'wallet' : 'file'} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt w={500} numberOfLines={1}>{(e.type && TYPE[e.type]) || 'Entry'}{e.number ? ` ${e.number}` : ''}</Txt>
                     <Txt size={12} color="t3" numberOfLines={1}>{date(e.date)}{e.narration ? ` · ${e.narration}` : ''}</Txt>

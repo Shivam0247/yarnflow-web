@@ -33,7 +33,7 @@ export default function Login() {
   };
 
   return (
-    <Page header={<View style={{ height: ins.top }} />} pad={24} gap={28} style={{ paddingTop: 56, paddingBottom: 32, flexGrow: 1 }}>
+    <Page header={<View />} pad={24} gap={28} style={{ paddingTop: Math.max(56, ins.top + 16), paddingBottom: Math.max(32, ins.bottom + 16), flexGrow: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Logo size={44} />
         <View>
@@ -74,8 +74,8 @@ export default function Login() {
       {error ? <Notice tone="red" icon="alert" text={error} /> : null}
 
       <View style={{ gap: 10 }}>
-        <Button primary title="Send OTP" loading={busy === 'sms'} disabled={!valid || !!busy} onPress={() => void send('sms')} />
-        <Button title="Get OTP on WhatsApp" icon="whatsapp" loading={busy === 'whatsapp'} disabled={!valid || !!busy} onPress={() => void send('whatsapp')} />
+        <Button large primary title="Send OTP" loading={busy === 'sms'} disabled={!valid || !!busy} onPress={() => void send('sms')} />
+        <Button large title="Get OTP on WhatsApp" icon="whatsapp" loading={busy === 'whatsapp'} disabled={!valid || !!busy} onPress={() => void send('whatsapp')} />
       </View>
 
       <View style={{ marginTop: 'auto', gap: 14, alignItems: 'center' }}>

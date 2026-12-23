@@ -1,11 +1,11 @@
 /** Sales app · Today's rates, with the minimum rate (the floor: below it a sauda waits for approval) — staff only */
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { dateLong, rate, time } from '@/lib/format';
+import { dateLong, initials, rate, time } from '@/lib/format';
 import type { RateList, RateRow } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
 import { Change } from '@/ui/bits';
-import { Row, SearchBox, Txt } from '@/ui/kit';
+import { Initials, Row, SearchBox, Txt } from '@/ui/kit';
 import { Empty, ErrorView, Loading, Page, TitleHeader } from '@/ui/layout';
 
 export default function SalesRates() {
@@ -33,6 +33,7 @@ export default function SalesRates() {
           <Txt size={12} w={600} color="t3" style={{ textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 }}>{g}</Txt>
           {rows.map((r, i) => (
             <Row key={`${r.itemId}|${r.brandId}|${r.grade}`} last={i === rows.length - 1}>
+              {r.brandName ? <Initials text={initials(r.brandName)} /> : <Initials icon="yarn" />}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt w={500} numberOfLines={1}>{r.itemName}</Txt>
                 <Txt size={12} color="t3" numberOfLines={1}>{[r.brandName, r.grade].filter(Boolean).join(' · ') || 'All brands'}</Txt>

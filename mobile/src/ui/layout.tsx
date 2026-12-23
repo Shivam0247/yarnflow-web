@@ -34,54 +34,39 @@ export function Page({ children, header, footer, scroll = true, refreshing, onRe
   );
 }
 
-/** Sales home header: logo, greeting, bell (as the design) */
+/** the design's header (Sales home): padding 44/16/12, 36 px logo, 15 px title, 12 px grey subtitle, .ib on the right */
+function HeaderFrame({ children }: { children: ReactNode }) {
+  const { c } = useTheme();
+  const ins = useSafeAreaInsets();
+  return (
+    <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
+      {children}
+    </View>
+  );
+}
+function HeaderText({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Txt size={15} w={600} numberOfLines={1} accessibilityRole="header">{title}</Txt>
+      {subtitle ? <Txt size={12} color="t3" numberOfLines={1}>{subtitle}</Txt> : null}
+    </View>
+  );
+}
+
+/** tab screens: logo, title, subtitle, action (the Sales home header) */
 export function BrandHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
-  const { c } = useTheme();
-  const ins = useSafeAreaInsets();
-  return (
-    <View style={{ paddingTop: Math.max(ins.top, 12) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
-      <Logo size={36} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt size={15} w={600} numberOfLines={1}>{title}</Txt>
-        {subtitle ? <Txt size={12} color="t3" numberOfLines={1}>{subtitle}</Txt> : null}
-      </View>
-      {right}
-    </View>
-  );
+  return <HeaderFrame><Logo size={36} /><HeaderText title={title} subtitle={subtitle} />{right}</HeaderFrame>;
 }
+export const TitleHeader = BrandHeader;
 
-/** inner screens: back arrow, title, optional subtitle and action */
+/** inner screens: the same header with a square back button (.ib) in place of the logo */
 export function BackHeader({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: ReactNode; onBack?: () => void }) {
-  const { c } = useTheme();
-  const ins = useSafeAreaInsets();
   return (
-    <View style={{ paddingTop: Math.max(ins.top, 12) + 4, paddingHorizontal: 8, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}
-        onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
-        style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="left" size={22} color={c.t1} />
-      </Pressable>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt size={16} w={600} numberOfLines={1}>{title}</Txt>
-        {subtitle ? <Txt size={12} color="t3" numberOfLines={1}>{subtitle}</Txt> : null}
-      </View>
-      {right ? <View style={{ paddingRight: 8 }}>{right}</View> : null}
-    </View>
-  );
-}
-
-/** a tab's own title bar (tabs other than Home) */
-export function TitleHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
-  const { c } = useTheme();
-  const ins = useSafeAreaInsets();
-  return (
-    <View style={{ paddingTop: Math.max(ins.top, 12) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt size={20} w={600} lh={26} numberOfLines={1}>{title}</Txt>
-        {subtitle ? <Txt size={12} color="t3" numberOfLines={1}>{subtitle}</Txt> : null}
-      </View>
+    <HeaderFrame>
+      <IconButton name="left" size={36} label="Back" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} />
+      <HeaderText title={title} subtitle={subtitle} />
       {right}
-    </View>
+    </HeaderFrame>
   );
 }
 
@@ -110,7 +95,7 @@ export function ErrorView({ error, onRetry }: { error: ApiError | Error | string
       <Icon name="alert" size={28} />
       <Txt size={15} w={600} center>{off ? 'Cannot reach the server' : 'Could not load this'}</Txt>
       <Txt size={13} color="t2" center style={{ maxWidth: 300 }}>{msg}</Txt>
-      {onRetry && <Button small title="Try again" icon="refresh" onPress={onRetry} />}
+      {onRetry && <Button title="Try again" icon="refresh" onPress={onRetry} />}
     </View>
   );
 }

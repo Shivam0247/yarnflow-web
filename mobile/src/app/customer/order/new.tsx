@@ -28,11 +28,11 @@ export default function NewOrder() {
       gap={12}>
       {!b.lines.length ? (
         <Empty icon="yarn" title="Choose items from today's rates" text="Tap ＋ next to an item to add it to your order."
-          action={<Button small primary title="Today's rates" onPress={() => router.navigate('/customer/rates')} style={{ marginTop: 8 }} />} />
+          action={<Button primary title="Today's rates" onPress={() => router.navigate('/customer/rates')} style={{ marginTop: 8 }} />} />
       ) : (
         <>
           {b.lines.map((l) => <OrderLineEditor key={l.key} l={l} />)}
-          <Button small title="Add another item" icon="plus" onPress={() => router.navigate('/customer/rates')} />
+          <Button title="Add another item" icon="plus" onPress={() => router.navigate('/customer/rates')} />
           {!t.ready && <Notice tone="grey" text="Enter the quantity (kg) for every item." />}
           <Field label="Note for us" hint="Optional: delivery date, transport, colour…">
             <Input value={b.remark} onChangeText={basket.setRemark} maxLength={180} multiline style={{ height: 72, paddingTop: 12, textAlignVertical: 'top' }} />

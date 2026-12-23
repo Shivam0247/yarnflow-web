@@ -1,6 +1,6 @@
 /** Small shared pieces: order status tag, rate change arrow, order row, rate row. */
 import { Pressable, View } from 'react-native';
-import { date, kg, rate } from '@/lib/format';
+import { date, initials, kg, rate } from '@/lib/format';
 import type { OrderRow, RateRow } from '@/lib/types';
 import { useTheme, type Tone } from '@/theme';
 import { Icon } from './Icon';
@@ -31,6 +31,7 @@ export function RateLine({ r, last, onPress, right }: { r: RateRow; last?: boole
   const sub = [r.brandName, r.grade].filter(Boolean).join(' · ') || r.groupName || 'All brands';
   return (
     <Row last={last} onPress={onPress}>
+      {r.brandName ? <Initials text={initials(r.brandName)} /> : <Initials icon="yarn" />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt w={500} numberOfLines={1}>{r.itemName}</Txt>
         <Txt size={12} color="t3" numberOfLines={1}>{sub}</Txt>
