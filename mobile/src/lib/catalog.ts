@@ -7,7 +7,7 @@ import { ApiError, get } from './api';
 import { VARIANT } from './config';
 
 export type Hold = { so: string; party: string; qty: number };
-export type Lot = { no: string; made: string | null; ageDays: number; total: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
+export type Lot = { no: string; made: string | null; ageDays: number; total: number; boxes: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
 export type GradeCell = { rate: number; minRate: number | null; change: number | null; lots: Lot[]; free: number; reserved: number; pending: number };
 export type Denier = { itemId: number; name: string; type: string; lustre: string | null; description: string | null; gstRate: number; change: number | null; grades: Record<string, GradeCell> };
 export type Company = { name: string; brandId: number | null; deniers: Denier[] };

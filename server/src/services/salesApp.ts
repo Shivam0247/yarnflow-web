@@ -63,7 +63,7 @@ export async function queue(ctx: Ctx, q: { all?: string; limit?: string } = {}) 
       a.mobile, a.credit_limit as "creditLimit", (b.name = 'APP ORDER') as "fromApp", v.created_at as "createdAt",
       (select reason from approval_logs l where l.voucher_id = v.id and l.action = 'SUBMITTED' order by l.id desc limit 1) as reasons
     from vouchers v join accounts a on a.id = v.party_id left join books b on b.id = v.book_id
-    where v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' and v.status = 'PENDING_APPROVAL' ${sc.order('v', 'a')}
+    where v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' and v.status = 'PENDING_APPROVAL' and coalesce(v.extra->>'counterRate', '') = '' ${sc.order('v', 'a')}
     order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 200, 500)}`)).rows;
   if (!rows.length) return [];
   const ids = rows.map((r) => Number(r.id));

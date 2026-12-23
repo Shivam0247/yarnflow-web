@@ -77,8 +77,9 @@ export function Dot({ color, children, size = 12 }: { color: string; children: R
 }
 
 /** .seg: segmented tabs on s1 (Active 3 · Delivered 8 · All 12) */
-export function Seg<K extends string>({ value, items, onChange, fill }: { value: K; items: { key: K; label: string; count?: number | string }[]; onChange: (k: K) => void;
-  /** the My saudas style: the chosen tab filled s3 (others: raised white with a shadow) */ fill?: boolean }) {
+export function Seg<K extends string>({ value, items, onChange, fill, fs = 14 }: { value: K; items: { key: K; label: string; count?: number | string }[]; onChange: (k: K) => void;
+  /** the My saudas style: the chosen tab filled s3 (others: raised white with a shadow) */ fill?: boolean;
+  /** label size: 14 in the Customer app, 13 in the Sales app (its count 11) */ fs?: number }) {
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: 'row', backgroundColor: c.s1, borderRadius: 10, padding: 3, gap: 2 }}>
@@ -88,10 +89,10 @@ export function Seg<K extends string>({ value, items, onChange, fill }: { value:
           <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(it.key)}
             style={[{ flex: 1, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
               on && (fill ? { backgroundColor: c.s3 } : { backgroundColor: c.bg, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 })]}>
-            <Txt size={14} w={on ? (fill ? 500 : 600) : 400} color={on ? 't1' : 't3'} numberOfLines={1}>{it.label}</Txt>
+            <Txt size={fs} w={on ? (fill ? 500 : 600) : 400} color={on ? 't1' : 't3'} numberOfLines={1}>{it.label}</Txt>
             {it.count !== undefined && (
-              <View style={{ height: 18, paddingHorizontal: 6, borderRadius: 6, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
-                <Txt size={12} lh={16} color="t2">{String(it.count)}</Txt>
+              <View style={{ height: fs < 14 ? 16 : 18, paddingHorizontal: fs < 14 ? 5 : 6, borderRadius: 6, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
+                <Txt size={fs < 14 ? 11 : 12} lh={fs < 14 ? 15 : 16} color="t2">{String(it.count)}</Txt>
               </View>
             )}
           </Pressable>

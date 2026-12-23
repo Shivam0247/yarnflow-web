@@ -1,75 +1,245 @@
-/** Sales app · One party: call / WhatsApp, credit, balance, bills to collect, recent saudas, book a sauda */
+/** Sales app · Customer 360 (design: Customer — Overview / Saudas / Ledger / Bills, Send statement / Payment reminder) */
 import { router, useLocalSearchParams } from 'expo-router';
-import { Linking, View } from 'react-native';
-import { basket } from '@/lib/basket';
-import { date, kg, mobile, rupees } from '@/lib/format';
-import type { PartyDetail } from '@/lib/types';
+import { useState, type ReactNode } from 'react';
+import { Linking, Pressable, View } from 'react-native';
+import { ApiError, post } from '@/lib/api';
+import { amt2, dm, dmy, lakhs, mobile } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
-import { StatusTag } from '@/ui/bits';
-import { Button, Card, Initials, KV, Row, SectionHead, Tag, Txt } from '@/ui/kit';
-import { BackHeader, ErrorView, Footer, Loading, Page } from '@/ui/layout';
-import { call } from '@/ui/salesRows';
+import { useTheme } from '@/theme';
+import { AGING } from '@/ui/cust';
+import { IB, T, type TagTone } from '@/ui/d';
+import { Button, Txt } from '@/ui/kit';
+import { Empty, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 
-const LABEL: Record<string, string> = { PENDING_APPROVAL: 'Waiting', OPEN: 'Open', PARTIAL: 'Part dispatched', COMPLETED: 'Dispatched', CANCELLED: 'Cancelled', REJECTED: 'Rejected' };
+type Tab = 'ov' | 'sa' | 'le' | 'bi';
+type C360 = {
+  id: number; name: string; code: string | null; place: string | null; mobile: string | null; contactPerson: string | null;
+  balance: number; overdue: number; aging: number[]; creditLimit: number; creditDays: number; limitLeft: number | null;
+  lastPayment: { date: string; amount: number } | null; paysInDays: number | null;
+  year: { label: string | null; saudas: number; liftedKg: number; billed: number }; buysMost: string | null; lastSauda: { id: number; number: string; date: string } | null;
+  details: { gstin: string | null; broker: string | null; looms: string | null; gaam: string | null; samaj: string | null; kyc: { status: string; files: number } | null };
+};
+type Sauda = { id: number; number: string; date: string; label: string; tone: TagTone; yarn: string; qtyLine: string; amount: number; canReview: boolean };
+type Ledger = { closing: number; closingType: string; monthDebit: number; monthCredit: number;
+  entries: { id: number; date: string; type: string; number: string; debit: number; credit: number; balance: number; balanceType: string; particulars: string }[] };
+type Bills = { total: number; bills: { id: number; number: string; date: string; dueDate: string | null; amount: number; pending: number; ageDays: number; overdueDays: number }[] };
 
-export default function Party() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { data: p, error, loading, refreshing, reload } = useApi<PartyDetail>(`/sales-app/parties/${id}`);
-  const m = String(p?.mobile ?? '').replace(/\D/g, '').slice(-10);
+const inr = (n: number) => `₹ ${Math.round(n).toLocaleString('en-IN')}`;
+const ten = (m: string) => m.replace(/\D/g, '').slice(-10);
+const TYPE: Record<string, [string, string]> = { SALE_BILL: ['Sales', '#3B82F6'], GENERAL_SALE: ['Sales', '#3B82F6'], RECEIPT: ['Receipt', '#22C55E'], CREDIT_NOTE: ['Credit note', '#F97316'], DEBIT_NOTE: ['Debit note', '#EF4444'], SALES_RETURN: ['Sales return', '#F97316'] };
 
+const Card = ({ children, gap = 10 }: { children: ReactNode; gap?: number }) => {
+  const { c } = useTheme();
+  return <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap }}>{children}</View>;
+};
+const Kv = ({ k, v, tone }: { k: string; v: string; tone?: 'ok' | 'hot' }) => (
+  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><Txt size={13} color="t3">{k}</Txt><Txt size={13} num color={tone ?? 't1'} style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
+);
+const Stat = ({ k, v, tone, w = '48%' }: { k: string; v: string; tone?: 'ok' | 'hot'; w?: `${number}%` }) => (
+  <View style={{ width: w }}><Txt size={12} color="t3">{k}</Txt><Txt w={600} num color={tone ?? 't1'}>{v}</Txt></View>
+);
+const DotL = ({ color, label }: { color: string; label: string }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} /><Txt size={13} color="t2" num>{label}</Txt></View>
+);
+
+function Overview({ p }: { p: C360 }) {
+  const { c } = useTheme();
+  const sum = p.aging.reduce((s, x) => s + x, 0) || 1;
+  const kyc = p.details.kyc;
   return (
-    <Page header={<BackHeader title={p?.name ?? 'Party'} subtitle={p ? [p.city, p.gstin].filter(Boolean).join(' · ') : undefined} />}
-      footer={p ? <Footer><Button primary title="Book a sauda" icon="plus" onPress={() => { basket.clear(); basket.setParty(p.id, p.name); router.push('/sales/book'); }} /></Footer> : undefined}
-      refreshing={refreshing} onRefresh={reload}>
-      {loading && !p ? <Loading /> : error && !p ? <ErrorView error={error} onRetry={reload} /> : p ? (
-        <>
-          {m.length === 10 && (
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button flex title={`Call ${mobile(m)}`} icon="phone" onPress={() => call(m)} />
-              <Button flex title="WhatsApp" icon="whatsapp" onPress={() => void Linking.openURL(`https://wa.me/91${m}`)} />
+    <>
+      <Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View><Txt size={13} color="t3">Outstanding</Txt><Txt size={24} lh={30} w={600} num>{inr(Math.abs(p.balance))} <Txt size={14} w={500} color="t3">{p.balance < 0 ? 'Cr' : 'Dr'}</Txt></Txt></View>
+          {p.overdue > 0.5 ? <T tone="red" label={`${inr(p.overdue)} overdue`} /> : <T tone="green" label="Nothing overdue" />}
+        </View>
+        {p.aging.some((x) => x > 0) ? (
+          <>
+            <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 }}>
+              {p.aging.map((v, i) => (v > 0 ? <View key={i} style={{ width: `${(v / sum) * 100}%`, backgroundColor: AGING[i].color }} /> : null))}
             </View>
-          )}
-          <Card filled style={{ gap: 2 }}>
-            <Txt size={13} color="t3">Balance</Txt>
-            <Txt size={28} lh={34} w={600} num color={p.creditLimit > 0 && p.balance > p.creditLimit ? 'hot' : 't1'}>{rupees(p.balance)}</Txt>
-            <View style={{ height: 6 }} />
-            {p.overdue > 0 && <KV k="Overdue" v={`${rupees(p.overdue)} · oldest ${p.oldestDays} days`} tone="hot" />}
-            <KV k="Credit limit" v={p.creditLimit ? rupees(p.creditLimit) : 'Not set'} />
-            {p.creditDays > 0 && <KV k="Credit days" v={`${p.creditDays} days`} />}
-            {p.lastPayment && <KV k="Last payment" v={`${rupees(p.lastPayment.amount)} · ${date(p.lastPayment.date)}`} />}
-            {p.salesPerson && <KV k="Sales person" v={p.salesPerson} />}
-          </Card>
+            <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
+              {p.aging.map((v, i) => (v > 0 ? <DotL key={i} color={AGING[i].color} label={`${AGING[i].label.replace(' days', '')} ${inr(v)}`} /> : null))}
+            </View>
+          </>
+        ) : null}
+        <View style={{ borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10, flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, justifyContent: 'space-between' }}>
+          <Stat k="Credit limit" v={p.creditLimit ? `${inr(p.creditLimit)}${p.creditDays ? ` · ${p.creditDays} days` : ''}` : '—'} />
+          <Stat k="Limit left" v={p.limitLeft === null ? '—' : p.limitLeft < 0 ? `− ${inr(-p.limitLeft)}` : inr(p.limitLeft)} tone={p.limitLeft === null ? undefined : p.limitLeft < 0 ? 'hot' : 'ok'} />
+          <Stat k="Last payment" v={p.lastPayment ? `${inr(p.lastPayment.amount)} · ${dm(p.lastPayment.date)}` : '—'} />
+          <Stat k="Pays in" v={p.paysInDays !== null ? `${p.paysInDays} days avg` : '—'} />
+        </View>
+      </Card>
+      <Card>
+        <Txt w={600}>This year</Txt>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Stat w="31%" k="Saudas" v={String(p.year.saudas)} />
+          <Stat w="34%" k="Lifted" v={`${Math.round(p.year.liftedKg).toLocaleString('en-IN')} kg`} />
+          <Stat w="31%" k="Billed" v={lakhs(p.year.billed).replace(/\.(\d)\d L$/, '.$1 L')} />
+        </View>
+        <Kv k="Buys most" v={p.buysMost ?? '—'} />
+        <Kv k="Last sauda" v={p.lastSauda ? `${p.lastSauda.number} · ${dmy(p.lastSauda.date)}` : '—'} />
+      </Card>
+      <Card>
+        <Txt w={600}>Party details</Txt>
+        <Kv k="Contact" v={[p.contactPerson, p.mobile ? mobile(p.mobile) : null].filter(Boolean).join(' · ') || '—'} />
+        <Kv k="GSTIN" v={p.details.gstin ?? '—'} />
+        {p.details.looms ? <Kv k="Looms" v={p.details.looms} /> : null}
+        {(p.details.gaam || p.details.samaj) ? <Kv k="Gaam · samaj" v={[p.details.gaam, p.details.samaj].filter(Boolean).join(' · ')} /> : null}
+        <Kv k="Broker" v={p.details.broker ?? '—'} />
+        <Kv k="KYC" v={kyc ? `${kyc.status === 'PENDING' ? 'Under review' : kyc.status === 'REJECTED' ? 'Needs changes' : 'Verified'}${kyc.files ? ` · ${kyc.files} ${kyc.files === 1 ? 'document' : 'documents'}` : ''}` : p.details.gstin ? 'On file' : '—'}
+          tone={kyc && kyc.status !== 'PENDING' && kyc.status !== 'REJECTED' ? 'ok' : undefined} />
+      </Card>
+    </>
+  );
+}
 
-          <View>
-            <SectionHead title={`Bills to collect${p.bills.length ? ` · ${p.bills.length}` : ''}`} />
-            {p.bills.length ? p.bills.map((b, i) => (
-              <Row key={b.id} last={i === p.bills.length - 1}>
-                <Initials icon="file" />
-                <View style={{ flex: 1 }}><Txt w={500}>{b.number}</Txt><Txt size={12} color="t3">{date(b.date)}{b.dueDate ? ` · due ${date(b.dueDate)}` : ''}</Txt></View>
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <Txt w={600} num>{rupees(b.pending)}</Txt>
-                  {b.overdueDays > 0 && <Tag tone="red" label={`${b.overdueDays} days overdue`} />}
-                </View>
-              </Row>
-            )) : <Txt size={13} color="t3" style={{ paddingVertical: 8 }}>Nothing to collect.</Txt>}
+function Saudas({ id }: { id: number }) {
+  const { data, error, loading, reload } = useApi<Sauda[]>(`/sales-app/customers/${id}/saudas`);
+  const { c } = useTheme();
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorView error={error} onRetry={reload} />;
+  if (!data?.length) return <Empty icon="stock" title="No saudas yet" />;
+  return (
+    <>
+      {data.map((s) => (
+        <Pressable key={s.id} disabled={!s.canReview} onPress={() => router.push(`/sales/review/${s.id}`)}
+          style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 6 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Txt w={600}>{s.number} <Txt size={12} color="t3">· {dm(s.date)}</Txt></Txt>
+            <T label={s.label} tone={s.tone} />
           </View>
+          <Txt>{s.yarn}</Txt>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">{s.qtyLine}</Txt><Txt size={13} w={600} num>{inr(s.amount)}</Txt></View>
+        </Pressable>
+      ))}
+    </>
+  );
+}
 
-          <View>
-            <SectionHead title="Recent saudas" />
-            {p.orders.length ? p.orders.map((o, i) => (
-              <Row key={o.id} last={i === p.orders.length - 1} onPress={o.status === 'PENDING_APPROVAL' ? () => router.push(`/sales/review/${o.id}`) : undefined}>
-                <Initials icon="orders" />
-                <View style={{ flex: 1, minWidth: 0 }}><Txt w={500}>{o.number}</Txt><Txt size={12} color="t3" numberOfLines={1}>{date(o.date)} · {o.items || '—'}</Txt></View>
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <Txt w={600} num>{kg(o.qty)}</Txt>
-                  <StatusTag status={o.status} label={LABEL[o.status] ?? o.status} />
-                </View>
-              </Row>
-            )) : <Txt size={13} color="t3" style={{ paddingVertical: 8 }}>No saudas yet.</Txt>}
+function LedgerTab({ id }: { id: number }) {
+  const { c, dark } = useTheme();
+  const { data, error, loading, reload } = useApi<Ledger>(`/sales-app/customers/${id}/ledger`);
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorView error={error} onRetry={reload} />;
+  if (!data) return null;
+  const cr = dark ? '#4ADE80' : '#15803D';
+  return (
+    <>
+      <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 4 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">Closing balance</Txt><Txt size={13} w={600} num>₹ {amt2(data.closing)} {data.closingType === 'CR' ? 'Cr' : 'Dr'}</Txt></View>
+        <Kv k="Debit · credit this month" v={`${amt2(data.monthDebit)} · ${amt2(data.monthCredit)}`} />
+      </View>
+      <View>
+        {data.entries.map((e) => {
+          const [label, col] = TYPE[e.type] ?? [e.type.charAt(0) + e.type.slice(1).toLowerCase().replace(/_/g, ' '), '#8F8F8F'];
+          const dr = e.debit > 0;
+          return (
+            <View key={e.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><DotL color={col} label={label} /><Txt size={12} color="t3">{e.number}</Txt></View>
+                <Txt size={12} color="t3" numberOfLines={1}>{dm(e.date)} · {e.particulars}</Txt>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Txt w={600} num style={{ color: dr ? c.t1 : cr }}>{dr ? '+ ' : '− '}{amt2(dr ? e.debit : e.credit)}</Txt>
+                <Txt size={12} color="t3" num>Bal {amt2(e.balance)} {e.balanceType === 'CR' ? 'Cr' : 'Dr'}</Txt>
+              </View>
+            </View>
+          );
+        })}
+        {!data.entries.length ? <Empty icon="book" title="No entries this year" /> : null}
+      </View>
+    </>
+  );
+}
+
+function BillsTab({ id }: { id: number }) {
+  const { c, dark } = useTheme();
+  const { data, error, loading, reload } = useApi<Bills>(`/sales-app/customers/${id}/bills`);
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorView error={error} onRetry={reload} />;
+  if (!data?.bills.length) return <Empty icon="check" title="No pending bills" />;
+  const hot = dark ? '#F87171' : '#B91C1C';
+  return (
+    <View>
+      {data.bills.map((b) => {
+        const over = b.overdueDays > 0;
+        const due = b.dueDate ? `Due ${dm(b.dueDate)}${b.pending < b.amount - 0.5 ? (over ? ' · balance' : ' · part paid') : ''}` : b.pending < b.amount - 0.5 ? 'Part paid' : '';
+        return (
+          <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+            <View style={{ flex: 1 }}>
+              <Txt w={500}>{b.number} <Txt size={12} color="t3">· {dm(b.date)}</Txt></Txt>
+              {due ? <Txt size={12} style={{ color: over ? hot : c.t3 }}>{due}</Txt> : null}
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 4 }}>
+              <Txt w={600} num>{inr(b.pending)}</Txt>
+              <T tone={over ? 'red' : 'gray'} label={`${b.ageDays} ${b.ageDays === 1 ? 'day' : 'days'}`} />
+            </View>
           </View>
-          {p.address1 ? <KV k="Address" v={p.address1} /> : null}
-          {p.email ? <KV k="Email" v={p.email} /> : null}
-        </>
+        );
+      })}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 }}><Txt w={600}>Total pending</Txt><Txt w={600} num>{inr(data.total)}</Txt></View>
+    </View>
+  );
+}
+
+export default function Customer() {
+  const { c } = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const pid = Number(id);
+  const { data: p, error, loading, refreshing, reload } = useApi<C360>(`/sales-app/customers/${pid}`);
+  const [tab, setTab] = useState<Tab>('ov');
+  const [busy, setBusy] = useState<'statement' | 'reminder' | null>(null);
+  const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
+  const send = async (kind: 'statement' | 'reminder') => {
+    setBusy(kind); setMsg(null);
+    try {
+      const r = await post<{ to: string[] }>(`/sales-app/customers/${pid}/remind`, { kind });
+      setMsg({ tone: 'green', text: `${kind === 'statement' ? 'Statement' : 'Payment reminder'} queued on WhatsApp to ${r.to.join(', ')}` });
+    } catch (e) { setMsg({ tone: 'red', text: e instanceof ApiError ? e.message : 'Could not send. Please try again.' }); } finally { setBusy(null); }
+  };
+  return (
+    <Page
+      header={
+        <View style={{ backgroundColor: c.bg }}>
+          <View style={{ paddingTop: 44, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <IB icon="left" label="Back" dim onPress={() => (router.canGoBack() ? router.back() : router.replace('/sales/customers'))} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt size={17} w={600} numberOfLines={1}>{p?.name ?? ''}</Txt>
+              <Txt size={12} color="t3" numberOfLines={1}>{[p?.code, p?.place].filter(Boolean).join(' · ')}</Txt>
+            </View>
+            {p?.mobile ? (
+              <>
+                <IB icon="whatsapp" label={`WhatsApp ${p.contactPerson ?? p.name}`} onPress={() => void Linking.openURL(`https://wa.me/91${ten(p.mobile!)}`)} />
+                <IB icon="phone" label={`Call ${p.contactPerson ?? p.name}`} dark onPress={() => void Linking.openURL(`tel:+91${ten(p.mobile!)}`)} />
+              </>
+            ) : null}
+          </View>
+          <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: c.bd, paddingHorizontal: 8 }}>
+            {([['ov', 'Overview'], ['sa', 'Saudas'], ['le', 'Ledger'], ['bi', 'Bills']] as const).map(([k, l]) => {
+              const on = k === tab;
+              return (
+                <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(k)}
+                  style={{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: on ? c.t1 : 'transparent', marginBottom: -1 }}>
+                  <Txt w={on ? 600 : 400} color={on ? 't1' : 't3'}>{l}</Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      }
+      footer={
+        <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
+          {msg ? <Notice tone={msg.tone} icon={msg.tone === 'red' ? 'alert' : 'check'} text={msg.text} /> : null}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Send statement" loading={busy === 'statement'} disabled={!!busy} onPress={() => void send('statement')} style={{ flex: 1, height: 44 }} />
+            <Button primary title="Payment reminder" loading={busy === 'reminder'} disabled={!!busy} onPress={() => void send('reminder')} style={{ flex: 1, height: 44 }} />
+          </View>
+        </View>
+      }
+      style={{ paddingTop: 14 }} gap={12} refreshing={refreshing} onRefresh={reload}>
+      {loading && !p ? <Loading /> : error && !p ? <ErrorView error={error} onRetry={reload} /> : p ? (
+        tab === 'ov' ? <Overview p={p} /> : tab === 'sa' ? <Saudas id={pid} /> : tab === 'le' ? <LedgerTab id={pid} /> : <BillsTab id={pid} />
       ) : null}
     </Page>
   );

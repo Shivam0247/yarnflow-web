@@ -1,7 +1,8 @@
 /** Customer app · Track sauda (design: Track — part dispatches & bills) */
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { qs } from '@/lib/api';
+import { ApiError, post, qs } from '@/lib/api';
 import { amt2, dmy, hm, rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -9,8 +10,8 @@ import { useTheme } from '@/theme';
 import { CUST_TABS, type SaudaRow } from '@/ui/cust';
 import { Hdr, IB, T, type TagTone } from '@/ui/d';
 import { Icon, type IconName } from '@/ui/Icon';
-import { Txt } from '@/ui/kit';
-import { ErrorView, Loading, Page, StaticTabBar } from '@/ui/layout';
+import { Button, Txt } from '@/ui/kit';
+import { ConfirmSheet, ErrorView, Loading, Notice, Page, StaticTabBar } from '@/ui/layout';
 
 type Dispatch = { no: number; billId: number; billNo: string; date: string; createdAt: string; amount: number; boxes: number; qty: number; ewbNo: string | null; ewbValidTill: string | null;
   transporter: string | null; lrNo: string | null; vehicleNo: string | null; driverName: string | null; driverMobile: string | null; label: string; tone: TagTone };
@@ -48,6 +49,19 @@ export default function TrackScreen() {
   const sub = l ? [[l.company, l.item].filter(Boolean).join(' '), l.grade, l.lot ? `lot ${l.lot}` : null].filter(Boolean).join(' · ') : '';
   const card = { borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 10 } as const;
   const openBill = (billId: number) => router.push(`/customer/invoice/${billId}`);
+  const [busy, setBusy] = useState<'accept' | 'decline' | 'cancel' | null>(null);
+  const [ask, setAsk] = useState<'decline' | 'cancel' | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const act = async (what: 'accept' | 'decline' | 'cancel', reason?: string) => {
+    if (!account || !s) return;
+    setBusy(what); setErr(null);
+    try {
+      if (what === 'cancel') await post(`/portal/orders/${s.id}/cancel${qs({ accountId: account.id })}`, { accountId: account.id, reason: reason || undefined });
+      else await post(`/portal/orders/${s.id}/counter${qs({ accountId: account.id })}`, { accept: what === 'accept' });
+      setAsk(null);
+      reload();
+    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save. Please try again.'); } finally { setBusy(null); }
+  };
 
   return (
     <Page
@@ -110,6 +124,18 @@ export default function TrackScreen() {
             </View>
           ))}
 
+          {s.counter ? (
+            <View style={[card, { borderColor: c.t1, backgroundColor: c.s1 }]}>
+              <Txt w={600}>New rate from sales</Txt>
+              <Txt size={13} color="t2">Sales can book this sauda at <Txt size={13} w={600}>₹ {s.counter.rate.toFixed(2)}/kg</Txt>{s.offerNote ? ` (you asked ₹ ${s.offerNote.rate.toFixed(2)})` : ''}. Sauda value about {rupees(s.counter.value)}.</Txt>
+              {err ? <Notice tone="red" icon="alert" text={err} /> : null}
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Button title="Decline" disabled={!!busy} onPress={() => setAsk('decline')} style={{ flex: 1 }} />
+                <Button primary title={`Accept ₹ ${s.counter.rate.toFixed(2)}`} loading={busy === 'accept'} disabled={!!busy} onPress={() => void act('accept')} style={{ flex: 2 }} />
+              </View>
+            </View>
+          ) : null}
+
           {s.pending > 0.5 && s.status !== 'CANCELLED' && s.status !== 'REJECTED' && (
             <View style={[card, { borderStyle: 'dashed', borderColor: c.bd2 }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -119,8 +145,18 @@ export default function TrackScreen() {
               <Txt size={12} lh={17} color="t3">Sale bill, e-way bill and transporter details will show here once this part is dispatched.</Txt>
             </View>
           )}
+          {s.status === 'PENDING_APPROVAL' && !s.counter ? (
+            <View style={{ alignItems: 'center', paddingTop: 4 }}>
+              {err && !ask ? <Notice tone="red" icon="alert" text={err} /> : null}
+              <Txt size={13} w={500} color="t3" style={{ textDecorationLine: 'underline' }} onPress={() => setAsk('cancel')} accessibilityRole="button">Booked by mistake? Cancel this sauda</Txt>
+            </View>
+          ) : null}
         </>
       ) : null}
+      <ConfirmSheet visible={!!ask} title={ask === 'decline' ? 'Decline the new rate?' : 'Cancel this sauda?'}
+        text={ask === 'decline' ? 'The sauda is cancelled. You can book again at today’s rates any time.' : 'It is still waiting for approval, so it can be cancelled now.'}
+        confirm={ask === 'decline' ? 'Decline' : 'Cancel sauda'} danger reason={ask === 'cancel'} reasonPlaceholder="Reason (optional)" busy={!!busy} error={err}
+        onConfirm={(r) => void act(ask === 'decline' ? 'decline' : 'cancel', r)} onClose={() => setAsk(null)} />
     </Page>
   );
 }

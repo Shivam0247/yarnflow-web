@@ -238,6 +238,96 @@ describe('Sales app', () => {
   });
 });
 
+describe('Sales app screens', () => {
+  const q = () => 'accountId=' + w.customer.id;
+  let id = 0;
+  it('puts a customer\'s offer under Pending and Rate offers, and reviews it in full', async () => {
+    await w.db.execute(sql`update vouchers set created_at = now() - interval '1 day' where party_id = ${w.customer.id} and type = 'SALES_ORDER'`);
+    const o = await cust.ok(cust.post('/portal/orders?' + q(), { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 300, rate: 141 }], remark: 'Agreed on call' }));
+    id = o.id;
+    const a = await w.api.ok(w.api.get('/sales-app/approvals'));
+    const card = a.rows.find((r: any) => r.id === id);
+    expect(card.offer).toBe(141);
+    expect(card.listRate).toBe(150);
+    expect(card.detail).toContain('300 kg');
+    const offers = await w.api.ok(w.api.get('/sales-app/approvals?tab=offers'));
+    expect(offers.rows.some((r: any) => r.id === id)).toBe(true);
+    expect(a.counts.offers).toBe(offers.rows.length);
+    const rv = await w.api.ok(w.api.get('/sales-app/review/' + id));
+    expect(rv.label).toBe('Rate offered');
+    expect(rv.note).toBe('Agreed on call');
+    expect(rv.party.id).toBe(w.customer.id);
+  });
+  it('sends a counter rate: the order waits for the customer, who accepts it and it is approved at that rate', async () => {
+    expect((await w.api.post(`/sales-app/review/${id}/decide`, { action: 'counter' })).status).toBe(422);
+    expect((await w.api.post(`/sales-app/review/${id}/decide`, { action: 'counter', rate: 141 })).status).toBe(422); // their own rate: approve it
+    const c = await w.api.ok(w.api.post(`/sales-app/review/${id}/decide`, { action: 'counter', rate: 145.5 }));
+    expect(c.action).toBe('counter');
+    expect((await w.api.ok(w.api.get('/sales-app/approvals'))).rows.some((r: any) => r.id === id)).toBe(false);
+    const done = await w.api.ok(w.api.get('/sales-app/approvals?tab=done'));
+    expect(done.rows.find((r: any) => r.id === id).decision.action).toBe('COUNTERED');
+    const mine = await cust.ok(cust.get('/portal/saudas?filter=active&' + q()));
+    const s = mine.rows.find((r: any) => r.id === id);
+    expect(s.label).toBe('New rate from sales');
+    expect(s.counter.rate).toBe(145.5);
+    const r = await cust.ok(cust.post(`/portal/orders/${id}/counter?` + q(), { accept: true }));
+    expect(r.status).toBe('OPEN');
+    const d = await w.api.ok(w.api.get('/vouchers/sales-orders/' + id));
+    expect(d.status).toBe('OPEN');
+    expect(Number(d.lines[0].rate)).toBe(145.5);
+    expect((await cust.post(`/portal/orders/${id}/counter?` + q(), { accept: true })).status).toBe(409);
+  });
+  it('a declined counter cancels the sauda', async () => {
+    await w.db.execute(sql`update vouchers set created_at = now() - interval '1 day' where party_id = ${w.customer.id} and type = 'SALES_ORDER'`);
+    const o = await cust.ok(cust.post('/portal/orders?' + q(), { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 250, rate: 139 }] }));
+    await w.api.ok(w.api.post(`/sales-app/review/${o.id}/decide`, { action: 'counter', rate: 150 }));
+    expect((await cust.ok(cust.post(`/portal/orders/${o.id}/counter?` + q(), { accept: false }))).status).toBe('CANCELLED');
+  });
+  it('approves at the offer and says who and what is next', async () => {
+    await w.db.execute(sql`update vouchers set created_at = now() - interval '1 day' where party_id = ${w.customer.id} and type = 'SALES_ORDER'`);
+    const o = await cust.ok(cust.post('/portal/orders?' + q(), { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 100, rate: 149 }] }));
+    const r = await w.api.ok(w.api.post(`/sales-app/review/${o.id}/decide`, { action: 'approve' }));
+    expect(r.status).toBe('OPEN');
+    expect(r.by).toBeTruthy();
+    expect(typeof r.left).toBe('number');
+  });
+  it('lists my customers, one in full, its saudas, ledger and bills', async () => {
+    const c = await w.api.ok(w.api.get('/sales-app/customers'));
+    const row = c.rows.find((r: any) => r.id === w.customer.id);
+    expect(row).toBeTruthy();
+    expect(['red', 'orange', 'green']).toContain(row.tag.tone);
+    expect(c.counts.all).toBe(c.rows.length);
+    const one = await w.api.ok(w.api.get('/sales-app/customers/' + w.customer.id));
+    expect(one.aging.length).toBe(4);
+    expect(one.year.saudas).toBeGreaterThan(0);
+    expect((await w.api.get('/sales-app/customers/' + w.supplier.id)).status).toBe(404);
+    const sa = await w.api.ok(w.api.get(`/sales-app/customers/${w.customer.id}/saudas`));
+    expect(sa.some((x: any) => x.id === id && x.label === 'Confirmed')).toBe(true);
+    const le = await w.api.ok(w.api.get(`/sales-app/customers/${w.customer.id}/ledger`));
+    expect(typeof le.closing).toBe('number');
+    const bi = await w.api.ok(w.api.get(`/sales-app/customers/${w.customer.id}/bills`));
+    expect(bi.total).toBeCloseTo(bi.bills.reduce((s: number, b: any) => s + b.pending, 0), 1);
+  });
+  it('gives collections by tab and the stock report', async () => {
+    for (const tab of ['overdue', 'week', 'promised']) {
+      const c = await w.api.ok(w.api.get('/sales-app/collect?tab=' + tab));
+      expect(c.tiles.overdue).toBeGreaterThanOrEqual(0);
+    }
+    const st = await w.api.ok(w.api.get('/sales-app/stock-report'));
+    expect(st.summary.free).toBeLessThanOrEqual(st.summary.total);
+    expect(st.summary.free).toBeCloseTo(st.deniers.reduce((s: number, d: any) => s + d.free, 0), 1);
+    expect(st.companies.reduce((s: number, c: any) => s + c.deniers, 0)).toBe(st.deniers.length);
+    for (const k of ['old', 'low', 'wait', 'out']) expect(Array.isArray(st.alerts[k])).toBe(true);
+    for (const l of st.alerts.low) expect(l.free).toBeLessThan(st.lowKg);
+  });
+  it('sends a statement on WhatsApp to the party\'s number', async () => {
+    const r = await w.api.ok(w.api.post(`/sales-app/customers/${w.customer.id}/remind`, { kind: 'statement' }));
+    expect(r.ok).toBe(true);
+    const m = (await w.db.execute<any>(sql`select caption from whatsapp_messages where form_type = 'OUTSTANDING' order by id desc limit 1`)).rows[0];
+    expect(m.caption).toMatch(/^Statement - Surat Weavers/);
+  });
+});
+
 describe('new customers and targets', () => {
   it('takes an "Open an account" request into the ERP list', async () => {
     const { app } = await getApp();

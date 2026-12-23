@@ -17,6 +17,7 @@ import * as custApp from '../services/custApp.js';
 import * as dailyRates from '../services/dailyRates.js';
 import * as portal from '../services/portal.js';
 import * as push from '../services/push.js';
+import * as salesScreens from '../services/salesScreens.js';
 import * as salesApp from '../services/salesApp.js';
 import { sendLoginCode } from '../services/waCloud.js';
 import { sendSmsOtp, smsConfigured } from '../services/sms.js';
@@ -123,6 +124,7 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   });
   app.post('/api/portal/quote', cRead((acc, req) => portal.quote(db, acc, req.body)));
   app.post('/api/portal/orders', cWrite((tx, acc, req) => portal.placeOrder(tx, acc, req.body)));
+  app.post('/api/portal/orders/:id/counter', cWrite((tx, acc, req) => portal.answerCounter(tx, acc, idOf(req), req.body)));
   app.post('/api/portal/orders/:id/cancel', cWrite((tx, acc, req) => portal.cancelOrder(tx, acc, idOf(req), req.body)));
   app.post('/api/portal/push-token', async (req) => push.register(db, { app: 'customer', mobile: await customer(req) }, req.body));
   app.post('/api/portal/sign-out', async (req) => { await customer(req); return push.unregister(db, req.body); });
@@ -147,6 +149,18 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/sales-app/rates', read((ctx) => dailyRates.published(ctx.db, ctx.mcId)));
   app.post('/api/sales-app/book', write((ctx, req) => salesApp.book(ctx, req.body), 201));
   app.get('/api/sales-app/target', read((ctx, req) => salesApp.target(ctx, q(req))));
+  // the screens of the Sales app as designed (Approvals, Review, My customers, Customer 360, Collections, Stock report)
+  app.get('/api/sales-app/approvals', read((ctx, req) => salesScreens.approvals(ctx, q(req))));
+  app.get('/api/sales-app/review/:id', read((ctx, req) => salesScreens.review(ctx, idOf(req))));
+  app.post('/api/sales-app/review/:id/decide', write((ctx, req) => salesScreens.decide(ctx, idOf(req), req.body)));
+  app.get('/api/sales-app/customers', read((ctx, req) => salesScreens.customers(ctx, q(req))));
+  app.get('/api/sales-app/customers/:id', read((ctx, req) => salesScreens.customer(ctx, idOf(req))));
+  app.get('/api/sales-app/customers/:id/saudas', read((ctx, req) => salesScreens.customerSaudas(ctx, idOf(req))));
+  app.get('/api/sales-app/customers/:id/ledger', read((ctx, req) => salesScreens.customerLedger(ctx, idOf(req))));
+  app.get('/api/sales-app/customers/:id/bills', read((ctx, req) => salesScreens.customerBills(ctx, idOf(req))));
+  app.post('/api/sales-app/customers/:id/remind', write((ctx, req) => salesScreens.remind(ctx, idOf(req), req.body)));
+  app.get('/api/sales-app/collect', read((ctx, req) => salesScreens.collections(ctx, q(req))));
+  app.get('/api/sales-app/stock-report', read((ctx) => salesScreens.stockReport(ctx)));
   app.post('/api/sales-app/push-token', read((ctx, req) => push.register(ctx.db, { app: 'sales', userId: ctx.userId }, req.body)));
   app.post('/api/sales-app/sign-out', read((ctx, req) => push.unregister(ctx.db, req.body)));
 

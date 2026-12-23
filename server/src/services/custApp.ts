@@ -17,7 +17,8 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /* ------------------------------------------------------------------ sauda status, as the designs word it */
 export type Tone = 'orange' | 'blue' | 'green' | 'red' | 'gray';
-export function saudaStatus(status: string, offer: boolean, scheduled: boolean, dispatched: number): { label: string; tone: Tone } {
+export function saudaStatus(status: string, offer: boolean, scheduled: boolean, dispatched: number, counter = false): { label: string; tone: Tone } {
+  if (status === 'PENDING_APPROVAL' && counter) return { label: 'New rate from sales', tone: 'orange' };
   if (status === 'PENDING_APPROVAL') return offer ? { label: 'Rate offered', tone: 'orange' } : { label: 'Waiting approval', tone: 'orange' };
   if (status === 'REJECTED') return { label: 'Not approved', tone: 'red' };
   if (status === 'CANCELLED') return { label: 'Cancelled', tone: 'gray' };
@@ -42,7 +43,7 @@ const billsOfOrder = (ids: number[]) => sql`
 /** My saudas: Active (waiting, open, part dispatched) / Delivered / All, newest first */
 export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; limit?: string }) {
   const rows = (await db.execute<Row>(sql`
-    select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark,
+    select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark, v.extra->>'counterRate' as "counterRate",
       exists(select 1 from voucher_lines l where l.voucher_id = v.id and l.extra->>'appOffer' = '1') as offer,
       exists(select 1 from voucher_lines dl join voucher_lines ol on ol.id = dl.source_line_id join vouchers dv on dv.id = dl.voucher_id
         where ol.voucher_id = v.id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED') as scheduled,
@@ -60,13 +61,15 @@ export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; l
     const ls = lines.filter((l) => Number(l.vid) === id);
     const bs = bills.filter((b) => Number(b.orderId) === id);
     const sent = r2(bs.reduce((s, b) => s + N(b.qty), 0));
-    const st = saudaStatus(S(r.status), !!r.offer, !!r.scheduled, sent);
+    const counter = r.status === 'PENDING_APPROVAL' && r.counterRate ? N(r.counterRate) : null;
+    const st = saudaStatus(S(r.status), !!r.offer, !!r.scheduled, sent, counter !== null);
     const first = ls[0];
     return {
       id, number: S(r.number), date: S(r.date), createdAt: r.createdAt, status: S(r.status), ...st,
       amount: N(r.amount), qty: N(r.qty), dispatched: sent, progress: N(r.qty) ? Math.min(1, sent / N(r.qty)) : 0,
       lines: ls.map((l) => ({ company: S(l.brand || l.company), item: S(l.item), grade: (l.grade as string) || null, lot: (l.lot as string) || null, qty: N(l.qty), rate: N(l.rate), listRate: N(l.listRate) || null })),
       offerNote: first && N(first.listRate) && N(first.rate) < N(first.listRate) ? { rate: N(first.rate), list: N(first.listRate) } : null,
+      counter: counter !== null ? { rate: counter, value: r2(N(r.amount) * (counter / (N(first?.rate) || counter))) } : null,
       reason: (r.reason as string) ?? null, remark: S(r.remark).replace(/^(Customer|Sales) app:?\s*/, '') || null,
       lastBill: bs.length ? { number: S(bs.at(-1)!.number), date: S(bs.at(-1)!.date) } : null
     };

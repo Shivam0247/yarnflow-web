@@ -18,7 +18,7 @@ export const AGING = [
 export type SaudaRow = {
   id: number; number: string; date: string; createdAt: string; status: string; label: string; tone: TagTone; amount: number; qty: number; dispatched: number; progress: number;
   lines: { company: string; item: string; grade: string | null; lot: string | null; qty: number; rate: number; listRate: number | null }[];
-  offerNote: { rate: number; list: number } | null; reason: string | null; remark: string | null; lastBill: { number: string; date: string } | null;
+  offerNote: { rate: number; list: number } | null; counter: { rate: number; value: number } | null; reason: string | null; remark: string | null; lastBill: { number: string; date: string } | null;
 };
 
 /** "Reliance 80/72 DTY · A+ · 1,000 kg" or "Durga 300/96 DTY · 2,040 of 3,000 kg sent" */

@@ -18,6 +18,8 @@ export default function SalesLayout() {
       <Stack.Protected guard={inApp}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="review/[id]" />
+        <Stack.Screen name="approved" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="denier" />
         <Stack.Screen name="party/[id]" />
         <Stack.Screen name="book" />
         <Stack.Screen name="profile" />

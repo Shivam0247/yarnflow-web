@@ -189,14 +189,9 @@ export async function outstanding(db: Tx, acc: PortalAccount) {
     creditLimit: acc.creditLimit, creditDays: acc.creditDays, bills };
 }
 
-/** the party's ledger in one company (default: the group's main company) for a period (default: this year) */
-export async function ledger(db: Tx, acc: PortalAccount, q: { companyId?: string; from?: string; to?: string }) {
-  const cos = await companiesOf(db, acc.mcId);
-  const co = cos.find((c) => c.id === Number(q.companyId)) ?? cos[0];
-  if (!co) throw notFound('Company');
-  const l = await rep.ledger(await ctxOf(db, acc.mcId, co), acc.id, q.from || undefined, q.to || undefined);
-  // what each entry is, in the customer's words: the yarn and boxes on a bill, the bank and UTR on a receipt, the reason on a note
-  const ids = [...new Set((l.entries as Row[]).map((e) => Number(e.voucherId)).filter(Boolean))];
+/** what each ledger entry is, in the customer's words: the yarn and boxes on a bill, the bank and UTR on a receipt, the reason on a note */
+export async function particulars(db: Tx, voucherIds: number[]) {
+  const ids = [...new Set(voucherIds.filter(Boolean))];
   const part = new Map<number, string>();
   if (ids.length) {
     const rows = (await db.execute<Row>(sql`
@@ -215,6 +210,16 @@ export async function ledger(db: Tx, acc: PortalAccount, q: { companyId?: string
       if (txt) part.set(Number(r.id), txt);
     }
   }
+  return part;
+}
+
+/** the party's ledger in one company (default: the group's main company) for a period (default: this year) */
+export async function ledger(db: Tx, acc: PortalAccount, q: { companyId?: string; from?: string; to?: string }) {
+  const cos = await companiesOf(db, acc.mcId);
+  const co = cos.find((c) => c.id === Number(q.companyId)) ?? cos[0];
+  if (!co) throw notFound('Company');
+  const l = await rep.ledger(await ctxOf(db, acc.mcId, co), acc.id, q.from || undefined, q.to || undefined);
+  const part = await particulars(db, (l.entries as Row[]).map((e) => Number(e.voucherId)));
   const entries = (l.entries as Row[]).map((e) => ({ ...e, particulars: part.get(Number(e.voucherId)) ?? S(e.narration) }));
   return { companyId: co.id, companyName: co.name, companies: cos.map((c) => ({ id: c.id, name: c.name })), ...l, entries };
 }
@@ -426,6 +431,19 @@ export async function cancelOrder(db: Tx, acc: PortalAccount, id: number, raw: u
   ctx.role = 'ADMIN';
   await docs.docAction(ctx, TYPES.SALES_ORDER, id, 'cancel', reason);
   return { id, status: 'CANCELLED' };
+}
+
+/** the customer answers the rate sales sent back on a waiting sauda: accept (booked at it) or decline (cancelled) */
+export async function answerCounter(db: Tx, acc: PortalAccount, id: number, raw: unknown) {
+  const { accept } = z.object({ accept: z.boolean() }).parse(raw ?? {});
+  const v = (await db.execute<Row>(sql`select id, company_id as "companyId", party_id as "partyId" from vouchers where id = ${id} and type = 'SALES_ORDER'`)).rows[0];
+  if (!v || Number(v.partyId) !== acc.id) throw notFound('Order');
+  const co = (await companiesOf(db, acc.mcId)).find((c) => c.id === Number(v.companyId));
+  if (!co) throw notFound('Order');
+  const { answerCounter: answer } = await import('./salesScreens.js');
+  const r = await answer(await ctxOf(db, acc.mcId, co), id, accept);
+  await notify(db, { staffOfCompany: co.id, partyId: acc.id }, { title: accept ? `${acc.name} accepted your rate` : `${acc.name} declined your rate`, body: `Sauda ${id}`, data: { kind: 'order', id } }).catch(() => null);
+  return r;
 }
 
 /** today's rates for the customer (the latest published Daily Rate List) */

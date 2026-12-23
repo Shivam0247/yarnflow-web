@@ -19,6 +19,7 @@ const kg = (n: number) => `${Math.round(n).toLocaleString('en-IN')} kg`;
 
 function note(s: SaudaRow) {
   if (s.reason && (s.status === 'REJECTED' || s.status === 'CANCELLED')) return s.reason;
+  if (s.counter) return `Sales can book it at ₹ ${s.counter.rate.toFixed(2)}/kg · tap to accept or decline`;
   if (s.offerNote && s.status === 'PENDING_APPROVAL') return `You offered ₹ ${s.offerNote.rate.toFixed(2)}/kg (list ₹ ${s.offerNote.list.toFixed(2)}) · sales will confirm`;
   if (s.label === 'Waiting approval') return 'With sales for approval';
   if (s.label === 'Packed') return 'Packed & weighed · transporter shown after e-way bill';
@@ -31,7 +32,7 @@ function note(s: SaudaRow) {
 function Card({ s }: { s: SaudaRow }) {
   const { c } = useTheme();
   const l = s.lines[0];
-  const moving = s.label === 'Part dispatched' || s.label === 'Delivered';
+  const moving = s.label === 'Part dispatched' || s.label === 'Delivered' || !!s.counter;
   const stage = STAGE[s.label] ?? 0;
   return (
     <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, padding: 14, gap: 12 }}>
@@ -56,7 +57,7 @@ function Card({ s }: { s: SaudaRow }) {
         <Txt size={16} w={600} num>{rupees(s.amount)}</Txt>
         <Pressable onPress={() => router.push(`/customer/sauda/${s.id}`)} accessibilityRole="button"
           style={({ pressed }) => ({ height: 34, paddingHorizontal: 12, borderRadius: 8, backgroundColor: moving ? c.ib : c.s2, justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
-          <Txt size={13} w={500} style={{ color: moving ? c.it : c.t1 }}>{moving ? 'Track' : 'Details'}</Txt>
+          <Txt size={13} w={500} style={{ color: moving ? c.it : c.t1 }}>{s.counter ? 'Answer' : moving ? 'Track' : 'Details'}</Txt>
         </Pressable>
       </View>
     </View>

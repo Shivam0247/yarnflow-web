@@ -20,7 +20,7 @@ const LUSTRE: Record<string, string> = { SD: 'Semi dull', FD: 'Full dull', BR: '
 export const lustreWords = (code: unknown) => { const c = S(code).trim(); return LUSTRE[c.toUpperCase()] ?? c; };
 
 export type Hold = { so: string; party: string; qty: number };
-export type Lot = { no: string; made: string | null; ageDays: number; total: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
+export type Lot = { no: string; made: string | null; ageDays: number; total: number; boxes: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
 export type GradeCell = { rate: number; minRate: number | null; change: number | null; lots: Lot[]; free: number; reserved: number; pending: number };
 export type Denier = { itemId: number; name: string; type: string; lustre: string | null; description: string | null; gstRate: number; change: number | null; grades: Record<string, GradeCell> };
 export type Company = { name: string; brandId: number | null; deniers: Denier[] };
@@ -38,29 +38,8 @@ export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
     select i.id, i.name, i.description, i.lustre, i.extra, i.gst_rate as "gstRate", i.brand_id as "brandId", b.name as brand
     from items i left join brands b on b.id = i.brand_id where i.company_id = ${mcId} and i.is_active and i.type <> 'SERVICE'`)).rows;
   const itemById = new Map(items.map((i) => [Number(i.id), i]));
-  const cos = (await db.execute<{ id: number }>(sql`select id from companies where id = ${mcId} or master_company_id = ${mcId}`)).rows.map((r) => Number(r.id));
-  const coList = sql.raw('(' + cos.join(',') + ')');
-
-  // stock by lot (all companies of the group)
-  const lots = (await db.execute<Row>(sql`
-    select s.item_id as "itemId", upper(coalesce(nullif(s.grade, ''), '')) as grade, coalesce(nullif(s.lot_no, ''), '—') as lot,
-      sum(s.qty_in - s.qty_out) as qty, min(s.date) filter (where s.qty_in > 0) as made
-    from stock_entries s where s.company_id in ${coList}
-    group by 1, 2, 3 having sum(s.qty_in - s.qty_out) > 0.5`)).rows;
-
-  // what is held: open orders / dispatch schedules not yet billed (reserved), orders waiting for approval (pending)
-  const holds = (await db.execute<Row>(sql`
-    select l.item_id as "itemId", upper(coalesce(l.grade, '')) as grade, coalesce(nullif(l.lot_no, ''), '') as lot, v.status, v.number, a.name as party,
-      greatest(l.qty - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
-        where c.source_line_id = l.id and cv.type in ('SALE_BILL','DISPATCH_SCHEDULE') and cv.status <> 'CANCELLED'), 0), 0) as qty
-    from voucher_lines l join vouchers v on v.id = l.voucher_id left join accounts a on a.id = v.party_id
-    where v.company_id in ${coList} and (
-      (v.type = 'SALES_ORDER' and v.status in ('OPEN','PARTIAL','PENDING_APPROVAL')) or (v.type = 'DISPATCH_SCHEDULE' and v.status in ('OPEN','PARTIAL')))`)).rows
-    .filter((h) => N(h.qty) > 0.5);
-
+  const { lotsOf, lotless } = await stockByLot(db, mcId);
   const grades = await gradeOrder(db, mcId);
-  const t = today();
-  const age = (d: unknown) => (d ? Math.max(0, Math.round((Date.parse(t) - Date.parse(S(d).slice(0, 10))) / 86_400_000)) : 0);
 
   // rates: the most exact published line for item / grade (brand lines count when the brand is the item's own)
   type R = { rate: number; minRate: number | null; change: number | null };
@@ -77,17 +56,6 @@ export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
     } else if (!anyGrade.has(r.itemId) || r.brandId) anyGrade.set(r.itemId, v);
   }
 
-  const lotsOf = new Map<string, Lot[]>();
-  for (const l of lots) {
-    const k = `${l.itemId}|${S(l.grade)}`;
-    const mine = holds.filter((h) => Number(h.itemId) === Number(l.itemId) && S(h.grade) === S(l.grade) && S(h.lot) === S(l.lot));
-    const res = mine.filter((h) => h.status !== 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
-    const pend = mine.filter((h) => h.status === 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
-    const total = r2(N(l.qty)), reserved = r2(res.reduce((s, x) => s + x.qty, 0)), pending = r2(pend.reduce((s, x) => s + x.qty, 0));
-    const lot: Lot = { no: S(l.lot), made: l.made ? S(l.made).slice(0, 10) : null, ageDays: age(l.made), total, reserved, pending, free: r2(Math.max(0, total - reserved - pending)), res, pend };
-    lotsOf.set(k, [...(lotsOf.get(k) ?? []), lot]);
-  }
-  for (const v of lotsOf.values()) v.sort((a, b) => a.ageDays - b.ageDays || a.no.localeCompare(b.no));
 
   const byCo = new Map<string, Company>();
   for (const it of items) {
@@ -99,7 +67,10 @@ export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
       const r = rateOf.get(`${id}|${g}`) ?? anyGrade.get(id);
       if (!r) continue; // a grade with stock but no rate today is not offered
       const ls = lotsOf.get(`${id}|${g}`) ?? [];
-      cells[g] = { rate: r.rate, minRate: r.minRate, change: r.change, lots: ls, free: r2(ls.reduce((s, x) => s + x.free, 0)), reserved: r2(ls.reduce((s, x) => s + x.reserved, 0)), pending: r2(ls.reduce((s, x) => s + x.pending, 0)) };
+      // orders with no lot named hold the grade, not a lot
+      const nl = lotless.get(`${id}|${g}`) ?? { reserved: 0, pending: 0 };
+      const reserved = r2(ls.reduce((s, x) => s + x.reserved, 0) + nl.reserved), pending = r2(ls.reduce((s, x) => s + x.pending, 0) + nl.pending);
+      cells[g] = { rate: r.rate, minRate: r.minRate, change: r.change, lots: ls, free: r2(Math.max(0, ls.reduce((s, x) => s + x.free, 0) - nl.reserved - nl.pending)), reserved, pending };
     }
     // a rate for all grades and no stock in any grade: offered as the first grade of the master
     if (!Object.keys(cells).length && anyGrade.has(id)) {
@@ -127,8 +98,122 @@ export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
     // customers: rates and lot numbers only
     for (const c of companies) for (const d of c.deniers) for (const g of Object.values(d.grades)) {
       g.minRate = null; g.free = 0; g.reserved = 0; g.pending = 0;
-      g.lots = g.lots.filter((l) => l.free > 0.5).map((l) => ({ no: l.no, made: l.made, ageDays: l.ageDays, total: 0, reserved: 0, pending: 0, free: 0, res: [], pend: [] }));
+      g.lots = g.lots.filter((l) => l.free > 0.5).map((l) => ({ no: l.no, made: l.made, ageDays: l.ageDays, total: 0, boxes: 0, reserved: 0, pending: 0, free: 0, res: [], pend: [] }));
     }
   }
   return { date: pub.date, publishedAt: pub.publishedAt, grades: gradeList, companies };
+}
+
+/** stock of the whole group by item / grade / lot, with what each lot holds for orders and schedules (and the holds with no lot) */
+export async function stockByLot(db: Tx, mcId: number) {
+  const cos = (await db.execute<{ id: number }>(sql`select id from companies where id = ${mcId} or master_company_id = ${mcId}`)).rows.map((r) => Number(r.id));
+  const coList = sql.raw('(' + cos.join(',') + ')');
+
+  // stock by lot (all companies of the group)
+  const lots = (await db.execute<Row>(sql`
+    select s.item_id as "itemId", upper(coalesce(nullif(s.grade, ''), '')) as grade, coalesce(nullif(s.lot_no, ''), '—') as lot,
+      sum(s.qty_in - s.qty_out) as qty, sum(s.pcs_in - s.pcs_out) as pcs, min(s.date) filter (where s.qty_in > 0) as made
+    from stock_entries s where s.company_id in ${coList}
+    group by 1, 2, 3 having sum(s.qty_in - s.qty_out) > 0.5`)).rows;
+
+  // what is held: open orders / dispatch schedules not yet billed (reserved), orders waiting for approval (pending)
+  const holds = (await db.execute<Row>(sql`
+    select l.item_id as "itemId", upper(coalesce(l.grade, '')) as grade, coalesce(nullif(l.lot_no, ''), '') as lot, v.id as "voucherId", v.type, v.status, v.number, a.name as party,
+      greatest(l.qty - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id
+        where c.source_line_id = l.id and cv.type in ('SALE_BILL','DISPATCH_SCHEDULE') and cv.status <> 'CANCELLED'), 0), 0) as qty
+    from voucher_lines l join vouchers v on v.id = l.voucher_id left join accounts a on a.id = v.party_id
+    where v.company_id in ${coList} and (
+      (v.type = 'SALES_ORDER' and v.status in ('OPEN','PARTIAL','PENDING_APPROVAL')) or (v.type = 'DISPATCH_SCHEDULE' and v.status in ('OPEN','PARTIAL')))`)).rows
+    .filter((h) => N(h.qty) > 0.5);
+
+  const t = today();
+  const age = (d: unknown) => (d ? Math.max(0, Math.round((Date.parse(t) - Date.parse(S(d).slice(0, 10))) / 86_400_000)) : 0);
+
+  const lotsOf = new Map<string, Lot[]>();
+  for (const l of lots) {
+    const k = `${l.itemId}|${S(l.grade)}`;
+    const mine = holds.filter((h) => Number(h.itemId) === Number(l.itemId) && S(h.grade) === S(l.grade) && S(h.lot) === S(l.lot));
+    const res = mine.filter((h) => h.status !== 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
+    const pend = mine.filter((h) => h.status === 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
+    const total = r2(N(l.qty)), reserved = r2(res.reduce((s, x) => s + x.qty, 0)), pending = r2(pend.reduce((s, x) => s + x.qty, 0));
+    const lot: Lot = { no: S(l.lot), made: l.made ? S(l.made).slice(0, 10) : null, ageDays: age(l.made), total, boxes: Math.max(0, Math.round(N(l.pcs))), reserved, pending, free: r2(Math.max(0, total - reserved - pending)), res, pend };
+    lotsOf.set(k, [...(lotsOf.get(k) ?? []), lot]);
+  }
+  for (const v of lotsOf.values()) v.sort((a, b) => a.ageDays - b.ageDays || a.no.localeCompare(b.no));
+  const lotless = new Map<string, { reserved: number; pending: number }>();
+  for (const h of holds) if (!S(h.lot)) {
+    const k = `${h.itemId}|${S(h.grade)}`;
+    const e = lotless.get(k) ?? { reserved: 0, pending: 0 };
+    if (h.status === 'PENDING_APPROVAL') e.pending = r2(e.pending + N(h.qty)); else e.reserved = r2(e.reserved + N(h.qty));
+    lotless.set(k, e);
+  }
+  return { lotsOf, lotless, holds };
+}
+
+/** a lot older than this (days since it came in) with kg still free is "old · sell first" */
+export const OLD_LOT_DAYS = 60;
+/** a lot with less than this free (but some) is "running low" */
+export const LOW_LOT_KG = 500;
+
+/** Stock report (design: Stock — Summary / Deniers / Alerts): the whole group's yarn stock by company, grade and denier */
+export async function stockReport(db: Tx, mcId: number) {
+  const [{ lotsOf, lotless, holds }, cat, grades] = await Promise.all([stockByLot(db, mcId), build(db, mcId, { staff: true }), gradeOrder(db, mcId)]);
+  const items = (await db.execute<Row>(sql`select i.id, i.name, i.lustre, i.extra, b.name as brand from items i left join brands b on b.id = i.brand_id where i.company_id = ${mcId}`)).rows;
+  const itemById = new Map(items.map((i) => [Number(i.id), i]));
+  const rateOf = new Map<string, number>();
+  for (const c of cat.companies) for (const d of c.deniers) for (const [g, cell] of Object.entries(d.grades)) rateOf.set(`${d.itemId}|${g}`, cell.rate);
+  type D = { itemId: number; name: string; company: string; type: string; total: number; free: number; reserved: number; pending: number; lots: number; grades: string[] };
+  const deniers = new Map<number, D>();
+  const byGrade = new Map<string, { free: number; lots: number }>();
+  const old: Row[] = [], low: Row[] = [];
+  for (const [k, ls] of lotsOf) {
+    const [idS, grade] = k.split('|');
+    const it = itemById.get(Number(idS));
+    if (!it) continue;
+    const company = S(it.brand) || 'Other';
+    const d = deniers.get(Number(idS)) ?? { itemId: Number(idS), name: S(it.name), company, type: [lustreWords(it.lustre), (it.extra as Row | null)?.shade ? S((it.extra as Row).shade) : 'raw white'].filter(Boolean).join(' · '), total: 0, free: 0, reserved: 0, pending: 0, lots: 0, grades: [] };
+    const nl = lotless.get(k) ?? { reserved: 0, pending: 0 };
+    const gFree = Math.max(0, ls.reduce((s, l) => s + l.free, 0) - nl.reserved - nl.pending);
+    const label = `${company} ${S(it.name)}${grade ? ' · ' + grade : ''}`;
+    for (const l of ls) {
+      d.total += l.total; d.reserved += l.reserved; d.pending += l.pending;
+      if (l.free > 0.5) d.lots += 1;
+      if (l.free > 0.5 && l.ageDays >= OLD_LOT_DAYS) old.push({ lot: l.no, ageDays: l.ageDays, itemId: d.itemId, grade, name: label, free: l.free, rate: rateOf.get(k) ?? null });
+      if (l.free > 0.5 && l.free < LOW_LOT_KG) low.push({ lot: l.no, itemId: d.itemId, grade, name: label, free: l.free });
+    }
+    d.reserved += nl.reserved; d.pending += nl.pending; d.free += gFree;
+    if (gFree > 0.5 && grade && !d.grades.includes(grade)) d.grades.push(grade);
+    if (grade) { const g = byGrade.get(grade) ?? { free: 0, lots: 0 }; g.free += gFree; g.lots += ls.filter((l) => l.free > 0.5).length; byGrade.set(grade, g); }
+    deniers.set(Number(idS), d);
+  }
+  // booked with no stock to fill it yet: holds of a grade with no lot in the godown
+  const wait = holds.filter((h) => !(lotsOf.get(`${h.itemId}|${S(h.grade)}`) ?? []).length).map((h) => {
+    const it = itemById.get(Number(h.itemId));
+    return { voucherId: Number(h.voucherId), type: S(h.type), so: S(h.number), party: S(h.party), name: `${S(it?.brand) || 'Other'} ${S(it?.name)}${S(h.grade) ? ' · ' + S(h.grade) : ''}`, qty: r2(N(h.qty)), waiting: h.status === 'PENDING_APPROVAL' };
+  });
+  // a rate today and no lot: still bookable
+  const out: Row[] = [];
+  for (const c of cat.companies) for (const d of c.deniers) for (const [g, cell] of Object.entries(d.grades)) if (!cell.lots.length) out.push({ itemId: d.itemId, name: `${c.name} ${d.name}`, grade: g, rate: cell.rate });
+  const list = [...deniers.values()].map((d) => ({ ...d, total: r2(d.total), free: r2(d.free), reserved: r2(d.reserved), pending: r2(d.pending),
+    grades: d.grades.sort((a, b) => (grades.indexOf(a) + 1 || 99) - (grades.indexOf(b) + 1 || 99)) }));
+  const den = (n: string) => { const m = n.match(/(\d+)\s*\/\s*(\d+)/); return m ? [Number(m[1]), Number(m[2])] : [9999, 9999]; };
+  list.sort((a, b) => den(a.name)[0] - den(b.name)[0] || den(a.name)[1] - den(b.name)[1] || a.name.localeCompare(b.name));
+  const byCo = new Map<string, { name: string; deniers: number; total: number; free: number; lots: number }>();
+  for (const d of list) {
+    const c = byCo.get(d.company) ?? { name: d.company, deniers: 0, total: 0, free: 0, lots: 0 };
+    c.deniers += 1; c.total += d.total; c.free += d.free; c.lots += d.lots;
+    byCo.set(d.company, c);
+  }
+  const sum = (k: 'total' | 'free' | 'reserved' | 'pending') => r2(list.reduce((s, d) => s + d[k], 0));
+  old.sort((a, b) => N(b.ageDays) - N(a.ageDays));
+  low.sort((a, b) => N(a.free) - N(b.free));
+  const gl = [...byGrade.entries()].filter(([, g]) => g.free > 0.5 || g.lots > 0).sort(([a], [b]) => (grades.indexOf(a) + 1 || 99) - (grades.indexOf(b) + 1 || 99));
+  return {
+    at: new Date().toISOString(), oldDays: OLD_LOT_DAYS, lowKg: LOW_LOT_KG,
+    summary: { total: sum('total'), free: sum('free'), reserved: sum('reserved'), pending: sum('pending'), lots: list.reduce((s, d) => s + d.lots, 0) },
+    companies: [...byCo.values()].map((c) => ({ ...c, total: r2(c.total), free: r2(c.free) })).sort((a, b) => b.free - a.free),
+    grades: gl.map(([grade, g]) => ({ grade, free: r2(g.free), lots: g.lots })),
+    deniers: list,
+    alerts: { old, low, wait, out }
+  };
 }

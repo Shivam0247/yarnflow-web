@@ -50,7 +50,7 @@ export async function emailDoc(ctx: Ctx, voucherId: number, to?: string) {
 }
 
 /** WhatsApp / email button on the outstanding report: each chosen party (or party group) gets its own outstanding PDF */
-export async function shareOutstanding(ctx: Ctx, b: { qs?: string; channel?: string }) {
+export async function shareOutstanding(ctx: Ctx, b: { qs?: string; channel?: string; title?: string }) {
   const p = new URLSearchParams(S(b.qs));
   const ids = (k: string) => S(p.get(k)).split(',').map(Number).filter((n) => n > 0);
   const parties = ids('parties'), groups = ids('partyGroups');
@@ -65,7 +65,7 @@ export async function shareOutstanding(ctx: Ctx, b: { qs?: string; channel?: str
   for (const t of targets) {
     const q = new URLSearchParams(base); q.set(t.key, String(t.id));
     const link = '/print/outstanding?' + q.toString();
-    const caption = `Party Wise Outstanding - ${t.name} - ${today()}`;
+    const caption = `${S(b.title) || 'Party Wise Outstanding'} - ${t.name} - ${today()}`;
     if (b.channel === 'email') {
       const addr = emailsOf(t.email);
       if (!addr) { missing.push(t.name); continue; }
