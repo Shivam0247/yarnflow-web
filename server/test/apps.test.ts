@@ -357,8 +357,15 @@ describe('party groups: one owner, several firms', () => {
     expect(all.groups).toEqual([{ id: gid, name: 'Kanvi Group' }]);
     // each firm opens on its own; a firm outside the group does not
     await g.ok(g.get('/portal/home?accountId=' + w.outCustomer.id));
-    // the firm's own mobile still opens only that firm
+    // group-wise: a firm's own number opens every firm of its group too
+    expect((await cust.ok(cust.get('/portal/firms'))).firms.map((x: any) => x.id).sort()).toEqual([w.customer.id, w.outCustomer.id].sort());
+    // a bucket "group" (not one owner, e.g. DEALER PARTY) does not: its firms sign in firm by firm, its phone opens nothing
+    await w.db.execute(sql`update persons set extra = coalesce(extra, '{}'::jsonb) || '{"App_NotGroup": "1"}'::jsonb where id = ${gid}`);
     expect((await cust.ok(cust.get('/portal/firms'))).firms.map((x: any) => x.id)).toEqual([w.customer.id]);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    expect((await anon.post('/portal/otp', { mobile: GMOB })).status).toBe(404);
+    expect((await w.api.ok(w.api.get('/sales-app/customers'))).groups.some((x: any) => x.id === gid)).toBe(false);
+    await w.db.execute(sql`update persons set extra = extra - 'App_NotGroup' where id = ${gid}`);
   });
   it('shows the group in the Sales app, and numbers shared by different owners to the office', async () => {
     const c = await w.api.ok(w.api.get('/sales-app/customers'));
@@ -374,7 +381,15 @@ describe('party groups: one owner, several firms', () => {
     const mob = (await w.db.execute<any>(sql`select mobile from accounts where id = ${w.customer.id}`)).rows[0].mobile;
     await w.db.execute(sql`update accounts set extra = coalesce(extra, '{}'::jsonb) || ${JSON.stringify({ P_OMobile: mob })}::jsonb where id = ${w.outCustomer.id}`);
     const shared = await w.api.ok(w.api.get('/portal-access/shared-numbers'));
-    expect(shared.some((x: any) => x.firms.some((f: any) => f.id === w.outCustomer.id))).toBe(true);
+    expect(shared.some((x: any) => x.hits.some((f: any) => f.firmId === w.outCustomer.id))).toBe(true);
+    // and such a number does not sign in (it would show one owner's accounts to another)
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const m10 = String(mob).replace(/\D/g, '').slice(-10);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${m10}`);
+    const r = await anon.post('/portal/otp', { mobile: m10 });
+    expect(r.status).toBe(403);
+    expect((await cust.get('/portal/home?accountId=' + w.customer.id)).status).toBe(403);
     await w.db.execute(sql`update accounts set extra = extra - 'P_OMobile' where id = ${w.outCustomer.id}`);
     await w.db.execute(sql`update accounts set party_group_id = null where id = ${w.customer.id}`);
   });

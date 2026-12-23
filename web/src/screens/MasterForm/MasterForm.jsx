@@ -44,6 +44,9 @@ const PERSON = (title, mode) => {
       F('x:Brk_State', 'State', { type: 'sel', src: 'gstStates', at: [0, 362] }), F('city', 'City', { type: 'sel', src: 'cityNames', at: [362, 340] }),
       F('isBlocked', '', { type: 'chk', ph: 'Block All Party?', at: [0, 125] }), F('blockReason', 'Block Party Remark', { at: [125, 321] })])
     .concat(has('grad') ? [F('x:Brk_Gradation', 'Gradation', { type: 'sel', opts: ['', 'A', 'B', 'C', 'D'], at: [446, 126] })] : [])
+    // Customer app: a party group is one owner and its number (or a firm's) opens all its firms; a bucket "group"
+    // (DEALER PARTY, DIRECT …) is not one owner, so its firms sign in firm by firm
+    .concat(mode === 'party' ? [F('x:App_NotGroup', '', { type: 'chk', ph: 'Not one owner (no group login in the app)', at: [0, 702] })] : [])
     .concat([F('x:Brk_PayMode', 'Pay. Mode', { type: 'sel', src: 'payModes', at: [572, 130] }), F('x:Brk_TotalLoom', 'Total Loom', { type: 'num', at: [0, 351] }), F('x:Brk_TotalConsum', 'Total Consum', { type: 'num', at: [351, 351] }),
       F('x:Brk_WhGroup', 'Whatsup Group', { at: [0, 702] }), F('x:Brk_AdharNo', 'Adhar Card No', { at: [0, 351] }), F('x:Brk_RefType', 'Ref. Type', { type: 'sel', opts: ['', 'PARTY', 'BROKER', 'WEAVERS', 'YEARS IN MARKET'], at: [351, 351] })]);
   // the Show Record grid: the designer's columns; Party Group Master sets its own order (its Load code)

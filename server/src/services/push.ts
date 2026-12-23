@@ -94,8 +94,11 @@ async function deliver(db: Tx, tokens: string[], msg: PushMsg) {
 
 /** the numbers a firm's people sign in to the Customer app with: the firm's own (mobile, office mobile) and its party group's */
 export async function customerMobiles(db: Tx, partyId: number): Promise<string[]> {
-  const r = (await db.execute<{ m: string[] }>(sql`select party_mobiles(a) || coalesce(mobiles_of(g.phone), '{}') as m
-    from accounts a left join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP' where a.id = ${partyId}`)).rows[0];
+  // a firm of a party group (one owner): every number of the group signs in to it, so every number hears of it
+  const r = (await db.execute<{ m: string[] }>(sql`select case when is_app_group(g)
+      then mobiles_of(g.phone) || coalesce((select array_agg(x) from accounts s, unnest(party_mobiles(s)) x where s.party_group_id = g.id and s.kind = 'CUSTOMER' and s.status <> 'INACTIVE'), '{}')
+      else party_mobiles(a) end as m
+    from accounts a left join persons g on g.id = a.party_group_id where a.id = ${partyId}`)).rows[0];
   return [...new Set(r?.m ?? [])];
 }
 
@@ -115,7 +118,7 @@ export async function orderDecided(db: Tx, voucherId: number, decision: 'APPROVE
 export async function ratesPublished(db: Tx, mcId: number, count: number) {
   const rows = (await db.execute<{ mobile: string }>(sql`select distinct pt.mobile from push_tokens pt where pt.app = 'customer' and pt.mobile is not null and exists (
     select 1 from accounts a where a.company_id = ${mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
-      and (pt.mobile = any(party_mobiles(a)) or pt.mobile = any(mobiles_of((select g.phone from persons g where g.id = a.party_group_id and g.role = 'PARTY_GROUP')))))`)).rows;
+      and (pt.mobile = any(party_mobiles(a)) or pt.mobile = any(mobiles_of((select g.phone from persons g where g.id = a.party_group_id and is_app_group(g))))))`)).rows;
   if (!rows.length) return { sent: 0 };
   return notify(db, { mobiles: rows.map((r) => r.mobile) }, { title: 'Today’s rates are out', body: `${count} rates updated. Tap to see today’s rates and book your order.`, data: { kind: 'rates' } });
 }

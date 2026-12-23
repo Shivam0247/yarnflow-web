@@ -216,8 +216,9 @@ async function assertCanApprove(ctx: Ctx) {
   if (!r || !String(r[87] ?? '').includes('S')) throw forbidden('You do not have the Sales Order Apporval right');
 }
 async function hasApp(ctx: Ctx, partyId: number) {
-  const r = (await ctx.db.execute<Row>(sql`select 1 from push_tokens pt join accounts a on a.id = ${partyId} where pt.app = 'customer' and pt.mobile is not null
-    and (pt.mobile = any(party_mobiles(a)) or pt.mobile = any(mobiles_of((select g.phone from persons g where g.id = a.party_group_id and g.role = 'PARTY_GROUP')))) limit 1`)).rows;
+  const mobiles = await customerMobiles(ctx.db, partyId);
+  if (!mobiles.length) return false;
+  const r = (await ctx.db.execute<Row>(sql`select 1 from push_tokens where app = 'customer' and mobile in (${sql.join(mobiles.map((m) => sql`${m}`), sql`, `)}) limit 1`)).rows;
   return r.length > 0;
 }
 async function tellCustomer(ctx: Ctx, partyId: number, msg: { title: string; body: string; data: Record<string, unknown> }) {
@@ -253,7 +254,7 @@ export async function customers(ctx: Ctx, q: { filter?: string; q?: string; all?
   const list = (await ctx.db.execute<Row>(sql`
     select a.id, a.name, a.city, a.area, a.mobile, a.credit_limit as "creditLimit", g.id as "groupId", g.name as "groupName",
       (select max(v.date)::text from vouchers v where v.party_id = a.id and v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED','REJECTED')) as "lastSauda"
-    from accounts a left join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP'
+    from accounts a left join persons g on g.id = a.party_group_id and is_app_group(g)
     where a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' ${sc.party('a')}
       ${S(q.q).trim() ? sql`and (a.name ilike ${needle} or a.city ilike ${needle} or a.area ilike ${needle} or a.mobile ilike ${needle} or g.name ilike ${needle})` : sql``}
     order by a.name limit 1000`)).rows;
@@ -388,7 +389,7 @@ export async function remind(ctx: Ctx, id: number, raw: unknown) {
 
 /** the party group (Master › Persons › Party Group) a firm belongs to, with its firms' totals */
 async function groupOf(ctx: Ctx, partyId: number) {
-  const g = (await ctx.db.execute<Row>(sql`select g.id, g.name from accounts a join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP' where a.id = ${partyId}`)).rows[0];
+  const g = (await ctx.db.execute<Row>(sql`select g.id, g.name from accounts a join persons g on g.id = a.party_group_id and is_app_group(g) where a.id = ${partyId}`)).rows[0];
   if (!g) return null;
   const ids = (await ctx.db.execute<Row>(sql`select id from accounts where party_group_id = ${Number(g.id)} and kind = 'CUSTOMER' and status <> 'INACTIVE'`)).rows.map((r) => Number(r.id));
   const pos = (await positions(ctx)).m;
@@ -397,7 +398,7 @@ async function groupOf(ctx: Ctx, partyId: number) {
 
 /** Group screen: one owner, several firms — together and firm by firm */
 export async function group(ctx: Ctx, id: number, q: { all?: string } = {}) {
-  const g = (await ctx.db.execute<Row>(sql`select id, name, phone, email, address1, city from persons where id = ${id} and company_id = ${ctx.mcId} and role = 'PARTY_GROUP'`)).rows[0];
+  const g = (await ctx.db.execute<Row>(sql`select id, name, phone, email, address1, city from persons p where id = ${id} and company_id = ${ctx.mcId} and is_app_group(p)`)).rows[0];
   if (!g) throw notFound('Party group');
   const sc = await scope(ctx, q.all);
   const list = (await ctx.db.execute<Row>(sql`select a.id, a.name, a.city, a.area, a.mobile, a.gstin, a.credit_limit as "creditLimit",

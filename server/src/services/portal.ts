@@ -36,18 +36,30 @@ const MOBILE = z.string().transform(mob10).refine((m) => /^[6-9]\d{9}$/.test(m),
 export async function accountsOf(db: Tx, mobile: string) {
   const m = mob10(mobile);
   if (m.length !== 10) return [];
-  // the firms on this mobile, and every firm of a party group whose number it is (Master › Persons › Party Group):
-  // the owner of a group signs in once and sees all the group's firms
-  return (await db.execute<Row>(sql`
+  // Group-wise sign-in: a party group (old Mistry) is one owner — the group's phone, or a number on any of its firms,
+  // opens all the group's firms. Firms with no group (or in a bucket "group" marked Not one owner) sign in firm by firm.
+  const list = (await db.execute<Row>(sql`
+    with hit as (
+      select a.id, case when is_app_group(g) then g.id end as gid
+      from accounts a left join persons g on g.id = a.party_group_id
+      where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' and (${m} = any(party_mobiles(a)) or (is_app_group(g) and ${m} = any(mobiles_of(g.phone))))
+    )
     select a.id, a.name, a.company_id as "mcId", a.city, a.gstin, a.credit_limit as "creditLimit", a.credit_days as "creditDays", a.status,
-      c.name as "companyName", g.id as "groupId", g.name as "groupName"
-    from accounts a join companies c on c.id = a.company_id left join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP'
+      c.name as "companyName", case when is_app_group(g) then g.id end as "groupId", case when is_app_group(g) then g.name end as "groupName"
+    from accounts a join companies c on c.id = a.company_id left join persons g on g.id = a.party_group_id
     where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
-      and (${m} = any(party_mobiles(a)) or ${m} = any(mobiles_of(g.phone)))
+      and (a.id in (select id from hit where gid is null) or (is_app_group(g) and g.id in (select gid from hit where gid is not null)))
     order by g.name nulls last, a.name`)).rows.map((r) => ({ id: Number(r.id), name: S(r.name), mcId: Number(r.mcId), city: r.city ?? null, gstin: r.gstin ?? null,
       creditLimit: N(r.creditLimit), creditDays: N(r.creditDays), status: S(r.status), companyName: S(r.companyName),
       groupId: r.groupId ? Number(r.groupId) : null, groupName: (r.groupName as string) || null }));
+  // one number, one owner: a number typed on firms of different owners (a broker's, an accountant's, our own office's)
+  // would show one customer's accounts to another, so it does not sign in until the party master is corrected
+  // (ERP list: /api/portal-access/shared-numbers)
+  const owners = new Set(list.map((a) => (a.groupId ? `g${a.groupId}` : `p${a.id}`)));
+  if (owners.size > 1) throw forbidden(SHARED_NUMBER);
+  return list;
 }
+export const SHARED_NUMBER = 'This number is saved on firms of more than one owner in our records, so it cannot be used to log in. Please call our office to correct it.';
 export type PortalAccount = Awaited<ReturnType<typeof accountsOf>>[number];
 
 /** the firm a request is about: one of the signed-in mobile's, else refused */
@@ -559,20 +571,23 @@ export async function kycDecide(ctx: Ctx, id: number, raw: unknown) {
 }
 
 /**
- * App sign-in check (ERP): mobile numbers that open firms of different owners — e.g. a broker's or an accountant's
- * number typed on several parties. Whoever has that number would see all those firms in the Customer app, so the
- * office fixes the party master (or puts the firms in one party group) before giving out the app.
+ * App sign-in check (ERP › Party Group Master / New Customer Requests): numbers that sign in to firms of more than
+ * one owner. A party group (one owner) counts once; a firm with no group counts as its own owner. Such a number —
+ * a broker's, an accountant's, the office's own — would see all those owners' firms, so the office corrects the party
+ * master (or puts the firms in one party group) before giving out the app.
  */
 export async function sharedNumbers(db: Tx, mcId: number) {
   const rows = (await db.execute<Row>(sql`
     with nums as (
-      select unnest(party_mobiles(a)) as m, a.id, a.name, a.party_group_id as gid from accounts a
+      select unnest(party_mobiles(a)) as m, a.id as "firmId", a.name as firm, case when is_app_group(g) then g.id end as gid,
+        case when is_app_group(g) then g.name end as grp, 'firm' as src
+      from accounts a left join persons g on g.id = a.party_group_id
       where a.company_id = ${mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
+      union all
+      select unnest(mobiles_of(g.phone)), null, null, g.id, g.name, 'group' from persons g where g.company_id = ${mcId} and is_app_group(g)
     )
-    select n.m as mobile, json_agg(json_build_object('id', n.id, 'name', n.name, 'group', g.name) order by n.name) as firms,
-      count(distinct coalesce('g' || n.gid, 'p' || n.id))::int as owners
-    from nums n left join persons g on g.id = n.gid
-    group by n.m having count(distinct coalesce('g' || n.gid, 'p' || n.id)) > 1
-    order by owners desc, n.m`)).rows;
-  return rows.map((r) => ({ mobile: S(r.mobile), owners: N(r.owners), firms: r.firms }));
+    select m as mobile, count(distinct coalesce('g' || gid, 'p' || "firmId"))::int as owners,
+      json_agg(json_build_object('firmId', "firmId", 'firm', firm, 'groupId', gid, 'group', grp, 'on', src) order by grp nulls last, firm) as hits
+    from nums group by m having count(distinct coalesce('g' || gid, 'p' || "firmId")) > 1 order by 2 desc, 1`)).rows;
+  return rows.map((r) => ({ mobile: S(r.mobile), owners: N(r.owners), hits: r.hits }));
 }
