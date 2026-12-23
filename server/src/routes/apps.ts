@@ -1,0 +1,121 @@
+/**
+ * Routes of the phone apps and of the ERP screens that look after them:
+ *  - /api/portal/*      Customer app (signed in with mobile + WhatsApp code; sees only its own firms)
+ *  - /api/sales-app/*   Sales app (staff sign-in, as the ERP)
+ *  - /api/daily-rates*  Daily Rate List (Master › Items Details)
+ *  - /api/portal-kyc*   New customer requests (from "Open an account")
+ *  - /api/sales-targets Sales Targets
+ */
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { RouteKit } from '../app.js';
+import { bump, bumpChan } from '../lib/cache.js';
+import { badRequest, conflict, unauthorized } from '../lib/errors.js';
+import { pdfMakerOf } from '../lib/pdf.js';
+import * as dailyRates from '../services/dailyRates.js';
+import * as portal from '../services/portal.js';
+import * as push from '../services/push.js';
+import * as salesApp from '../services/salesApp.js';
+import { sendLoginCode } from '../services/waCloud.js';
+
+type Q = Record<string, string | undefined>;
+const q = (req: FastifyRequest) => req.query as Q;
+const idOf = (req: FastifyRequest, k = 'id') => {
+  const id = Number((req.params as Record<string, string>)[k]);
+  if (!Number.isInteger(id) || id <= 0) throw badRequest('Invalid id');
+  return id;
+};
+const accountIdOf = (req: FastifyRequest) => (req.query as Q).accountId ?? (req.body as Q | undefined)?.accountId;
+
+export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
+  const { db, read, write } = kit;
+
+  /* ------------------------------------------------------------- Customer app: sign-in */
+  app.post('/api/portal/otp', async (req) => portal.requestOtp(db, req.body, req.ip, async (mcId, mobile, code) => { await sendLoginCode(db, mcId, mobile, code); }));
+  app.post('/api/portal/verify', async (req) => {
+    const r = await portal.verifyOtp(db, req.body);
+    // a customer stays signed in for 90 days on that phone (signing out, or the mobile taken off the party, ends it)
+    const token = app.jwt.sign({ sub: 0, role: 'VIEWER', kind: 'customer', mobile: r.mobile }, { expiresIn: '90d' });
+    return { token, mobile: r.mobile, accounts: r.accounts };
+  });
+  app.post('/api/portal/kyc', async (req) => portal.kyc(db, req.body));
+
+  /** the signed-in customer's mobile (a staff token is refused here) */
+  const customer = async (req: FastifyRequest) => {
+    try { await req.jwtVerify(); } catch { throw unauthorized(); }
+    if (req.user.kind !== 'customer' || !req.user.mobile) throw unauthorized();
+    return req.user.mobile;
+  };
+  /** a Customer app read: the firm asked for, checked against the mobile */
+  const cRead = <T>(fn: (acc: portal.PortalAccount, req: FastifyRequest) => Promise<T>) => async (req: FastifyRequest) => {
+    const mobile = await customer(req);
+    return fn(await portal.accountFor(db, mobile, accountIdOf(req)), req);
+  };
+  /** a Customer app write: in one transaction, then the ERP's remembered lists are refreshed as after any save */
+  const cWrite = <T>(fn: (tx: typeof db, acc: portal.PortalAccount, req: FastifyRequest) => Promise<T>) => async (req: FastifyRequest) => {
+    const mobile = await customer(req);
+    const out = await db.transaction(async (tx) => fn(tx as never, await portal.accountFor(tx as never, mobile, accountIdOf(req)), req));
+    bump(false);
+    bumpChan('stock');
+    return out;
+  };
+
+  app.get('/api/portal/me', async (req) => {
+    const mobile = await customer(req);
+    const accounts = await portal.accountsOf(db, mobile);
+    if (!accounts.length) throw unauthorized('This mobile number is no longer registered with us');
+    return { mobile, accounts };
+  });
+  app.get('/api/portal/home', cRead((acc) => portal.home(db, acc)));
+  app.get('/api/portal/rates', cRead((acc) => portal.todaysRates(db, acc)));
+  app.get('/api/portal/outstanding', cRead((acc) => portal.outstanding(db, acc)));
+  app.get('/api/portal/ledger', cRead((acc, req) => portal.ledger(db, acc, q(req))));
+  app.get('/api/portal/orders', cRead((acc, req) => portal.orders(db, acc, q(req))));
+  app.get('/api/portal/orders/:id', cRead((acc, req) => portal.order(db, acc, idOf(req))));
+  app.get('/api/portal/bills', cRead((acc, req) => portal.bills(db, acc, q(req))));
+  /** a bill's PDF: the same print as the ERP's sale bill */
+  app.get('/api/portal/bills/:id/pdf', async (req: FastifyRequest, reply: FastifyReply) => {
+    const mobile = await customer(req);
+    const acc = await portal.accountFor(db, mobile, accountIdOf(req));
+    const id = idOf(req);
+    const companyId = await portal.billCompany(db, acc, id);
+    const make = pdfMakerOf();
+    if (!make) throw conflict('Bill PDFs are not available on this server right now');
+    const pdf = await make(`/print/sale-bills/${id}`, companyId);
+    reply.header('content-type', 'application/pdf').header('content-disposition', `inline; filename="bill-${id}.pdf"`);
+    return reply.send(pdf);
+  });
+  app.post('/api/portal/quote', cRead((acc, req) => portal.quote(db, acc, req.body)));
+  app.post('/api/portal/orders', cWrite((tx, acc, req) => portal.placeOrder(tx, acc, req.body)));
+  app.post('/api/portal/orders/:id/cancel', cWrite((tx, acc, req) => portal.cancelOrder(tx, acc, idOf(req), req.body)));
+  app.post('/api/portal/push-token', async (req) => push.register(db, { app: 'customer', mobile: await customer(req) }, req.body));
+  app.post('/api/portal/sign-out', async (req) => { await customer(req); return push.unregister(db, req.body); });
+
+  /* ------------------------------------------------------------- Sales app (staff) */
+  app.get('/api/sales-app/home', read((ctx, req) => salesApp.home(ctx, q(req))));
+  app.get('/api/sales-app/queue', read((ctx, req) => salesApp.queue(ctx, q(req))));
+  app.get('/api/sales-app/orders/:id', read((ctx, req) => salesApp.review(ctx, idOf(req))));
+  app.post('/api/sales-app/orders/:id/decide', write((ctx, req) => salesApp.decide(ctx, idOf(req), req.body)));
+  app.get('/api/sales-app/collections', read((ctx, req) => salesApp.collections(ctx, q(req))));
+  app.get('/api/sales-app/collections/:id', read((ctx, req) => salesApp.partyBills(ctx, idOf(req))));
+  app.get('/api/sales-app/parties', read((ctx, req) => salesApp.parties(ctx, q(req))));
+  app.get('/api/sales-app/rates', read((ctx) => dailyRates.published(ctx.db, ctx.mcId)));
+  app.post('/api/sales-app/book', write((ctx, req) => salesApp.book(ctx, req.body), 201));
+  app.get('/api/sales-app/target', read((ctx, req) => salesApp.target(ctx, q(req))));
+  app.post('/api/sales-app/push-token', read((ctx, req) => push.register(ctx.db, { app: 'sales', userId: ctx.userId }, req.body)));
+  app.post('/api/sales-app/sign-out', read((ctx, req) => push.unregister(ctx.db, req.body)));
+
+  /* ------------------------------------------------------------- ERP screens for the apps */
+  app.get('/api/daily-rates', read((ctx, req) => dailyRates.getList(ctx, q(req))));
+  app.get('/api/daily-rates/dates', read((ctx) => dailyRates.dates(ctx)));
+  app.get('/api/daily-rates/history', read((ctx, req) => dailyRates.history(ctx, q(req))));
+  app.put('/api/daily-rates', write((ctx, req) => dailyRates.save(ctx, req.body)));
+  app.post('/api/daily-rates/copy', write((ctx, req) => dailyRates.copy(ctx, req.body)));
+  app.post('/api/daily-rates/publish', write((ctx, req) => dailyRates.publish(ctx, req.body)));
+  app.post('/api/daily-rates/unpublish', write((ctx, req) => dailyRates.unpublish(ctx, req.body)));
+
+  app.get('/api/portal-kyc', read((ctx, req) => portal.kycList(ctx, q(req))));
+  app.post('/api/portal-kyc/:id/decide', write((ctx, req) => portal.kycDecide(ctx, idOf(req), req.body)));
+
+  app.get('/api/sales-targets', read((ctx, req) => salesApp.targets(ctx, q(req))));
+  app.put('/api/sales-targets', write((ctx, req) => salesApp.saveTargets(ctx, req.body)));
+}

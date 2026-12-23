@@ -298,7 +298,8 @@ export async function seedDemo(db: Db) {
       lines: [{ itemId: dl.itemId, brand: dl.brand, lotNo: dl.lotNo, grade: dl.grade, qty: Math.round((dl.pendingQty as number) * (0.996 + rnd() * 0.008) * 1000) / 1000, pcs: dl.pcs, rate: dl.rate, sourceLineId: dl.lineId }]
     });
     bills.push({ id: sb.id, partyId: party.id, net: sb.netAmount });
-    if (sb.ewbStatus === 'PENDING' && i % 3 !== 1) await run((c) => generateEwb(c, sb.id, {}));
+    // demo data: e-way bills are filed only when an e-way provider is set up
+    if (sb.ewbStatus === 'PENDING' && i % 3 !== 1) await run((c) => generateEwb(c, sb.id, {})).catch(() => null);
   }
 
   // receipts (some bills fully paid, some partly, some open)

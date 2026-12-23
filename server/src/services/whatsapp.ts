@@ -186,7 +186,8 @@ export async function enqueuePartyWelcome(ctx: Ctx, accountId: number) {
 export async function listMessages(ctx: Ctx, q: { status?: string; form?: string; from?: string; to?: string; q?: string; limit?: string; legacy?: string }) {
   const like = q.q ? '%' + q.q + '%' : null;
   const r = await ctx.db.execute<Row>(sql`
-    select m.id, m.form_type as "formType", m.msg_type as "msgType", m.voucher_id as "voucherId", m.bill_no as "billNo", m.mobile, m.body, m.caption, m.attachment,
+    select m.id, m.form_type as "formType", m.msg_type as "msgType", m.voucher_id as "voucherId", m.bill_no as "billNo", m.mobile,
+      case when m.form_type = 'PORTAL_OTP' then regexp_replace(m.body, '\\d{6}', '••••••') else m.body end as body, m.caption, m.attachment,
       m.status, m.error, m.sent_at as "sentAt", m.delivered_at as "deliveredAt", m.read_at as "readAt", m.created_at as "createdAt", m.legacy, u.name as "user", c.short_name as com
     from whatsapp_messages m left join users u on u.id = m.user_id left join companies c on c.id = m.company_id
     where m.company_id in (select id from companies where id = ${ctx.mcId} or master_company_id = ${ctx.mcId})

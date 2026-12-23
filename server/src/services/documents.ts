@@ -27,6 +27,7 @@ import { clearDashboardCache } from './reports.js';
 import * as schedule from './schedule.js';
 import { assertNotLocked } from './transactionLock.js';
 import { assertRight, formOfDoc, rightsOf } from './rights.js';
+import { orderDecided } from './push.js';
 import { deductionSchema, deductionsOf, makeNotes, releaseNotes } from './receiptNotes.js';
 
 /** over-delivery allowed against an order / schedule (yarn weights vary) */
@@ -1300,9 +1301,11 @@ export async function docAction(ctx: Ctx, def: TypeDef, id: number, action: stri
         await set('OPEN', 'APPROVED');
         await refreshStatuses(ctx.db, [id]);
         if (def.type === 'DISPATCH_SCHEDULE') await schedule.syncAutoBill(ctx, id);
+        if (def.type === 'SALES_ORDER') await orderDecided(ctx.db, id, 'APPROVED').catch(() => null);
       } else {
         if (!reason) throw unprocessable('Give a reason for rejecting');
         await set('REJECTED', 'REJECTED');
+        if (def.type === 'SALES_ORDER') await orderDecided(ctx.db, id, 'REJECTED', reason).catch(() => null);
       }
       break;
     }

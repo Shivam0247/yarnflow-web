@@ -336,6 +336,8 @@ export const persons = pgTable(
     blockReason: text('block_reason'),
     remark: text('remark'),
     extra: jsonb('extra').$type<Record<string, unknown>>(),
+    /** the login user this sales person signs in to the Sales app as */
+    userId: integer('user_id'),
     ...stamps
   },
   (t) => [uniqueIndex('person_company_code').on(t.companyId, t.code), index('person_role_idx').on(t.companyId, t.role)]

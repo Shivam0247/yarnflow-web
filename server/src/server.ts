@@ -8,6 +8,7 @@ import { createDb } from './db/index.js';
 import { sql } from 'drizzle-orm';
 import * as admin from './services/admin.js';
 import { pdfMaker, startCloudSender } from './services/waCloud.js';
+import { setPdfMaker } from './lib/pdf.js';
 import { startEmailSender } from './services/email.js';
 
 const { db } = createDb();
@@ -72,6 +73,7 @@ const sessionFor = async (companyId: number) => {
   return { token: app.jwt.sign({ sub: u.id, role: u.role as never }), user, companyId: co.id, fyId: co.financialYears[0]?.id };
 };
 const makePdf = pdfMaker(webUrl, sessionFor);
+setPdfMaker(makePdf);
 if (process.env.WA_SENDER !== 'off') startCloudSender(db, makePdf, (m) => app.log.warn(m));
 // email sender: same documents, through the company's mail server (only when email is switched on)
 if (process.env.EMAIL_SENDER !== 'off') startEmailSender(db, makePdf, (m) => app.log.warn(m));

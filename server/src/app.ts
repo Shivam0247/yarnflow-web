@@ -19,6 +19,7 @@ import { companies, financialYears, userCompanies, users } from './db/schema.js'
 import { AppError, badRequest, forbidden, notFound, unauthorized } from './lib/errors.js';
 import { periodOf, type Ctx, type Role } from './services/context.js';
 import { registerRoutes } from './routes/index.js';
+import { registerAppRoutes } from './routes/apps.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -28,8 +29,9 @@ declare module 'fastify' {
 }
 declare module '@fastify/jwt' {
   interface FastifyJWT {
-    payload: { sub: number; role: Role };
-    user: { sub: number; role: Role };
+    /** staff: { sub, role }; Customer app: { kind: 'customer', mobile } (sub 0) */
+    payload: { sub: number; role: Role; kind?: 'customer'; mobile?: string };
+    user: { sub: number; role: Role; kind?: 'customer'; mobile?: string };
   }
 }
 
@@ -64,6 +66,8 @@ export async function buildApp({ db, logger = false }: AppDeps) {
     } catch {
       throw unauthorized();
     }
+    // a Customer app sign-in never opens the ERP
+    if (req.user.kind === 'customer' || !Number.isInteger(req.user.sub) || req.user.sub <= 0) throw unauthorized();
     const [u] = await db.select({ id: users.id, role: users.role, isActive: users.isActive }).from(users).where(eq(users.id, req.user.sub));
     if (!u || !u.isActive) throw unauthorized('Account disabled');
     req.auth = { userId: u.id, role: u.role as Role };
@@ -125,6 +129,7 @@ export async function buildApp({ db, logger = false }: AppDeps) {
   });
 
   await registerRoutes(app, { db, authenticate, scope, read, write });
+  await registerAppRoutes(app, { db, authenticate, scope, read, write });
   app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: { code: 'NOT_FOUND', message: `No route ${req.method} ${req.url}` } }));
   return app;
 }

@@ -1,0 +1,156 @@
+/**
+ * Customer app + Sales app end to end, against the real server:
+ * Daily Rate List → customer signs in with a WhatsApp code → sees today's rates → places an order with an offer
+ * (APP ORDER series, waiting for approval, duplicate check, cancel while waiting) → the Sales app shows it with its
+ * tags → approved → the customer sees it approved and can no longer cancel it. Plus: a customer never sees another
+ * firm's data, staff and customer sign-ins never open each other's side, new-customer requests, sales targets.
+ */
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Client, getApp, makeWorld, type World } from './helpers.js';
+
+let w: World;
+let cust: Client;
+const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+const MOBILE = '98250' + String(Date.now()).slice(-5);
+
+beforeAll(async () => {
+  process.env.PORTAL_OTP_DEV = '1';
+  process.env.PUSH_SENDER = 'off';
+  w = await makeWorld('Apps');
+  await w.db.execute(sql`update accounts set mobile = ${'+91 ' + MOBILE.slice(0, 5) + ' ' + MOBILE.slice(5)} where id = ${w.customer.id}`);
+});
+afterAll(async () => (await getApp()).close());
+
+describe('Daily Rate List', () => {
+  it('saves, rejects a floor above the rate, publishes', async () => {
+    const bad = await w.api.put('/daily-rates', { date: today, rows: [{ itemId: w.item.id, rate: 150, minRate: 160 }] });
+    expect(bad.status).toBe(422);
+    const s = await w.api.ok(w.api.put('/daily-rates', { date: today, rows: [{ itemId: w.item.id, rate: 150, minRate: 145 }] }));
+    expect(s.saved).toBe(1);
+    const l = await w.api.ok(w.api.get('/daily-rates?date=' + today));
+    expect(l.status).toBe('DRAFT');
+    expect(l.rows.find((r: any) => r.itemId === w.item.id && !r.brandId).rate).toBe(150);
+    const p = await w.api.ok(w.api.post('/daily-rates/publish', { date: today }));
+    expect(p.rates).toBe(1);
+    expect((await w.api.ok(w.api.get('/daily-rates?date=' + today))).status).toBe('PUBLISHED');
+  });
+});
+
+describe('Customer app sign-in', () => {
+  it('refuses a mobile that is not on any party', async () => {
+    expect((await w.api.req('POST', '/portal/otp', { mobile: '9000000001' }, { authorization: '' })).status).toBe(404);
+  });
+  it('sends a code on WhatsApp, refuses a wrong one, signs in with the right one', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const r = await anon.ok(anon.post('/portal/otp', { mobile: MOBILE }));
+    expect(r.devCode).toMatch(/^\d{6}$/);
+    // queued for the desktop WhatsApp sender, and shown hidden in the ERP's message list
+    const m = (await w.db.execute<any>(sql`select body from whatsapp_messages where form_type = 'PORTAL_OTP' and mobile = ${'91' + MOBILE} order by id desc limit 1`)).rows[0];
+    expect(m.body).toContain(r.devCode);
+    expect((await anon.post('/portal/otp', { mobile: MOBILE })).status).toBe(409); // 30 seconds between codes
+    const wrong = await anon.post('/portal/verify', { mobile: MOBILE, code: r.devCode === '000000' ? '111111' : '000000' });
+    expect(wrong.status).toBe(422);
+    const ok = await anon.ok(anon.post('/portal/verify', { mobile: MOBILE, code: r.devCode }));
+    expect(ok.accounts.map((a: any) => a.id)).toEqual([w.customer.id]);
+    cust = new Client(app, ok.token);
+    // the code works once
+    expect((await anon.post('/portal/verify', { mobile: MOBILE, code: r.devCode })).status).toBe(422);
+  });
+  it('keeps the two sides apart', async () => {
+    expect((await cust.req('GET', '/approvals', undefined, { 'x-company-id': String(w.company.id) })).status).toBe(401);
+    expect((await w.api.get('/portal/home')).status).toBe(401);
+  });
+});
+
+describe('Customer app ordering', () => {
+  let orderId = 0;
+  it('shows today’s published rates', async () => {
+    const r = await cust.ok(cust.get('/portal/rates'));
+    expect(r.rows.find((x: any) => x.itemId === w.item.id).rate).toBe(150);
+  });
+  it('prices an offer and says it needs approval', async () => {
+    const qt = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }] }));
+    expect(qt.lines[0].listRate).toBe(150);
+    expect(qt.lines[0].offer).toBe(true);
+    expect(qt.taxable).toBe(70000);
+    expect(qt.reasons.join()).toMatch(/offer/i);
+  });
+  it('places it in the APP ORDER series, waiting for approval', async () => {
+    const o = await cust.ok(cust.post('/portal/orders', { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }], remark: 'urgent' }));
+    expect(o.number).toMatch(/^APP\d{5}/);
+    expect(o.status).toBe('PENDING_APPROVAL');
+    orderId = o.id;
+    const d = await w.api.ok(w.api.get('/vouchers/sales-orders/' + o.id));
+    expect(d.partyId).toBe(w.customer.id);
+    expect(d.lines[0].rate).toBe(140);
+  });
+  it('asks before placing the same order twice, and the customer can cancel a waiting order', async () => {
+    const body = { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }] };
+    const dup = await cust.post('/portal/orders', body);
+    expect(dup.status).toBe(409);
+    expect(JSON.stringify(dup.body)).toContain('DUPLICATE');
+    const again = await cust.ok(cust.post('/portal/orders', { ...body, confirmDuplicate: true }));
+    const c = await cust.ok(cust.post(`/portal/orders/${again.id}/cancel`, { accountId: w.customer.id, reason: 'placed twice' }));
+    expect(c.status).toBe('CANCELLED');
+    expect((await cust.post(`/portal/orders/${again.id}/cancel`, { accountId: w.customer.id })).status).toBe(409);
+  });
+  it('shows in the Sales app with its tags; approving it tells the customer', async () => {
+    const qu = await w.api.ok(w.api.get('/sales-app/queue'));
+    const row = qu.find((x: any) => x.id === orderId);
+    expect(row.fromApp).toBe(true);
+    expect(row.offer).toBe(140);
+    expect(row.tags.map((t: any) => t.kind)).toContain('offer');
+    const home = await w.api.ok(w.api.get('/sales-app/home'));
+    expect(home.approvals.count).toBeGreaterThanOrEqual(1);
+    expect(home.approvals.offers).toBeGreaterThanOrEqual(1);
+    const rv = await w.api.ok(w.api.get('/sales-app/orders/' + orderId));
+    expect(rv.lines[0].listRate).toBe(150);
+    expect(rv.party.id).toBe(w.customer.id);
+    expect((await w.api.post(`/sales-app/orders/${orderId}/decide`, { action: 'reject' })).status).toBe(422); // a reason is needed
+    expect((await w.api.ok(w.api.post(`/sales-app/orders/${orderId}/decide`, { action: 'approve' }))).status).toBe('OPEN');
+    const mine = await cust.ok(cust.get('/portal/orders?accountId=' + w.customer.id));
+    expect(mine.find((o: any) => o.id === orderId).statusLabel).toBe('Approved');
+    expect((await cust.post(`/portal/orders/${orderId}/cancel`, { accountId: w.customer.id })).status).toBe(409);
+  });
+  it('never shows another firm’s orders or accounts', async () => {
+    const other = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.outCustomer.id, lines: [{ itemId: w.item.id, qty: 10, rate: 150 }] }));
+    expect((await cust.get(`/portal/orders/${other.id}?accountId=${w.customer.id}`)).status).toBe(404);
+    expect((await cust.get(`/portal/home?accountId=${w.outCustomer.id}`)).status).toBe(403);
+    expect((await cust.get(`/portal/bills/${other.id}/pdf?accountId=${w.customer.id}`)).status).toBe(404);
+  });
+  it('gives the home, outstanding and ledger', async () => {
+    const h = await cust.ok(cust.get('/portal/home?accountId=' + w.customer.id));
+    expect(h.account.id).toBe(w.customer.id);
+    expect(h.rates.count).toBe(1);
+    expect(h.pendingOrders).toBeGreaterThanOrEqual(1);
+    await cust.ok(cust.get('/portal/outstanding?accountId=' + w.customer.id));
+    const l = await cust.ok(cust.get('/portal/ledger?accountId=' + w.customer.id));
+    expect(l.companyId).toBe(w.company.id);
+  });
+});
+
+describe('new customers and targets', () => {
+  it('takes an "Open an account" request into the ERP list', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const bad = await anon.post('/portal/kyc', { firmName: 'X', contactPerson: 'Ravi', mobile: '12', city: 'Surat' });
+    expect(bad.status).toBe(422);
+    const k = await anon.ok(anon.post('/portal/kyc', { companyId: w.company.id, firmName: 'Navkar Weaves', contactPerson: 'Ravi Shah', mobile: '9876501234', city: 'Surat', gstin: '24AABCN1234F1Z5', monthlyKg: 5000 }));
+    expect(k.status).toBe('PENDING');
+    expect((await anon.post('/portal/kyc', { companyId: w.company.id, firmName: 'Navkar Weaves', contactPerson: 'Ravi Shah', mobile: '9876501234', city: 'Surat' })).status).toBe(409);
+    const list = await w.api.ok(w.api.get('/portal-kyc'));
+    expect(list.some((x: any) => x.firm_name === 'Navkar Weaves')).toBe(true);
+    expect((await w.api.post(`/portal-kyc/${k.id}/decide`, { status: 'APPROVED' })).status).toBe(422); // which party it became
+    expect((await w.api.ok(w.api.post(`/portal-kyc/${k.id}/decide`, { status: 'APPROVED', accountId: w.customer.id }))).status).toBe('APPROVED');
+  });
+  it('keeps a monthly kg target per user', async () => {
+    const month = today.slice(0, 7);
+    const t = await w.api.ok(w.api.put('/sales-targets', { month, rows: [{ userId: w.admin.id, targetKg: 60000 }] }));
+    expect(t.find((r: any) => r.userId === w.admin.id).targetKg).toBe(60000);
+    const home = await w.api.ok(w.api.get('/sales-app/home'));
+    expect(home.target.targetKg).toBe(60000);
+    expect(home.target.daysLeft).toBeGreaterThan(0);
+  });
+});

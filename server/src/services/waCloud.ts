@@ -44,6 +44,8 @@ export const TEMPLATES: Tpl[] = [
     example: ['Vch.No. - 3688 - OMKAR FILAMENTS(DEALER) - 16-11-2026', 'SHREE UMIYA YARN PVT.LTD'] }
 ];
 const TPL = Object.fromEntries(TEMPLATES.map((t) => [t.name, t]));
+/** the Customer app's login code template (category AUTHENTICATION: Meta fixes its wording) */
+export const OTP_TEMPLATE = 'yf_login_otp';
 
 /** a template blank: one line, no tabs, no 4+ spaces, never empty (Meta rejects those) */
 const blank = (v: unknown, max = 900) => {
@@ -185,14 +187,25 @@ export async function submitTemplates(ctx: Ctx) {
       res.push({ name: t.name, result: S(r.status || 'PENDING') });
     } catch (e) { res.push({ name: t.name, result: 'error: ' + (e as Error).message }); }
   }
+  // the Customer app's login code: an AUTHENTICATION template (Meta's own wording, with a Copy code button)
+  if (!have.has(OTP_TEMPLATE)) {
+    try {
+      const r = await graph(c, 'POST', `${c.wabaId}/message_templates`, { name: OTP_TEMPLATE, language: c.lang, category: 'AUTHENTICATION', components: [
+        { type: 'BODY', add_security_recommendation: true },
+        { type: 'FOOTER', code_expiration_minutes: 10 },
+        { type: 'BUTTONS', buttons: [{ type: 'OTP', otp_type: 'COPY_CODE', text: 'Copy code' }] }
+      ] });
+      res.push({ name: OTP_TEMPLATE, result: S(r.status || 'PENDING') });
+    } catch (e) { res.push({ name: OTP_TEMPLATE, result: 'error: ' + (e as Error).message }); }
+  } else res.push({ name: OTP_TEMPLATE, result: 'already submitted' });
   return res;
 }
 export async function templateStatus(ctx: Ctx) {
   const c = await confOf(ctx.db, ctx.mcId);
-  if (!c.wabaId) return TEMPLATES.map((t) => ({ name: t.name, label: t.label, status: 'NOT SUBMITTED', reason: '' }));
+  if (!c.wabaId) return [...TEMPLATES, { name: OTP_TEMPLATE, label: 'Customer app login code' } as Tpl].map((t) => ({ name: t.name, label: t.label, status: 'NOT SUBMITTED', reason: '' }));
   const r = await graph(c, 'GET', `${c.wabaId}/message_templates?fields=name,status,language,category,rejected_reason&limit=200`);
   const list = (r.data as Row[]) ?? [];
-  return TEMPLATES.map((t) => { const m = list.find((x) => x.name === t.name && S(x.language) === c.lang); return { name: t.name, label: t.label, status: S(m?.status || 'NOT SUBMITTED'), reason: S(m?.rejected_reason && m.rejected_reason !== 'NONE' ? m.rejected_reason : ''), category: S(m?.category) }; });
+  return [...TEMPLATES, { name: OTP_TEMPLATE, label: 'Customer app login code' } as Tpl].map((t) => { const m = list.find((x) => x.name === t.name && S(x.language) === c.lang); return { name: t.name, label: t.label, status: S(m?.status || 'NOT SUBMITTED'), reason: S(m?.rejected_reason && m.rejected_reason !== 'NONE' ? m.rejected_reason : ''), category: S(m?.category) }; });
 }
 export const templateTexts = () => TEMPLATES.map((t) => ({ name: t.name, label: t.label, doc: t.doc, body: t.body, example: preview(t.name, t.example) }));
 
@@ -304,4 +317,29 @@ export function pdfMaker(webUrl: string, sessionFor: (companyId: number) => Prom
       return Buffer.from(await page.pdf({ printBackground: true, preferCSSPageSize: true }));
     } finally { await page.close().catch(() => {}); }
   };
+}
+
+/* ------------------------------------------------------------------ Customer app login code */
+const otpText = (company: string, code: string) => `${code} is your ${company} login code for the Customer app. It is valid for 10 minutes. Do not share it with anyone.`;
+
+/**
+ * Send a login code on WhatsApp. Official API: at once, as the approved authentication template (never queued, so
+ * the code is not kept anywhere). Linked WhatsApp: queued for the desktop WhatsApp Sender like other messages; the
+ * Messages list in the ERP shows the code hidden.
+ */
+export async function sendLoginCode(db: DB, mcId: number, mobile: string, code: string) {
+  const to = '91' + mobile.replace(/\D/g, '').slice(-10);
+  const mode = S((await db.execute<Row>(sql`select mode from whatsapp_settings where company_id = ${mcId}`)).rows[0]?.mode || 'linked');
+  if (mode === 'cloud') {
+    const c = await confOf(db, mcId);
+    await graph(c, 'POST', `${c.phoneNumberId}/messages`, { messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'template', template: {
+      name: OTP_TEMPLATE, language: { code: c.lang },
+      components: [{ type: 'body', parameters: [{ type: 'text', text: code }] }, { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] }]
+    } });
+    return 'cloud';
+  }
+  const co = S((await db.execute<Row>(sql`select name from companies where id = ${mcId}`)).rows[0]?.name || 'YarnFlow');
+  await db.execute(sql`insert into whatsapp_messages (company_id, form_type, msg_type, voucher_id, bill_no, mobile, body, caption, attachment, status, user_id, meta)
+    values (${mcId}, 'PORTAL_OTP', 'TEXT', null, 'Login code', ${to}, ${otpText(co, code)}, 'Customer app login', null, 'PENDING', null, null)`);
+  return 'linked';
 }
