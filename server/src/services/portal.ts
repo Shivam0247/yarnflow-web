@@ -63,10 +63,10 @@ export async function accountsOf(db: Tx, mobile: string) {
   // a blocked firm (Party Master status Blocked), or every firm of a blocked party group, is not in the app at all:
   // no sign-in, no screens, no orders; a number whose firms are all blocked is told so
   const open = list.filter((a) => a.status !== 'BLOCKED' && !a.groupBlocked).map(({ groupBlocked: _b, ...a }) => a);
-  if (list.length && !open.length) throw new AppError(403, 'ACCOUNT_BLOCKED', BLOCKED);
+  if (list.length && !open.length) throw new AppError(403, 'APP_ACCESS_OFF', BLOCKED);
   return open;
 }
-export const BLOCKED = 'Your account is blocked. Please call our office';
+export const BLOCKED = 'App access is not active for this number. Please contact our office';
 /**
  * Why a firm may not book or have an order approved from the apps: the firm is blocked, or its party group is
  * (a firm on hold may sign in and see its accounts, but not order)

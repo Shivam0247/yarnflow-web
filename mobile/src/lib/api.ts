@@ -14,7 +14,7 @@ type Auth = { token: string | null; companyId?: number | null; fyId?: number | n
 let auth: Auth = { token: null };
 let onUnauthorized: ((reason?: string) => void) | null = null;
 /** the server's answers that end a customer's sign-in for good: the firm / party group is blocked, or the number is shared */
-const SIGN_OUT_CODES = ['ACCOUNT_BLOCKED', 'SHARED_NUMBER'];
+const SIGN_OUT_CODES = ['APP_ACCESS_OFF', 'SHARED_NUMBER'];
 
 /** set by the session: every request carries this sign-in */
 export const setAuth = (a: Auth) => { auth = a; };

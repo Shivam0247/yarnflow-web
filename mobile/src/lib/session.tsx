@@ -75,7 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             await setJson(KEY, next);
           } catch (e) {
             if (e instanceof ApiError && e.status === 401) await signOut();
-            else if (e instanceof ApiError && (e.code === 'ACCOUNT_BLOCKED' || e.code === 'SHARED_NUMBER')) await signOut(e.message);
+            else if (e instanceof ApiError && (e.code === 'APP_ACCESS_OFF' || e.code === 'SHARED_NUMBER')) await signOut(e.message);
           }
         } else if (VARIANT === 'sales' && saved.user) {
           apply(null, saved);

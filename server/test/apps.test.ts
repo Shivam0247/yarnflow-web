@@ -396,7 +396,8 @@ describe('party groups: one owner, several firms', () => {
     await w.db.execute(sql`update persons set is_blocked = true where id = ${gid}`);
     const r = await ask();
     expect(r.status).toBe(403);
-    expect(JSON.stringify(r.body)).toMatch(/blocked/);
+    expect(JSON.stringify(r.body)).toMatch(/App access is not active/);
+    expect(JSON.stringify(r.body)).not.toMatch(/block/i);
     expect((await anon.post('/portal/lookup', { mobile: GMOB })).status).toBe(403);
     expect((await cust.get('/portal/home?accountId=' + w.customer.id)).status).toBe(403);
     const bk = await w.api.post('/sales-app/book', { partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 100 }] });
