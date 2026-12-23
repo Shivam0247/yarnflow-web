@@ -22,12 +22,12 @@ export default function Login() {
   const valid = /^[6-9]\d{9}$/.test(digits);
 
   // as the design: once 10 digits are in, the firm registered on the number shows under it
-  const [firm, setFirm] = useState<{ mobile: string; name?: string; gstin?: string | null; more?: number; message?: string } | null>(null);
+  const [firm, setFirm] = useState<{ mobile: string; name?: string; gstin?: string | null; more?: number; firms?: number; group?: boolean; message?: string } | null>(null);
   useEffect(() => {
     if (!valid) return;
     let alive = true;
     const t = setTimeout(() => {
-      post<{ name: string; gstin: string | null; more: number }>('/portal/lookup', { mobile: digits }).then(
+      post<{ name: string; gstin: string | null; more: number; firms: number; group: boolean }>('/portal/lookup', { mobile: digits }).then(
         (f) => { if (alive) setFirm({ mobile: digits, ...f }); },
         (e) => { if (alive) setFirm({ mobile: digits, message: e instanceof ApiError ? e.message : 'Could not check this number' }); }
       );
@@ -81,7 +81,7 @@ export default function Login() {
           firm.name ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="check" size={15} color={c.ok} stroke={2.25} />
-              <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>{firm.name}{firm.more ? ` +${firm.more} more` : ''}{firm.gstin ? ` · GSTIN ${firm.gstin}` : ''}</Txt>
+              <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>{firm.name}{firm.group ? ` · ${firm.firms} firms` : firm.more ? ` +${firm.more} more` : ''}{firm.gstin ? ` · GSTIN ${firm.gstin}` : ''}</Txt>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

@@ -21,6 +21,7 @@ export default function SalesLayout() {
         <Stack.Screen name="approved" options={{ gestureEnabled: false }} />
         <Stack.Screen name="denier" />
         <Stack.Screen name="party/[id]" />
+        <Stack.Screen name="group/[id]" />
         <Stack.Screen name="book" />
         <Stack.Screen name="profile" />
       </Stack.Protected>

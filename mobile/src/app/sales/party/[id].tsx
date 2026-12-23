@@ -13,6 +13,7 @@ import { Empty, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 
 type Tab = 'ov' | 'sa' | 'le' | 'bi';
 type C360 = {
+  group: { id: number; name: string; firms: number; balance: number; overdue: number } | null;
   id: number; name: string; code: string | null; place: string | null; mobile: string | null; contactPerson: string | null;
   balance: number; overdue: number; aging: number[]; creditLimit: number; creditDays: number; limitLeft: number | null;
   lastPayment: { date: string; amount: number } | null; paysInDays: number | null;
@@ -48,6 +49,19 @@ function Overview({ p }: { p: C360 }) {
   const kyc = p.details.kyc;
   return (
     <>
+      {p.group && p.group.firms > 1 ? (
+        <Pressable onPress={() => router.push(`/sales/group/${p.group!.id}`)} accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.s1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt size={12} color="t3">Part of party group</Txt>
+            <Txt w={600} numberOfLines={1}>{p.group.name} · {p.group.firms} firms</Txt>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Txt w={600} num>{inr(p.group.balance)}</Txt>
+            {p.group.overdue > 0.5 ? <Txt size={12} color="hot" num>{inr(p.group.overdue)} overdue</Txt> : <Txt size={12} color="t3">all firms</Txt>}
+          </View>
+        </Pressable>
+      ) : null}
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View><Txt size={13} color="t3">Outstanding</Txt><Txt size={24} lh={30} w={600} num>{inr(Math.abs(p.balance))} <Txt size={14} w={500} color="t3">{p.balance < 0 ? 'Cr' : 'Dr'}</Txt></Txt></View>

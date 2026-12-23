@@ -1,31 +1,31 @@
-/** Customer app · Choose firm (one mobile number registered on several firms) */
+/** Customer app · Choose firm (one number on several firms, or a party group's number): each firm with what it owes */
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { initials } from '@/lib/format';
+import { rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { useTheme } from '@/theme';
-import { Icon } from '@/ui/Icon';
-import { Initials, Row, Txt } from '@/ui/kit';
-import { BackHeader, Page } from '@/ui/layout';
+import { useApi } from '@/lib/useApi';
+import { FirmRows, type Firms } from '@/ui/cust';
+import { Hdr, IB } from '@/ui/d';
+import { Txt } from '@/ui/kit';
+import { ErrorView, Loading, Page } from '@/ui/layout';
 
 export default function Firm() {
-  const { c } = useTheme();
   const { customer, selectAccount } = useSession();
+  const { data, error, loading, reload } = useApi<Firms>('/portal/firms');
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/customer/home'));
   if (!customer) return null;
+  const group = data?.groups.length === 1 && data.firms.every((f) => f.groupId === data.groups[0].id) ? data.groups[0].name : null;
   return (
-    <Page header={<BackHeader title="Choose firm" subtitle="Your mobile number is registered with these firms" onBack={() => (router.canGoBack() ? router.back() : router.replace('/customer/home'))} />}>
-      <View>
-        {customer.accounts.map((a, i) => (
-          <Row key={a.id} last={i === customer.accounts.length - 1} onPress={() => { void selectAccount(a.id).then(() => (router.canGoBack() ? router.back() : router.replace('/customer/home'))); }}>
-            <Initials text={initials(a.name)} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt w={500} numberOfLines={1}>{a.name}</Txt>
-              <Txt size={12} color="t3" numberOfLines={1}>{[a.city, a.gstin].filter(Boolean).join(' · ') || a.companyName}</Txt>
-            </View>
-            {a.id === customer.accountId && <Icon name="check" size={18} color={c.ok} stroke={2.25} />}
-          </Row>
-        ))}
-      </View>
+    <Page header={<Hdr><IB icon="left" label="Back" onPress={back} /><View style={{ flex: 1 }}><Txt size={17} w={600}>{group ?? 'Your firms'}</Txt><Txt size={12} color="t3">Choose the firm to book and pay for</Txt></View></Hdr>} gap={12}>
+      {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
+        <>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Txt size={13} color="t3">{data.firms.length} firms · all together</Txt>
+            <Txt size={13} w={600} num>{rupees(Math.abs(data.net))}{data.net < -0.5 ? ' Cr' : ''}{data.overdue > 0.5 ? ` · ${rupees(data.overdue)} overdue` : ''}</Txt>
+          </View>
+          <FirmRows firms={data.firms} current={customer.accountId} onPick={(id) => { void selectAccount(id).then(back); }} />
+        </>
+      ) : null}
     </Page>
   );
 }

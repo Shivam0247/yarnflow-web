@@ -13,7 +13,7 @@ import * as catalog from './catalog.js';
 import type { Ctx } from './context.js';
 import * as docs from './documents.js';
 import * as portal from './portal.js';
-import { notify } from './push.js';
+import { customerMobiles, notify } from './push.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
 import { rightsOf } from './rights.js';
@@ -157,7 +157,8 @@ export async function review(ctx: Ctx, id: number) {
     party: {
       id: card.partyId, name: card.partyName, code: (v?.code as string) || null, contactPerson: (v?.contactPerson as string) || null, mobile: (v?.mobile as string) || null,
       place: [v?.area, v?.city].map(S).filter(Boolean).join(', ') || null,
-      balance: pos?.net ?? 0, overdue: pos?.overdue ?? 0, lastPayment: lastPay, paysInDays: pays, creditDays: N(v?.creditDays)
+      balance: pos?.net ?? 0, overdue: pos?.overdue ?? 0, lastPayment: lastPay, paysInDays: pays, creditDays: N(v?.creditDays),
+      group: await groupOf(ctx, card.partyId)
     },
     stock
   };
@@ -216,12 +217,11 @@ async function assertCanApprove(ctx: Ctx) {
 }
 async function hasApp(ctx: Ctx, partyId: number) {
   const r = (await ctx.db.execute<Row>(sql`select 1 from push_tokens pt join accounts a on a.id = ${partyId} where pt.app = 'customer' and pt.mobile is not null
-    and (right(regexp_replace(coalesce(a.mobile, ''), '\\D', '', 'g'), 10) = pt.mobile or right(regexp_replace(coalesce(a.extra->>'P_OMobile', ''), '\\D', '', 'g'), 10) = pt.mobile) limit 1`)).rows;
+    and (pt.mobile = any(party_mobiles(a)) or pt.mobile = any(mobiles_of((select g.phone from persons g where g.id = a.party_group_id and g.role = 'PARTY_GROUP')))) limit 1`)).rows;
   return r.length > 0;
 }
 async function tellCustomer(ctx: Ctx, partyId: number, msg: { title: string; body: string; data: Record<string, unknown> }) {
-  const a = (await ctx.db.execute<Row>(sql`select mobile, extra->>'P_OMobile' as om from accounts where id = ${partyId}`)).rows[0];
-  const mobiles = [a?.mobile, a?.om].map((m) => S(m).replace(/\D/g, '').slice(-10)).filter((m) => m.length === 10);
+  const mobiles = await customerMobiles(ctx.db, partyId);
   const app = await hasApp(ctx, partyId);
   if (mobiles.length) await notify(ctx.db, { mobiles }, msg).catch(() => null);
   return { app, whatsapp: false };
@@ -251,10 +251,11 @@ export async function customers(ctx: Ctx, q: { filter?: string; q?: string; all?
   const sc = await scope(ctx, q.all);
   const needle = `%${S(q.q).trim()}%`;
   const list = (await ctx.db.execute<Row>(sql`
-    select a.id, a.name, a.city, a.area, a.mobile, a.credit_limit as "creditLimit",
+    select a.id, a.name, a.city, a.area, a.mobile, a.credit_limit as "creditLimit", g.id as "groupId", g.name as "groupName",
       (select max(v.date)::text from vouchers v where v.party_id = a.id and v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED','REJECTED')) as "lastSauda"
-    from accounts a where a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' ${sc.party('a')}
-      ${S(q.q).trim() ? sql`and (a.name ilike ${needle} or a.city ilike ${needle} or a.area ilike ${needle} or a.mobile ilike ${needle})` : sql``}
+    from accounts a left join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP'
+    where a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' ${sc.party('a')}
+      ${S(q.q).trim() ? sql`and (a.name ilike ${needle} or a.city ilike ${needle} or a.area ilike ${needle} or a.mobile ilike ${needle} or g.name ilike ${needle})` : sql``}
     order by a.name limit 1000`)).rows;
   const pos = (await positions(ctx)).m;
   const rows = list.map((a) => {
@@ -262,6 +263,7 @@ export async function customers(ctx: Ctx, q: { filter?: string; q?: string; all?
     const x = { net: p?.net ?? 0, overdue: p?.overdue ?? 0, overdueDays: p?.overdueDays ?? 0, creditLimit: N(a.creditLimit) };
     const t = partyTag(x);
     return { id: Number(a.id), name: S(a.name), place: S(a.area || a.city) || null, mobile: (a.mobile as string) || null, lastSauda: (a.lastSauda as string) || null,
+      groupId: a.groupId ? Number(a.groupId) : null, groupName: (a.groupName as string) || null,
       balance: x.net, overdue: x.overdue, creditLimit: x.creditLimit, tag: t.tag, kind: t.kind, sev: t.sev };
   });
   // parties with nothing outstanding and no sauda this year are not "my customers" today unless searched for
@@ -269,7 +271,17 @@ export async function customers(ctx: Ctx, q: { filter?: string; q?: string; all?
   const counts = { all: active.length, overdue: active.filter((r) => r.kind === 'over' || r.overdue > 0.5).length, limit: active.filter((r) => r.kind === 'limit').length };
   const f = q.filter === 'overdue' ? active.filter((r) => r.overdue > 0.5) : q.filter === 'limit' ? active.filter((r) => r.kind === 'limit') : active;
   f.sort((a, b) => b.sev - a.sev || b.overdue - a.overdue || b.balance - a.balance);
-  return { counts, outstanding: r2(active.reduce((s, r) => s + Math.max(0, r.balance), 0)), rows: f.map(({ sev: _s, kind: _k, ...r }) => r) };
+  // party groups (one owner, several firms): their firms together, with the group's total and its worst tag
+  const gm = new Map<number, { id: number; name: string; firms: number; balance: number; overdue: number; sev: number; tag: Tag; lastSauda: string | null }>();
+  for (const r of f) if (r.groupId) {
+    const g = gm.get(r.groupId) ?? { id: r.groupId, name: S(r.groupName), firms: 0, balance: 0, overdue: 0, sev: 0, tag: r.tag, lastSauda: null };
+    g.firms += 1; g.balance = r2(g.balance + r.balance); g.overdue = r2(g.overdue + r.overdue);
+    if (r.sev > g.sev) { g.sev = r.sev; g.tag = r.tag; }
+    if (r.lastSauda && (!g.lastSauda || r.lastSauda > g.lastSauda)) g.lastSauda = r.lastSauda;
+    gm.set(r.groupId, g);
+  }
+  for (const g of gm.values()) if (g.tag.label.startsWith('Overdue')) g.tag = { label: `Overdue ${inr(g.overdue)}`, tone: 'red' };
+  return { counts, outstanding: r2(active.reduce((s, r) => s + Math.max(0, r.balance), 0)), groups: [...gm.values()].map(({ sev: _s, ...g }) => g), rows: f.map(({ sev: _s, kind: _k, ...r }) => r) };
 }
 
 /** Customer 360: Overview (outstanding, ageing, credit, this year, party details) */
@@ -298,6 +310,7 @@ export async function customer(ctx: Ctx, id: number) {
   const kd = (kyc?.details ?? {}) as Row;
   const net = p?.net ?? 0, limit = N(a.creditLimit);
   return {
+    group: await groupOf(ctx, id),
     id, name: S(a.name), code: (a.code as string) || null, place: [a.area, a.city].map(S).filter(Boolean).join(', ') || null, mobile: (a.mobile as string) || null,
     contactPerson: (a.contactPerson as string) || null,
     balance: net, overdue: p?.overdue ?? 0, aging, creditLimit: limit, creditDays: N(a.creditDays), limitLeft: limit > 0 ? r2(limit - net) : null,
@@ -368,6 +381,60 @@ export async function remind(ctx: Ctx, id: number, raw: unknown) {
         'Payment reminder sent on WhatsApp from the Sales app', ${ctx.userId}, 0,
         (select count(*)::int + 1 from payment_followups where party_id = ${id} and status = 'OPEN'), 'CLOSE', 'Sale', ${ctx.userId})`);
   }
+  return { ok: true, to: r.sent };
+}
+
+/* ------------------------------------------------------------------ party groups */
+
+/** the party group (Master › Persons › Party Group) a firm belongs to, with its firms' totals */
+async function groupOf(ctx: Ctx, partyId: number) {
+  const g = (await ctx.db.execute<Row>(sql`select g.id, g.name from accounts a join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP' where a.id = ${partyId}`)).rows[0];
+  if (!g) return null;
+  const ids = (await ctx.db.execute<Row>(sql`select id from accounts where party_group_id = ${Number(g.id)} and kind = 'CUSTOMER' and status <> 'INACTIVE'`)).rows.map((r) => Number(r.id));
+  const pos = (await positions(ctx)).m;
+  return { id: Number(g.id), name: S(g.name), firms: ids.length, balance: r2(ids.reduce((s, i) => s + (pos.get(i)?.net ?? 0), 0)), overdue: r2(ids.reduce((s, i) => s + (pos.get(i)?.overdue ?? 0), 0)) };
+}
+
+/** Group screen: one owner, several firms — together and firm by firm */
+export async function group(ctx: Ctx, id: number, q: { all?: string } = {}) {
+  const g = (await ctx.db.execute<Row>(sql`select id, name, phone, email, address1, city from persons where id = ${id} and company_id = ${ctx.mcId} and role = 'PARTY_GROUP'`)).rows[0];
+  if (!g) throw notFound('Party group');
+  const sc = await scope(ctx, q.all);
+  const list = (await ctx.db.execute<Row>(sql`select a.id, a.name, a.city, a.area, a.mobile, a.gstin, a.credit_limit as "creditLimit",
+      (select max(v.date)::text from vouchers v where v.party_id = a.id and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED','REJECTED')) as "lastSauda"
+    from accounts a where a.party_group_id = ${id} and a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' ${sc.party('a')} order by a.name`)).rows;
+  if (!list.length) throw notFound('Party group');
+  const { m, bills } = await positions(ctx);
+  const ids = new Set(list.map((a) => Number(a.id)));
+  const firms = list.map((a) => {
+    const p = m.get(Number(a.id));
+    const x = { net: p?.net ?? 0, overdue: p?.overdue ?? 0, overdueDays: p?.overdueDays ?? 0, creditLimit: N(a.creditLimit) };
+    return { id: Number(a.id), name: S(a.name), place: S(a.area || a.city) || null, mobile: (a.mobile as string) || null, gstin: (a.gstin as string) || null,
+      lastSauda: (a.lastSauda as string) || null, balance: x.net, overdue: x.overdue, creditLimit: x.creditLimit, tag: partyTag(x).tag };
+  });
+  const mine = bills.filter((b) => ids.has(Number(b.partyId)) && N(b.pending) > 0.005);
+  const aging = BUCKETS.map(([lo, hi]) => r2(mine.filter((b) => N(b.ageDays) >= lo && N(b.ageDays) <= hi).reduce((s, b) => s + N(b.pending), 0)));
+  const limit = r2(firms.reduce((s, f) => s + f.creditLimit, 0));
+  const balance = r2(firms.reduce((s, f) => s + f.balance, 0));
+  const fy = await docs.loadFy(ctx);
+  const year = (await ctx.db.execute<Row>(sql`select
+      (select count(*)::int from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and company_id = ${ctx.companyId} and type = 'SALES_ORDER' and status not in ('CANCELLED','REJECTED') and date between ${fy.startDate} and ${fy.endDate}) as saudas,
+      (select coalesce(sum(total_qty), 0) from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and company_id = ${ctx.companyId} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as lifted,
+      (select coalesce(sum(net_amount), 0) from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and company_id = ${ctx.companyId} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as billed`)).rows[0];
+  return {
+    id, name: S(g.name), phone: (g.phone as string) || null, place: S(g.city) || null,
+    balance, overdue: r2(firms.reduce((s, f) => s + f.overdue, 0)), aging, creditLimit: limit, limitLeft: limit > 0 ? r2(limit - balance) : null,
+    year: { saudas: N(year.saudas), liftedKg: r2(N(year.lifted)), billed: r2(N(year.billed)) },
+    firms
+  };
+}
+
+/** the group's outstanding (all its firms, one statement) on WhatsApp to the group's number */
+export async function groupRemind(ctx: Ctx, id: number, raw: unknown) {
+  const b = z.object({ kind: z.enum(['statement', 'reminder']) }).parse(raw);
+  const g = (await ctx.db.execute<Row>(sql`select id from persons where id = ${id} and company_id = ${ctx.mcId} and role = 'PARTY_GROUP'`)).rows[0];
+  if (!g) throw notFound('Party group');
+  const r = await share.shareOutstanding(ctx, { qs: `partyGroups=${id}`, channel: 'whatsapp', title: b.kind === 'reminder' ? 'Payment reminder' : 'Statement' });
   return { ok: true, to: r.sent };
 }
 

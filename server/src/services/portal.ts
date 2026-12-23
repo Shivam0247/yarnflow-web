@@ -36,15 +36,17 @@ const MOBILE = z.string().transform(mob10).refine((m) => /^[6-9]\d{9}$/.test(m),
 export async function accountsOf(db: Tx, mobile: string) {
   const m = mob10(mobile);
   if (m.length !== 10) return [];
+  // the firms on this mobile, and every firm of a party group whose number it is (Master › Persons › Party Group):
+  // the owner of a group signs in once and sees all the group's firms
   return (await db.execute<Row>(sql`
     select a.id, a.name, a.company_id as "mcId", a.city, a.gstin, a.credit_limit as "creditLimit", a.credit_days as "creditDays", a.status,
-      c.name as "companyName"
-    from accounts a join companies c on c.id = a.company_id
+      c.name as "companyName", g.id as "groupId", g.name as "groupName"
+    from accounts a join companies c on c.id = a.company_id left join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP'
     where a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
-      and (right(regexp_replace(coalesce(a.mobile, ''), '\\D', '', 'g'), 10) = ${m}
-           or right(regexp_replace(coalesce(a.extra->>'P_OMobile', ''), '\\D', '', 'g'), 10) = ${m})
-    order by a.name`)).rows.map((r) => ({ id: Number(r.id), name: S(r.name), mcId: Number(r.mcId), city: r.city ?? null, gstin: r.gstin ?? null,
-      creditLimit: N(r.creditLimit), creditDays: N(r.creditDays), status: S(r.status), companyName: S(r.companyName) }));
+      and (${m} = any(party_mobiles(a)) or ${m} = any(mobiles_of(g.phone)))
+    order by g.name nulls last, a.name`)).rows.map((r) => ({ id: Number(r.id), name: S(r.name), mcId: Number(r.mcId), city: r.city ?? null, gstin: r.gstin ?? null,
+      creditLimit: N(r.creditLimit), creditDays: N(r.creditDays), status: S(r.status), companyName: S(r.companyName),
+      groupId: r.groupId ? Number(r.groupId) : null, groupName: (r.groupName as string) || null }));
 }
 export type PortalAccount = Awaited<ReturnType<typeof accountsOf>>[number];
 
@@ -76,7 +78,10 @@ export async function lookupFirm(db: Tx, raw: unknown, ip: string) {
   if (lookups.size > 5000) for (const [k, v] of lookups) if (!v.some((t) => now - t < 600_000)) lookups.delete(k);
   const list = (await accountsOf(db, mobile)).filter((a) => a.status !== 'BLOCKED');
   if (!list.length) throw notFound('This number is not registered with us');
-  return { name: list[0].name, gstin: list[0].gstin, more: list.length - 1 };
+  // a party group's number: the group's name and how many firms (the login screen shows "Kanvi Corporation · 2 firms")
+  const groups = new Set(list.map((a) => a.groupId));
+  if (list.length > 1 && groups.size === 1 && list[0].groupId) return { name: S(list[0].groupName), gstin: null, more: 0, firms: list.length, group: true };
+  return { name: list[0].name, gstin: list[0].gstin, more: list.length - 1, firms: list.length, group: false };
 }
 
 /** KYC form: verify a GSTIN with the GST portal and fill the firm name and address (rate-limited like the lookup) */
@@ -142,6 +147,9 @@ export async function verifyOtp(db: Tx, raw: unknown) {
 /* ------------------------------------------------------------------ reading as the ERP does */
 
 /** the companies of the group (sharing the party's masters), each in its current financial year */
+/** the ids of the companies of a group (for prints across all of them) */
+export const companiesOfGroup = async (db: Tx, mcId: number) => (await companiesOf(db, mcId)).map((c) => c.id);
+
 async function companiesOf(db: Tx, mcId: number) {
   const t = today();
   return (await db.execute<Row>(sql`
@@ -309,6 +317,27 @@ export async function home(db: Tx, acc: PortalAccount) {
       and status in ('PENDING_APPROVAL','OPEN','PARTIAL')`)).rows[0]?.n),
     recentOrders: ord,
     rates: { date: rl.date, count: rl.rows.length, top: rl.rows.slice(0, 5).map(forCustomer) }
+  };
+}
+
+/** All firms: every firm of the signed-in mobile with what it owes, and the totals (Home › Your firms, Accounts › All firms) */
+export async function firms(db: Tx, mobile: string) {
+  const list = (await accountsOf(db, mobile)).filter((a) => a.status !== 'BLOCKED');
+  const rows = await Promise.all(list.map(async (a) => {
+    const os = await outstanding(db, a);
+    const saudas = N((await db.execute<{ n: number }>(sql`select count(*)::int as n from vouchers where party_id = ${a.id} and type = 'SALES_ORDER' and status in ('PENDING_APPROVAL','OPEN','PARTIAL')`)).rows[0]?.n);
+    return { id: a.id, name: a.name, city: a.city, gstin: a.gstin, groupId: a.groupId, groupName: a.groupName, creditLimit: a.creditLimit,
+      net: os.net, total: os.total, overdue: os.overdue, aging: os.aging, oldestDays: os.oldestDays, activeSaudas: saudas,
+      bills: os.bills.map((b) => ({ id: Number(b.id), number: S(b.number), date: S(b.date), dueDate: (b.dueDate as string) || null, amount: N(b.amount), pending: N(b.pending), ageDays: N(b.ageDays), overdueDays: N(b.overdueDays) })),
+      onAccount: os.onAccount };
+  }));
+  const r2_ = (n: number) => Math.round(n * 100) / 100;
+  const groups = [...new Map(rows.filter((r) => r.groupId).map((r) => [r.groupId, r.groupName])).entries()].map(([id, name]) => ({ id: Number(id), name: S(name) }));
+  return {
+    groups,
+    net: r2_(rows.reduce((s, r) => s + r.net, 0)), overdue: r2_(rows.reduce((s, r) => s + r.overdue, 0)),
+    aging: [0, 1, 2, 3].map((i) => r2_(rows.reduce((s, r) => s + N(r.aging[i]), 0))),
+    firms: rows
   };
 }
 
@@ -527,4 +556,23 @@ export async function kycDecide(ctx: Ctx, id: number, raw: unknown) {
     where id = ${id} and company_id = ${ctx.mcId}`);
   if (!r.rowCount) throw notFound('Request');
   return { id, status: b.status };
+}
+
+/**
+ * App sign-in check (ERP): mobile numbers that open firms of different owners — e.g. a broker's or an accountant's
+ * number typed on several parties. Whoever has that number would see all those firms in the Customer app, so the
+ * office fixes the party master (or puts the firms in one party group) before giving out the app.
+ */
+export async function sharedNumbers(db: Tx, mcId: number) {
+  const rows = (await db.execute<Row>(sql`
+    with nums as (
+      select unnest(party_mobiles(a)) as m, a.id, a.name, a.party_group_id as gid from accounts a
+      where a.company_id = ${mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
+    )
+    select n.m as mobile, json_agg(json_build_object('id', n.id, 'name', n.name, 'group', g.name) order by n.name) as firms,
+      count(distinct coalesce('g' || n.gid, 'p' || n.id))::int as owners
+    from nums n left join persons g on g.id = n.gid
+    group by n.m having count(distinct coalesce('g' || n.gid, 'p' || n.id)) > 1
+    order by owners desc, n.m`)).rows;
+  return rows.map((r) => ({ mobile: S(r.mobile), owners: N(r.owners), firms: r.firms }));
 }

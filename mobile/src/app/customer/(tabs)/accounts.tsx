@@ -1,5 +1,5 @@
 /** Customer app · Accounts (designs: Ledger / Notes / Outstanding — one tab, three sections) */
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError, qs } from '@/lib/api';
@@ -8,7 +8,7 @@ import { openPdf } from '@/lib/pdf';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
-import { AGING } from '@/ui/cust';
+import { AGING, type Firms } from '@/ui/cust';
 import { Hdr, IB, Seg, Sel, T } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { Txt } from '@/ui/kit';
@@ -235,9 +235,82 @@ function OutstandingView({ accountId }: { accountId: number }) {
   );
 }
 
+/** Outstanding of every firm on this number (a party group): together, then firm by firm with its bills */
+function AllFirms({ onPay }: { onPay: (firmId: number, billIds: number[]) => void }) {
+  const { c, dark } = useTheme();
+  const { data, error, loading } = useApi<Firms>('/portal/firms');
+  const hot = dark ? '#F87171' : '#B91C1C';
+  if (loading && !data) return <Loading />;
+  if (error && !data) return <ErrorView error={error} />;
+  if (!data) return null;
+  const sum = data.aging.reduce((s, x) => s + x, 0) || 1;
+  const owing = data.firms.filter((f) => Math.abs(f.net) > 0.5 || f.bills.length);
+  return (
+    <>
+      <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View>
+            <Txt size={13} color="t3">All {data.firms.length} firms · total outstanding</Txt>
+            <Txt size={24} lh={30} w={600} num>₹ {inr0(Math.abs(data.net))}{data.net < -0.5 ? <Txt size={14} w={500} color="t3"> Cr</Txt> : null}</Txt>
+          </View>
+          {data.overdue > 0.5 ? <T tone="red" label={`₹ ${inr0(data.overdue)} overdue`} /> : <T tone="green" label="Nothing overdue" />}
+        </View>
+        <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, backgroundColor: data.aging.some((x) => x > 0) ? undefined : c.s3 }}>
+          {data.aging.map((v, i) => (v > 0 ? <View key={i} style={{ width: `${(v / sum) * 100}%`, backgroundColor: AGING[i].color }} /> : null))}
+        </View>
+        <View style={{ gap: 6 }}>
+          {AGING.map((a, i) => (
+            <View key={a.label} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: a.color }} /><Txt size={13} color="t2">{a.label}</Txt></View>
+              <Txt size={13} num color={data.aging[i] ? 't1' : 't3'}>₹ {inr0(data.aging[i])}</Txt>
+            </View>
+          ))}
+        </View>
+      </View>
+      {owing.map((f) => (
+        <View key={f.id} style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+            <Txt size={15} w={600} numberOfLines={1} style={{ flex: 1 }}>{f.name}</Txt>
+            <Txt size={13} w={600} num>₹ {inr0(Math.abs(f.net))}{f.net < -0.5 ? ' Cr' : ''}</Txt>
+          </View>
+          {f.bills.map((b) => {
+            const over = b.overdueDays > 0;
+            return (
+              <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Txt w={500}>{b.number}</Txt><Txt size={12} color="t3">{dmy(b.date)}</Txt></View>
+                  {b.dueDate ? <Txt size={12} style={{ color: over ? hot : c.t3 }}>Due {dm(b.dueDate)}{over ? ` · ${b.overdueDays} ${b.overdueDays === 1 ? 'day' : 'days'} late` : ''}</Txt> : null}
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <Txt w={600} num>₹ {inr0(b.pending)}</Txt>
+                  <T tone={over ? 'red' : 'gray'} label={`${b.ageDays} ${b.ageDays === 1 ? 'day' : 'days'}`} />
+                </View>
+              </View>
+            );
+          })}
+          {Math.abs(f.onAccount) > 0.5 ? <Txt size={12} color="t3">{f.onAccount > 0 ? `Opening balance ₹ ${inr0(f.onAccount)} Dr (not against a bill)` : `Advance ₹ ${inr0(-f.onAccount)} Cr`}</Txt> : null}
+          {f.net > 0.5 ? (
+            <Pressable onPress={() => onPay(f.id, f.bills.filter((b) => b.overdueDays > 0).map((b) => b.id))} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+              <Txt size={13} w={500} style={{ textDecorationLine: 'underline' }}>Pay for {f.name}</Txt>
+            </Pressable>
+          ) : null}
+        </View>
+      ))}
+      {!owing.length ? <Empty icon="check" title="Nothing pending" text="None of your firms owes anything." /> : null}
+    </>
+  );
+}
+
 export default function Accounts() {
-  const { account } = useSession();
-  const [sec, setSec] = useState<Sec>('ledger');
+  const { c } = useTheme();
+  const { account, customer, selectAccount } = useSession();
+  const p = useLocalSearchParams<{ tab?: Sec; all?: string }>();
+  const [sec, setSec] = useState<Sec>(p.tab ?? 'ledger');
+  const [all, setAll] = useState(p.all === '1');
+  // opened again from Home with another section (or All firms): follow it
+  const [seen, setSeen] = useState(`${p.tab}|${p.all}`);
+  if (`${p.tab}|${p.all}` !== seen) { setSeen(`${p.tab}|${p.all}`); if (p.tab) setSec(p.tab); setAll(p.all === '1'); }
+  const many = (customer?.accounts.length ?? 0) > 1;
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const id = account?.id ?? 0;
@@ -246,9 +319,10 @@ export default function Accounts() {
 
   const download = async () => {
     setBusy(true); setMsg(null);
-    const p = periods()[2];
+    const fy = periods()[2];
     try {
-      if (sec === 'ledger') await openPdf(`/portal/statement/pdf${qs({ accountId: id, from: p.from, to: p.to })}`, `Statement ${p.label}.pdf`);
+      if (sec === 'outstanding' && all) await openPdf('/portal/firms/statement/pdf', 'Outstanding all firms.pdf');
+      else if (sec === 'ledger') await openPdf(`/portal/statement/pdf${qs({ accountId: id, from: fy.from, to: fy.to })}`, `Statement ${fy.label}.pdf`);
     } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Could not download the statement.'); } finally { setBusy(false); }
   };
 
@@ -257,15 +331,29 @@ export default function Accounts() {
       header={
         <Hdr column>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40 }}>
-            <View><Txt size={22} lh={28} w={600} accessibilityRole="header">Accounts</Txt><Txt size={12} color="t3" numberOfLines={1}>{sub}</Txt></View>
-            {sec === 'ledger' && <IB icon="download" label={busy ? 'Downloading statement' : 'Download statement'} dim onPress={busy ? undefined : () => void download()} />}
+            <Pressable disabled={!many} onPress={() => router.push('/customer/firm')} style={{ flex: 1, minWidth: 0 }}>
+              <Txt size={22} lh={28} w={600} accessibilityRole="header">Accounts</Txt>
+              <Txt size={12} color="t3" numberOfLines={1}>{sec === 'outstanding' && all && many ? `All ${customer?.accounts.length} firms` : sub}{many && !(sec === 'outstanding' && all) ? ' ▾' : ''}</Txt>
+            </Pressable>
+            {(sec === 'ledger' || (sec === 'outstanding' && all)) && <IB icon="download" label={busy ? 'Downloading statement' : 'Download statement'} dim onPress={busy ? undefined : () => void download()} />}
           </View>
           <Seg<Sec> fill value={sec} onChange={(k) => { setSec(k); setMsg(null); }} items={[{ key: 'ledger', label: 'Ledger' }, { key: 'notes', label: 'Dr / Cr notes' }, { key: 'outstanding', label: 'Outstanding' }]} />
         </Hdr>
       }
       style={{ paddingTop: 14 }} gap={12}>
       {msg ? <Notice tone="red" icon="alert" text={msg} /> : null}
-      {!account ? null : sec === 'ledger' ? <LedgerView accountId={id} onError={setMsg} /> : sec === 'notes' ? <NotesView accountId={id} onError={setMsg} /> : <OutstandingView accountId={id} />}
+      {sec === 'outstanding' && many ? (
+        <View style={{ flexDirection: 'row', gap: 6 }} accessibilityRole="radiogroup">
+          {([[false, 'This firm'], [true, `All firms ${customer?.accounts.length ?? ''}`]] as const).map(([k, l]) => (
+            <Pressable key={l} onPress={() => setAll(k)} accessibilityState={{ selected: all === k }} style={{ height: 32, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center', backgroundColor: all === k ? c.s3 : c.s1 }}>
+              <Txt size={13} w={all === k ? 500 : 400} color={all === k ? 't1' : 't3'}>{l}</Txt>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {!account ? null : sec === 'ledger' ? <LedgerView accountId={id} onError={setMsg} /> : sec === 'notes' ? <NotesView accountId={id} onError={setMsg} />
+        : all && many ? <AllFirms onPay={(fid, bills) => { void selectAccount(fid).then(() => router.push({ pathname: '/customer/pay', params: bills.length ? { bills: bills.join(',') } : {} })); }} />
+        : <OutstandingView accountId={id} />}
     </Page>
   );
 }

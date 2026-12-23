@@ -92,12 +92,18 @@ async function deliver(db: Tx, tokens: string[], msg: PushMsg) {
   }
 }
 
+/** the numbers a firm's people sign in to the Customer app with: the firm's own (mobile, office mobile) and its party group's */
+export async function customerMobiles(db: Tx, partyId: number): Promise<string[]> {
+  const r = (await db.execute<{ m: string[] }>(sql`select party_mobiles(a) || coalesce(mobiles_of(g.phone), '{}') as m
+    from accounts a left join persons g on g.id = a.party_group_id and g.role = 'PARTY_GROUP' where a.id = ${partyId}`)).rows[0];
+  return [...new Set(r?.m ?? [])];
+}
+
 /** the customer hears that an order of theirs was approved or rejected (from the ERP or the Sales app) */
 export async function orderDecided(db: Tx, voucherId: number, decision: 'APPROVED' | 'REJECTED', reason?: string | null) {
-  const v = (await db.execute<Row>(sql`select v.number, v.total_qty as qty, a.mobile, a.extra->>'P_OMobile' as omobile from vouchers v
-    join accounts a on a.id = v.party_id where v.id = ${voucherId} and v.type = 'SALES_ORDER'`)).rows[0];
+  const v = (await db.execute<Row>(sql`select v.number, v.total_qty as qty, v.party_id as "partyId" from vouchers v where v.id = ${voucherId} and v.type = 'SALES_ORDER'`)).rows[0];
   if (!v) return;
-  const mobiles = [v.mobile, v.omobile].map((m) => String(m ?? '').replace(/\D/g, '').slice(-10)).filter((m) => m.length === 10);
+  const mobiles = await customerMobiles(db, Number(v.partyId));
   if (!mobiles.length) return;
   const qty = Number(v.qty ?? 0).toLocaleString('en-IN');
   await notify(db, { mobiles }, decision === 'APPROVED'
@@ -109,7 +115,7 @@ export async function orderDecided(db: Tx, voucherId: number, decision: 'APPROVE
 export async function ratesPublished(db: Tx, mcId: number, count: number) {
   const rows = (await db.execute<{ mobile: string }>(sql`select distinct pt.mobile from push_tokens pt where pt.app = 'customer' and pt.mobile is not null and exists (
     select 1 from accounts a where a.company_id = ${mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
-      and (right(regexp_replace(coalesce(a.mobile, ''), '\\D', '', 'g'), 10) = pt.mobile or right(regexp_replace(coalesce(a.extra->>'P_OMobile', ''), '\\D', '', 'g'), 10) = pt.mobile))`)).rows;
+      and (pt.mobile = any(party_mobiles(a)) or pt.mobile = any(mobiles_of((select g.phone from persons g where g.id = a.party_group_id and g.role = 'PARTY_GROUP')))))`)).rows;
   if (!rows.length) return { sent: 0 };
   return notify(db, { mobiles: rows.map((r) => r.mobile) }, { title: 'Today’s rates are out', body: `${count} rates updated. Tap to see today’s rates and book your order.`, data: { kind: 'rates' } });
 }

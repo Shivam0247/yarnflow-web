@@ -27,7 +27,7 @@ export async function personOf(ctx: Ctx) {
   const r = (await ctx.db.execute<Row>(sql`
     select p.id, p.name from persons p, users u where u.id = ${ctx.userId} and p.company_id = ${ctx.mcId} and p.role = 'SALES_PERSON'
       and (p.user_id = u.id or (p.user_id is null and length(regexp_replace(coalesce(u.mobile, ''), '\\D', '', 'g')) >= 10
-        and right(regexp_replace(coalesce(p.phone, ''), '\\D', '', 'g'), 10) = right(regexp_replace(u.mobile, '\\D', '', 'g'), 10)))
+        and mobiles_of(p.phone) && mobiles_of(u.mobile)))
     order by (p.user_id = u.id) desc nulls last limit 1`).catch(() => ({ rows: [] as Row[] }))).rows[0];
   return r ? { id: Number(r.id), name: S(r.name) } : null;
 }

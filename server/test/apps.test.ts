@@ -328,6 +328,58 @@ describe('Sales app screens', () => {
   });
 });
 
+describe('party groups: one owner, several firms', () => {
+  const GMOB = '97' + String(Date.now()).slice(-8);
+  let gid = 0;
+  it('reads every way a number is typed', async () => {
+    const r = (await w.db.execute<any>(sql`select mobiles_of('9851423 788') a, mobiles_of('+91-98250-47312 / 0261-2345678') b, mobiles_of('98250 47312 98790 11223') c, mobiles_of('0261 2345678') d`)).rows[0];
+    expect(r.a).toEqual(['9851423788']);
+    expect(r.b).toEqual(['9825047312']);
+    expect(r.c).toEqual(['9825047312', '9879011223']);
+    expect(r.d).toEqual([]);
+  });
+  it('the group\'s number signs in to all its firms, sees them together, and only those', async () => {
+    const mc = (await w.db.execute<any>(sql`select company_id from accounts where id = ${w.customer.id}`)).rows[0].company_id;
+    gid = (await w.db.execute<any>(sql`insert into persons (company_id, role, code, name, phone) values (${mc}, 'PARTY_GROUP', ${'G' + GMOB.slice(-5)}, 'Kanvi Group', ${GMOB.slice(0, 5) + ' ' + GMOB.slice(5) + ' / 0261 2233445'}) returning id`)).rows[0].id;
+    await w.db.execute(sql`update accounts set party_group_id = ${gid} where id in (${w.customer.id}, ${w.outCustomer.id})`);
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const f = await anon.ok(anon.post('/portal/lookup', { mobile: GMOB }));
+    expect(f).toMatchObject({ name: 'Kanvi Group', group: true, firms: 2 });
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    const code = (await anon.ok(anon.post('/portal/otp', { mobile: GMOB }))).devCode;
+    const v = await anon.ok(anon.post('/portal/verify', { mobile: GMOB, code }));
+    expect(v.accounts.map((a: any) => a.id).sort()).toEqual([w.customer.id, w.outCustomer.id].sort());
+    const g = new Client(app, v.token);
+    const all = await g.ok(g.get('/portal/firms'));
+    expect(all.firms.length).toBe(2);
+    expect(all.net).toBeCloseTo(all.firms.reduce((s: number, x: any) => s + x.net, 0), 2);
+    expect(all.groups).toEqual([{ id: gid, name: 'Kanvi Group' }]);
+    // each firm opens on its own; a firm outside the group does not
+    await g.ok(g.get('/portal/home?accountId=' + w.outCustomer.id));
+    // the firm's own mobile still opens only that firm
+    expect((await cust.ok(cust.get('/portal/firms'))).firms.map((x: any) => x.id)).toEqual([w.customer.id]);
+  });
+  it('shows the group in the Sales app, and numbers shared by different owners to the office', async () => {
+    const c = await w.api.ok(w.api.get('/sales-app/customers'));
+    const grp = c.groups.find((x: any) => x.id === gid);
+    expect(grp.firms).toBe(2);
+    const one = await w.api.ok(w.api.get('/sales-app/groups/' + gid));
+    expect(one.firms.length).toBe(2);
+    expect(one.balance).toBeCloseTo(one.firms.reduce((s: number, x: any) => s + x.balance, 0), 2);
+    expect((await w.api.ok(w.api.get('/sales-app/customers/' + w.customer.id))).group.id).toBe(gid);
+    expect((await w.api.get('/sales-app/groups/' + w.customer.id)).status).toBe(404);
+    // a number typed on two firms of different owners is listed
+    await w.db.execute(sql`update accounts set party_group_id = null where id = ${w.outCustomer.id}`);
+    const mob = (await w.db.execute<any>(sql`select mobile from accounts where id = ${w.customer.id}`)).rows[0].mobile;
+    await w.db.execute(sql`update accounts set extra = coalesce(extra, '{}'::jsonb) || ${JSON.stringify({ P_OMobile: mob })}::jsonb where id = ${w.outCustomer.id}`);
+    const shared = await w.api.ok(w.api.get('/portal-access/shared-numbers'));
+    expect(shared.some((x: any) => x.firms.some((f: any) => f.id === w.outCustomer.id))).toBe(true);
+    await w.db.execute(sql`update accounts set extra = extra - 'P_OMobile' where id = ${w.outCustomer.id}`);
+    await w.db.execute(sql`update accounts set party_group_id = null where id = ${w.customer.id}`);
+  });
+});
+
 describe('new customers and targets', () => {
   it('takes an "Open an account" request into the ERP list', async () => {
     const { app } = await getApp();

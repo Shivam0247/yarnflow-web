@@ -91,3 +91,37 @@ export const CUST_TABS = [
   { name: 'accounts', href: '/customer/accounts', label: 'Accounts', icon: 'book' as const },
   { name: 'profile', href: '/customer/profile', label: 'Profile', icon: 'user' as const }
 ];
+
+/* ------------------------------------------------------------------ several firms on one number (a party group) */
+export type Firm = {
+  id: number; name: string; city: string | null; gstin: string | null; groupId: number | null; groupName: string | null; creditLimit: number;
+  net: number; total: number; overdue: number; aging: number[]; oldestDays: number; activeSaudas: number; onAccount: number;
+  bills: { id: number; number: string; date: string; dueDate: string | null; amount: number; pending: number; ageDays: number; overdueDays: number }[];
+};
+export type Firms = { groups: { id: number; name: string }[]; net: number; overdue: number; aging: number[]; firms: Firm[] };
+
+/** one row per firm: what it owes, overdue, and a tick on the firm being looked at; tapping switches to it */
+export function FirmRows({ firms, current, onPick }: { firms: Firm[]; current: number | null; onPick: (id: number) => void }) {
+  const { c } = useTheme();
+  return (
+    <View>
+      {firms.map((f, i) => (
+        <Pressable key={f.id} onPress={() => onPick(f.id)} accessibilityRole="button" accessibilityState={{ selected: f.id === current }}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: i === firms.length - 1 ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
+          <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}><Txt size={13} w={600} color="t2">{f.name.charAt(0).toUpperCase()}</Txt></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Txt w={500} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</Txt>
+              {f.id === current ? <Icon name="check" size={14} color={c.ok} stroke={2.5} /> : null}
+            </View>
+            <Txt size={12} color="t3" numberOfLines={1}>{[f.city, f.activeSaudas ? `${f.activeSaudas} active ${f.activeSaudas === 1 ? 'sauda' : 'saudas'}` : null].filter(Boolean).join(' · ') || '—'}</Txt>
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 4 }}>
+            <Txt w={600} num>{rupees(Math.abs(f.net))}{f.net < -0.5 ? ' Cr' : ''}</Txt>
+            {f.overdue > 0.5 ? <T small tone="red" label={`${rupees(f.overdue)} overdue`} /> : <T small tone="green" label="On time" />}
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+}

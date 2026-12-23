@@ -14,7 +14,8 @@ import type { OrderCard } from '../(tabs)/approvals';
 type Review = OrderCard & {
   label: string; gstRate: number; lustre: string | null; note: string | null; shipTo: string;
   party: { id: number; name: string; code: string | null; contactPerson: string | null; mobile: string | null; place: string | null; balance: number; overdue: number;
-    lastPayment: { date: string; amount: number } | null; paysInDays: number | null; creditDays: number };
+    lastPayment: { date: string; amount: number } | null; paysInDays: number | null; creditDays: number;
+    group: { id: number; name: string; firms: number; balance: number; overdue: number } | null };
   stock: { free: number; enough: boolean; of: 'lot' | 'grade' } | null;
 };
 type Mode = 'accept' | 'counter' | 'list';
@@ -126,6 +127,12 @@ export default function ReviewScreen() {
           <Stat k="Last payment" v={p.lastPayment ? `${inr(p.lastPayment.amount)} · ${dmy(p.lastPayment.date).slice(0, 5)}` : '—'} />
           <Stat k="Pays in" v={p.paysInDays !== null ? `${p.paysInDays} days avg` : '—'} />
         </View>
+        {p.group && p.group.firms > 1 ? (
+          <Pressable onPress={() => router.push(`/sales/group/${p.group!.id}`)} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, backgroundColor: c.s1, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 }}>
+            <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>Group {p.group.name} · {p.group.firms} firms</Txt>
+            <Txt size={13} w={600} num color={p.group.overdue > 0.5 ? 'hot' : 't1'}>{inr(p.group.balance)}{p.group.overdue > 0.5 ? ` · ${inr(p.group.overdue)} overdue` : ''}</Txt>
+          </Pressable>
+        ) : null}
         {o.creditLimit > 0 ? (
           <View style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">Credit limit {inr(o.creditLimit)}</Txt><Txt size={13} num>after this sauda {pctUsed}% used</Txt></View>

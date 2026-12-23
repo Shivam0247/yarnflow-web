@@ -108,6 +108,20 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
     reply.header('content-type', 'application/pdf').header('content-disposition', `inline; filename="bill-${id}.pdf"`);
     return reply.send(pdf);
   });
+  app.get('/api/portal/firms', async (req) => portal.firms(db, await customer(req)));
+  // all firms' outstanding in one statement: the ERP's party-wise outstanding print, with only these firms
+  app.get('/api/portal/firms/statement/pdf', async (req: FastifyRequest, reply: FastifyReply) => {
+    const all = await portal.accountsOf(db, await customer(req));
+    if (!all.length) throw unauthorized();
+    const list = all.filter((a) => a.mcId === all[0].mcId);
+    const make = pdfMakerOf();
+    if (!make) throw conflict('Statements are not available on this server right now');
+    const cos = await portal.companiesOfGroup(db, list[0].mcId);
+    const p = new URLSearchParams({ by: 'group', kind: 'all', parties: list.map((a) => a.id).join(','), companies: cos.join(',') });
+    const pdf = await make(`/print/outstanding?${p}`, cos[0]);
+    reply.header('content-type', 'application/pdf').header('content-disposition', 'inline; filename="outstanding-all-firms.pdf"');
+    return reply.send(pdf);
+  });
   // the customer's ledger statement, printed by the ERP's own ledger print (same layout the office sends)
   app.get('/api/portal/statement/pdf', async (req: FastifyRequest, reply: FastifyReply) => {
     const mobile = await customer(req);
@@ -159,6 +173,8 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/sales-app/customers/:id/ledger', read((ctx, req) => salesScreens.customerLedger(ctx, idOf(req))));
   app.get('/api/sales-app/customers/:id/bills', read((ctx, req) => salesScreens.customerBills(ctx, idOf(req))));
   app.post('/api/sales-app/customers/:id/remind', write((ctx, req) => salesScreens.remind(ctx, idOf(req), req.body)));
+  app.get('/api/sales-app/groups/:id', read((ctx, req) => salesScreens.group(ctx, idOf(req), q(req))));
+  app.post('/api/sales-app/groups/:id/remind', write((ctx, req) => salesScreens.groupRemind(ctx, idOf(req), req.body)));
   app.get('/api/sales-app/collect', read((ctx, req) => salesScreens.collections(ctx, q(req))));
   app.get('/api/sales-app/stock-report', read((ctx) => salesScreens.stockReport(ctx)));
   app.post('/api/sales-app/push-token', read((ctx, req) => push.register(ctx.db, { app: 'sales', userId: ctx.userId }, req.body)));
@@ -176,6 +192,7 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/portal-kyc', read((ctx, req) => portal.kycList(ctx, q(req))));
   app.post('/api/portal-kyc/:id/decide', write((ctx, req) => portal.kycDecide(ctx, idOf(req), req.body)));
 
+  app.get('/api/portal-access/shared-numbers', read((ctx) => portal.sharedNumbers(ctx.db, ctx.mcId)));
   app.get('/api/sales-targets', read((ctx, req) => salesApp.targets(ctx, q(req))));
   app.put('/api/sales-targets', write((ctx, req) => salesApp.saveTargets(ctx, req.body)));
 }

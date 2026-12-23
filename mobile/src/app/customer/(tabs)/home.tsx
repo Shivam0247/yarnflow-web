@@ -7,8 +7,9 @@ import { initials, rupees, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
-import { AGING, Hh, SaudaRowView, type SaudaRow } from '@/ui/cust';
+import { AGING, FirmRows, Hh, SaudaRowView, type Firms, type SaudaRow } from '@/ui/cust';
 import { Box, Chg, Dot, Hdr, IB, Lg, T } from '@/ui/d';
+import { Icon } from '@/ui/Icon';
 import { Button, Logo, Txt } from '@/ui/kit';
 import { ErrorView, Loading, Page } from '@/ui/layout';
 
@@ -16,7 +17,7 @@ type Home = { outstanding: { total: number; overdue: number; net: number; aging:
 
 export default function HomeScreen() {
   const { c } = useTheme();
-  const { account, customer } = useSession();
+  const { account, customer, selectAccount } = useSession();
   const home = useApi<Home>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
   const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 2 })}` : null);
   const cat = useCatalog();
@@ -30,6 +31,8 @@ export default function HomeScreen() {
   }).slice(0, 3) : [];
   const total = o ? o.aging.reduce((a, b) => a + b, 0) : 0;
   const many = (customer?.accounts.length ?? 0) > 1;
+  const all = useApi<Firms>(many ? '/portal/firms' : null);
+  const group = all.data?.groups.length === 1 && all.data.firms.every((f) => f.groupId === all.data!.groups[0].id) ? all.data.groups[0].name : null;
 
   return (
     <Page
@@ -38,14 +41,17 @@ export default function HomeScreen() {
           <Pressable onPress={many ? () => router.push('/customer/firm') : undefined} disabled={!many} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
             <Logo size={36} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt size={15} w={600} numberOfLines={1}>{account?.name}</Txt>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Txt size={15} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{account?.name}</Txt>
+                {many ? <Icon name="down" size={14} color={c.t3} /> : null}
+              </View>
               <Txt size={12} color="t3" numberOfLines={1}>{[account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
             </View>
           </Pressable>
           <IB icon="bell" label="Notifications" dim onPress={() => router.navigate('/customer/saudas')} />
         </Hdr>
       }
-      gap={20} refreshing={home.refreshing} onRefresh={() => { void home.reload(); void sd.reload(); void cat.reload(); }}>
+      gap={20} refreshing={home.refreshing} onRefresh={() => { void home.reload(); void sd.reload(); void cat.reload(); if (many) void all.reload(); }}>
       {home.loading && !home.data ? <Loading /> : home.error && !home.data ? <ErrorView error={home.error} onRetry={home.reload} /> : o ? (
         <Box>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
@@ -76,6 +82,14 @@ export default function HomeScreen() {
             </View>
           )}
         </Box>
+      ) : null}
+
+      {many && all.data ? (
+        <View style={{ gap: 4 }}>
+          <Hh title={group ?? 'All your firms'} sub={`${all.data.firms.length} firms · ${rupees(Math.abs(all.data.net))}${all.data.net < -0.5 ? ' Cr' : ''}${all.data.overdue > 0.5 ? ` · ${rupees(all.data.overdue)} overdue` : ''}`}
+            link="All firms" onLink={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding', all: '1' } })} />
+          <FirmRows firms={all.data.firms} current={account?.id ?? null} onPick={(id) => { if (id !== account?.id) void selectAccount(id); }} />
+        </View>
       ) : null}
 
       <View style={{ gap: 4 }}>
