@@ -14,7 +14,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
 import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 
-type Quote = { taxable: number; gst: number; total: number; cgst: number; sgst: number; igst: number; interState: boolean; gstRate: number | null; billTo: { name: string; gstin: string | null }; creditDays: number; reasons: string[] };
+type Quote = { taxable: number; gst: number; total: number; cgst: number; sgst: number; igst: number; interState: boolean; gstRate: number | null; billTo: { name: string; gstin: string | null }; creditDays: number; reasons: string[]; outstanding: number; creditLimit: number; overdue: number };
 type Addr = { id: number | null; name: string; address: string; own: boolean };
 export type Placed = { id: number; number: string; status: string; total: number; reasons: string[] };
 
@@ -102,6 +102,15 @@ export default function Confirm() {
       }
       footer={
         <>
+          {/* told before sending, not after: sales checks these before confirming */}
+          {quote && (quote.overdue > 0.5 || quote.reasons.includes('Over credit limit')) ? (
+            <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+              <Notice tone="orange" icon="info" text={[
+                quote.reasons.includes('Over credit limit') ? `This sauda takes you over your credit limit of ${rupees(quote.creditLimit)} (now ${rupees(quote.outstanding)} due)` : '',
+                quote.overdue > 0.5 ? `${rupees(quote.overdue)} is overdue` : ''
+              ].filter(Boolean).join(' and ') + '. Sales will check before confirming — paying the overdue bills gets it confirmed sooner.'} />
+            </View>
+          ) : null}
           {changed ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><Notice tone="orange" icon="alert" text={`${changed}. The total below is at the new rate — send again to book.`} /></View> : null}
           {error ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><Notice tone="red" icon="alert" text={error} /></View> : null}
           <Bar>

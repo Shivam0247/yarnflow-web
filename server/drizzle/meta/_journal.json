@@ -379,6 +379,13 @@
       "when": 1798830006000,
       "tag": "0053_app_errors",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798830007000,
+      "tag": "0054_app_notices",
+      "breakpoints": true
     }
   ]
 }

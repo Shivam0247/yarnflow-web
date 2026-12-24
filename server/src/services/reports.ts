@@ -162,6 +162,8 @@ export type OutGroup = 'party' | 'group' | 'partyGroup' | 'salesPerson' | 'colle
 export interface OutOpts {
   asOn?: string;
   partyId?: number;
+  /** several parties at once (the apps' "all firms"): the same as asking for each alone, in one pass */
+  partyIds?: number[];
   groupBy?: OutGroup;
   /** ageing measured from the bill date (default) or the due date */
   basis?: 'bill' | 'due';
@@ -188,6 +190,9 @@ export const outstandingAsOn = (ctx: Ctx, side: 'receivable' | 'payable', asOn: 
   memo(`os|${ctx.companyId}|${ctx.mcId}|${ctx.period}|${side}|${asOn}`, 600_000, () => outstanding(ctx, side, { asOn }));
 export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts: OutOpts = {}) {
   const asOn = opts.asOn ?? today();
+  // the parties asked for (one, or several), as an id list for each of the queries below; none = every party
+  const only = opts.partyIds?.length ? [...new Set(opts.partyIds.map(Number))] : opts.partyId ? [Number(opts.partyId)] : null;
+  const inOnly = (col: string) => (only ? sql.raw(`and ${col} in (${only.join(',')})`) : sql``);
   const limits = (opts.buckets?.length ? [...opts.buckets] : [30, 60, 90, 180]).sort((a, b) => a - b);
   const labels = limits.map((l, i) => `${i === 0 ? 0 : limits[i - 1] + 1}–${l} days`).concat(`${limits.at(-1)}+ days`);
   const bucketOf = (d: number) => {
@@ -195,7 +200,7 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     return k < 0 ? limits.length : k;
   };
   const filters = sql.join([
-    opts.partyId ? sql`and v.party_id = ${opts.partyId}` : sql``,
+    inOnly('v.party_id'),
     opts.groupId ? sql`and p.group_id = ${opts.groupId}` : sql``,
     opts.brokerId ? sql`and coalesce(v.broker_id, p.broker_id) = ${opts.brokerId}` : sql``,
     opts.salesPersonId ? sql`and coalesce(v.sales_person_id, p.sales_person_id) = ${opts.salesPersonId}` : sql``,
@@ -255,7 +260,7 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
   const extraParties = await ctx.db.execute(sql`
     select a.id from accounts a join account_groups g on g.id = a.group_id
     where a.company_id = ${ctx.mcId} and g.show_in_outstanding = true and g.nature = ${side === 'receivable' ? 'ASSET' : 'LIABILITY'}
-      ${opts.partyId ? sql`and a.id = ${opts.partyId}` : sql``} ${opts.groupId ? sql`and a.group_id = ${opts.groupId}` : sql``}
+      ${inOnly('a.id')} ${opts.groupId ? sql`and a.group_id = ${opts.groupId}` : sql``}
       ${opts.partyGroupId ? sql`and a.party_group_id = ${opts.partyGroupId}` : sql``}`);
   const sign = side === 'receivable' ? 1 : -1;
   const balRows = await ctx.db.execute(sql`
@@ -290,11 +295,11 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     p.maxDays = Math.max(p.maxDays, b.ageDays);
   }
   // one party asked for (a party's outstanding, the apps): only its own last payment and mobile are read
-  const onlyParty = opts.partyId ? sql`and party_id = ${opts.partyId}` : sql``;
+  const onlyParty = inOnly('party_id');
   const lastPay = await ctx.db.execute(sql`select party_id as id, max(date) as d from vouchers where company_id = ${ctx.companyId} and type = ${side === 'receivable' ? 'RECEIPT' : 'PAYMENT'} and status <> 'CANCELLED' and date <= ${asOn} ${onlyParty} group by party_id`);
   const lastMap = new Map(lastPay.rows.map((r: Row) => [Number(r.id), r.d as string]));
   // parties are kept by the group's main company (shared by all its companies)
-  const mob = await ctx.db.execute(sql`select id, mobile from accounts where company_id = ${ctx.mcId} and mobile is not null ${opts.partyId ? sql`and id = ${opts.partyId}` : sql``}`);
+  const mob = await ctx.db.execute(sql`select id, mobile from accounts where company_id = ${ctx.mcId} and mobile is not null ${inOnly('id')}`);
   const mobMap = new Map(mob.rows.map((r: Row) => [Number(r.id), r.mobile as string]));
   let list = [...parties.values()].map((p) => ({ ...p, onAccount: r2(p.net - p.billsPending), overLimit: p.creditLimit > 0 && p.net > p.creditLimit, lastPayment: lastMap.get(p.partyId) ?? null, mobile: mobMap.get(p.partyId) ?? null }));
   list = list.filter((p) => Math.abs(p.net) > 0.005 || p.billsPending > 0.005);

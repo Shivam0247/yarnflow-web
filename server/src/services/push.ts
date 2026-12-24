@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { Tx } from '../db/index.js';
 
 type Row = Record<string, unknown>;
+const S = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 export type PushMsg = { title: string; body: string; data?: Record<string, unknown> };
 export type PushTarget = {
   /** staff of this company (approvers) */
@@ -110,8 +111,8 @@ export async function orderDecided(db: Tx, voucherId: number, decision: 'APPROVE
   if (!mobiles.length) return;
   const qty = Number(v.qty ?? 0).toLocaleString('en-IN');
   await notify(db, { mobiles }, decision === 'APPROVED'
-    ? { title: 'Order approved', body: `Your order ${String(v.number)} (${qty} kg) is approved. We will tell you when it is dispatched.`, data: { kind: 'order', id: voucherId } }
-    : { title: 'Order not approved', body: `Your order ${String(v.number)} was not approved${reason ? ': ' + reason : ''}. Please call us for help.`, data: { kind: 'order', id: voucherId } });
+    ? { title: 'Order approved', body: `Your order ${String(v.number)} (${qty} kg) is approved. We will tell you when it is dispatched.`, data: { kind: 'order', id: voucherId, partyId: Number(v.partyId) } }
+    : { title: 'Order not approved', body: `Your order ${String(v.number)} was not approved${reason ? ': ' + reason : ''}. Please call us for help.`, data: { kind: 'order', id: voucherId, partyId: Number(v.partyId) } });
 }
 
 /** today's Daily Rate List was published: every customer of the group with the app hears of it */
@@ -121,4 +122,82 @@ export async function ratesPublished(db: Tx, mcId: number, count: number) {
       and (firm_mobiles(a.mobile, a.phone, a.extra) @> array[pt.mobile]::text[] or a.party_group_id in (select g.id from persons g where g.role = 'PARTY_GROUP' and mobiles_of(g.phone) @> array[pt.mobile]::text[] and is_app_group(g))))`)).rows;
   if (!rows.length) return { sent: 0 };
   return notify(db, { mobiles: rows.map((r) => r.mobile) }, { title: 'Today’s rates are out', body: `${count} rates updated. Tap to see today’s rates and book your order.`, data: { kind: 'rates' } });
+}
+
+const inr = (n: unknown) => Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+const kgs = (n: unknown) => Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 }) + ' kg';
+const dm = (d: unknown) => { const x = String(d ?? '').slice(0, 10); return x ? x.slice(8, 10) + '-' + x.slice(5, 7) : ''; };
+/** the customers with the app: only firms one of whose numbers has the app hear anything (no query for the rest) */
+const HAS_APP = sql`exists (select 1 from push_tokens pt where pt.app = 'customer' and pt.mobile is not null and (firm_mobiles(a.mobile, a.phone, a.extra) @> array[pt.mobile]::text[]
+  or a.party_group_id in (select g.id from persons g where g.role = 'PARTY_GROUP' and mobiles_of(g.phone) @> array[pt.mobile]::text[] and is_app_group(g))))`;
+
+/**
+ * What customers with the app hear of, found by looking (every minute) rather than at each save, so a save that is
+ * rolled back is never told: a sale bill (with its dispatch when the e-way bill is already on it), the dispatch when
+ * the e-way bill comes later, a payment received; and once a day at 10 AM, bills that fell due yesterday. Each is
+ * told once (app_notices); nothing saved before the notices began is told.
+ */
+export async function customerNotices(db: Tx) {
+  await db.execute(sql`insert into app_notice_state (id, since) values (1, now()) on conflict (id) do nothing`);
+  const st = (await db.execute<Row>(sql`select since, overdue_day::text as "overdueDay" from app_notice_state where id = 1`)).rows[0];
+  let told = 0;
+  const once = async (id: number, kind: string) => (await db.execute(sql`insert into app_notices (voucher_id, kind) values (${id}, ${kind}) on conflict do nothing`)).rowCount === 1;
+  const tell = async (partyId: number, msg: PushMsg) => { const m = await customerMobiles(db, partyId); if (m.length) told += (await notify(db, { mobiles: m }, msg)).sent; };
+
+  // sale bills, and e-way bills added later (the dispatch)
+  const bills = (await db.execute<Row>(sql`
+    select v.id, v.number, v.date::text as date, v.due_date::text as "dueDate", v.net_amount as amount, v.total_qty as qty, v.party_id as "partyId",
+      v.ewb_no as "ewbNo", v.vehicle_no as "vehicleNo", t.name as transporter, (select string_agg(distinct coalesce(i.name, l.description), ', ') from voucher_lines l left join items i on i.id = l.item_id where l.voucher_id = v.id) as yarn,
+      exists (select 1 from app_notices n where n.voucher_id = v.id and n.kind = 'bill') as "billTold"
+    from vouchers v join accounts a on a.id = v.party_id left join transporters t on t.id = v.transporter_id
+    where v.type = 'SALE_BILL' and v.status <> 'CANCELLED' and a.kind = 'CUSTOMER' and v.created_at > ${st.since}::timestamptz and v.created_at > now() - interval '3 days'
+      and not exists (select 1 from app_notices n where n.voucher_id = v.id and n.kind = 'dispatch')
+      and (not exists (select 1 from app_notices n where n.voucher_id = v.id and n.kind = 'bill') or v.ewb_no is not null)
+      and ${HAS_APP}
+    order by v.id limit 200`)).rows;
+  for (const b of bills) {
+    const id = Number(b.id), data = { kind: 'bill', id, partyId: Number(b.partyId) };
+    const what = `${S(b.yarn)} · ${kgs(b.qty)}`;
+    const via = [b.vehicleNo ? 'vehicle ' + S(b.vehicleNo) : '', b.transporter ? S(b.transporter) : ''].filter(Boolean).join(' · ');
+    if (b.ewbNo) {
+      if (!(await once(id, 'dispatch'))) continue;
+      await once(id, 'bill');
+      await tell(Number(b.partyId), { title: b.billTold ? `Dispatched: ${S(b.number)}` : `Bill ${S(b.number)} · dispatched`,
+        body: `${what}${b.billTold ? '' : ` · ₹ ${inr(b.amount)}`}. E-way bill ${S(b.ewbNo)}${via ? ' · ' + via : ''}.`, data });
+    } else if (!b.billTold && (await once(id, 'bill'))) {
+      await tell(Number(b.partyId), { title: `Bill ${S(b.number)} · ₹ ${inr(b.amount)}`, body: `${what}${b.dueDate ? ` · due ${dm(b.dueDate)}` : ''}. We will tell you when it is dispatched.`, data });
+    }
+  }
+
+  // payments received
+  const pays = (await db.execute<Row>(sql`
+    select v.id, v.number, v.date::text as date, v.amount, v.net_amount as net, v.party_id as "partyId"
+    from vouchers v join accounts a on a.id = v.party_id
+    where v.type = 'RECEIPT' and v.status <> 'CANCELLED' and a.kind = 'CUSTOMER' and v.created_at > ${st.since}::timestamptz and v.created_at > now() - interval '3 days'
+      and not exists (select 1 from app_notices n where n.voucher_id = v.id and n.kind = 'payment') and ${HAS_APP}
+    order by v.id limit 200`)).rows;
+  for (const p of pays) {
+    if (!(await once(Number(p.id), 'payment'))) continue;
+    await tell(Number(p.partyId), { title: `Payment received · ₹ ${inr(Number(p.amount) || Number(p.net))}`, body: `Thank you. Receipt ${S(p.number)} of ${dm(p.date)} is in your ledger.`, data: { kind: 'ledger', partyId: Number(p.partyId) } });
+  }
+
+  // once a day after 10 AM (India): bills that fell due yesterday, one message per firm
+  const now = new Date(Date.now() + 5.5 * 3_600_000);
+  const day = now.toISOString().slice(0, 10);
+  if (now.getUTCHours() >= 10 && st.overdueDay !== day) {
+    await db.execute(sql`update app_notice_state set overdue_day = ${day}::date where id = 1`);
+    const due = (await db.execute<Row>(sql`
+      select v.party_id as "partyId", count(*) as n, sum(v.net_amount) as amount, string_agg(v.number, ', ' order by v.date) as nos, min(v.id) as "firstId"
+      from vouchers v join accounts a on a.id = v.party_id
+      where v.type = 'SALE_BILL' and v.status <> 'CANCELLED' and a.kind = 'CUSTOMER' and v.due_date = ${day}::date - 1
+        and v.net_amount - coalesce((select sum(x.amount) from bill_allocations x where x.bill_id = v.id), 0) > 1
+        and ${HAS_APP}
+      group by v.party_id`)).rows;
+    for (const d of due) {
+      if (!(await once(Number(d.firstId), 'due:' + day))) continue;
+      const n = Number(d.n);
+      await tell(Number(d.partyId), { title: n === 1 ? `Bill ${S(d.nos)} is due` : `${n} bills are due`, body: `${n === 1 ? '' : S(d.nos) + ' · '}₹ ${inr(d.amount)} was due on ${dm(new Date(Date.parse(day) - 864e5).toISOString())}. Please arrange the payment. Thank you.`, data: { kind: 'outstanding', partyId: Number(d.partyId) } });
+    }
+  }
+  return { told };
 }

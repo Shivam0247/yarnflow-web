@@ -89,6 +89,7 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   });
   app.get('/api/portal/home', cRead((acc) => portal.home(db, acc)));
   app.get('/api/portal/rates', cRead((acc) => portal.todaysRates(db, acc)));
+  app.get('/api/portal/usual-yarns', cRead((acc) => custApp.usualYarns(db, acc)));
   app.get('/api/portal/saudas', cRead((acc, req) => custApp.saudas(db, acc, q(req))));
   app.get('/api/portal/saudas/:id', cRead((acc, req) => custApp.track(db, acc, idOf(req))));
   app.get('/api/portal/notes', cRead((acc) => custApp.notes(db, acc)));

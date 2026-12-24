@@ -60,7 +60,7 @@ function UpdateBar() {
 }
 
 function Root() {
-  const { ready } = useSession();
+  const { ready, customer, selectAccount } = useSession();
   const { c, dark } = useTheme();
   const [fonts] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const path = usePathname();
@@ -71,12 +71,19 @@ function Root() {
   // a tapped notification opens its order / today's rates
   useEffect(() => {
     if (Platform.OS === 'web' || !ready) return;
-    const open = (data: Record<string, unknown> | undefined) => { const to = routeOf(data); if (to) router.push(to as never); };
+    // a notice of another firm of the group opens with that firm chosen
+    const open = async (data: Record<string, unknown> | undefined) => {
+      const to = routeOf(data);
+      if (!to) return;
+      const pid = Number(data?.partyId);
+      if (pid && customer && customer.accountId !== pid && customer.accounts.some((a) => a.id === pid)) await selectAccount(pid).catch(() => null);
+      router.push(to as never);
+    };
     const last = Notifications.getLastNotificationResponse();
-    if (last) open(last.notification.request.content.data);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data));
+    if (last) void open(last.notification.request.content.data);
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => { void open(r.notification.request.content.data); });
     return () => sub.remove();
-  }, [ready]);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!ready || !fonts) return null;
   return (

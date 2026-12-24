@@ -43,7 +43,7 @@ function Opt({ on, title, sub, tag, onPress }: { on: boolean; title: string; sub
 
 export default function DenierScreen() {
   const { c } = useTheme();
-  const p = useLocalSearchParams<{ itemId: string; brandId?: string; grade?: string }>();
+  const p = useLocalSearchParams<{ itemId: string; brandId?: string; grade?: string; qty?: string }>();
   const cat = useCatalog();
   // the list's "valid till" has passed: no saudas until the office publishes the next
   const closed = !!cat.data?.date && !cat.data.open;
@@ -51,7 +51,8 @@ export default function DenierScreen() {
   const grades = hit ? (cat.data!.grades.filter((g) => hit.d.grades[g])) : [];
   const [grade, setGrade] = useState<string | null>(null);
   const [lot, setLot] = useState<string | null>(null);
-  const [kg, setKg] = useState(1000);
+  // Book again / a usual yarn opens with the quantity booked last time
+  const [kg, setKg] = useState(() => (Number(p.qty) > 0 ? Math.round(Number(p.qty)) : 1000));
   const [offerOn, setOfferOn] = useState(false);
   const [offer, setOffer] = useState('');
 

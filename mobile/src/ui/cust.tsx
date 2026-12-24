@@ -17,7 +17,7 @@ export const AGING = [
 
 export type SaudaRow = {
   id: number; number: string; date: string; createdAt: string; status: string; label: string; tone: TagTone; amount: number; qty: number; dispatched: number; progress: number;
-  lines: { company: string; item: string; grade: string | null; lot: string | null; qty: number; rate: number; listRate: number | null }[];
+  lines: { itemId: number | null; brandId: number | null; company: string; item: string; grade: string | null; lot: string | null; qty: number; rate: number; listRate: number | null }[];
   offerNote: { rate: number; list: number } | null; counter: { rate: number; value: number } | null; reason: string | null; remark: string | null; lastBill: { number: string; date: string } | null;
 };
 

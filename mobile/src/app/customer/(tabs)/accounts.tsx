@@ -20,8 +20,9 @@ type Ledger = { companyId: number; companyName: string; companies: { id: number;
   totalDebit: number; totalCredit: number; closing: number; closingType: 'DR' | 'CR' };
 type Note = { id: number; kind: 'credit' | 'debit'; number: string; date: string; amount: number; reason: string; detail: string | null; against: string | null; fy: string | null };
 type Notes = { credit: { total: number; count: number }; debit: { total: number; count: number }; rows: Note[] };
-type Bill = { id: number; number: string; date: string; dueDate: string | null; amount: number; pending: number; ageDays: number; overdueDays: number };
-type Os = { total: number; overdue: number; aging: number[]; onAccount: number; net: number; bills: Bill[] };
+type Bill = { id: number; number: string; date: string; dueDate: string | null; amount: number; pending: number; ageDays: number; overdueDays: number; interest?: number };
+/** interest: at the party's Interest % (Party Master) a year after each bill's due date; 0 when no rate is set */
+type Os = { total: number; overdue: number; aging: number[]; onAccount: number; net: number; bills: Bill[]; interestRate?: number; interest?: number };
 
 const inr0 = (n: number) => Math.round(n).toLocaleString('en-IN');
 const TYPE: Record<string, [string, string]> = {
@@ -55,7 +56,8 @@ const DotLabel = ({ color, label, w = 500 }: { color: string; label: string; w?:
 function LedgerView({ accountId, onError }: { accountId: number; onError: (m: string) => void }) {
   const { c, dark } = useTheme();
   const ps = periods();
-  const [p, setP] = useState('month');
+  // this financial year: a month alone often shows only the balance brought forward
+  const [p, setP] = useState('fy');
   const [vt, setVt] = useState('all');
   // the companies of the group this firm deals with (the server opens the one with its latest entry)
   const [co, setCo] = useState<number | null>(null);
@@ -207,6 +209,12 @@ function OutstandingView({ accountId }: { accountId: number }) {
             </View>
           ))}
         </View>
+        {(data.interest ?? 0) > 0.5 ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
+            <Txt size={13} color="t2">Interest so far · {data.interestRate}% a year after due date</Txt>
+            <Txt size={13} w={600} num style={{ color: hot }}>₹ {inr0(data.interest ?? 0)}</Txt>
+          </View>
+        ) : null}
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Txt size={15} w={600}>Pending bills</Txt>
@@ -229,7 +237,7 @@ function OutstandingView({ accountId }: { accountId: number }) {
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Txt w={500}>{b.number}</Txt><Txt size={12} color="t3">{dmy(b.date)}</Txt></View>
-              {due ? <Txt size={12} style={{ color: over ? hot : c.t3 }}>{due}</Txt> : null}
+              {due ? <Txt size={12} style={{ color: over ? hot : c.t3 }}>{due}{(b.interest ?? 0) > 0.5 ? ` · interest ₹ ${inr0(b.interest ?? 0)}` : ''}</Txt> : null}
             </View>
             <View style={{ alignItems: 'flex-end', gap: 4 }}>
               <Txt w={600} num>₹ {inr0(b.pending)}</Txt>

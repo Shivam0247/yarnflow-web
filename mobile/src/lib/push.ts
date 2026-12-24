@@ -45,7 +45,13 @@ export async function unregisterPush() {
 /** where a tapped notification leads */
 export function routeOf(data: Record<string, unknown> | undefined): string | null {
   if (!data) return null;
-  if (data.kind === 'order' && data.id) return VARIANT === 'sales' ? `/sales/review/${data.id}` : `/customer/order/${data.id}`;
+  if (data.kind === 'order' && data.id) return VARIANT === 'sales' ? `/sales/review/${data.id}` : `/customer/sauda/${data.id}`;
   if (data.kind === 'rates') return VARIANT === 'sales' ? '/sales/rates' : '/customer/rates';
+  if (VARIANT === 'customer') {
+    // a bill (and its dispatch), a payment in the ledger, bills falling due
+    if (data.kind === 'bill' && data.id) return `/customer/invoice/${data.id}`;
+    if (data.kind === 'ledger') return '/customer/accounts?tab=ledger';
+    if (data.kind === 'outstanding') return '/customer/accounts?tab=outstanding';
+  }
   return null;
 }

@@ -61,6 +61,34 @@ describe('Rates from saudas, rate changes, valid till', () => {
   });
 });
 
+describe('Customer app notices', () => {
+  it('tells a firm with the app of its bill, the dispatch, a payment — each once, nothing from before', async () => {
+    const { customerNotices } = await import('../src/services/push.js');
+    const mob = MOBILE;
+    await w.db.execute(sql`insert into push_tokens (token, app, mobile) values (${'ExponentPushToken[test-' + mob + ']'}, 'customer', ${mob}) on conflict do nothing`);
+    await w.db.execute(sql`insert into app_notice_state (id, since) values (1, now() - interval '1 second') on conflict (id) do update set since = now() - interval '1 second'`);
+    const sb = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 50, rate: 150 }] }));
+    const told = async () => (await w.db.execute<{ kind: string }>(sql`select kind from app_notices where voucher_id = ${sb.id} order by kind`)).rows.map((r) => r.kind);
+    await customerNotices(w.db as never);
+    expect(await told()).toEqual(['bill']);
+    await customerNotices(w.db as never);
+    expect(await told()).toEqual(['bill']); // told once
+    await w.db.execute(sql`update vouchers set ewb_no = '611122223333', vehicle_no = 'GJ05AB1234' where id = ${sb.id}`);
+    await customerNotices(w.db as never);
+    expect(await told()).toEqual(['bill', 'dispatch']);
+    const rc = await w.api.ok(w.api.post('/vouchers/receipts', { date: today, partyId: w.customer.id, bankAccountId: w.bank.id, mode: 'NEFT', instrumentNo: 'UTR' + Date.now(), amount: 500, allocations: [] }));
+    await customerNotices(w.db as never);
+    expect((await w.db.execute(sql`select 1 from app_notices where voucher_id = ${rc.id} and kind = 'payment'`)).rows.length).toBe(1);
+    // a bill of another firm is told only if one of its numbers (or its group's) has the app
+    const other = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: w.outCustomer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 10, rate: 150 }] }));
+    await customerNotices(w.db as never);
+    const ot = (await w.db.execute(sql`select 1 from app_notices where voucher_id = ${other.id}`)).rows.length;
+    const shared = (await w.db.execute<{ n: number }>(sql`select count(*)::int n from push_tokens pt join accounts a on a.id = ${w.outCustomer.id} where firm_mobiles(a.mobile, a.phone, a.extra) @> array[pt.mobile]::text[]`)).rows[0].n;
+    expect(ot).toBe(shared ? 1 : 0);
+    await w.db.execute(sql`delete from push_tokens where mobile = ${mob}`);
+  });
+});
+
 describe('App errors', () => {
   it('keeps what a phone reports, one row a day per error with a count, and shows it to the office', async () => {
     const { app } = await getApp();

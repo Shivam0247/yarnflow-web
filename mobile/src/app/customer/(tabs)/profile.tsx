@@ -12,7 +12,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { Txt } from '@/ui/kit';
 import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 
-export type Prefs = { alerts: boolean; language: string; savedYarns: { itemId: number; grade: string | null }[] };
+export type Prefs = { alerts: boolean; language: string; savedYarns: { itemId: number; brandId?: number | null; grade: string | null }[] };
 type Profile = {
   code: string | null; name: string; contactPerson: string | null; mobile: string | null; gstin: string | null; pan: string | null; city: string | null;
   creditLimit: number; creditDays: number; broker: string | null; groupName: string | null; groupPath: string | null; salesPerson: string | null; salesPhone: string | null;

@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { qs } from '@/lib/api';
-import { useCatalog, mainGrade, denierParams } from '@/lib/catalog';
+import { useCatalog, mainGrade, denierParams, findDenier } from '@/lib/catalog';
 import { initials, rupees, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -13,7 +13,11 @@ import { Icon } from '@/ui/Icon';
 import { Button, Logo, Txt } from '@/ui/kit';
 import { ErrorView, Loading, Page } from '@/ui/layout';
 
-type Home = { outstanding: { total: number; overdue: number; net: number; aging: number[]; creditLimit: number; creditDays: number; creditLeft: number | null } };
+type Home = { outstanding: { total: number; overdue: number; net: number; aging: number[]; creditLimit: number; creditDays: number; creditLeft: number | null }; company?: string };
+
+/** a yarn this firm books often, and its last sauda */
+/** a yarn this firm books often (GET /portal/usual-yarns) */
+export type Usual = { itemId: number; brandId: number | null; brand: string | null; grade: string | null; name: string; times: number; totalQty: number; lastQty: number; lastRate: number; lastDate: string };
 
 export default function HomeScreen() {
   const { c } = useTheme();
@@ -21,6 +25,13 @@ export default function HomeScreen() {
   const home = useApi<Home>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
   const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 2 })}` : null);
   const cat = useCatalog();
+  // what this firm books most, with today's rate of each (tap: the yarn, with the kg booked last time)
+  const usual = useApi<Usual[]>(account ? `/portal/usual-yarns${qs({ accountId: account.id })}` : null);
+  const mine = (usual.data ?? []).slice(0, 4).map((u) => {
+    const hit = findDenier(cat.data, u.itemId, u.brandId);
+    const g = u.grade && hit?.d.grades[u.grade] ? u.grade : hit ? Object.keys(hit.d.grades)[0] : null;
+    return { ...u, co: hit?.co.name ?? u.brand ?? '', cell: hit && g ? hit.d.grades[g] : null, g };
+  });
   const o = home.data?.outstanding;
 
   // Today's rates in the main grade (A+ when sold), one denier from each company
@@ -45,7 +56,7 @@ export default function HomeScreen() {
                 <Txt size={15} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{account?.name}</Txt>
                 {many ? <Icon name="down" size={14} color={c.t3} /> : null}
               </View>
-              <Txt size={12} color="t3" numberOfLines={1}>{[account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
+              <Txt size={12} color="t3" numberOfLines={1}>{[home.data?.company ?? account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
             </View>
           </Pressable>
           <IB icon="bell" label="Notifications" dim onPress={() => router.navigate('/customer/saudas')} />
@@ -92,7 +103,27 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
-      <View style={{ gap: 4 }}>
+      {mine.length ? (
+        <View style={{ gap: 4 }}>
+          <Hh title="Your usual yarns" sub="today's rate" link="All rates" onLink={() => router.navigate('/customer/rates')} />
+          {mine.map((u, i) => (
+            <Pressable key={`${u.itemId}:${u.brandId ?? 0}:${u.grade ?? ''}`} accessibilityRole="button" accessibilityLabel={`${u.name} ${u.co} ${u.grade ?? ''}, book again`}
+              onPress={() => router.push({ pathname: '/customer/denier', params: { ...denierParams({ itemId: u.itemId, brandId: u.brandId }, u.g), qty: String(u.lastQty) } })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: i === mine.length - 1 ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
+              <Lg text={initials(u.co || u.name)} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt w={500} numberOfLines={1}>{u.name}</Txt>
+                <Txt size={12} color="t3" numberOfLines={1}>{[u.co, u.grade].filter(Boolean).join(' · ')} · last {Math.round(u.lastQty).toLocaleString('en-IN')} kg at {r2s(u.lastRate)}</Txt>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                {u.cell ? <><Txt w={600} num>{r2s(u.cell.rate)}</Txt><Chg v={u.cell.change} /></> : <Txt size={12} color="t3">{cat.loading ? '…' : 'No rate today'}</Txt>}
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={{ gap: 4, display: mine.length ? 'none' : 'flex' }}>
         <Hh title={`Today's ${grade ?? ''} rates`} sub="₹/kg + GST" link="All grades" onLink={() => router.navigate('/customer/rates')} />
         {cat.loading && !cat.data ? <Loading /> : rates.length ? rates.map((r, i) => (
           <Pressable key={`${r.itemId}:${r.brandId ?? 0}`} onPress={() => router.push({ pathname: '/customer/denier', params: denierParams(r, grade) })}

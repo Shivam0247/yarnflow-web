@@ -60,8 +60,9 @@ export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; l
     order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 100, 300)}`)).rows;
   const ids = rows.map((r) => Number(r.id));
   const lines = ids.length ? (await db.execute<Row>(sql`
-    select l.voucher_id as vid, coalesce(i.name, l.description) as item, b.name as company, l.brand, l.grade, l.lot_no as lot, l.qty, l.rate, l.extra->>'appListRate' as "listRate"
+    select l.voucher_id as vid, l.item_id as "itemId", coalesce(lb.id, i.brand_id) as "brandId", coalesce(i.name, l.description) as item, b.name as company, l.brand, l.grade, l.lot_no as lot, l.qty, l.rate, l.extra->>'appListRate' as "listRate"
     from voucher_lines l left join items i on i.id = l.item_id left join brands b on b.id = i.brand_id
+      left join brands lb on lb.company_id = i.company_id and upper(btrim(lb.name)) = upper(btrim(l.brand))
     where l.voucher_id in ${sql.raw('(' + ids.join(',') + ')')} order by l.line_no`)).rows : [];
   const bills = ids.length ? (await db.execute<Row>(billsOfOrder(ids))).rows : [];
   const all = rows.map((r) => {
@@ -75,7 +76,7 @@ export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; l
     return {
       id, number: S(r.number), date: S(r.date), createdAt: r.createdAt, status: S(r.status), ...st,
       amount: N(r.amount), qty: N(r.qty), dispatched: sent, progress: N(r.qty) ? Math.min(1, sent / N(r.qty)) : 0,
-      lines: ls.map((l) => ({ company: S(l.brand || l.company), item: S(l.item), grade: (l.grade as string) || null, lot: (l.lot as string) || null, qty: N(l.qty), rate: N(l.rate), listRate: N(l.listRate) || null })),
+      lines: ls.map((l) => ({ itemId: l.itemId ? Number(l.itemId) : null, brandId: l.brandId ? Number(l.brandId) : null, company: S(l.brand || l.company), item: S(l.item), grade: (l.grade as string) || null, lot: (l.lot as string) || null, qty: N(l.qty), rate: N(l.rate), listRate: N(l.listRate) || null })),
       offerNote: first && N(first.listRate) && N(first.rate) < N(first.listRate) ? { rate: N(first.rate), list: N(first.listRate) } : null,
       counter: counter !== null ? { rate: counter, value: r2(N(r.amount) * (counter / (N(first?.rate) || counter))) } : null,
       reason: (r.reason as string) ?? null, remark: S(r.remark).replace(/^(Customer|Sales) app:?\s*/, '') || null,
@@ -205,11 +206,11 @@ export async function invoice(db: Tx, acc: PortalAccount, id: number) {
 /* ------------------------------------------------------------------ profile, addresses, preferences */
 async function prefsOf(db: Tx, acc: PortalAccount, mobile: string) {
   const r = (await db.execute<Row>(sql`select prefs from portal_prefs where account_id = ${acc.id} and mobile = ${mobile}`)).rows[0];
-  return { alerts: true, language: 'English', savedYarns: [] as { itemId: number; grade: string | null }[], ...((r?.prefs as Row) ?? {}) } as { alerts: boolean; language: string; savedYarns: { itemId: number; grade: string | null }[] };
+  return { alerts: true, language: 'English', savedYarns: [] as { itemId: number; brandId?: number | null; grade: string | null }[], ...((r?.prefs as Row) ?? {}) } as { alerts: boolean; language: string; savedYarns: { itemId: number; brandId?: number | null; grade: string | null }[] };
 }
 export async function savePrefs(db: Tx, acc: PortalAccount, mobile: string, raw: unknown) {
   const b = z.object({ alerts: z.boolean().optional(), language: z.enum(['English', 'ગુજરાતી', 'हिन्दी']).optional(),
-    savedYarns: z.array(z.object({ itemId: z.number().int().positive(), grade: z.string().max(40).nullable() })).max(100).optional() }).parse(raw);
+    savedYarns: z.array(z.object({ itemId: z.number().int().positive(), brandId: z.number().int().positive().nullable().optional(), grade: z.string().max(40).nullable() })).max(100).optional() }).parse(raw);
   const cur = await prefsOf(db, acc, mobile);
   const next = { ...cur, ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) };
   await db.execute(sql`insert into portal_prefs (account_id, mobile, prefs) values (${acc.id}, ${mobile}, ${JSON.stringify(next)}::jsonb)
@@ -274,4 +275,25 @@ export async function uploadDocument(db: Tx, acc: PortalAccount, raw: unknown) {
   await db.execute(sql`delete from portal_files where account_id = ${acc.id} and kyc_id is null and kind = ${b.kind}`);
   await db.execute(sql`insert into portal_files (account_id, kind, file_name, content_type, size, data) values (${acc.id}, ${b.kind}, ${b.fileName}, ${b.contentType}, ${buf.length}, ${buf})`);
   return { kind: b.kind, size: buf.length };
+}
+
+/**
+ * Your usual yarns: what this firm books most (yarn, brand, grade) over the last year, with its last sauda — to book
+ * again in a tap. Cancelled and rejected saudas do not count.
+ */
+export async function usualYarns(db: Tx, acc: PortalAccount) {
+  const rows = (await db.execute<Row>(sql`
+    with l as (
+      select l.item_id, coalesce(lb.id, i.brand_id) as brand_id, coalesce(lb.name, b.name, nullif(btrim(l.brand), '')) as brand,
+        nullif(upper(regexp_replace(btrim(coalesce(l.grade, '')), '\s+', ' ', 'g')), '') as grade, l.qty, l.rate, v.date, v.id as vid
+      from voucher_lines l join vouchers v on v.id = l.voucher_id join items i on i.id = l.item_id
+        left join brands b on b.id = i.brand_id left join brands lb on lb.company_id = i.company_id and upper(btrim(lb.name)) = upper(btrim(l.brand))
+      where v.party_id = ${acc.id} and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED', 'REJECTED') and v.date > current_date - 365 and l.qty > 0)
+    select l.item_id as "itemId", l.brand_id as "brandId", max(l.brand) as brand, l.grade, i.name, count(distinct l.vid)::int as times, sum(l.qty) as "totalQty",
+      (array_agg(l.qty order by l.date desc, l.vid desc))[1] as "lastQty", (array_agg(l.rate order by l.date desc, l.vid desc))[1] as "lastRate", max(l.date)::text as "lastDate"
+    from l join items i on i.id = l.item_id
+    group by l.item_id, l.brand_id, l.grade, i.name
+    order by count(distinct l.vid) desc, max(l.date) desc limit 8`)).rows;
+  return rows.map((r) => ({ itemId: Number(r.itemId), brandId: r.brandId ? Number(r.brandId) : null, brand: (r.brand as string) || null, grade: (r.grade as string) || null, name: S(r.name),
+    times: Number(r.times), totalQty: r2(N(r.totalQty)), lastQty: r2(N(r.lastQty)), lastRate: N(r.lastRate), lastDate: S(r.lastDate) }));
 }

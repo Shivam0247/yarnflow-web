@@ -64,6 +64,16 @@ if (process.env.WARM !== 'off') {
   setInterval(() => void round(false), 5 * 60_000).unref();
 }
 
+// Customer app notices (a bill, its dispatch, a payment, a due date): looked for every minute, each told once
+if (process.env.PUSH_SENDER !== 'off' && process.env.CUSTOMER_NOTICES !== 'off') {
+  const { customerNotices } = await import('./services/push.js');
+  let noticing = false;
+  setInterval(() => {
+    if (noticing) return; noticing = true;
+    customerNotices(db).catch((e) => app.log.warn(e)).finally(() => { noticing = false; });
+  }, 60_000).unref();
+}
+
 // official WhatsApp API sender: runs inside the server, sends queued messages every 5 seconds (only for companies set to "cloud")
 const webUrl = process.env.WEB_URL || `http://127.0.0.1:${config.port}`;
 const sessionFor = async (companyId: number) => {

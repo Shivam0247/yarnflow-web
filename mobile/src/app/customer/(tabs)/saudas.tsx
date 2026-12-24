@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { qs } from '@/lib/api';
+import { denierParams } from '@/lib/catalog';
 import { dmy, hm, initials, rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -55,10 +56,18 @@ function Card({ s }: { s: SaudaRow }) {
       {note(s) ? <Txt size={13} color="t2">{note(s)}</Txt> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
         <Txt size={16} w={600} num>{rupees(s.amount)}</Txt>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+        {l?.itemId && (s.label === 'Delivered' || s.tone === 'red' || s.label === 'Cancelled') ? (
+          <Pressable onPress={() => router.push({ pathname: '/customer/denier', params: { ...denierParams({ itemId: l.itemId ?? 0, brandId: l.brandId }, l.grade), qty: String(l.qty) } })} accessibilityRole="button"
+            style={({ pressed }) => ({ height: 34, paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.s2, justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
+            <Txt size={13} w={500}>Book again</Txt>
+          </Pressable>
+        ) : null}
         <Pressable onPress={() => router.push(`/customer/sauda/${s.id}`)} accessibilityRole="button"
           style={({ pressed }) => ({ height: 34, paddingHorizontal: 12, borderRadius: 8, backgroundColor: moving ? c.ib : c.s2, justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
           <Txt size={13} w={500} style={{ color: moving ? c.it : c.t1 }}>{s.counter ? 'Answer' : moving ? 'Track' : 'Details'}</Txt>
         </Pressable>
+        </View>
       </View>
     </View>
   );
