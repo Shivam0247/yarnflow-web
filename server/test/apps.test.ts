@@ -606,6 +606,48 @@ describe('a firm that deals with a group company other than the main one', () =>
   });
 });
 
+describe('Sales app over the whole group', () => {
+  it('shows, approves and books saudas of a branch company without choosing it, and adds up its books', async () => {
+    const { db, app } = await getApp();
+    const { company: b, fy: bfy } = await db.transaction((tx) => createCompany(tx, { name: 'Branch ' + Date.now(), gstin: '24AAKCB4471M1Z5', stateCode: '24', city: 'Surat', fyLabel: '26-27' }));
+    await db.execute(sql`update companies set master_company_id = ${w.company.id} where id = ${b.id}`);
+    const u = await makeUser(db, 'ADMIN', [w.company.id, b.id]);
+    const inBranch = await login(app, u.email, u.password, b.id, bfy.id);
+    // the Sales app signs in to the group's main company only
+    const sales = await login(app, u.email, u.password, w.company.id);
+    const mob = '94' + String(Date.now()).slice(-8);
+    const p = await w.api.ok(w.api.post('/masters/accounts', { name: 'Branch Buyer ' + mob.slice(-4), kind: 'CUSTOMER', groupId: w.g('Sundry Debtors'), mobile: mob, city: 'Surat', stateCode: '24' }));
+    await inBranch.ok(inBranch.post('/vouchers/opening-stock', { date: bfy.startDate ?? '2026-04-01', lines: [{ itemId: w.item.id, lotNo: 'BR1', qty: 500, rate: 140 }] }));
+    const bill = await inBranch.ok(inBranch.post('/vouchers/sale-bills', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, lotNo: 'BR1', qty: 100, rate: 150 }] }));
+    const main = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 10, rate: 150 }] }));
+    // both companies' bills, one balance, one ledger
+    const c360 = await sales.ok(sales.get('/sales-app/customers/' + p.id));
+    expect(c360.balance).toBeCloseTo(15750 + 1575, 0);
+    const bills = await sales.ok(sales.get(`/sales-app/customers/${p.id}/bills`));
+    expect(bills.bills.map((x: any) => x.id).sort()).toEqual([bill.id, main.id].sort());
+    const led = await sales.ok(sales.get(`/sales-app/customers/${p.id}/ledger`));
+    expect(led.closing).toBeCloseTo(15750 + 1575, 0);
+    expect(led.entries.length).toBe(2);
+    // a sauda waiting in the branch: in the approvals, approved in the branch's books
+    const so = await inBranch.ok(inBranch.post('/vouchers/sales-orders', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, qty: 50, rate: 150 }] }));
+    await db.execute(sql`update vouchers set status = 'PENDING_APPROVAL' where id = ${so.id}`);
+    const ap = await sales.ok(sales.get('/sales-app/approvals'));
+    const card = ap.rows.find((r: any) => r.id === so.id);
+    expect(card.companyId).toBe(b.id);
+    expect((await sales.ok(sales.post(`/sales-app/review/${so.id}/decide`, { action: 'approve' }))).status).toBe('OPEN');
+    const after = (await db.execute<any>(sql`select status, company_id from vouchers where id = ${so.id}`)).rows[0];
+    expect(after).toMatchObject({ status: 'OPEN', company_id: b.id });
+    // a sauda booked from the app goes to the company the firm last dealt with (here the branch: its latest sauda)
+    const bk = await sales.ok(sales.post('/sales-app/book', { partyId: p.id, lines: [{ itemId: w.item.id, qty: 20, rate: 150 }] }));
+    expect(Number((await db.execute<any>(sql`select company_id from vouchers where id = ${bk.id}`)).rows[0].company_id)).toBe(b.id);
+    // a user without the branch does not see its sauda
+    const other = await makeUser(db, 'ADMIN', [w.company.id]);
+    const only = await login(app, other.email, other.password, w.company.id);
+    expect((await only.ok(only.get('/sales-app/approvals'))).rows.some((r: any) => r.id === so.id)).toBe(false);
+    expect((await only.post(`/sales-app/review/${so.id}/decide`, { action: 'approve' })).status).toBe(404);
+  });
+});
+
 describe('new customers and targets', () => {
   it('takes an "Open an account" request into the ERP list', async () => {
     const { app } = await getApp();

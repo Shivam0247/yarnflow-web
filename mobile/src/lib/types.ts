@@ -48,7 +48,7 @@ export type QueueRow = {
 };
 export type FollowRow = { partyId: number; partyName: string; city: string | null; mobile: string | null; overdue: number; total: number; net: number; oldestDays: number; bills: number; lastPayment: unknown };
 export type SalesHome = {
-  userName: string; personName: string | null; companyName: string; mine: boolean; date: string;
+  userName: string; personName: string | null; mine: boolean; date: string;
   approvals: { count: number; qty: number; amount: number; offers: number; overLimit: number; overdue: number; top: QueueRow[] };
   bookedToday: { count: number; qty: number; amount: number };
   overdue: { amount: number; parties: number; top: FollowRow[] };

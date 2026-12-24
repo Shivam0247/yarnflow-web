@@ -1,8 +1,9 @@
-/** Sales app · Choose company (users with access to several companies of the group) */
+/** Sales app · Choose company group: only for a user of several groups (a main company and its branches each).
+ *  A group's companies are shown together in the app, so a single group never asks. */
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { initials } from '@/lib/format';
-import { useSession } from '@/lib/session';
+import { groupsOf, useSession } from '@/lib/session';
 import { useTheme } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Button, Initials, Row, Txt } from '@/ui/kit';
@@ -11,20 +12,22 @@ import { t } from '@/lib/i18n';
 
 export default function Company() {
   const { c } = useTheme();
-  const { sales, selectCompany, signOut } = useSession();
+  const { sales, company, selectCompany, signOut } = useSession();
   if (!sales) return null;
   const back = !!sales.companyId;
+  const groups = groupsOf(sales.user);
+  const cur = company ? company.masterCompanyId ?? company.id : null;
   return (
-    <Page header={back ? <BackHeader title={t('Choose company')} /> : <TitleHeader title={t('Choose company')} subtitle={`Signed in as ${sales.user.name}`} />}>
+    <Page header={back ? <BackHeader title={t('Choose company')} /> : <TitleHeader title={t('Choose company')} subtitle={t('Signed in as {name}', { name: sales.user.name })} />}>
       <View>
-        {sales.user.companies.map((co, i) => (
-          <Row key={co.id} last={i === sales.user.companies.length - 1} onPress={() => { void selectCompany(co.id).then(() => router.replace('/sales/home')); }}>
-            <Initials text={initials(co.shortName || co.name)} />
+        {groups.map((g, i) => (
+          <Row key={g.mcId} last={i === groups.length - 1} onPress={() => { void selectCompany(g.homeId).then(() => router.replace('/sales/home')); }}>
+            <Initials text={initials(g.name)} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt w={500} numberOfLines={1}>{co.name}</Txt>
-              <Txt size={12} color="t3" numberOfLines={1}>{[co.city, co.masterCompanyId ? 'Branch' : null].filter(Boolean).join(' · ') || ' '}</Txt>
+              <Txt w={500} numberOfLines={1}>{g.name}</Txt>
+              <Txt size={12} color="t3" numberOfLines={1}>{g.count > 1 ? t('With {n} more companies', { n: g.count - 1 }) : ' '}</Txt>
             </View>
-            {co.id === sales.companyId ? <Icon name="check" size={18} color={c.ok} stroke={2.25} /> : <Icon name="right" size={18} />}
+            {g.mcId === cur ? <Icon name="check" size={18} color={c.ok} stroke={2.25} /> : <Icon name="right" size={18} />}
           </Row>
         ))}
       </View>

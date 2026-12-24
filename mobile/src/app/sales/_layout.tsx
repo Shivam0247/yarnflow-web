@@ -1,4 +1,4 @@
-/** Sales app: sign in → (several companies: choose one) → the app */
+/** Sales app: sign in → (a user of several company groups: choose one) → the app */
 import { Stack } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/theme';

@@ -4,7 +4,8 @@
  * phone only lays them out.
  *
  * Whose figures: the same scope as the rest of the Sales app (salesApp.scopeOf) — a sales person sees their parties,
- * an ADMIN or a user not linked to a sales person sees the whole company.
+ * an ADMIN or a user not linked to a sales person sees everything. Always over every company of the group the user
+ * works in (salesGroup): the app has no company to choose.
  */
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -20,6 +21,7 @@ import * as rates from './dailyRates.js';
 import { rightsOf } from './rights.js';
 import { noOrderIfBlocked, personOf } from './salesApp.js';
 import * as follow from './salesFollow.js';
+import * as grp from './salesGroup.js';
 import * as share from './share.js';
 import { TYPES } from './types.js';
 
@@ -49,10 +51,10 @@ export async function scope(ctx: Ctx, all?: unknown) {
 /** more parties than this: the shared whole-company outstanding (kept until the next save) is faster than theirs alone */
 export const SHARED_ABOVE = 1500;
 
-/** each party's position in this company's books: balance, overdue, oldest overdue bill, credit limit */
+/** each party's position over the group's books: balance, overdue, oldest overdue bill, credit limit */
 async function positions(ctx: Ctx, partyIds?: number[]) {
-  // a few parties: just theirs; the whole company: the shared one (kept until the next save, as the dashboard's)
-  const os = partyIds?.length ? await rep.outstanding(ctx, 'receivable', { partyIds }) : await rep.outstandingAsOn(ctx, 'receivable', today());
+  // a few parties: just theirs; everyone: each company's shared outstanding (kept until the next save, as the dashboard's)
+  const os = await grp.outstanding(ctx, partyIds?.length ? { partyIds } : {});
   const m = new Map<number, { net: number; overdue: number; overdueDays: number; maxDays: number; creditLimit: number; lastPayment: unknown }>();
   const odDays = new Map<number, number>();
   for (const b of os.bills as Row[]) if (N(b.pending) > 0.005 && N(b.overdueDays) > 0) odDays.set(Number(b.partyId), Math.max(odDays.get(Number(b.partyId)) ?? 0, N(b.ageDays)));
@@ -66,10 +68,10 @@ async function positions(ctx: Ctx, partyIds?: number[]) {
 /** the cards of the Approvals screen for some sales orders (any status) */
 async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
   const rows = (await ctx.db.execute<Row>(sql`
-    select v.id, v.number, v.date::text as date, v.status, v.net_amount as amount, v.taxable_amount as taxable, v.total_qty as qty, v.party_id as "partyId", a.name as "partyName",
+    select v.id, v.company_id as "companyId", v.number, v.date::text as date, v.status, v.net_amount as amount, v.taxable_amount as taxable, v.total_qty as qty, v.party_id as "partyId", a.name as "partyName",
       a.credit_limit as "creditLimit", v.created_at as "createdAt", v.extra->>'counterRate' as "counterRate", (b.name = 'APP ORDER') as "fromApp"
     from vouchers v join accounts a on a.id = v.party_id left join books b on b.id = v.book_id
-    where v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' ${where}
+    where ${await grp.inCos(ctx, 'v.company_id')} and v.type = 'SALES_ORDER' ${where}
     order by v.created_at desc, v.id desc limit ${limit}`)).rows;
   if (!rows.length) return [];
   const ids = rows.map((r) => Number(r.id));
@@ -107,7 +109,7 @@ async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
     // a waiting order counts against the limit; a decided one already is in the books (or never will be)
     const after = r.status === 'PENDING_APPROVAL' ? net + N(r.amount) : net;
     return {
-      id: Number(r.id), number: S(r.number), date: S(r.date), status: S(r.status), createdAt: r.createdAt, fromApp: !!r.fromApp,
+      id: Number(r.id), companyId: Number(r.companyId), number: S(r.number), date: S(r.date), status: S(r.status), createdAt: r.createdAt, fromApp: !!r.fromApp,
       partyId: Number(r.partyId), partyName: S(r.partyName), amount: N(r.amount), qty: N(r.qty),
       item: first ? [first.brand, S(first.itemName)].filter(Boolean).join(' ') + (ls.length > 1 ? ` +${ls.length - 1}` : '') : '',
       detail: first ? [first.grade, first.lot, kgs(N(r.qty))].filter(Boolean).join(' · ') : kgs(N(r.qty)),
@@ -218,6 +220,8 @@ export async function decide(ctx: Ctx, id: number, raw: unknown) {
   if (card.status !== 'PENDING_APPROVAL') throw conflict(`${card.number} is not waiting for approval`);
   if (card.counterRate) throw conflict(`${card.number} has your rate of ₹ ${card.counterRate.toFixed(2)} with the customer`);
   if (b.action !== 'reject') await noOrderIfBlocked(ctx, id);
+  // the order is approved in the books of the company it was booked in
+  const oc = await grp.ctxOn(ctx, card.companyId);
   const me = S((await ctx.db.execute<Row>(sql`select name from users where id = ${ctx.userId}`)).rows[0]?.name);
   if (b.action === 'counter') {
     if (!b.rate) throw unprocessable('Enter your rate');
@@ -232,7 +236,7 @@ export async function decide(ctx: Ctx, id: number, raw: unknown) {
     const told = await tellCustomer(ctx, card.partyId, (l) => ({ ...text('counterRate', l, { no: card.number, rate: b.rate!.toFixed(2) }), data: { kind: 'order', id } }));
     return { id, status: 'PENDING_APPROVAL', action: 'counter', number: card.number, rate: b.rate, by: me, at: new Date().toISOString(), notified: told, ...(await nextOf(ctx, id)) };
   }
-  await docs.docAction(ctx, TYPES.SALES_ORDER, id, b.action, b.reason);
+  await docs.docAction(oc, TYPES.SALES_ORDER, id, b.action, b.reason);
   const told = { app: await hasApp(ctx, card.partyId), whatsapp: false };
   return {
     id, status: b.action === 'approve' ? 'OPEN' : 'REJECTED', action: b.action, number: card.number, partyName: card.partyName, item: card.item, grade: card.grade, lot: card.lot,
@@ -284,7 +288,7 @@ export async function customers(ctx: Ctx, q: { filter?: string; q?: string; all?
   const needle = `%${S(q.q).trim()}%`;
   const list = (await ctx.db.execute<Row>(sql`
     select a.id, a.name, a.city, a.area, a.mobile, a.credit_limit as "creditLimit", g.id as "groupId", g.name as "groupName",
-      (select max(v.date)::text from vouchers v where v.party_id = a.id and v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED','REJECTED')) as "lastSauda"
+      (select max(v.date)::text from vouchers v where v.party_id = a.id and ${await grp.inCos(ctx, 'v.company_id')} and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED','REJECTED')) as "lastSauda"
     from accounts a left join persons g on g.id = a.party_group_id and is_app_group(g)
     where a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' ${sc.party('a')}
       ${S(q.q).trim() ? sql`and (a.name ilike ${needle} or a.city ilike ${needle} or a.area ilike ${needle} or a.mobile ilike ${needle} or g.name ilike ${needle})` : sql``}
@@ -327,15 +331,16 @@ export async function customer(ctx: Ctx, id: number) {
   const p = m.get(id);
   const aging = BUCKETS.map(([lo, hi]) => r2(bills.filter((b) => Number(b.partyId) === id && N(b.pending) > 0.005 && N(b.ageDays) >= lo && N(b.ageDays) <= hi).reduce((s, b) => s + N(b.pending), 0)));
   const fy = await docs.loadFy(ctx);
+  const cos = await grp.inCos(ctx, 'company_id');
   const year = (await ctx.db.execute<Row>(sql`select
-      (select count(*)::int from vouchers where party_id = ${id} and company_id = ${ctx.companyId} and type = 'SALES_ORDER' and status not in ('CANCELLED','REJECTED') and date between ${fy.startDate} and ${fy.endDate}) as saudas,
-      (select coalesce(sum(total_qty), 0) from vouchers where party_id = ${id} and company_id = ${ctx.companyId} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as lifted,
-      (select coalesce(sum(net_amount), 0) from vouchers where party_id = ${id} and company_id = ${ctx.companyId} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as billed`)).rows[0];
+      (select count(*)::int from vouchers where party_id = ${id} and ${cos} and type = 'SALES_ORDER' and status not in ('CANCELLED','REJECTED') and date between ${fy.startDate} and ${fy.endDate}) as saudas,
+      (select coalesce(sum(total_qty), 0) from vouchers where party_id = ${id} and ${cos} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as lifted,
+      (select coalesce(sum(net_amount), 0) from vouchers where party_id = ${id} and ${cos} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as billed`)).rows[0];
   const most = (await ctx.db.execute<Row>(sql`select trim(coalesce(coalesce(nullif(l.brand, ''), b.name) || ' ', '') || coalesce(i.name, l.description, '')) as yarn, l.grade, sum(l.qty) as q
     from voucher_lines l join vouchers v on v.id = l.voucher_id left join items i on i.id = l.item_id left join brands b on b.id = i.brand_id
-    where v.party_id = ${id} and v.company_id = ${ctx.companyId} and v.type in ('SALE_BILL','SALES_ORDER') and v.status not in ('CANCELLED','REJECTED') and v.date between ${fy.startDate} and ${fy.endDate}
+    where v.party_id = ${id} and ${await grp.inCos(ctx, 'v.company_id')} and v.type in ('SALE_BILL','SALES_ORDER') and v.status not in ('CANCELLED','REJECTED') and v.date between ${fy.startDate} and ${fy.endDate}
     group by 1, 2 order by 3 desc limit 1`)).rows[0];
-  const last = (await ctx.db.execute<Row>(sql`select id, number, date::text as date from vouchers where party_id = ${id} and company_id = ${ctx.companyId} and type = 'SALES_ORDER'
+  const last = (await ctx.db.execute<Row>(sql`select id, number, date::text as date from vouchers where party_id = ${id} and ${cos} and type = 'SALES_ORDER'
     and status not in ('CANCELLED','REJECTED') order by date desc, id desc limit 1`)).rows[0];
   const kyc = (await ctx.db.execute<Row>(sql`select k.status, k.details, (select count(*)::int from portal_files f where f.account_id = ${id} or f.kyc_id = k.id) as files
     from portal_kyc k where k.account_id = ${id} order by k.id desc limit 1`)).rows[0];
@@ -382,7 +387,7 @@ export async function customerSaudas(ctx: Ctx, id: number) {
 export async function customerLedger(ctx: Ctx, id: number) {
   const ok = (await ctx.db.execute<Row>(sql`select 1 from accounts where id = ${id} and company_id = ${ctx.mcId} and kind = 'CUSTOMER'`)).rows.length;
   if (!ok) throw notFound('Party');
-  const l = await rep.ledger(ctx, id);
+  const l = await grp.ledger(ctx, id);
   const part = await portal.particulars(ctx.db, (l.entries as Row[]).map((e) => Number(e.voucherId)));
   const month = today().slice(0, 7);
   const thisMonth = (l.entries as Row[]).filter((e) => S(e.date).slice(0, 7) === month);
@@ -395,7 +400,7 @@ export async function customerLedger(ctx: Ctx, id: number) {
 
 /** Customer 360 › Bills: pending bills, oldest first */
 export async function customerBills(ctx: Ctx, id: number) {
-  const os = await rep.outstanding(ctx, 'receivable', { partyId: id });
+  const os = await grp.outstanding(ctx, { partyIds: [id] });
   const bills = (os.bills as Row[]).filter((b) => N(b.pending) > 0.005).sort((a, b) => S(a.date).localeCompare(S(b.date)))
     .map((b) => ({ id: Number(b.id), number: S(b.number), date: S(b.date), dueDate: (b.dueDate as string) || null, amount: N(b.net), pending: N(b.pending), ageDays: N(b.ageDays), overdueDays: N(b.overdueDays) }));
   return { total: r2(bills.reduce((s, b) => s + b.pending, 0)), bills };
@@ -406,7 +411,7 @@ export async function remind(ctx: Ctx, id: number, raw: unknown) {
   const b = z.object({ kind: z.enum(['statement', 'reminder']) }).parse(raw);
   const ok = (await ctx.db.execute<Row>(sql`select 1 from accounts where id = ${id} and company_id = ${ctx.mcId} and kind = 'CUSTOMER'`)).rows.length;
   if (!ok) throw notFound('Party');
-  const r = await share.shareOutstanding(ctx, { qs: `parties=${id}`, channel: 'whatsapp', title: b.kind === 'reminder' ? 'Payment reminder' : 'Statement' });
+  const r = await share.shareOutstanding(ctx, { qs: `parties=${id}&companies=${await coList(ctx)}`, channel: 'whatsapp', title: b.kind === 'reminder' ? 'Payment reminder' : 'Statement' });
   if (b.kind === 'reminder') {
     // a reminder is also a follow-up in Payment Followup (old PaymentFollowUpMst), so the office sees who was reminded
     await ctx.db.execute(sql`insert into payment_followups (company_id, entry_company_id, no, party_id, date, description, user_id, next_days, count_no, status, side, created_by_id)
@@ -416,6 +421,9 @@ export async function remind(ctx: Ctx, id: number, raw: unknown) {
   }
   return { ok: true, to: r.sent };
 }
+
+/** the statement on WhatsApp covers every company of the group (the outstanding print takes a company list) */
+const coList = async (ctx: Ctx) => (await grp.cosOf(ctx)).map((c) => c.id).join(',');
 
 /* ------------------------------------------------------------------ party groups */
 
@@ -451,10 +459,11 @@ export async function group(ctx: Ctx, id: number, q: { all?: string } = {}) {
   const limit = r2(firms.reduce((s, f) => s + f.creditLimit, 0));
   const balance = r2(firms.reduce((s, f) => s + f.balance, 0));
   const fy = await docs.loadFy(ctx);
+  const cos = await grp.inCos(ctx, 'company_id');
   const year = (await ctx.db.execute<Row>(sql`select
-      (select count(*)::int from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and company_id = ${ctx.companyId} and type = 'SALES_ORDER' and status not in ('CANCELLED','REJECTED') and date between ${fy.startDate} and ${fy.endDate}) as saudas,
-      (select coalesce(sum(total_qty), 0) from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and company_id = ${ctx.companyId} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as lifted,
-      (select coalesce(sum(net_amount), 0) from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and company_id = ${ctx.companyId} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as billed`)).rows[0];
+      (select count(*)::int from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and ${cos} and type = 'SALES_ORDER' and status not in ('CANCELLED','REJECTED') and date between ${fy.startDate} and ${fy.endDate}) as saudas,
+      (select coalesce(sum(total_qty), 0) from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and ${cos} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as lifted,
+      (select coalesce(sum(net_amount), 0) from vouchers where party_id in ${sql.raw('(' + [...ids].join(',') + ')')} and ${cos} and type = 'SALE_BILL' and status <> 'CANCELLED' and date between ${fy.startDate} and ${fy.endDate}) as billed`)).rows[0];
   return {
     id, name: S(g.name), phone: (g.phone as string) || null, place: S(g.city) || null,
     balance, overdue: r2(firms.reduce((s, f) => s + f.overdue, 0)), aging, creditLimit: limit, limitLeft: limit > 0 ? r2(limit - balance) : null,
@@ -468,7 +477,7 @@ export async function groupRemind(ctx: Ctx, id: number, raw: unknown) {
   const b = z.object({ kind: z.enum(['statement', 'reminder']) }).parse(raw);
   const g = (await ctx.db.execute<Row>(sql`select id from persons where id = ${id} and company_id = ${ctx.mcId} and role = 'PARTY_GROUP'`)).rows[0];
   if (!g) throw notFound('Party group');
-  const r = await share.shareOutstanding(ctx, { qs: `partyGroups=${id}`, channel: 'whatsapp', title: b.kind === 'reminder' ? 'Payment reminder' : 'Statement' });
+  const r = await share.shareOutstanding(ctx, { qs: `partyGroups=${id}&companies=${await coList(ctx)}`, channel: 'whatsapp', title: b.kind === 'reminder' ? 'Payment reminder' : 'Statement' });
   return { ok: true, to: r.sent };
 }
 
@@ -479,14 +488,14 @@ export async function collections(ctx: Ctx, q: { tab?: string; all?: string }) {
   const sc = await scope(ctx, q.all);
   const mine = sc.everything ? null : new Set((await ctx.db.execute<Row>(sql`select id from accounts a where a.company_id = ${ctx.mcId} ${sc.party('a')}`)).rows.map((r) => Number(r.id)));
   // a sales person's parties: theirs alone; many (or the whole company): the shared outstanding, filtered below
-  const os = mine && !mine.size ? { bills: [] as Row[] } : mine && mine.size <= SHARED_ABOVE ? await rep.outstanding(ctx, 'receivable', { partyIds: [...mine] }) : await rep.outstandingAsOn(ctx, 'receivable', today());
+  const os = mine && !mine.size ? { bills: [] as Row[] } : await grp.outstanding(ctx, mine && mine.size <= SHARED_ABOVE ? { partyIds: [...mine] } : {});
   const bills = (os.bills as Row[]).filter((b) => N(b.pending) > 0.005 && (!mine || mine.has(Number(b.partyId))));
   const t = today(), week = new Date(Date.parse(t) + 7 * 86_400_000).toISOString().slice(0, 10);
   const due = (b: Row) => S(b.dueDate).slice(0, 10);
   const overdueBills = bills.filter((b) => N(b.overdueDays) > 0);
   const weekBills = bills.filter((b) => N(b.overdueDays) === 0 && due(b) && due(b) >= t && due(b) <= week);
   const got = (await ctx.db.execute<Row>(sql`select coalesce(sum(v.net_amount), 0) as s from vouchers v join accounts a on a.id = v.party_id
-    where v.company_id = ${ctx.companyId} and v.type = 'RECEIPT' and v.status <> 'CANCELLED' and to_char(v.date, 'YYYY-MM') = ${t.slice(0, 7)} and a.kind = 'CUSTOMER' ${sc.party('a')}`)).rows[0];
+    where ${await grp.inCos(ctx, 'v.company_id')} and v.type = 'RECEIPT' and v.status <> 'CANCELLED' and to_char(v.date, 'YYYY-MM') = ${t.slice(0, 7)} and a.kind = 'CUSTOMER' ${sc.party('a')}`)).rows[0];
   const promises = (await ctx.db.execute<Row>(sql`select f.party_id as "partyId", f.date::text as date, f.next_date::text as "nextDate", f.description, a.name, a.mobile,
       f.promised_amount as "promisedAmount",
       (select coalesce(sum(v.net_amount), 0) from vouchers v where v.party_id = f.party_id and v.type = 'RECEIPT' and v.status <> 'CANCELLED' and v.date >= f.date) as "paidSince"

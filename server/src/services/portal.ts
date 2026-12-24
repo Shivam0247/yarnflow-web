@@ -468,7 +468,7 @@ export async function ensureAppOrderBook(db: Tx, companyId: number) {
 }
 
 /** the company an app order goes to: where the party last ordered or was billed, else the group's main company */
-async function orderCompany(db: Tx, acc: PortalAccount) {
+export async function orderCompany(db: Tx, acc: Pick<PortalAccount, "id" | "mcId">) {
   const cos = await companiesOf(db, acc.mcId);
   const last = (await db.execute<{ c: number }>(sql`select company_id as c from vouchers where party_id = ${acc.id} and type in ('SALES_ORDER','SALE_BILL')
     order by date desc, id desc limit 1`)).rows[0];

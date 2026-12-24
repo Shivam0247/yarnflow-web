@@ -1,7 +1,9 @@
 /**
  * Who is signed in, kept on the phone between launches.
  *  Customer app: the mobile number, its firms (one mobile can own several), and the firm being looked at.
- *  Sales app: the staff user, and the company (and its current financial year) the figures are for.
+ *  Sales app: the staff user, and the group of companies they work in. The app shows a group's companies together
+ *  (the server adds them up), so there is no company to choose; requests carry the group's main company (and its
+ *  current financial year). A user of several groups picks one.
  * Every request carries this sign-in (lib/api setAuth); a 401 from the server signs out.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -32,6 +34,26 @@ type Ctx = {
 };
 const SessionCtx = createContext<Ctx | null>(null);
 const KEY = VARIANT === 'sales' ? 'yf.sales.session' : 'yf.customer.session';
+
+/** the groups of companies a user works in: a main company and its branches, named by the main company */
+export function groupsOf(u: StaffUser) {
+  const m = new Map<number, { mcId: number; name: string; homeId: number; count: number }>();
+  for (const c of u.companies) {
+    const mc = c.masterCompanyId ?? c.id;
+    const g = m.get(mc) ?? { mcId: mc, name: c.name, homeId: c.id, count: 0 };
+    g.count += 1;
+    if (c.id === mc) { g.name = c.name; g.homeId = c.id; }
+    m.set(mc, g);
+  }
+  return [...m.values()];
+}
+/** the company the requests carry for the group of this company (its main company, when the user has it) */
+const homeOf = (u: StaffUser, companyId: number | null | undefined) => {
+  const gs = groupsOf(u);
+  const co = u.companies.find((c) => c.id === companyId);
+  const g = co ? gs.find((x) => x.mcId === (co.masterCompanyId ?? co.id)) : gs.length === 1 ? gs[0] : undefined;
+  return g ? g.homeId : null;
+};
 
 /** the financial year a company's figures are in today (else its latest) */
 const fyOf = (c: Company | undefined) => {
@@ -87,7 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setReady(true);
           try {
             const user = await get<StaffUser>('/auth/me');
-            const companyId = user.companies.some((c) => c.id === saved.companyId) ? saved.companyId : null;
+            const companyId = homeOf(user, saved.companyId);
             const next = { ...saved, user, companyId, fyId: companyId ? fyOf(user.companies.find((c) => c.id === companyId)) : null };
             apply(null, next);
             await setJson(KEY, next);
@@ -116,9 +138,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [customer, apply]);
 
   const signInSales = useCallback(async (token: string, user: StaffUser) => {
-    // one company: straight in; several: the user picks
-    const only = user.companies.length === 1 ? user.companies[0] : undefined;
-    const s = { token, user, companyId: only?.id ?? null, fyId: fyOf(only) };
+    // one group of companies (the usual): straight in; several groups: the user picks one
+    const home = homeOf(user, null);
+    const s = { token, user, companyId: home, fyId: fyOf(user.companies.find((c) => c.id === home)) };
     apply(null, s);
     await setJson(KEY, s);
     void registerForPush();
@@ -126,7 +148,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const selectCompany = useCallback(async (id: number) => {
     if (!sales) return;
-    const s = { ...sales, companyId: id, fyId: fyOf(sales.user.companies.find((c) => c.id === id)) };
+    const home = homeOf(sales.user, id) ?? id;
+    const s = { ...sales, companyId: home, fyId: fyOf(sales.user.companies.find((c) => c.id === home)) };
     apply(null, s);
     await setJson(KEY, s);
   }, [sales, apply]);

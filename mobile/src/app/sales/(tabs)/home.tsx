@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { basket } from '@/lib/basket';
-import { dm, greeting, initials, kg, lakhs, num, plural } from '@/lib/format';
+import { dateLong, dm, greeting, initials, kg, lakhs, num, plural, todayIso } from '@/lib/format';
 import { setPendingCount } from '@/lib/pending';
 import { useSession } from '@/lib/session';
 import type { SalesHome } from '@/lib/types';
@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 import { t } from '@/lib/i18n';
 
-function Header({ name, company, count }: { name: string; company: string; count: number }) {
+function Header({ name, count }: { name: string; count: number }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
   return (
@@ -26,7 +26,7 @@ function Header({ name, company, count }: { name: string; company: string; count
         <Logo size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt size={15} w={600} numberOfLines={1}>{greeting()}, {name}</Txt>
-          <Txt size={12} color="t3" numberOfLines={1}>{t('Sales')} · {company}</Txt>
+          <Txt size={12} color="t3" numberOfLines={1}>{t('Sales')} · {dateLong(todayIso())}</Txt>
         </View>
       </Pressable>
       <IconButton name="bell" label={count ? `Notifications, ${count} new` : 'Notifications'} dot={count > 0} onPress={() => router.navigate('/sales/approvals')} />
@@ -35,7 +35,7 @@ function Header({ name, company, count }: { name: string; company: string; count
 }
 
 export default function SalesHomeScreen() {
-  const { sales, company } = useSession();
+  const { sales } = useSession();
   const { data, error, loading, refreshing, reload } = useApi<SalesHome>('/sales-app/home');
   const due = useApi<{ rows: FollowUp[] }>('/sales-app/followups/due');
   const visits = useApi<{ rows: unknown[] }>('/sales-app/visits');
@@ -43,7 +43,7 @@ export default function SalesHomeScreen() {
   const first = (data?.personName || data?.userName || sales?.user.name || '').split(' ')[0];
 
   return (
-    <Page header={<Header name={first} company={data?.companyName ?? company?.name ?? ''} count={data?.approvals.count ?? 0} />} refreshing={refreshing} onRefresh={() => { reload(); due.reload(); visits.reload(); }}>
+    <Page header={<Header name={first} count={data?.approvals.count ?? 0} />} refreshing={refreshing} onRefresh={() => { reload(); due.reload(); visits.reload(); }}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
         <>
           <Card filled>
@@ -114,7 +114,7 @@ export default function SalesHomeScreen() {
           </View>
 
           <Button title={t('Book a sauda')} icon="plus" onPress={() => { basket.clear(); router.push('/sales/book'); }} />
-          {!data.mine && <Txt size={12} color="t3" center>{t(data.personName ? 'Showing the whole company' : 'Showing the whole company (your user is not linked to a sales person)')}</Txt>}
+          {!data.mine && <Txt size={12} color="t3" center>{t(data.personName ? 'Showing all customers' : 'Showing all customers (your user is not linked to a sales person)')}</Txt>}
         </>
       ) : null}
     </Page>

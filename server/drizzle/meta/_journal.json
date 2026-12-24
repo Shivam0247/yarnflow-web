@@ -393,6 +393,13 @@
       "when": 1798830008000,
       "tag": "0055_sales_followups_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798916408000,
+      "tag": "0056_sales_targets_group",
+      "breakpoints": true
     }
   ]
 }

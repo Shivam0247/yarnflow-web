@@ -1,11 +1,11 @@
-/** Sales app · Profile: who I am, switch company, sign out */
+/** Sales app · Profile: who I am, language, app lock, sign out (a user of several company groups: switch group) */
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLockSetting } from '@/lib/appLock';
 import { initials } from '@/lib/format';
-import { useSession } from '@/lib/session';
+import { groupsOf, useSession } from '@/lib/session';
 import { Icon } from '@/ui/Icon';
 import { Card, Initials, KV, Row, Txt } from '@/ui/kit';
 import { BackHeader, ConfirmSheet, Notice, Page } from '@/ui/layout';
@@ -13,11 +13,12 @@ import { t } from '@/lib/i18n';
 import { LangSwitch } from '@/ui/LangSwitch';
 
 export default function Profile() {
-  const { sales, company, signOut } = useSession();
+  const { sales, signOut } = useSession();
   const [out, setOut] = useState(false);
   const lock = useLockSetting();
   if (!sales) return null;
   const u = sales.user;
+  const groups = groupsOf(u);
   return (
     <Page header={<BackHeader title={t('Profile')} />}>
       <Card>
@@ -27,13 +28,12 @@ export default function Profile() {
         </View>
         <View>
           <KV k="Role" v={u.role.charAt(0) + u.role.slice(1).toLowerCase()} />
-          <KV k="Company" v={company?.name ?? '—'} />
         </View>
       </Card>
       <View>
-        {u.companies.length > 1 && (
+        {groups.length > 1 && (
           <Row onPress={() => router.push('/sales/company')}>
-            <Initials icon="building" /><View style={{ flex: 1 }}><Txt w={500}>{t('Switch company')}</Txt><Txt size={12} color="t3">{t('{n} companies', { n: u.companies.length })}</Txt></View><Icon name="right" size={18} />
+            <Initials icon="building" /><View style={{ flex: 1 }}><Txt w={500}>{t('Switch company')}</Txt><Txt size={12} color="t3">{t('{n} companies', { n: groups.length })}</Txt></View><Icon name="right" size={18} />
           </Row>
         )}
         {lock.shown ? (

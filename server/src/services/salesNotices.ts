@@ -1,6 +1,6 @@
 /**
  * Sales app · the morning summary: once a day at 9 AM (IST), each staff user with the Sales app hears, over every
- * company they work in, what waits for them today — orders to approve, payment follow-ups due (and what was promised),
+ * company of the group they work in, what waits for them today — orders to approve, payment follow-ups due (and what was promised),
  * what is overdue from their parties, and what they booked yesterday. Users with nothing waiting are not told.
  *
  * The day is claimed before anything is sent, so a restart or a second server never sends it twice.
@@ -11,7 +11,7 @@ import { periodOf, type Ctx } from './context.js';
 import { notify } from './push.js';
 import { rightsOf } from './rights.js';
 import { dueFollowups } from './salesFollow.js';
-import * as rep from './reports.js';
+import * as group from './salesGroup.js';
 import { scope } from './salesScreens.js';
 
 type Row = Record<string, unknown>;
@@ -28,36 +28,34 @@ export async function summaryOf(db: Tx, userId: number) {
   if (!u) return null;
   const t = istNow().toISOString().slice(0, 10);
   const y = new Date(Date.parse(t + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
-  const cos = (await db.execute<Row>(sql`select c.id, coalesce(c.master_company_id, c.id) as "mcId", f.id as "fyId", f.start_date::text as start
+  // one pass per group the user works in (the Sales app shows a group's companies together)
+  const cos = (await db.execute<Row>(sql`select distinct on (coalesce(c.master_company_id, c.id)) c.id, coalesce(c.master_company_id, c.id) as "mcId", f.id as "fyId", f.start_date::text as start
     from user_companies uc join companies c on c.id = uc.company_id
     join lateral (select id, start_date from financial_years where company_id = c.id order by (start_date <= ${t} and end_date >= ${t}) desc, start_date desc limit 1) f on true
-    where uc.user_id = ${userId} order by c.id`)).rows;
+    where uc.user_id = ${userId} order by coalesce(c.master_company_id, c.id), (c.id = coalesce(c.master_company_id, c.id)) desc, c.id`)).rows;
   let approve = 0, due = 0, promised = 0, overdue = 0, booked = 0;
-  const seenMc = new Set<number>();
   for (const c of cos) {
     const ctx: Ctx = { db, userId, role: u.role as Ctx['role'], companyId: Number(c.id), fyId: Number(c.fyId), mcId: Number(c.mcId), period: periodOf(S(c.start)) };
     const sc = await scope(ctx);
-    // approvers see every order waiting in the company (Sales Order Apporval, form 87); a sales person their parties'
+    const inCos = await group.inCos(ctx, 'v.company_id');
+    // approvers see every order waiting (Sales Order Apporval, form 87); a sales person their parties'
     const canApprove = ctx.role === 'ADMIN' || String((await rightsOf(db, userId))?.[87] ?? '').includes('S');
     const o = (await db.execute<Row>(sql`select count(*)::int as n from vouchers v join accounts a on a.id = v.party_id
-      where v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' and v.status = 'PENDING_APPROVAL' and not (coalesce(v.extra, '{}'::jsonb) ? 'counterRate')
+      where ${inCos} and v.type = 'SALES_ORDER' and v.status = 'PENDING_APPROVAL' and not (coalesce(v.extra, '{}'::jsonb) ? 'counterRate')
         ${canApprove ? sql`` : sc.order('v', 'a')}`)).rows[0];
     const k = (await db.execute<Row>(sql`select coalesce(sum(v.total_qty), 0) as q from vouchers v join accounts a on a.id = v.party_id
-      where v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER' and v.date = ${y} and v.status not in ('CANCELLED','REJECTED') ${sc.order('v', 'a')}`)).rows[0];
+      where ${inCos} and v.type = 'SALES_ORDER' and v.date = ${y} and v.status not in ('CANCELLED','REJECTED') ${sc.order('v', 'a')}`)).rows[0];
     approve += N(o.n);
     booked += N(k.q);
-    // overdue from this user's parties (all parties for a user who sees the whole company)
+    // overdue from this user's parties (all parties for a user who sees everything), over the group's companies
     const mine = sc.everything ? null : (await db.execute<Row>(sql`select id from accounts a where a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' ${sc.party('a')}`)).rows.map((r) => Number(r.id));
     if (!mine || mine.length) {
-      const os = await rep.outstanding(ctx, 'receivable', mine ? { partyIds: mine } : {});
+      const os = await group.outstanding(ctx, mine ? { partyIds: mine } : {});
       overdue += (os.bills as Row[]).reduce((t, b) => t + (N(b.pending) > 0.005 && N(b.overdueDays) > 0 ? N(b.pending) : 0), 0);
     }
-    // follow-ups are kept for the group (master company): counted once per group
-    if (!seenMc.has(ctx.mcId)) {
-      seenMc.add(ctx.mcId);
-      const f = await dueFollowups(ctx);
-      due += f.count; promised += f.promised;
-    }
+    // follow-ups are kept for the group (master company)
+    const f = await dueFollowups(ctx);
+    due += f.count; promised += f.promised;
   }
   if (!approve && !due && overdue < 1 && booked < 1) return null;
   const parts = [
