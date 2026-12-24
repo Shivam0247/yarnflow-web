@@ -702,3 +702,27 @@ describe('Sales app follow-ups, visits, summary', () => {
     expect((await w.api.ok(w.api.post(`/sales-app/review/${o.id}/decide`, { action: 'approve', quick: true }))).status).toBe('OPEN');
   });
 });
+
+describe('Customer app notices in the customer\'s language', () => {
+  it('sends a payment notice in Gujarati to a mobile that chose Gujarati, in English to one that did not', async () => {
+    const { customerNotices } = await import('../src/services/push.js');
+    await w.db.execute(sql`insert into push_tokens (token, app, mobile) values (${'ExponentPushToken[gu-' + MOBILE + ']'}, 'customer', ${MOBILE}) on conflict do nothing`);
+    await w.db.execute(sql`insert into portal_prefs (account_id, mobile, prefs) values (${w.customer.id}, ${MOBILE}, ${JSON.stringify({ language: 'ગુજરાતી' })}::jsonb)
+      on conflict (account_id, mobile) do update set prefs = excluded.prefs, updated_at = now()`);
+    await w.db.execute(sql`update app_notice_state set since = now() - interval '1 second' where id = 1`);
+    const rc = await w.api.ok(w.api.post('/vouchers/receipts', { date: today, partyId: w.customer.id, bankAccountId: w.bank.id, mode: 'NEFT', instrumentNo: 'UTR-GU' + Date.now(), amount: 321, allocations: [] }));
+    process.env.PUSH_SENDER = 'log';
+    try { await customerNotices(w.db as never); } finally { process.env.PUSH_SENDER = 'off'; }
+    let title = '';
+    {
+      title = String((await w.db.execute<{ title: string }>(sql`select title from push_log where token = ${'ExponentPushToken[gu-' + MOBILE + ']'} and data->>'kind' = 'ledger' order by id desc limit 1`)).rows[0]?.title ?? '');
+    }
+    expect(title).toContain('ચુકવણી મળી');
+    expect((await w.db.execute(sql`select 1 from app_notices where voucher_id = ${rc.id} and kind = 'payment'`)).rows.length).toBe(1);
+    await w.db.execute(sql`delete from push_tokens where token = ${'ExponentPushToken[gu-' + MOBILE + ']'}`);
+    await w.db.execute(sql`update portal_prefs set prefs = prefs - 'language' where account_id = ${w.customer.id} and mobile = ${MOBILE}`);
+    const { text } = await import('../src/services/pushText.js');
+    expect(text('payment', 'hi', { amount: '321', no: 'R1', date: '24-12' }).title).toBe('भुगतान मिला · ₹ 321');
+    expect(text('payment', 'en', { amount: '321', no: 'R1', date: '24-12' }).body).toBe('Thank you. Receipt R1 of 24-12 is in your ledger.');
+  });
+});

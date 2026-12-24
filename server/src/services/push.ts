@@ -11,6 +11,7 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/index.js';
+import { langOfPref, text, word, type Lang } from './pushText.js';
 
 type Row = Record<string, unknown>;
 const S = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -62,10 +63,33 @@ async function tokensFor(db: Tx, t: PushTarget) {
   return rows.map((r) => r.token);
 }
 
+/**
+ * Customer app notices in each phone's language: the mobiles are grouped by the language their user chose in the app
+ * (their latest saved preference), and each group gets the notice built for its language.
+ */
+export type LocalMsg = (lang: Lang) => PushMsg;
+export async function notifyCustomers(db: Tx, mobiles: string[], build: LocalMsg) {
+  const ms = [...new Set(mobiles.map((m) => String(m).replace(/\D/g, '').slice(-10)).filter((m) => m.length === 10))];
+  if (!ms.length) return { sent: 0 };
+  const rows = (await db.execute<Row>(sql`select distinct on (mobile) mobile, prefs->>'language' as lang from portal_prefs
+    where mobile in ${sql.raw('(' + ms.map((m) => `'${m}'`).join(',') + ')')} order by mobile, updated_at desc`).catch(() => ({ rows: [] as Row[] }))).rows;
+  const langOf = new Map(rows.map((r) => [S(r.mobile), langOfPref(r.lang)]));
+  const groups = new Map<Lang, string[]>();
+  for (const m of ms) { const l = langOf.get(m) ?? 'en'; groups.set(l, [...(groups.get(l) ?? []), m]); }
+  let sent = 0;
+  for (const [l, g] of groups) sent += (await notify(db, { mobiles: g }, build(l))).sent;
+  return { sent };
+}
+
 /** send now (in the background: a slow push service never holds up a save) */
 export async function notify(db: Tx, target: PushTarget, msg: PushMsg) {
   const tokens = await tokensFor(db, target).catch(() => [] as string[]);
   if (!tokens.length || process.env.PUSH_SENDER === 'off') return { sent: 0 };
+  // PUSH_SENDER=log (test servers): written to push_log as it would be sent, nothing leaves the server
+  if (process.env.PUSH_SENDER === 'log') {
+    for (const t of tokens) await db.execute(sql`insert into push_log (token, title, body, data, status) values (${t}, ${msg.title.slice(0, 200)}, ${msg.body}, ${JSON.stringify(msg.data ?? {})}::jsonb, 'LOGGED')`).catch(() => null);
+    return { sent: tokens.length };
+  }
   void deliver(db, tokens, msg);
   return { sent: tokens.length };
 }
@@ -114,9 +138,8 @@ export async function orderDecided(db: Tx, voucherId: number, decision: 'APPROVE
   const mobiles = await customerMobiles(db, Number(v.partyId));
   if (!mobiles.length) return;
   const qty = Number(v.qty ?? 0).toLocaleString('en-IN');
-  await notify(db, { mobiles }, decision === 'APPROVED'
-    ? { title: 'Order approved', body: `Your order ${String(v.number)} (${qty} kg) is approved. We will tell you when it is dispatched.`, data: { kind: 'order', id: voucherId, partyId: Number(v.partyId) } }
-    : { title: 'Order not approved', body: `Your order ${String(v.number)} was not approved${reason ? ': ' + reason : ''}. Please call us for help.`, data: { kind: 'order', id: voucherId, partyId: Number(v.partyId) } });
+  const data = { kind: 'order', id: voucherId, partyId: Number(v.partyId) };
+  await notifyCustomers(db, mobiles, (l) => ({ ...(decision === 'APPROVED' ? text('orderApproved', l, { no: S(v.number), qty }) : text('orderRejected', l, { no: S(v.number), reason: reason ? ': ' + reason : '' })), data }));
 }
 
 /** today's Daily Rate List was published: every customer of the group with the app hears of it */
@@ -125,7 +148,7 @@ export async function ratesPublished(db: Tx, mcId: number, count: number) {
     select 1 from accounts a where a.company_id = ${mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE'
       and (firm_mobiles(a.mobile, a.phone, a.extra) @> array[pt.mobile]::text[] or a.party_group_id in (select g.id from persons g where g.role = 'PARTY_GROUP' and mobiles_of(g.phone) @> array[pt.mobile]::text[] and is_app_group(g))))`)).rows;
   if (!rows.length) return { sent: 0 };
-  return notify(db, { mobiles: rows.map((r) => r.mobile) }, { title: 'Today’s rates are out', body: `${count} rates updated. Tap to see today’s rates and book your order.`, data: { kind: 'rates' } });
+  return notifyCustomers(db, rows.map((r) => r.mobile), (l) => ({ ...text('ratesOut', l, { n: count }), data: { kind: 'rates' } }));
 }
 
 const inr = (n: unknown) => Number(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
@@ -146,7 +169,7 @@ export async function customerNotices(db: Tx) {
   const st = (await db.execute<Row>(sql`select since, overdue_day::text as "overdueDay" from app_notice_state where id = 1`)).rows[0];
   let told = 0;
   const once = async (id: number, kind: string) => (await db.execute(sql`insert into app_notices (voucher_id, kind) values (${id}, ${kind}) on conflict do nothing`)).rowCount === 1;
-  const tell = async (partyId: number, msg: PushMsg) => { const m = await customerMobiles(db, partyId); if (m.length) told += (await notify(db, { mobiles: m }, msg)).sent; };
+  const tell = async (partyId: number, build: LocalMsg) => { const m = await customerMobiles(db, partyId); if (m.length) told += (await notifyCustomers(db, m, build)).sent; };
 
   // sale bills, and e-way bills added later (the dispatch)
   const bills = (await db.execute<Row>(sql`
@@ -162,14 +185,14 @@ export async function customerNotices(db: Tx) {
   for (const b of bills) {
     const id = Number(b.id), data = { kind: 'bill', id, partyId: Number(b.partyId) };
     const what = `${S(b.yarn)} · ${kgs(b.qty)}`;
-    const via = [b.vehicleNo ? 'vehicle ' + S(b.vehicleNo) : '', b.transporter ? S(b.transporter) : ''].filter(Boolean).join(' · ');
+    const via = (l: Lang) => { const v = [b.vehicleNo ? word('vehicle', l, { no: S(b.vehicleNo) }) : '', b.transporter ? S(b.transporter) : ''].filter(Boolean).join(' · '); return v ? ' · ' + v : ''; };
     if (b.ewbNo) {
       if (!(await once(id, 'dispatch'))) continue;
       await once(id, 'bill');
-      await tell(Number(b.partyId), { title: b.billTold ? `Dispatched: ${S(b.number)}` : `Bill ${S(b.number)} · dispatched`,
-        body: `${what}${b.billTold ? '' : ` · ₹ ${inr(b.amount)}`}. E-way bill ${S(b.ewbNo)}${via ? ' · ' + via : ''}.`, data });
+      await tell(Number(b.partyId), (l) => ({ ...(b.billTold ? text('dispatched', l, { no: S(b.number), what, ewb: S(b.ewbNo), via: via(l) })
+        : text('billDispatched', l, { no: S(b.number), what, amount: inr(b.amount), ewb: S(b.ewbNo), via: via(l) })), data }));
     } else if (!b.billTold && (await once(id, 'bill'))) {
-      await tell(Number(b.partyId), { title: `Bill ${S(b.number)} · ₹ ${inr(b.amount)}`, body: `${what}${b.dueDate ? ` · due ${dm(b.dueDate)}` : ''}. We will tell you when it is dispatched.`, data });
+      await tell(Number(b.partyId), (l) => ({ ...text('bill', l, { no: S(b.number), amount: inr(b.amount), what, due: b.dueDate ? word('due', l, { date: dm(b.dueDate) }) : '' }), data }));
     }
   }
 
@@ -182,7 +205,7 @@ export async function customerNotices(db: Tx) {
     order by v.id limit 200`)).rows;
   for (const p of pays) {
     if (!(await once(Number(p.id), 'payment'))) continue;
-    await tell(Number(p.partyId), { title: `Payment received · ₹ ${inr(Number(p.amount) || Number(p.net))}`, body: `Thank you. Receipt ${S(p.number)} of ${dm(p.date)} is in your ledger.`, data: { kind: 'ledger', partyId: Number(p.partyId) } });
+    await tell(Number(p.partyId), (l) => ({ ...text('payment', l, { amount: inr(Number(p.amount) || Number(p.net)), no: S(p.number), date: dm(p.date) }), data: { kind: 'ledger', partyId: Number(p.partyId) } }));
   }
 
   // once a day after 10 AM (India): bills that fell due yesterday, one message per firm
@@ -200,7 +223,9 @@ export async function customerNotices(db: Tx) {
     for (const d of due) {
       if (!(await once(Number(d.firstId), 'due:' + day))) continue;
       const n = Number(d.n);
-      await tell(Number(d.partyId), { title: n === 1 ? `Bill ${S(d.nos)} is due` : `${n} bills are due`, body: `${n === 1 ? '' : S(d.nos) + ' · '}₹ ${inr(d.amount)} was due on ${dm(new Date(Date.parse(day) - 864e5).toISOString())}. Please arrange the payment. Thank you.`, data: { kind: 'outstanding', partyId: Number(d.partyId) } });
+      const was = dm(new Date(Date.parse(day) - 864e5).toISOString());
+      await tell(Number(d.partyId), (l) => ({ ...(n === 1 ? text('billDue', l, { nos: S(d.nos), amount: inr(d.amount), date: was }) : text('billsDue', l, { n, nos: S(d.nos), amount: inr(d.amount), date: was })),
+        data: { kind: 'outstanding', partyId: Number(d.partyId) } }));
     }
   }
   return { told };

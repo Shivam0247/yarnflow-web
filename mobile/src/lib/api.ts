@@ -4,6 +4,7 @@
  */
 import { API_URL } from './config';
 import { markOnline } from './offline';
+import { t } from './i18n';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public details?: unknown) { super(message); }
@@ -45,7 +46,7 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path
   } catch (e) {
     if (opts.signal?.aborted) throw e;
     markOnline(false);
-    throw new ApiError(0, ctl.signal.aborted ? 'The server is taking too long. Please try again.' : 'No internet connection. Please check your network and try again.');
+    throw new ApiError(0, t(ctl.signal.aborted ? 'The server is taking too long. Please try again.' : 'No internet connection. Please check your network and try again.'));
   } finally {
     clearTimeout(timer);
   }
@@ -56,7 +57,9 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path
   if (!res.ok) {
     const err = (data as { error?: { code?: string; message?: string; details?: unknown; fields?: { message: string }[] } } | null)?.error;
     // validation: the field's own message reads better than "lines.0.qty: …"
-    const msg = err?.fields?.[0]?.message || err?.message || (res.status >= 500 ? 'Something went wrong on the server. Please try again.' : `Request failed (${res.status})`);
+    // in the chosen language when the dictionary has the sentence (a CODE: message is read by the app, as sent)
+    const raw = err?.fields?.[0]?.message || err?.message || (res.status >= 500 ? 'Something went wrong on the server. Please try again.' : `Request failed (${res.status})`);
+    const msg = /^[A-Z_]+:/.test(raw) ? raw : t(raw);
     if (res.status === 401 && auth.token) onUnauthorized?.();
     else if (res.status === 403 && auth.token && err?.code && SIGN_OUT_CODES.includes(err.code)) onUnauthorized?.(msg);
     throw new ApiError(res.status, msg, err?.code, err?.details);

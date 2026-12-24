@@ -13,7 +13,8 @@ import * as catalog from './catalog.js';
 import type { Ctx } from './context.js';
 import * as docs from './documents.js';
 import * as portal from './portal.js';
-import { customerMobiles, notify } from './push.js';
+import { customerMobiles, notify, notifyCustomers, type LocalMsg } from './push.js';
+import { text } from './pushText.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
 import { rightsOf } from './rights.js';
@@ -228,7 +229,7 @@ export async function decide(ctx: Ctx, id: number, raw: unknown) {
     await ctx.db.execute(sql`update vouchers set extra = coalesce(extra, '{}'::jsonb) || ${JSON.stringify({ counterRate: b.rate.toFixed(2), counterBy: String(ctx.userId), counterAt: new Date().toISOString() })}::jsonb,
       updated_by_id = ${ctx.userId}, updated_at = now() where id = ${id}`);
     await ctx.db.execute(sql`insert into approval_logs (voucher_id, action, reason, user_id) values (${id}, 'COUNTERED', ${`₹ ${b.rate.toFixed(2)}/kg`}, ${ctx.userId})`);
-    const told = await tellCustomer(ctx, card.partyId, { title: 'New rate for your sauda', body: `${card.number}: sales can book it at ₹ ${b.rate.toFixed(2)}/kg. Open the app to accept or decline.`, data: { kind: 'order', id } });
+    const told = await tellCustomer(ctx, card.partyId, (l) => ({ ...text('counterRate', l, { no: card.number, rate: b.rate!.toFixed(2) }), data: { kind: 'order', id } }));
     return { id, status: 'PENDING_APPROVAL', action: 'counter', number: card.number, rate: b.rate, by: me, at: new Date().toISOString(), notified: told, ...(await nextOf(ctx, id)) };
   }
   await docs.docAction(ctx, TYPES.SALES_ORDER, id, b.action, b.reason);
@@ -251,10 +252,10 @@ async function hasApp(ctx: Ctx, partyId: number) {
   const r = (await ctx.db.execute<Row>(sql`select 1 from push_tokens where app = 'customer' and mobile in (${sql.join(mobiles.map((m) => sql`${m}`), sql`, `)}) limit 1`)).rows;
   return r.length > 0;
 }
-async function tellCustomer(ctx: Ctx, partyId: number, msg: { title: string; body: string; data: Record<string, unknown> }) {
+async function tellCustomer(ctx: Ctx, partyId: number, build: LocalMsg) {
   const mobiles = await customerMobiles(ctx.db, partyId);
   const app = await hasApp(ctx, partyId);
-  if (mobiles.length) await notify(ctx.db, { mobiles }, msg).catch(() => null);
+  if (mobiles.length) await notifyCustomers(ctx.db, mobiles, build).catch(() => null);
   return { app, whatsapp: false };
 }
 /** the next order waiting for this user, for "Next approval · n left" */

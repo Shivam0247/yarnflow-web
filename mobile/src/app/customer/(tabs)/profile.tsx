@@ -12,6 +12,7 @@ import { ChoiceSheet, IB, T } from '@/ui/d';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Txt } from '@/ui/kit';
 import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
+import { LANGS, setLang, t, useLang, type Lang } from '@/lib/i18n';
 
 export type Prefs = { alerts: boolean; language: string; savedYarns: { itemId: number; brandId?: number | null; grade: string | null }[] };
 type Profile = {
@@ -30,12 +31,12 @@ function Li({ icon, label, value, onPress, right, hot, last }: { icon: IconName;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
       <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={16} color={hot ? red : c.t2} /></View>
-      <Txt w={hot ? 500 : 400} style={{ flex: 1, color: hot ? red : c.t1 }}>{label}</Txt>
-      {right ?? (value ? <Txt size={13} color="t3">{value}</Txt> : null)}
+      <Txt w={hot ? 500 : 400} style={{ flex: 1, color: hot ? red : c.t1 }}>{t(label)}</Txt>
+      {right ?? (value ? <Txt size={13} color="t3">{t(value)}</Txt> : null)}
     </Pressable>
   );
 }
-const SecH = ({ t }: { t: string }) => <Txt size={11} lh={16} w={600} color="t3" style={{ letterSpacing: 0.66, paddingHorizontal: 2 }}>{t}</Txt>;
+const SecH = ({ title }: { title: string }) => <Txt size={11} lh={16} w={600} color="t3" style={{ letterSpacing: 0.66, paddingHorizontal: 2 }}>{t(title)}</Txt>;
 
 export default function ProfileTab() {
   const { c } = useTheme();
@@ -52,12 +53,15 @@ export default function ProfileTab() {
     const next = !on;
     setAlerts(next); setMsg(null);
     try { await put(`/portal/prefs${qs({ accountId: account.id })}`, { alerts: next }); }
-    catch (e) { setAlerts(!next); setMsg(e instanceof ApiError ? e.message : 'Could not save. Please try again.'); }
+    catch (e) { setAlerts(!next); setMsg(e instanceof ApiError ? e.message : t('Could not save. Please try again.')); }
   };
+  // the language of this phone (the tabs save it with the firm's preferences, for its notifications)
+  const lang = useLang();
+  const pickLang = (k: Lang) => { void setLang(k); };
   const helpItems = p ? [
-    ...(p.office.phone ? [{ key: 'call', label: `Call ${p.office.name}`, sub: mobile(p.office.phone) }] : []),
-    ...(p.office.whatsapp ? [{ key: 'wa', label: 'WhatsApp the office', sub: mobile(p.office.whatsapp) }] : []),
-    ...(p.office.email ? [{ key: 'mail', label: 'Email the office', sub: p.office.email }] : [])
+    ...(p.office.phone ? [{ key: 'call', label: t('Call {name}', { name: p.office.name }), sub: mobile(p.office.phone) }] : []),
+    ...(p.office.whatsapp ? [{ key: 'wa', label: t('WhatsApp the office'), sub: mobile(p.office.whatsapp) }] : []),
+    ...(p.office.email ? [{ key: 'mail', label: t('Email the office'), sub: p.office.email }] : [])
   ] : [];
 
   return (
@@ -71,25 +75,25 @@ export default function ProfileTab() {
               <Txt size={13} color="t3" numberOfLines={1}>{[p.contactPerson, `+91 ${mobile(customer?.mobile ?? p.signedInWith)}`].filter(Boolean).join(' · ')}</Txt>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
                 {p.code ? <T tone="gray" label={p.code} /> : null}
-                <T tone={p.kycVerified ? 'green' : 'orange'} label={p.kycVerified ? 'KYC verified' : 'KYC pending'} />
+                <T tone={p.kycVerified ? 'green' : 'orange'} label={t(p.kycVerified ? 'KYC verified' : 'KYC pending')} />
               </View>
             </View>
           </View>
 
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 8 }}>
-            {[['Credit limit', p.creditLimit ? `${rupees(p.creditLimit)}${p.creditDays ? ` · ${p.creditDays} days` : ''}` : '—'], ['GSTIN', p.gstin ?? '—'], ['Broker', p.broker ?? '—'], ['Group', p.groupPath ?? p.groupName ?? '—']].map(([k, v]) => (
-              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 22 }}><Txt color="t3">{k}</Txt><Txt num style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
+            {[['Credit limit', p.creditLimit ? `${rupees(p.creditLimit)}${p.creditDays ? ` · ${t('{n} days', { n: p.creditDays })}` : ''}` : '—'], ['GSTIN', p.gstin ?? '—'], ['Broker', p.broker ?? '—'], ['Group', p.groupPath ?? p.groupName ?? '—']].map(([k, v]) => (
+              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 22 }}><Txt color="t3">{t(k)}</Txt><Txt num style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
             ))}
           </View>
 
           {p.salesPerson ? (
             <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}><Txt w={500} color="t2">{ini(p.salesPerson)}</Txt></View>
-              <View style={{ flex: 1, minWidth: 0 }}><Txt size={12} color="t3">Your sales contact</Txt><Txt w={500}>{p.salesPerson}</Txt></View>
+              <View style={{ flex: 1, minWidth: 0 }}><Txt size={12} color="t3">{t('Your sales contact')}</Txt><Txt w={500}>{p.salesPerson}</Txt></View>
               {p.salesPhone ? (
                 <>
-                  <IB icon="whatsapp" label={`WhatsApp ${p.salesPerson}`} dim onPress={() => void Linking.openURL(wa(p.salesPhone!))} />
-                  <IB icon="phone" label={`Call ${p.salesPerson}`} dark onPress={() => void Linking.openURL(`tel:${tel(p.salesPhone!)}`)} />
+                  <IB icon="whatsapp" label={t('WhatsApp {name}', { name: p.salesPerson })} dim onPress={() => void Linking.openURL(wa(p.salesPhone!))} />
+                  <IB icon="phone" label={t('Call {name}', { name: p.salesPerson })} dark onPress={() => void Linking.openURL(`tel:${tel(p.salesPhone!)}`)} />
                 </>
               ) : null}
             </View>
@@ -98,18 +102,18 @@ export default function ProfileTab() {
           {msg ? <Notice tone="red" icon="alert" text={msg} /> : null}
           {lock.msg ? <Notice tone="orange" icon="lock" text={lock.msg} /> : null}
 
-          <SecH t="ACCOUNT" />
+          <SecH title="ACCOUNT" />
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12 }}>
-            <Li icon="shield" label="KYC & documents" value={`${p.files} ${p.files === 1 ? 'file' : 'files'}`} onPress={() => router.push('/customer/documents')} />
+            <Li icon="shield" label="KYC & documents" value={t(p.files === 1 ? '{n} file' : '{n} files', { n: p.files })} onPress={() => router.push('/customer/documents')} />
             <Li icon="pin" label="Delivery addresses" value={String(p.addresses)} onPress={() => router.push('/customer/addresses')} />
             <Li icon="heart" label="Saved yarns" value={String(p.savedYarns)} onPress={() => router.push('/customer/yarns')} last />
           </View>
 
-          <SecH t="SETTINGS" />
+          <SecH title="SETTINGS" />
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12 }}>
             <Li icon="bell" label="WhatsApp & SMS alerts" onPress={() => void toggleAlerts()} value={on ? 'On' : 'Off'} />
             {lock.shown ? <Li icon="lock" label="App lock" value={lock.on ? 'On' : 'Off'} onPress={() => void lock.toggle()} /> : null}
-            <Li icon="language" label="Language" value={p.prefs.language || 'English'} onPress={() => setSheet('lang')} />
+            <Li icon="language" label="Language" value={LANGS.find((x) => x.key === lang)?.label ?? 'English'} onPress={() => setSheet('lang')} />
             <Li icon="help" label="Help & support" onPress={() => setSheet('help')} />
             {(customer?.accounts.length ?? 0) > 1 ? <Li icon="building" label="Switch firm" value={String(customer!.accounts.length)} onPress={() => router.push('/customer/firm')} /> : null}
             <Li icon="logout" label="Log out" hot onPress={() => setSheet('out')} last />
@@ -117,10 +121,10 @@ export default function ProfileTab() {
         </>
       ) : null}
 
-      <ChoiceSheet visible={sheet === 'lang'} title="Language" items={[{ key: 'English', label: 'English', sub: 'Gujarati and Hindi are coming soon' }]} value="English" onPick={() => undefined} onClose={() => setSheet(null)} />
+      <ChoiceSheet<Lang> visible={sheet === 'lang'} title="Language" items={LANGS.map((l) => ({ key: l.key, label: l.label }))} value={lang} onPick={pickLang} onClose={() => setSheet(null)} />
       <ChoiceSheet visible={sheet === 'help'} title="Help & support" items={helpItems} value={null} onClose={() => setSheet(null)}
         onPick={(k) => { if (!p) return; void Linking.openURL(k === 'call' ? `tel:${tel(p.office.phone!)}` : k === 'wa' ? wa(p.office.whatsapp!) : `mailto:${p.office.email}`); }} />
-      <ConfirmSheet visible={sheet === 'out'} title="Log out?" text="You will need an OTP on this mobile number to sign in again." confirm="Log out" danger
+      <ConfirmSheet visible={sheet === 'out'} title={t('Log out?')} text={t('You will need an OTP on this mobile number to sign in again.')} confirm={t('Log out')} danger
         onConfirm={() => { setSheet(null); void signOut(); }} onClose={() => setSheet(null)} />
     </Page>
   );

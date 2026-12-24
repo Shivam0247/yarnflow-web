@@ -4,11 +4,12 @@ import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { get } from '@/lib/api';
 import { AppLock } from '@/lib/appLock';
+import { loadLang, t, useLang } from '@/lib/i18n';
 import { netState, subscribeNet } from '@/lib/offline';
 import { VARIANT } from '@/lib/config';
 import { quickApprove, routeOf } from '@/lib/push';
@@ -26,9 +27,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => { reportError(error, true); }, [error]);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
-      <Txt size={18} w={600} center>Something went wrong</Txt>
-      <Txt color="t3" center>We have told our team. Please try again.</Txt>
-      <Button primary title="Try again" onPress={() => { void retry(); }} />
+      <Txt size={18} w={600} center>{t('Something went wrong')}</Txt>
+      <Txt color="t3" center>{t('We have told our team. Please try again.')}</Txt>
+      <Button primary title={t('Try again')} onPress={() => { void retry(); }} />
     </View>
   );
 }
@@ -55,9 +56,9 @@ function UpdateBar() {
   if (!Updates.isEnabled || !isUpdatePending) return null;
   return (
     <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.ib }}>
-      <Txt size={14} w={500} style={{ flex: 1, color: c.it }}>A new version is ready</Txt>
+      <Txt size={14} w={500} style={{ flex: 1, color: c.it }}>{t('A new version is ready')}</Txt>
       <Pressable accessibilityRole="button" onPress={() => { void Updates.reloadAsync(); }} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: c.it }}>
-        <Txt size={14} w={600} style={{ color: c.ib }}>Restart</Txt>
+        <Txt size={14} w={600} style={{ color: c.ib }}>{t('Restart')}</Txt>
       </Pressable>
     </View>
   );
@@ -78,10 +79,10 @@ function OfflineBar() {
   const when = at ? at.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 148, alignItems: 'center' }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="No connection. Try again" onPress={() => { get('/ping').catch(() => null); }}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('No connection. Try again')} onPress={() => { get('/ping').catch(() => null); }}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.ib }}>
-        <Txt size={13} w={500} style={{ color: c.it }}>No connection{when ? ` · figures from ${when}` : ''}</Txt>
-        <Txt size={13} w={600} style={{ color: c.it, opacity: 0.7 }}>Retry</Txt>
+        <Txt size={13} w={500} style={{ color: c.it }}>{when ? t('No connection · figures from {when}', { when }) : t('No connection')}</Txt>
+        <Txt size={13} w={600} style={{ color: c.it, opacity: 0.7 }}>{t('Retry')}</Txt>
       </Pressable>
     </View>
   );
@@ -92,10 +93,14 @@ function Root() {
   const { ready, customer, sales, selectAccount } = useSession();
   const { c, dark } = useTheme();
   const [fonts] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  // the language chosen on this phone: read before the app shows, and the whole app redrawn when it changes
+  const lang = useLang();
+  const [langReady, setLangReady] = useState(false);
+  useEffect(() => { void loadLang().finally(() => setLangReady(true)); }, []);
   const path = usePathname();
   useEffect(() => { setScreen(path); }, [path]);
 
-  useEffect(() => { if (ready && fonts) void SplashScreen.hideAsync(); }, [ready, fonts]);
+  useEffect(() => { if (ready && fonts && langReady) void SplashScreen.hideAsync(); }, [ready, fonts, langReady]);
 
   // a tapped notification opens its order / today's rates
   useEffect(() => {
@@ -126,15 +131,15 @@ function Root() {
     return () => sub.remove();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ready || !fonts) return null;
+  if (!ready || !fonts || !langReady) return null;
   return (
-    <>
+    <Fragment key={lang}>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }} />
       <UpdateBar />
       {customer || sales ? <OfflineBar /> : null}
       <AppLock active={!!(customer || sales)} />
-    </>
+    </Fragment>
   );
 }
 

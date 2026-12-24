@@ -16,6 +16,7 @@ import { Bar, IB, Sel } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
 import { Notice, Page } from '@/ui/layout';
+import { t } from '@/lib/i18n';
 
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const PAN = /^[A-Z]{5}\d{4}[A-Z]$/;
@@ -45,7 +46,7 @@ function Card({ n, title, done, right, children }: { n: number; title: string; d
         <View style={{ width: 24, height: 24, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? 'rgba(34,197,94,0.15)' : c.s2 }}>
           <Txt size={12} lh={16} w={600} style={{ color: done ? (dark ? '#4ADE80' : '#15803D') : c.t2 }}>{String(n)}</Txt>
         </View>
-        <Txt size={15} w={600} style={{ flex: 1 }}>{title}</Txt>
+        <Txt size={15} w={600} style={{ flex: 1 }}>{t(title)}</Txt>
         {right}
       </View>
       {children}
@@ -57,9 +58,9 @@ function Fld({ label, req, hint, error, children, flex = 1 }: { label: string; r
   const red = dark ? '#F87171' : '#B91C1C';
   return (
     <View style={{ gap: 6, flex, minWidth: 0 }}>
-      <Txt size={13} color="t3">{label}{req ? <Txt size={13} w={500} style={{ color: red }}> *</Txt> : null}</Txt>
+      <Txt size={13} color="t3">{t(label)}{req ? <Txt size={13} w={500} style={{ color: red }}> *</Txt> : null}</Txt>
       {children}
-      {error ? <Txt size={12} style={{ color: red }}>{error}</Txt> : hint ? (typeof hint === 'string' ? <Txt size={12} color="t3">{hint}</Txt> : hint) : null}
+      {error ? <Txt size={12} style={{ color: red }}>{t(error)}</Txt> : hint ? (typeof hint === 'string' ? <Txt size={12} color="t3">{t(hint)}</Txt> : hint) : null}
     </View>
   );
 }
@@ -67,7 +68,7 @@ function Inp({ value, onChange, bad, kb, ph, caps, max, onBlur, raised, label }:
   caps?: 'characters' | 'words' | 'none'; max?: number; onBlur?: () => void; raised?: boolean; label: string }) {
   const { c } = useTheme();
   return (
-    <TextInput value={value} onChangeText={onChange} onBlur={onBlur} keyboardType={kb} placeholder={ph} placeholderTextColor={c.t3} autoCapitalize={caps ?? 'words'} maxLength={max} accessibilityLabel={label}
+    <TextInput value={value} onChangeText={onChange} onBlur={onBlur} keyboardType={kb} placeholder={ph ? t(ph) : undefined} placeholderTextColor={c.t3} autoCapitalize={caps ?? 'words'} maxLength={max} accessibilityLabel={t(label)}
       style={{ height: 44, borderRadius: 10, borderWidth: 1, borderColor: bad ? c.hot : 'transparent', backgroundColor: raised ? c.bg : c.s2, paddingHorizontal: 12, fontSize: 15, color: c.t1, fontFamily: weight(400), minWidth: 0, outlineStyle: 'none' } as object} />
   );
 }
@@ -101,10 +102,10 @@ export default function Kyc() {
     try {
       const d = await post<{ legalName: string | null; tradeName: string | null; address: string | null; city: string | null; pincode: string | null; pan: string }>('/portal/gstin', { gstin: g, companyId: PORTAL_COMPANY_ID ?? undefined });
       setF((s) => ({ ...s, firmName: s.firmName || d.tradeName || d.legalName || '', pan: d.pan, address: s.address || d.address || '', city: d.city || s.city, pincode: s.pincode || d.pincode || '' }));
-      setGst({ state: 'ok', text: 'Verified · firm name and address filled from GST' });
+      setGst({ state: 'ok', text: t('Verified · firm name and address filled from GST') });
     } catch (e) {
       setF((s) => ({ ...s, pan: s.pan || g.slice(2, 12) }));
-      setGst({ state: 'fail', text: e instanceof ApiError && /not active|valid GSTIN/i.test(e.message) ? e.message : 'Could not check with the GST portal right now · please fill the details' });
+      setGst({ state: 'fail', text: e instanceof ApiError && /not active|valid GSTIN/i.test(e.message) ? e.message : t('Could not check with the GST portal right now · please fill the details') });
     }
   };
 
@@ -140,17 +141,17 @@ export default function Kyc() {
   const pick = async (kind: Kind, src: Source) => {
     setMsg(null);
     try { const x = await pickDocument(src, kind); if (x) setFiles((s) => ({ ...s, [kind]: x })); }
-    catch (err) { setMsg({ tone: 'red', text: err instanceof PickError ? err.message : 'Could not add this file.' }); }
+    catch (err) { setMsg({ tone: 'red', text: err instanceof PickError ? t(err.message) : t('Could not add this file.') }); }
   };
   const saveDraft = async () => {
     await setJson(DRAFT, { ...f, agree: false });
-    setMsg({ tone: 'green', text: 'Draft saved on this phone. Documents are added again when you submit.' });
+    setMsg({ tone: 'green', text: t('Draft saved on this phone. Documents are added again when you submit.') });
   };
   const submit = async () => {
     setTouched(true); setMsg(null);
-    if (!secs.slice(0, 4).every(Boolean)) { setMsg({ tone: 'red', text: 'Please fill the fields marked in red.' }); return; }
-    if (!secs[4]) { setMsg({ tone: 'red', text: 'Please add the GST certificate, Aadhaar (both sides), PAN card and a cancelled cheque.' }); return; }
-    if (!f.agree) { setMsg({ tone: 'red', text: 'Please confirm the details are correct.' }); return; }
+    if (!secs.slice(0, 4).every(Boolean)) { setMsg({ tone: 'red', text: t('Please fill the fields marked in red.') }); return; }
+    if (!secs[4]) { setMsg({ tone: 'red', text: t('Please add the GST certificate, Aadhaar (both sides), PAN card and a cancelled cheque.') }); return; }
+    if (!f.agree) { setMsg({ tone: 'red', text: t('Please confirm the details are correct.') }); return; }
     setBusy(true);
     try {
       const r = await post<{ id: number; uploadKey: string }>('/portal/kyc', {
@@ -174,7 +175,7 @@ export default function Kyc() {
       await setJson(DRAFT, null);
       setDone({ uploaded, failed });
     } catch (err) {
-      setMsg({ tone: 'red', text: err instanceof ApiError ? err.message : 'Could not send your KYC. Please try again.' });
+      setMsg({ tone: 'red', text: err instanceof ApiError ? err.message : t('Could not send your KYC. Please try again.') });
     } finally { setBusy(false); }
   };
 
@@ -183,36 +184,36 @@ export default function Kyc() {
       <Page header={<View />} pad={20} gap={24} style={{ paddingTop: 80, paddingBottom: 32, flexGrow: 1 }}>
         <View style={{ alignItems: 'center', gap: 14 }}>
           <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(34,197,94,0.15)', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={34} color={ok} stroke={2.5} /></View>
-          <Txt size={26} lh={32} w={600} center>KYC sent</Txt>
-          <Txt size={15} lh={22} color="t2" center style={{ maxWidth: 310 }}>{COMPANY_NAME} will verify your details and call you on +91 {mob10(f.mobile).replace(/(\d{5})(\d{5})/, '$1 $2')}. You can log in once your account is opened.</Txt>
+          <Txt size={26} lh={32} w={600} center>{t('KYC sent')}</Txt>
+          <Txt size={15} lh={22} color="t2" center style={{ maxWidth: 310 }}>{t('{company} will verify your details and call you on {mobile}. You can log in once your account is opened.', { company: COMPANY_NAME, mobile: `+91 ${mob10(f.mobile).replace(/(\d{5})(\d{5})/, '$1 $2')}` })}</Txt>
         </View>
-        {done.failed.length ? <Notice tone="orange" icon="alert" text={`${done.failed.join(', ')} could not be uploaded. Our team will collect ${done.failed.length === 1 ? 'it' : 'them'} when they call.`} /> : null}
-        <View style={{ marginTop: 'auto' }}><Button large primary title="Back to log in" onPress={() => router.replace('/customer/login')} /></View>
+        {done.failed.length ? <Notice tone="orange" icon="alert" text={t('{docs} could not be uploaded. Our team will collect them when they call.', { docs: done.failed.map((x) => t(x)).join(', ') })} /> : null}
+        <View style={{ marginTop: 'auto' }}><Button large primary title={t('Back to log in')} onPress={() => router.replace('/customer/login')} /></View>
       </Page>
     );
   }
 
-  const hint = gst.state === 'checking' ? 'Checking with the GST portal…'
+  const hint = gst.state === 'checking' ? t('Checking with the GST portal…')
     : gst.state === 'ok' ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="check" size={14} color={ok} /><Txt size={12} color="t3">{gst.text}</Txt></View>
-    : gst.text ?? 'Firm name and address fill from GST';
+    : gst.text ?? t('Firm name and address fill from GST');
 
   return (
     <Page
       header={
         <View style={{ paddingTop: 44, paddingHorizontal: 20, paddingBottom: 14, gap: 14, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <IB icon="left" label="Back" onPress={() => router.back()} />
-            <View style={{ flex: 1 }}><Txt size={17} w={600}>Open an account</Txt><Txt size={13} color="t3">KYC · takes about 5 minutes</Txt></View>
+            <IB icon="left" label={t('Back')} onPress={() => router.back()} />
+            <View style={{ flex: 1 }}><Txt size={17} w={600}>{t('Open an account')}</Txt><Txt size={13} color="t3">{t('KYC · takes about 5 minutes')}</Txt></View>
           </View>
-          <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="progressbar" accessibilityLabel={`${secs.filter(Boolean).length} of 5 sections done`}>
+          <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="progressbar" accessibilityLabel={t('{n} of 5 sections done', { n: secs.filter(Boolean).length })}>
             {secs.map((d, i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: d ? c.t1 : c.s3 }} />)}
           </View>
         </View>
       }
       footer={
         <Bar gap={10}>
-          <Button large title="Save draft" onPress={() => void saveDraft()} disabled={busy} style={{ flex: 1 }} />
-          <Button large primary title="Submit KYC" loading={busy} onPress={() => void submit()} style={{ flex: 2 }} />
+          <Button large title={t('Save draft')} onPress={() => void saveDraft()} disabled={busy} style={{ flex: 1 }} />
+          <Button large primary title={t('Submit KYC')} loading={busy} onPress={() => void submit()} style={{ flex: 2 }} />
         </Bar>
       }
       gap={12}>
@@ -251,7 +252,7 @@ export default function Kyc() {
         <Fld label="Surat residence" req error={show('residence')}><Inp label="Surat residence" value={f.residence} onChange={set('residence')} max={300} bad={!!show('residence')} /></Fld>
         <Fld label="Reference (name & mobile)" req error={show('reference')}><Inp label="Reference (name and mobile)" value={f.reference} onChange={set('reference')} max={120} bad={!!show('reference')} /></Fld>
         <Fld label="Broker">
-          <Sel title="Broker" height={44} items={[...brokers.map((b) => ({ key: b.name, label: b.name })), { key: '', label: 'No broker' }]} value={f.broker} onChange={set('broker')} />
+          <Sel title="Broker" height={44} items={[...brokers.map((b) => ({ key: b.name, label: b.name })), { key: '', label: t('No broker') }]} value={f.broker} onChange={set('broker')} />
         </Fld>
       </Card>
 
@@ -267,26 +268,26 @@ export default function Kyc() {
           return (
             <View key={i} style={{ borderRadius: 10, backgroundColor: c.s1, padding: 12, gap: 10 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Txt w={500}>Security cheque {i + 1}</Txt>
-                {filled ? <Txt size={12} w={500} style={{ color: ok }}>Added</Txt> : i > 0 ? (
-                  <Pressable hitSlop={8} onPress={() => setF((s) => ({ ...s, cheques: s.cheques.filter((_, j) => j !== i) }))}><Txt size={12} w={500} color="t3">Remove</Txt></Pressable>
-                ) : <Txt size={12} color="t3">Optional</Txt>}
+                <Txt w={500}>{t('Security cheque {n}', { n: i + 1 })}</Txt>
+                {filled ? <Txt size={12} w={500} style={{ color: ok }}>{t('Added')}</Txt> : i > 0 ? (
+                  <Pressable hitSlop={8} onPress={() => setF((s) => ({ ...s, cheques: s.cheques.filter((_, j) => j !== i) }))}><Txt size={12} w={500} color="t3">{t('Remove')}</Txt></Pressable>
+                ) : <Txt size={12} color="t3">{t('Optional')}</Txt>}
               </View>
               <Row>
-                <Fld label="Cheque no."><Inp label={`Cheque ${i + 1} number`} value={q.no} kb="number-pad" raised onChange={upd('no')} /></Fld>
-                <Fld label="Bank"><Inp label={`Cheque ${i + 1} bank`} value={q.bank} raised onChange={upd('bank')} max={60} /></Fld>
-                <Fld label="Firm"><Inp label={`Cheque ${i + 1} firm`} value={q.firm} raised onChange={upd('firm')} max={60} /></Fld>
+                <Fld label="Cheque no."><Inp label={t('Cheque {n} number', { n: i + 1 })} value={q.no} kb="number-pad" raised onChange={upd('no')} /></Fld>
+                <Fld label="Bank"><Inp label={t('Cheque {n} bank', { n: i + 1 })} value={q.bank} raised onChange={upd('bank')} max={60} /></Fld>
+                <Fld label="Firm"><Inp label={t('Cheque {n} firm', { n: i + 1 })} value={q.firm} raised onChange={upd('firm')} max={60} /></Fld>
               </Row>
             </View>
           );
         })}
-        {f.cheques.length < 2 ? <Button title="Add security cheque 2" onPress={() => setF((s) => ({ ...s, cheques: [...s.cheques, { no: '', bank: '', firm: '' }] }))} style={{ height: 44 }} /> : null}
+        {f.cheques.length < 2 ? <Button title={t('Add security cheque 2')} onPress={() => setF((s) => ({ ...s, cheques: [...s.cheques, { no: '', bank: '', firm: '' }] }))} style={{ height: 44 }} /> : null}
         <Fld label="Aadhaar card no." req error={show('aadhaar')} hint="Shown masked · used only for KYC">
           <Inp label="Aadhaar card number" value={f.aadhaar} kb="number-pad" max={14} onChange={(v) => set('aadhaar')(digits(v).slice(0, 12).replace(/(\d{4})(?=\d)/g, '$1 '))} bad={!!show('aadhaar')} />
         </Fld>
       </Card>
 
-      <Card n={5} title="Documents" done={secs[4]} right={<Txt size={13} color="t3">{nDocs} of {KINDS.length}</Txt>}>
+      <Card n={5} title="Documents" done={secs[4]} right={<Txt size={13} color="t3">{t('{a} of {b}', { a: nDocs, b: KINDS.length })}</Txt>}>
         <View style={{ gap: 10 }}>
           {[0, 2, 4].map((i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
@@ -300,11 +301,11 @@ export default function Kyc() {
         <View style={{ width: 18, height: 18, borderRadius: 4, marginTop: 1, borderWidth: 1.5, borderColor: f.agree ? c.ib : c.bd2, backgroundColor: f.agree ? c.ib : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
           {f.agree ? <Icon name="check" size={12} color={c.it} stroke={3} /> : null}
         </View>
-        <Txt size={13} lh={19} color="t2" style={{ flex: 1 }}>I confirm these details are correct and allow {COMPANY_NAME} to verify them.</Txt>
+        <Txt size={13} lh={19} color="t2" style={{ flex: 1 }}>{t('I confirm these details are correct and allow {company} to verify them.', { company: COMPANY_NAME })}</Txt>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 10, padding: 14, borderRadius: 12, backgroundColor: c.s1 }}>
         <Icon name="info" size={18} color={c.t2} />
-        <Txt size={13} lh={19} color="t2" style={{ flex: 1 }}>Credit limit, credit days, sales person and collection person are set by {COMPANY_NAME} after verification.</Txt>
+        <Txt size={13} lh={19} color="t2" style={{ flex: 1 }}>{t('Credit limit, credit days, sales person and collection person are set by {company} after verification.', { company: COMPANY_NAME })}</Txt>
       </View>
       {msg ? <Notice tone={msg.tone} icon={msg.tone === 'red' ? 'alert' : 'check'} text={msg.text} /> : null}
     </Page>

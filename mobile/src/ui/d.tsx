@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './kit';
+import { t } from '@/lib/i18n';
 
 /** header frame: padding 44 16 12 (the status bar is inside the 44), optional bottom border */
 export function Hdr({ children, border = true, gap = 12, column, style }: { children: ReactNode; border?: boolean; gap?: number; column?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -58,10 +59,10 @@ export function T({ label, tone, small }: { label: string; tone: TagTone; small?
     ? { orange: { bg: 'rgba(234,88,12,0.12)', fg: '#C2410C' }, green: { bg: 'rgba(22,163,74,0.12)', fg: '#15803D' }, red: { bg: 'rgba(220,38,38,0.12)', fg: '#B91C1C' }, gray: { bg: c.s2, fg: c.t2 }, blue: { bg: 'rgba(59,130,246,0.15)', fg: '#2563EB' } }
     : { orange: { bg: 'rgba(249,115,22,0.15)', fg: dark ? '#FB923C' : '#C2410C' }, red: { bg: 'rgba(239,68,68,0.15)', fg: dark ? '#F87171' : '#B91C1C' }, green: { bg: 'rgba(34,197,94,0.15)', fg: dark ? '#4ADE80' : '#15803D' },
         blue: { bg: 'rgba(59,130,246,0.15)', fg: '#60A5FA' }, gray: { bg: c.s2, fg: c.t2 } };
-  const t = map[tone];
+  const tc = map[tone];
   return (
-    <View style={{ height: small ? 20 : 22, paddingHorizontal: small ? 7 : 8, borderRadius: small ? 5 : 6, backgroundColor: t.bg, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <Txt size={small ? 11 : 12} w={small ? 600 : 500} lh={small ? 14 : 16} numberOfLines={1} style={{ color: t.fg }}>{label}</Txt>
+    <View style={{ height: small ? 20 : 22, paddingHorizontal: small ? 7 : 8, borderRadius: small ? 5 : 6, backgroundColor: tc.bg, justifyContent: 'center', alignSelf: 'flex-start' }}>
+      <Txt size={small ? 11 : 12} w={small ? 600 : 500} lh={small ? 14 : 16} numberOfLines={1} style={{ color: tc.fg }}>{t(label)}</Txt>
     </View>
   );
 }
@@ -151,7 +152,7 @@ export function Box({ children, style, gap = 12, pad = [14, 16], onPress }: { ch
 export function KV({ k, v, bold, strike, tone, size = 14 }: { k: ReactNode; v: ReactNode; bold?: boolean; strike?: boolean; tone?: 'ok' | 'hot' | 't3'; size?: number }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-      {typeof k === 'string' ? <Txt size={size} w={bold ? 600 : 400} color={bold ? 't1' : 't3'} style={{ flexShrink: 1 }}>{k}</Txt> : k}
+      {typeof k === 'string' ? <Txt size={size} w={bold ? 600 : 400} color={bold ? 't1' : 't3'} style={{ flexShrink: 1 }}>{t(k)}</Txt> : k}
       {typeof v === 'string' ? <Txt size={size} w={bold ? 600 : 400} num color={tone ?? 't1'} style={[{ textAlign: 'right', flexShrink: 1 }, strike && { textDecorationLine: 'line-through' }]}>{v}</Txt> : v}
     </View>
   );
@@ -216,10 +217,10 @@ export function ChoiceSheet<K extends string | number>({ visible, title, items, 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t('Close')} />
         <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 12, maxHeight: '80%' }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
-          <Txt size={18} w={600}>{title}</Txt>
+          <Txt size={18} w={600}>{t(title)}</Txt>
           <ScrollView contentContainerStyle={{ gap: 8 }}>
             {items.map((it) => {
               const on = it.key === value;
@@ -227,7 +228,7 @@ export function ChoiceSheet<K extends string | number>({ visible, title, items, 
                 <Pressable key={String(it.key)} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { onPick(it.key); onClose(); }}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.s1 : c.bg }}>
                   <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 5 : 1.5, borderColor: on ? c.t1 : c.bd2 }} />
-                  <View style={{ flex: 1 }}><Txt w={on ? 600 : 500}>{it.label}</Txt>{it.sub ? <Txt size={12} color="t3">{it.sub}</Txt> : null}</View>
+                  <View style={{ flex: 1 }}><Txt w={on ? 600 : 500}>{t(it.label)}</Txt>{it.sub ? <Txt size={12} color="t3">{t(it.sub)}</Txt> : null}</View>
                 </Pressable>
               );
             })}
@@ -246,9 +247,9 @@ export function Sel<K extends string | number>({ title, items, value, onChange, 
   const cur = items.find((i) => i.key === value);
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => setOpen(true)}
+      <Pressable accessibilityRole="button" accessibilityLabel={t(title)} onPress={() => setOpen(true)}
         style={[{ height, borderRadius: height > 40 ? 10 : 8, backgroundColor: c.s2, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }, style]}>
-        <Txt size={height > 40 ? 15 : 13} numberOfLines={1} style={{ flex: 1 }}>{cur?.label ?? ''}</Txt>
+        <Txt size={height > 40 ? 15 : 13} numberOfLines={1} style={{ flex: 1 }}>{t(cur?.label ?? '')}</Txt>
         <Icon name="down" size={14} color={c.t3} />
       </Pressable>
       <ChoiceSheet visible={open} title={title} items={items} value={value} onPick={onChange} onClose={() => setOpen(false)} />

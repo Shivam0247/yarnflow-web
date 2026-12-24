@@ -10,6 +10,7 @@ import { Hdr, IB, Pills, GradePills } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
 import { ErrorView, Loading, Notice } from '@/ui/layout';
+import { t, tYarn } from '@/lib/i18n';
 
 const kindOf = (name: string) => (/\bFDY\b/i.test(name) ? 'FDY' : /\bDTY\b/i.test(name) ? 'DTY' : /\bTEX\b/i.test(name) ? 'TEX' : 'Other');
 
@@ -46,18 +47,18 @@ export function RatesList({ staff }: { staff?: boolean }) {
       <Hdr border={false} column gap={10}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View>
-            <Txt size={22} lh={28} w={600} accessibilityRole="header">{staff ? 'Rates' : 'Yarn rates'}</Txt>
-            <Txt size={13} color="t3">{cat.data?.date ? `${staff ? '' : 'Today, '}${dmy(cat.data.date)} · ₹ per kg + GST${cat.data.validTill && cat.data.open ? ` · till ${hm(cat.data.validTill)}` : ''}` : '₹ per kg + GST'}</Txt>
+            <Txt size={22} lh={28} w={600} accessibilityRole="header">{t(staff ? 'Rates' : 'Yarn rates')}</Txt>
+            <Txt size={13} color="t3">{cat.data?.date ? `${staff ? '' : t('Today') + ', '}${dmy(cat.data.date)} · ${t('₹ per kg + GST')}${cat.data.validTill && cat.data.open ? ` · ${t('till {time}', { time: hm(cat.data.validTill) })}` : ''}` : t('₹ per kg + GST')}</Txt>
           </View>
-          <IB icon="filter" label="Filters" badge={active.length || undefined} onPress={() => setOpen(true)} />
+          <IB icon="filter" label={t('Filters')} badge={active.length || undefined} onPress={() => setOpen(true)} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12, borderRadius: 10, backgroundColor: c.s2 }}>
           <Icon name="search" size={18} color={c.t3} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search denier, e.g. 80/72" placeholderTextColor={c.t3} accessibilityLabel="Search denier"
+          <TextInput value={q} onChangeText={setQ} placeholder={t('Search denier, e.g. 80/72')} placeholderTextColor={c.t3} accessibilityLabel={t('Search denier')}
             style={{ flex: 1, minWidth: 0, fontSize: 15, color: c.t1, fontFamily: weight(400), height: 42, outlineStyle: 'none' } as object} />
         </View>
         {cat.data?.date && !cat.data.open ? (
-          <Notice tone="orange" icon="info" text={staff ? 'This rate list has ended — publish the next one in the ERP (Daily Rate List). Customers cannot book until then.' : 'Today’s rates are being updated. You can book as soon as the new rates are out.'} />
+          <Notice tone="orange" icon="info" text={t(staff ? 'This rate list has ended — publish the next one in the ERP (Daily Rate List). Customers cannot book until then.' : 'Today’s rates are being updated. You can book as soon as the new rates are out.')} />
         ) : null}
         {companies.length > 0 && (
           <Pills value={company?.name ?? ''} onChange={setCo} items={companies.map((x) => ({ key: x.name, label: x.name, n: x.deniers.length }))} />
@@ -65,9 +66,9 @@ export function RatesList({ staff }: { staff?: boolean }) {
         {active.length > 0 && (
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             {active.map((a) => (
-              <Pressable key={a.l} onPress={a.clear} accessibilityLabel={`Remove filter ${a.l}`}
+              <Pressable key={a.l} onPress={a.clear} accessibilityLabel={t('Remove filter {name}', { name: t(a.l) })}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingLeft: 10, paddingRight: 8, borderRadius: 999, backgroundColor: c.s2 }}>
-                <Txt size={12} w={500}>{a.l}</Txt><Icon name="x" size={14} color={c.t2} />
+                <Txt size={12} w={500}>{t(a.l)}</Txt><Icon name="x" size={14} color={c.t2} />
               </Pressable>
             ))}
           </View>
@@ -77,17 +78,17 @@ export function RatesList({ staff }: { staff?: boolean }) {
       {cat.loading && !cat.data ? <Loading /> : cat.error && !cat.data ? <ErrorView error={cat.error} onRetry={cat.reload} /> : !companies.length ? (
         <View style={{ padding: 40, alignItems: 'center', gap: 8 }}>
           <Icon name="yarn" size={28} />
-          <Txt size={15} w={600} center>Today&apos;s rates are not out yet</Txt>
-          <Txt size={13} color="t2" center>You&apos;ll get a notification as soon as we publish them.</Txt>
+          <Txt size={15} w={600} center>{t('Today\'s rates are not out yet')}</Txt>
+          <Txt size={13} color="t2" center>{t('You\'ll get a notification as soon as we publish them.')}</Txt>
         </View>
       ) : (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: -16, paddingVertical: 10, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
-            <Txt size={12} w={600} color="t3">Grade</Txt>
+            <Txt size={12} w={600} color="t3">{t('Grade')}</Txt>
             <GradePills grades={grades} value={g ?? ''} onChange={setGrade} />
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.bd }}>
-            <Txt size={11} lh={14} w={600} color="t3" style={{ letterSpacing: 0.22 }}>{company?.name} · {rows.length} {rows.length === 1 ? 'denier' : 'deniers'}</Txt>
+            <Txt size={11} lh={14} w={600} color="t3" style={{ letterSpacing: 0.22 }}>{company?.name} · {t(rows.length === 1 ? '{n} denier' : '{n} deniers', { n: rows.length })}</Txt>
             <Txt size={11} lh={14} w={600} color="t3" style={{ letterSpacing: 0.22 }}>₹/kg · {g}</Txt>
           </View>
           {rows.map((d) => {
@@ -98,40 +99,40 @@ export function RatesList({ staff }: { staff?: boolean }) {
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt size={15} w={600} numberOfLines={1}>{d.name}</Txt>
                   <Txt size={12} lh={16} w={500} numberOfLines={1}>
-                    <Txt size={12} lh={16} w={500} color="t3">{(d.lustre ?? d.type.split(' · ')[0])} · {Object.keys(d.grades).length} {Object.keys(d.grades).length === 1 ? 'grade' : 'grades'}</Txt>
+                    <Txt size={12} lh={16} w={500} color="t3">{tYarn(d.lustre ?? d.type.split(' · ')[0])} · {t(Object.keys(d.grades).length === 1 ? '{n} grade' : '{n} grades', { n: Object.keys(d.grades).length })}</Txt>
                     {cell?.change ? <Txt size={12} lh={16} w={500} color={cell.change > 0 ? 'ok' : 'hot'}>{' '}{cell.change > 0 ? '▲' : '▼'} {Math.abs(cell.change).toFixed(2)}</Txt> : null}
                   </Txt>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  {cell ? <Txt size={16} lh={22} w={600} num>{r2s(cell.rate)}</Txt> : <Txt size={13} color="t3">Not in {g}</Txt>}
+                  {cell ? <Txt size={16} lh={22} w={600} num>{r2s(cell.rate)}</Txt> : <Txt size={13} color="t3">{t('Not in {g}', { g: g ?? '' })}</Txt>}
                 </View>
                 <Icon name="right" size={16} color={c.t3} />
               </Pressable>
             );
           })}
-          {!rows.length && <Txt color="t3" center style={{ marginTop: 40 }}>No denier matches.</Txt>}
-          <Txt size={12} color="t3" center style={{ marginTop: 16 }}>{rows.length} of {company?.deniers.length ?? 0} deniers · tap a denier for all grades and lots</Txt>
+          {!rows.length && <Txt color="t3" center style={{ marginTop: 40 }}>{t('No denier matches.')}</Txt>}
+          <Txt size={12} color="t3" center style={{ marginTop: 16 }}>{t('{a} of {b} deniers · tap a denier for all grades and lots', { a: rows.length, b: company?.deniers.length ?? 0 })}</Txt>
         </ScrollView>
       )}
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel="Close filters" />
+          <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel={t('Close filters')} />
           <View accessibilityRole="none" style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 20 }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Txt size={18} w={600}>Filters</Txt>
-              <Pressable onPress={() => { setType('All'); setInStock(false); }} hitSlop={8}><Txt size={14} w={500} color="t2" style={{ textDecorationLine: 'underline' }}>Reset</Txt></Pressable>
+              <Txt size={18} w={600}>{t('Filters')}</Txt>
+              <Pressable onPress={() => { setType('All'); setInStock(false); }} hitSlop={8}><Txt size={14} w={500} color="t2" style={{ textDecorationLine: 'underline' }}>{t('Reset')}</Txt></Pressable>
             </View>
             <View>
-              <Txt size={13} w={600} style={{ marginBottom: 10 }}>Yarn type</Txt>
+              <Txt size={13} w={600} style={{ marginBottom: 10 }}>{t('Yarn type')}</Txt>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                {types.map((t) => {
-                  const on = t === type;
+                {types.map((ty) => {
+                  const on = ty === type;
                   return (
-                    <Pressable key={t} onPress={() => setType(t)} accessibilityState={{ selected: on }}
+                    <Pressable key={ty} onPress={() => setType(ty)} accessibilityState={{ selected: on }}
                       style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? c.ib : c.bd, backgroundColor: on ? c.ib : c.bg, justifyContent: 'center' }}>
-                      <Txt size={14} w={on ? 500 : 400} style={{ color: on ? c.it : c.t2 }}>{t}</Txt>
+                      <Txt size={14} w={on ? 500 : 400} style={{ color: on ? c.it : c.t2 }}>{t(ty)}</Txt>
                     </Pressable>
                   );
                 })}
@@ -139,11 +140,11 @@ export function RatesList({ staff }: { staff?: boolean }) {
             </View>
             {staff && (
               <Pressable onPress={() => setInStock(!inStock)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
-                <Txt w={500}>In stock only</Txt>
+                <Txt w={500}>{t('In stock only')}</Txt>
                 <View style={{ width: 40, height: 24, borderRadius: 12, backgroundColor: inStock ? c.ib : c.s3 }}><View style={{ position: 'absolute', top: 3, left: inStock ? 19 : 3, width: 18, height: 18, borderRadius: 9, backgroundColor: inStock ? c.it : '#fff' }} /></View>
               </Pressable>
             )}
-            <Button large primary title={`Show ${rows.length} results`} onPress={() => setOpen(false)} />
+            <Button large primary title={t('Show {n} results', { n: rows.length })} onPress={() => setOpen(false)} />
           </View>
         </View>
       </Modal>

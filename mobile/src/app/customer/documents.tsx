@@ -12,6 +12,7 @@ import { UploadTile } from '@/ui/cust';
 import { Hdr, IB, T } from '@/ui/d';
 import { Txt } from '@/ui/kit';
 import { ErrorView, Loading, Notice, Page } from '@/ui/layout';
+import { t } from '@/lib/i18n';
 
 type Docs = { status: string; submittedAt: string | null; decidedAt: string | null;
   firm: { gstin: string | null; pan: string | null; address: string | null; contactPerson: string | null; mobile: string | null };
@@ -33,10 +34,10 @@ export default function Documents() {
       if (!f) return;
       setBusy(kind);
       await post(`/portal/documents${qs({ accountId: account.id })}`, { kind, fileName: f.fileName, contentType: f.contentType, data: f.data });
-      setMsg({ tone: 'green', text: `${label} uploaded. The office will check it.` });
+      setMsg({ tone: 'green', text: t('{doc} uploaded. The office will check it.', { doc: t(label) }) });
       reload();
     } catch (e) {
-      setMsg({ tone: 'red', text: e instanceof PickError || e instanceof ApiError ? e.message : 'Could not upload. Please try again.' });
+      setMsg({ tone: 'red', text: e instanceof PickError || e instanceof ApiError ? t(e.message) : t('Could not upload. Please try again.') });
     } finally { setBusy(null); }
   };
   const st = STATUS[data?.status ?? 'ON_FILE'] ?? STATUS.ON_FILE;
@@ -48,8 +49,8 @@ export default function Documents() {
     <Page
       header={
         <Hdr>
-          <IB icon="left" label="Back" onPress={() => router.back()} />
-          <View style={{ flex: 1 }}><Txt size={17} w={600}>KYC &amp; documents</Txt><Txt size={12} color="t3">{byKind.size} of {KINDS.length} documents</Txt></View>
+          <IB icon="left" label={t('Back')} onPress={() => router.back()} />
+          <View style={{ flex: 1 }}><Txt size={17} w={600}>{t('KYC & documents')}</Txt><Txt size={12} color="t3">{t('{a} of {b} documents', { a: byKind.size, b: KINDS.length })}</Txt></View>
           {data ? <T tone={st[1]} label={st[0]} /> : null}
         </Hdr>
       }
@@ -59,12 +60,12 @@ export default function Documents() {
           {msg ? <Notice tone={msg.tone} icon={msg.tone === 'red' ? 'alert' : 'check'} text={msg.text} /> : null}
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 8 }}>
             {rows.map(([k, v]) => (
-              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 22 }}><Txt color="t3">{k}</Txt><Txt num style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
+              <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 22 }}><Txt color="t3">{t(k)}</Txt><Txt num style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
             ))}
-            {data.submittedAt ? <Txt size={12} color="t3">KYC sent {dmyAt(data.submittedAt)}{data.decidedAt ? ` · checked ${dmyAt(data.decidedAt)}` : ''}</Txt> : null}
+            {data.submittedAt ? <Txt size={12} color="t3">{t('KYC sent {when}', { when: dmyAt(data.submittedAt) })}{data.decidedAt ? ` · ${t('checked {when}', { when: dmyAt(data.decidedAt) })}` : ''}</Txt> : null}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Txt size={15} w={600}>Documents</Txt><Txt size={13} color="t3">{byKind.size} of {KINDS.length}</Txt>
+            <Txt size={15} w={600}>{t('Documents')}</Txt><Txt size={13} color="t3">{t('{a} of {b}', { a: byKind.size, b: KINDS.length })}</Txt>
           </View>
           <View style={{ gap: 8 }}>
             {[0, 2, 4].map((i) => (
@@ -75,7 +76,7 @@ export default function Documents() {
               </View>
             ))}
           </View>
-          <Txt size={12} lh={17} color="t3">To change your firm name, GSTIN, PAN or address, please call your sales contact — the office updates them in the party master.</Txt>
+          <Txt size={12} lh={17} color="t3">{t('To change your firm name, GSTIN, PAN or address, please call your sales contact — the office updates them in the party master.')}</Txt>
         </>
       ) : null}
     </Page>

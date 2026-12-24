@@ -9,6 +9,7 @@ import { AppState, Platform, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { Button, Logo, Txt } from '@/ui/kit';
 import { getItem, setItem } from './storage';
+import { t } from './i18n';
 
 const KEY = 'yf.appLock';
 /** away this long (ms) and the app asks again */
@@ -23,14 +24,14 @@ export async function lockOn() { return Platform.OS !== 'web' && (await getItem(
 
 /** ask the phone (fingerprint / Face ID, falling back to the phone's PIN) */
 export async function verify(prompt = 'Unlock YarnFlow') {
-  const r = await LocalAuthentication.authenticateAsync({ promptMessage: prompt, cancelLabel: 'Cancel', disableDeviceFallback: false });
+  const r = await LocalAuthentication.authenticateAsync({ promptMessage: t(prompt), cancelLabel: t('Cancel'), disableDeviceFallback: false });
   return r.success;
 }
 
 /** turn the lock on (only after the phone confirms it is the owner) or off */
 export async function setLock(on: boolean): Promise<{ ok: boolean; reason?: string }> {
   if (on) {
-    if (!(await lockAvailable())) return { ok: false, reason: 'Set a fingerprint, face or screen lock on this phone first.' };
+    if (!(await lockAvailable())) return { ok: false, reason: t('Set a fingerprint, face or screen lock on this phone first.') };
     if (!(await verify('Turn on app lock'))) return { ok: false };
   }
   await setItem(KEY, on ? '1' : null);
@@ -87,9 +88,9 @@ export function AppLock({ active }: { active: boolean }) {
       {locked ? (
         <>
           <Logo size={56} />
-          <Txt size={18} w={600}>YarnFlow is locked</Txt>
-          <Txt size={14} color="t3" center>Use your fingerprint, face or phone PIN to open it.</Txt>
-          <Button primary large title="Unlock" onPress={() => void unlock()} style={{ alignSelf: 'stretch' }} />
+          <Txt size={18} w={600}>{t('YarnFlow is locked')}</Txt>
+          <Txt size={14} color="t3" center>{t('Use your fingerprint, face or phone PIN to open it.')}</Txt>
+          <Button primary large title={t('Unlock')} onPress={() => void unlock()} style={{ alignSelf: 'stretch' }} />
         </>
       ) : null}
     </View>

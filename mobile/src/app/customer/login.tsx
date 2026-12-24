@@ -10,6 +10,8 @@ import { useTheme } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Button, Input, Logo, Txt } from '@/ui/kit';
 import { Notice, Page } from '@/ui/layout';
+import { t } from '@/lib/i18n';
+import { LangSwitch } from '@/ui/LangSwitch';
 
 export type OtpSent = { sent: boolean; mobile: string; channel: 'sms' | 'whatsapp'; maskedTo: string; expiresInSec: number; devCode?: string };
 
@@ -29,23 +31,23 @@ export default function Login() {
   useEffect(() => {
     if (!valid) return;
     let alive = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       post<{ name: string; gstin: string | null; more: number; firms: number; group: boolean }>('/portal/lookup', { mobile: digits }).then(
         (f) => { if (alive) setFirm({ mobile: digits, ...f }); },
-        (e) => { if (alive) setFirm({ mobile: digits, message: e instanceof ApiError ? e.message : 'Could not check this number' }); }
+        (e) => { if (alive) setFirm({ mobile: digits, message: e instanceof ApiError ? e.message : t('Could not check this number') }); }
       );
     }, 250);
-    return () => { alive = false; clearTimeout(t); };
+    return () => { alive = false; clearTimeout(timer); };
   }, [digits, valid]);
 
   const send = async (channel: 'sms' | 'whatsapp') => {
-    if (!valid) { setError('Enter your 10-digit mobile number'); return; }
+    if (!valid) { setError(t('Enter your 10-digit mobile number')); return; }
     setBusy(channel); setError(null);
     try {
       const r = await post<OtpSent>('/portal/otp', { mobile: digits, channel });
       router.push({ pathname: '/customer/otp', params: { mobile: r.mobile, to: r.maskedTo, channel: r.channel, dev: r.devCode ?? '' } });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not send the code. Please try again.');
+      setError(e instanceof ApiError ? e.message : t('Could not send the code. Please try again.'));
     } finally { setBusy(false); }
   };
 
@@ -53,26 +55,27 @@ export default function Login() {
     <Page header={<View />} pad={24} gap={28} style={{ paddingTop: Math.max(56, ins.top + 16), paddingBottom: Math.max(32, ins.bottom + 16), flexGrow: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Logo size={44} />
-        <View>
+        <View style={{ flex: 1 }}>
           <Txt size={17} w={600}>{COMPANY_NAME}</Txt>
-          <Txt size={13} color="t3">Customer portal</Txt>
+          <Txt size={13} color="t3">{t('Customer portal')}</Txt>
         </View>
       </View>
+      <LangSwitch />
 
       <View style={{ gap: 8, marginTop: 24 }}>
-        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">Log in</Txt>
-        <Txt size={15} lh={22} color="t2">Use the mobile number registered with your firm. We&apos;ll send a 6-digit OTP.</Txt>
+        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">{t('Log in')}</Txt>
+        <Txt size={15} lh={22} color="t2">{t('Use the mobile number registered with your firm. We\'ll send a 6-digit OTP.')}</Txt>
       </View>
 
       <View style={{ gap: 8 }}>
-        <Txt size={13} color="t3" nativeID="mobLabel">Mobile number</Txt>
+        <Txt size={13} color="t3" nativeID="mobLabel">{t('Mobile number')}</Txt>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <View style={{ height: 48, borderRadius: 10, borderWidth: 1, borderColor: 'transparent', backgroundColor: c.s2, paddingHorizontal: 14, justifyContent: 'center' }}>
             <Txt size={16} w={500}>+91</Txt>
           </View>
           <Input
             accessibilityLabelledBy="mobLabel"
-            accessibilityLabel="Mobile number"
+            accessibilityLabel={t('Mobile number')}
             value={mobile}
             onChangeText={(t) => { setError(null); clearSignedOutReason(); const d = t.replace(/\D/g, '').slice(0, 10); setMobile(d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d); }}
             keyboardType="number-pad" inputMode="numeric" textContentType="telephoneNumber" autoComplete="tel"
@@ -84,7 +87,7 @@ export default function Login() {
           firm.name ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name="check" size={15} color={c.ok} stroke={2.25} />
-              <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>{firm.name}{firm.group ? ` · ${firm.firms} firms` : firm.more ? ` +${firm.more} more` : ''}{firm.gstin ? ` · GSTIN ${firm.gstin}` : ''}</Txt>
+              <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>{firm.name}{firm.group ? ` · ${t('{n} firms', { n: firm.firms ?? 0 })}` : firm.more ? ` ${t('+{n} more', { n: firm.more ?? 0 })}` : ''}{firm.gstin ? ` · GSTIN ${firm.gstin}` : ''}</Txt>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -98,19 +101,19 @@ export default function Login() {
       {error ? <Notice tone="red" icon="alert" text={error} /> : null}
 
       <View style={{ gap: 10 }}>
-        <Button large primary title="Send OTP" loading={busy === 'sms'} disabled={!valid || !!busy} onPress={() => void send('sms')} />
-        <Button large title="Get OTP on WhatsApp" icon="whatsapp" loading={busy === 'whatsapp'} disabled={!valid || !!busy} onPress={() => void send('whatsapp')} />
+        <Button large primary title={t('Send OTP')} loading={busy === 'sms'} disabled={!valid || !!busy} onPress={() => void send('sms')} />
+        <Button large title={t('Get OTP on WhatsApp')} icon="whatsapp" loading={busy === 'whatsapp'} disabled={!valid || !!busy} onPress={() => void send('whatsapp')} />
       </View>
 
       <View style={{ marginTop: 'auto', gap: 14, alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Txt size={14} color="t2">New customer? </Txt>
+          <Txt size={14} color="t2">{t('New customer?')} </Txt>
           <Pressable accessibilityRole="link" onPress={() => router.push('/customer/kyc')} hitSlop={8}>
-            <Txt size={14} w={500} style={{ textDecorationLine: 'underline' }}>Open an account</Txt>
+            <Txt size={14} w={500} style={{ textDecorationLine: 'underline' }}>{t('Open an account')}</Txt>
           </Pressable>
         </View>
         <Txt size={12} lh={17} color="t3" center style={{ maxWidth: 280 }}>
-          By continuing you agree to the Terms of Service and Privacy Policy of {COMPANY_LEGAL}.
+          {t('By continuing you agree to the Terms of Service and Privacy Policy of {name}.', { name: COMPANY_LEGAL })}
         </Txt>
       </View>
     </Page>

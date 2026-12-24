@@ -10,6 +10,7 @@ import { useTheme } from '@/theme';
 import type { ApiError } from '@/lib/api';
 import { Icon, type IconName } from './Icon';
 import { Button, IconButton, Input, Logo, Txt } from './kit';
+import { t } from '@/lib/i18n';
 
 /** a screen: safe area, optional scroll with pull-to-refresh, design padding 16 and 18 px gaps */
 export function Page({ children, header, footer, scroll = true, refreshing, onRefresh, pad = 16, gap = 18, style }: {
@@ -63,7 +64,7 @@ export const TitleHeader = BrandHeader;
 export function BackHeader({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: ReactNode; onBack?: () => void }) {
   return (
     <HeaderFrame>
-      <IconButton name="left" size={36} label="Back" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} />
+      <IconButton name="left" size={36} label={t('Back')} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} />
       <HeaderText title={title} subtitle={subtitle} />
       {right}
     </HeaderFrame>
@@ -77,12 +78,12 @@ export function Footer({ children }: { children: ReactNode }) {
   return <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12), borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg, gap: 8 }}>{children}</View>;
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
   const { c } = useTheme();
   return (
     <View style={{ paddingVertical: 48, alignItems: 'center', gap: 10 }}>
       <ActivityIndicator color={c.t3} />
-      <Txt size={13} color="t3">{label}</Txt>
+      <Txt size={13} color="t3">{label ?? t('Loading…')}</Txt>
     </View>
   );
 }
@@ -93,9 +94,9 @@ export function ErrorView({ error, onRetry }: { error: ApiError | Error | string
   return (
     <View style={{ paddingVertical: 40, paddingHorizontal: 12, alignItems: 'center', gap: 12 }}>
       <Icon name="alert" size={28} />
-      <Txt size={15} w={600} center>{off ? 'Cannot reach the server' : 'Could not load this'}</Txt>
+      <Txt size={15} w={600} center>{t(off ? 'Cannot reach the server' : 'Could not load this')}</Txt>
       <Txt size={13} color="t2" center style={{ maxWidth: 300 }}>{msg}</Txt>
-      {onRetry && <Button title="Try again" icon="refresh" onPress={onRetry} />}
+      {onRetry && <Button title={t('Try again')} icon="refresh" onPress={onRetry} />}
     </View>
   );
 }
@@ -133,7 +134,7 @@ function TabButton({ isFocused, tab, ...rest }: TabButtonProps) {
   const { c } = useTheme();
   const on = !!isFocused;
   return (
-    <Pressable {...rest} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tab.label}
+    <Pressable {...rest} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(tab.label)}
       style={{ flex: 1, alignItems: 'center', gap: 3, minWidth: 0 }}>
       <View style={{ width: 48, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.s2 : 'transparent' }}>
         <Icon name={tab.icon} size={20} color={on ? c.t1 : c.t3} />
@@ -143,7 +144,7 @@ function TabButton({ isFocused, tab, ...rest }: TabButtonProps) {
           </View>
         )}
       </View>
-      <Txt size={10.5} lh={14} w={on ? 600 : 500} color={on ? 't1' : 't3'} numberOfLines={1}>{tab.label}</Txt>
+      <Txt size={10.5} lh={14} w={on ? 600 : 500} color={on ? 't1' : 't3'} numberOfLines={1}>{t(tab.label)}</Txt>
     </Pressable>
   );
 }
@@ -203,10 +204,10 @@ function SheetBody({ title, text, confirm, danger, reason, reasonPlaceholder, re
       <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: Math.max(ins.bottom, 16) + 4, gap: 14 }}>
         <Txt size={18} w={600}>{title}</Txt>
         {text ? <Txt size={14} color="t2" lh={21}>{text}</Txt> : null}
-        {reason && <Input value={r} onChangeText={setR} placeholder={reasonPlaceholder ?? 'Reason'} multiline style={{ height: 88, paddingTop: 12, textAlignVertical: 'top' }} maxLength={240} autoFocus />}
+        {reason && <Input value={r} onChangeText={setR} placeholder={reasonPlaceholder ?? t('Reason')} multiline style={{ height: 88, paddingTop: 12, textAlignVertical: 'top' }} maxLength={240} autoFocus />}
         {error ? <Notice tone="red" text={error} /> : null}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title="Back" onPress={onClose} disabled={busy} flex />
+          <Button title={t('Back')} onPress={onClose} disabled={busy} flex />
           <Button title={confirm} primary={!danger} danger={danger} loading={busy} disabled={!!need} onPress={() => onConfirm(r.trim())} flex />
         </View>
       </View>
