@@ -15,6 +15,7 @@ import * as docs from './documents.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
 import { orderBlock } from './portal.js';
+import { SHARED_ABOVE } from './salesScreens.js';
 import { TYPES } from './types.js';
 
 type Row = Record<string, unknown>;
@@ -73,7 +74,8 @@ export async function queue(ctx: Ctx, q: { all?: string; limit?: string } = {}) 
     from voucher_lines l left join items i on i.id = l.item_id left join brands br on br.company_id = ${ctx.mcId} and br.name = l.brand
     where l.voucher_id in ${sql.raw('(' + ids.join(',') + ')')} order by l.voucher_id, l.line_no`)).rows;
   const bal = await balances(ctx, rows.map((r) => Number(r.partyId)));
-  const od = await rep.outstanding(ctx, 'receivable', { overdueOnly: true });
+  // the overdue of these orders' parties only
+  const od = await rep.outstanding(ctx, 'receivable', { overdueOnly: true, partyIds: [...new Set(rows.map((r) => Number(r.partyId)))] });
   const overdueOf = new Map((od.parties as Row[]).map((p) => [Number(p.partyId), { amount: N(p.overdue), days: N(p.maxDays) }]));
   const out = [];
   for (const r of rows) {
@@ -187,14 +189,24 @@ export async function decide(ctx: Ctx, id: number, raw: unknown) {
 /** parties with overdue bills, most overdue first (Follow up today / Collections) */
 export async function collections(ctx: Ctx, q: { all?: string; limit?: string; q?: string } = {}) {
   const sc = await scopeOf(ctx, q.all);
-  const os = await rep.outstanding(ctx, 'receivable', { overdueOnly: true });
   let mine: Set<number> | null = null;
   if (!sc.everything) mine = new Set((await ctx.db.execute<Row>(sql`select id from accounts a where a.company_id = ${ctx.mcId} ${sc.party('a')}`)).rows.map((r) => Number(r.id)));
+  // a sales person's parties only (none: nothing to work out)
+  // (the whole company: the shared outstanding, kept until the next save; only parties with overdue are used below)
+  const os = mine && !mine.size ? { parties: [] as Row[], bills: [] as Row[] }
+    : mine && mine.size <= SHARED_ABOVE ? await rep.outstanding(ctx, 'receivable', { overdueOnly: true, partyIds: [...mine] }) : await rep.outstandingAsOn(ctx, 'receivable', today());
   const needle = S(q.q).toLowerCase();
+  const odBills = new Map<number, Row[]>();
+  for (const b of os.bills as Row[]) if (N(b.pending) > 0.005 && N(b.overdueDays) > 0) odBills.set(Number(b.partyId), [...(odBills.get(Number(b.partyId)) ?? []), b]);
   const list = (os.parties as Row[])
     .filter((p) => N(p.overdue) > 0 && (!mine || mine.has(Number(p.partyId))) && (!needle || S(p.partyName).toLowerCase().includes(needle)))
-    .map((p) => ({ partyId: Number(p.partyId), partyName: S(p.partyName), city: p.city ?? null, mobile: p.mobile ?? null, overdue: N(p.overdue), total: N(p.billsPending),
-      net: N(p.net), oldestDays: N(p.maxDays), bills: N(p.bills), lastPayment: p.lastPayment ?? null }))
+    .map((p) => {
+      // over the party's overdue bills only (the shared outstanding has all its bills)
+      const od = odBills.get(Number(p.partyId)) ?? [];
+      return { partyId: Number(p.partyId), partyName: S(p.partyName), city: p.city ?? null, mobile: p.mobile ?? null, overdue: N(p.overdue),
+        total: r2(od.reduce((t, b) => t + N(b.pending), 0)), net: N(p.net), oldestDays: od.length ? Math.max(...od.map((b) => N(b.ageDays))) : N(p.maxDays),
+        bills: od.length, lastPayment: p.lastPayment ?? null };
+    })
     .sort((a, b) => b.oldestDays - a.oldestDays || b.overdue - a.overdue);
   return list.slice(0, Math.min(Number(q.limit) || 100, 500));
 }

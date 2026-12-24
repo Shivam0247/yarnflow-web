@@ -76,6 +76,15 @@ export function mainGrade(cat: Catalog | null | undefined): string | undefined {
   return [...cat.grades].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0))[0];
 }
 
+/** the grade a company's (brand's) list opens on: A+ when it sells it, else the grade most of its deniers are rated in */
+export function mainGradeOf(co: Company | null | undefined, order: string[] = []): string | undefined {
+  if (!co?.deniers.length) return undefined;
+  const n = new Map<string, number>();
+  for (const d of co.deniers) for (const g of Object.keys(d.grades)) n.set(g, (n.get(g) ?? 0) + 1);
+  if (n.has('A+')) return 'A+';
+  return [...n.keys()].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0) || order.indexOf(a) - order.indexOf(b))[0];
+}
+
 /** a denier of a company: the item of that brand (no brand given: the first brand it is offered in) */
 export const findDenier = (c: Catalog | null, itemId: number, brandId?: number | null) => {
   let first: { co: Company; d: Denier } | null = null;

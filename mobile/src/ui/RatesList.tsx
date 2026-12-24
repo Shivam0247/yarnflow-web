@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCatalog, type Denier, mainGrade, denierParams } from '@/lib/catalog';
+import { useCatalog, type Denier, mainGradeOf, denierParams } from '@/lib/catalog';
 import { dmy, hm, r2s } from '@/lib/format';
 import { useTheme, weight } from '@/theme';
 import { Hdr, IB, Pills, GradePills } from '@/ui/d';
@@ -26,8 +26,15 @@ export function RatesList({ staff }: { staff?: boolean }) {
 
   const companies = cat.data?.companies ?? [];
   const company = companies.find((x) => x.name === co) ?? companies[0];
-  const grades = cat.data?.grades ?? [];
-  const g = grade && grades.includes(grade) ? grade : mainGrade(cat.data);
+  // the grades this brand sells, opening on its main one; a grade picked for another
+  // brand that this one does not sell gives way to this one's main grade
+  const all = cat.data?.grades ?? [];
+  const sold = new Map<string, number>();
+  for (const d of company?.deniers ?? []) for (const x of Object.keys(d.grades)) sold.set(x, (sold.get(x) ?? 0) + 1);
+  // the brand's main grade first, then by how many of its deniers are rated in each (the grade master's order on a tie)
+  const top = mainGradeOf(company, all);
+  const grades = all.filter((x) => sold.has(x)).sort((a, b) => Number(b === top) - Number(a === top) || (sold.get(b) ?? 0) - (sold.get(a) ?? 0) || all.indexOf(a) - all.indexOf(b));
+  const g = grade && grades.includes(grade) ? grade : mainGradeOf(company, all);
   const types = useMemo(() => ['All', ...[...new Set((cat.data?.companies ?? []).flatMap((x) => x.deniers.map((d) => kindOf(d.name))))].sort()], [cat.data]);
   const ok = (d: Denier) => (type === 'All' || kindOf(d.name) === type) && (!q.trim() || d.name.toLowerCase().includes(q.trim().toLowerCase()))
     && (!inStock || ((g ? d.grades[g]?.free : 0) ?? 0) > 0);

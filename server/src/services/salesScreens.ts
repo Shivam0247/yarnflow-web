@@ -45,9 +45,13 @@ export async function scope(ctx: Ctx, all?: unknown) {
   };
 }
 
+/** more parties than this: the shared whole-company outstanding (kept until the next save) is faster than theirs alone */
+export const SHARED_ABOVE = 1500;
+
 /** each party's position in this company's books: balance, overdue, oldest overdue bill, credit limit */
 async function positions(ctx: Ctx, partyIds?: number[]) {
-  const os = await rep.outstanding(ctx, 'receivable', partyIds?.length ? { partyIds } : {});
+  // a few parties: just theirs; the whole company: the shared one (kept until the next save, as the dashboard's)
+  const os = partyIds?.length ? await rep.outstanding(ctx, 'receivable', { partyIds }) : await rep.outstandingAsOn(ctx, 'receivable', today());
   const m = new Map<number, { net: number; overdue: number; overdueDays: number; maxDays: number; creditLimit: number; lastPayment: unknown }>();
   const odDays = new Map<number, number>();
   for (const b of os.bills as Row[]) if (N(b.pending) > 0.005 && N(b.overdueDays) > 0) odDays.set(Number(b.partyId), Math.max(odDays.get(Number(b.partyId)) ?? 0, N(b.ageDays)));
@@ -73,28 +77,35 @@ async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
       l.extra->>'appListRate' as "listRate", br.id as "brandId"
     from voucher_lines l left join items i on i.id = l.item_id left join brands br on br.company_id = ${ctx.mcId} and br.name = l.brand
     where l.voucher_id in ${sql.raw('(' + ids.join(',') + ')')} order by l.voucher_id, l.line_no`)).rows;
-  const pos = (await positions(ctx)).m;
-  const out = [];
-  for (const r of rows) {
+  // the positions of these orders' parties only (the whole company's outstanding takes seconds on real books)
+  const pos = (await positions(ctx, [...new Set(rows.map((r) => Number(r.partyId)))])).m;
+  // the same yarn's rate is looked up once per request (many cards share a yarn), and the cards are built side by side
+  const memo = new Map<string, Promise<{ rate: number }>>();
+  const rateOf = (p: Parameters<typeof rates.rateFor>[2]) => {
+    const k = JSON.stringify(p);
+    if (!memo.has(k)) memo.set(k, rates.rateFor(ctx.db, ctx.mcId, p));
+    return memo.get(k)!;
+  };
+  return Promise.all(rows.map(async (r) => {
     const ls = lines.filter((l) => Number(l.vid) === Number(r.id));
     const first = ls[0];
     let offer: number | null = null, listRate: number | null = null;
     for (const l of ls) {
-      const lr = N(l.listRate) || (l.itemId ? (await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(l.itemId), brandId: l.brandId ? Number(l.brandId) : null, grade: (l.grade as string) ?? null, on: S(r.date) })).rate : 0);
+      const lr = N(l.listRate) || (l.itemId ? (await rateOf({ itemId: Number(l.itemId), brandId: l.brandId ? Number(l.brandId) : null, grade: (l.grade as string) ?? null, on: S(r.date) })).rate : 0);
       if (lr && listRate === null) listRate = lr;
       if (lr && N(l.rate) < lr - 0.001 && (offer === null || N(l.rate) < offer)) { offer = N(l.rate); listRate = lr; }
     }
     // a sauda still waiting: today's list rate of its yarn, so sales sees when rates moved after it was sent
     let todayRate: number | null = null;
     if (r.status === 'PENDING_APPROVAL' && first?.itemId) {
-      const t = await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(first.itemId), brandId: first.brandId ? Number(first.brandId) : null, grade: (first.grade as string) ?? null, current: true });
+      const t = await rateOf({ itemId: Number(first.itemId), brandId: first.brandId ? Number(first.brandId) : null, grade: (first.grade as string) ?? null, current: true });
       todayRate = t.rate || null;
     }
     const p = pos.get(Number(r.partyId));
     const net = p?.net ?? 0, limit = N(r.creditLimit);
     // a waiting order counts against the limit; a decided one already is in the books (or never will be)
     const after = r.status === 'PENDING_APPROVAL' ? net + N(r.amount) : net;
-    out.push({
+    return {
       id: Number(r.id), number: S(r.number), date: S(r.date), status: S(r.status), createdAt: r.createdAt, fromApp: !!r.fromApp,
       partyId: Number(r.partyId), partyName: S(r.partyName), amount: N(r.amount), qty: N(r.qty),
       item: first ? [first.brand, S(first.itemName)].filter(Boolean).join(' ') + (ls.length > 1 ? ` +${ls.length - 1}` : '') : '',
@@ -105,9 +116,8 @@ async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
       todayRate, rateMoved: todayRate !== null && listRate !== null && Math.abs(todayRate - listRate) > 0.004 ? r2(todayRate - listRate) : null,
       creditLimit: limit, overLimit: limit > 0 && after > limit + 0.5, overBy: limit > 0 ? r2(Math.max(0, after - limit)) : 0, limitLeft: limit > 0 ? r2(limit - after) : null,
       overdue: p?.overdue ?? 0, overdueDays: p?.overdueDays ?? 0, overdueBucket: p && p.overdue > 0 ? bucketOf(p.overdueDays) : null
-    });
-  }
-  return out;
+    };
+  }));
 }
 
 export async function approvals(ctx: Ctx, q: { tab?: string; all?: string }) {
@@ -175,10 +185,17 @@ export async function review(ctx: Ctx, id: number) {
 
 /** average days from bill to receipt over the last year (bill-wise allocations), null when there is nothing to go by */
 async function paysIn(ctx: Ctx, partyId: number) {
-  const r = (await ctx.db.execute<Row>(sql`select avg(rv.date::date - b.date::date) as d, count(*)::int as n from bill_allocations a join vouchers b on b.id = a.bill_id
-    join vouchers rv on rv.id = a.voucher_id where b.party_id = ${partyId} and a.kind = 'RECEIPT' and rv.type = 'RECEIPT' and rv.status <> 'CANCELLED'
-      and rv.date > (current_date - 365)`)).rows[0];
-  return N(r?.n) ? Math.max(0, Math.round(N(r?.d))) : null;
+  return (await paysInOf(ctx, [partyId])).get(partyId) ?? null;
+}
+/** the same for many parties in one query */
+async function paysInOf(ctx: Ctx, partyIds: number[]) {
+  const out = new Map<number, number>();
+  if (!partyIds.length) return out;
+  const r = (await ctx.db.execute<Row>(sql`select b.party_id as p, avg(rv.date::date - b.date::date) as d from bill_allocations a join vouchers b on b.id = a.bill_id
+    join vouchers rv on rv.id = a.voucher_id where b.party_id in ${sql.raw('(' + partyIds.map(Number).join(',') + ')')} and a.kind = 'RECEIPT' and rv.type = 'RECEIPT' and rv.status <> 'CANCELLED'
+      and rv.date > (current_date - 365) group by b.party_id`)).rows;
+  for (const x of r) out.set(Number(x.p), Math.max(0, Math.round(N(x.d))));
+  return out;
 }
 async function lastPayment(ctx: Ctx, partyId: number) {
   const r = (await ctx.db.execute<Row>(sql`select date::text as date, net_amount as amount from vouchers where party_id = ${partyId} and type = 'RECEIPT' and status <> 'CANCELLED'
@@ -271,7 +288,8 @@ export async function customers(ctx: Ctx, q: { filter?: string; q?: string; all?
     where a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' ${sc.party('a')}
       ${S(q.q).trim() ? sql`and (a.name ilike ${needle} or a.city ilike ${needle} or a.area ilike ${needle} or a.mobile ilike ${needle} or g.name ilike ${needle})` : sql``}
     order by a.name limit 1000`)).rows;
-  const pos = (await positions(ctx)).m;
+  // a sales person's parties (or a search) only; the whole company when the list is most of it
+  const pos = (await positions(ctx, list.length && list.length <= 500 ? list.map((a) => Number(a.id)) : undefined)).m;
   const rows = list.map((a) => {
     const p = pos.get(Number(a.id));
     const x = { net: p?.net ?? 0, overdue: p?.overdue ?? 0, overdueDays: p?.overdueDays ?? 0, creditLimit: N(a.creditLimit) };
@@ -405,7 +423,8 @@ async function groupOf(ctx: Ctx, partyId: number) {
   const g = (await ctx.db.execute<Row>(sql`select g.id, g.name from accounts a join persons g on g.id = a.party_group_id and is_app_group(g) where a.id = ${partyId}`)).rows[0];
   if (!g) return null;
   const ids = (await ctx.db.execute<Row>(sql`select id from accounts where party_group_id = ${Number(g.id)} and kind = 'CUSTOMER' and status <> 'INACTIVE'`)).rows.map((r) => Number(r.id));
-  const pos = (await positions(ctx)).m;
+  if (!ids.length) return null;
+  const pos = (await positions(ctx, ids)).m;
   return { id: Number(g.id), name: S(g.name), firms: ids.length, balance: r2(ids.reduce((s, i) => s + (pos.get(i)?.net ?? 0), 0)), overdue: r2(ids.reduce((s, i) => s + (pos.get(i)?.overdue ?? 0), 0)) };
 }
 
@@ -418,7 +437,7 @@ export async function group(ctx: Ctx, id: number, q: { all?: string } = {}) {
       (select max(v.date)::text from vouchers v where v.party_id = a.id and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED','REJECTED')) as "lastSauda"
     from accounts a where a.party_group_id = ${id} and a.company_id = ${ctx.mcId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' ${sc.party('a')} order by a.name`)).rows;
   if (!list.length) throw notFound('Party group');
-  const { m, bills } = await positions(ctx);
+  const { m, bills } = await positions(ctx, list.map((a) => Number(a.id)));
   const ids = new Set(list.map((a) => Number(a.id)));
   const firms = list.map((a) => {
     const p = m.get(Number(a.id));
@@ -458,7 +477,8 @@ export async function groupRemind(ctx: Ctx, id: number, raw: unknown) {
 export async function collections(ctx: Ctx, q: { tab?: string; all?: string }) {
   const sc = await scope(ctx, q.all);
   const mine = sc.everything ? null : new Set((await ctx.db.execute<Row>(sql`select id from accounts a where a.company_id = ${ctx.mcId} ${sc.party('a')}`)).rows.map((r) => Number(r.id)));
-  const os = await rep.outstanding(ctx, 'receivable', {});
+  // a sales person's parties: theirs alone; many (or the whole company): the shared outstanding, filtered below
+  const os = mine && !mine.size ? { bills: [] as Row[] } : mine && mine.size <= SHARED_ABOVE ? await rep.outstanding(ctx, 'receivable', { partyIds: [...mine] }) : await rep.outstandingAsOn(ctx, 'receivable', today());
   const bills = (os.bills as Row[]).filter((b) => N(b.pending) > 0.005 && (!mine || mine.has(Number(b.partyId))));
   const t = today(), week = new Date(Date.parse(t) + 7 * 86_400_000).toISOString().slice(0, 10);
   const due = (b: Row) => S(b.dueDate).slice(0, 10);
@@ -493,6 +513,7 @@ export async function collections(ctx: Ctx, q: { tab?: string; all?: string }) {
   let rows: Row[] = [];
   if (tab === 'overdue') {
     const info = await meta([...od.keys()]);
+    const paysOf = await paysInOf(ctx, [...od.keys()]);
     rows = await Promise.all([...od.entries()].map(async ([pid, bs]) => {
       const x = info.get(pid) ?? {};
       const amount = r2(bs.reduce((s, b) => s + N(b.pending), 0));
@@ -502,7 +523,7 @@ export async function collections(ctx: Ctx, q: { tab?: string; all?: string }) {
       const youngest = Math.min(...bs.map((b) => N(b.ageDays)));
       const sub = bs.length <= 2 && nums.length <= 18 ? `${nums} · ${youngest === oldest ? oldest : `${youngest}–${oldest}`} days` : `Oldest bill ${oldest} days`;
       const lastPay = x.lastPay as Row | null, prom = x.promise as Row | null;
-      const pays = await paysIn(ctx, pid);
+      const pays = paysOf.get(pid) ?? null;
       const note = prom && S(prom.nextDate) < t ? `Promised ${dm(prom.nextDate)} · not paid`
         : prom ? `Promised for ${dm(prom.nextDate)}`
         : x.lastSauda && S(x.lastSauda) < new Date(Date.parse(t) - 60 * 86_400_000).toISOString().slice(0, 10) ? `No sauda since ${dm(x.lastSauda)}`
