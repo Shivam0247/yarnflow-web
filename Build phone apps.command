@@ -8,7 +8,7 @@ say() { print -P "%F{cyan}›%f $1"; }
 command -v node >/dev/null || { echo "Node.js 20+ is needed: https://nodejs.org"; read; exit 1; }
 
 # 1. the ERP the apps talk to (kept for next time)
-SAVED=$([ -s .api-url ] && cat .api-url)
+SAVED=$([ -s .api-url ] && cat .api-url || node -p "require('./eas.json').build.base.env.API_URL" 2>/dev/null)
 print -n "ERP address the apps use${SAVED:+ [$SAVED]}: "; read URL
 URL=${URL:-$SAVED}; URL=${URL%/}
 [[ "$URL" == https://* ]] || { echo "✗ Give the https address, e.g. https://erp.shreeumiyayarn.com"; read; exit 1; }
