@@ -232,7 +232,8 @@ function OutstandingView({ accountId }: { accountId: number }) {
       ) : null}
       {!data.bills.length && Math.abs(data.onAccount) > 0.5 ? null : !data.bills.length ? <Empty icon="check" title={t('All bills paid')} text={t('Thank you. Nothing is pending.')} /> : data.bills.map((b) => {
         const over = b.overdueDays > 0;
-        const due = b.dueDate ? `${t('Due {date}', { date: dm(b.dueDate) })}${over ? ` · ${t(b.overdueDays === 1 ? '{n} day late' : '{n} days late', { n: b.overdueDays })}` : b.pending < b.amount - 0.5 ? ` · ${t('part paid')}` : ''}` : b.pending < b.amount - 0.5 ? t('Part paid') : '';
+        // one figure per bill: days late when overdue (the tag), else how old it is
+        const due = b.dueDate ? `${t('Due {date}', { date: dm(b.dueDate) })}${b.pending < b.amount - 0.5 ? ` · ${t('part paid')}` : ''}` : b.pending < b.amount - 0.5 ? t('Part paid') : '';
         return (
           <Pressable key={b.id} onPress={() => router.push(`/customer/invoice/${b.id}`)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
@@ -242,7 +243,7 @@ function OutstandingView({ accountId }: { accountId: number }) {
             </View>
             <View style={{ alignItems: 'flex-end', gap: 4 }}>
               <Txt w={600} num>₹ {inr0(b.pending)}</Txt>
-              <T tone={over ? 'red' : 'gray'} label={t(b.ageDays === 1 ? '{n} day' : '{n} days', { n: b.ageDays })} />
+              <T tone={over ? 'red' : 'gray'} label={over ? t(b.overdueDays === 1 ? '{n} day late' : '{n} days late', { n: b.overdueDays }) : t(b.ageDays === 1 ? '{n} day' : '{n} days', { n: b.ageDays })} />
             </View>
           </Pressable>
         );
@@ -295,11 +296,11 @@ function AllFirms() {
               <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Txt w={500}>{b.number}</Txt><Txt size={12} color="t3">{dmy(b.date)}</Txt></View>
-                  {b.dueDate ? <Txt size={12} style={{ color: over ? hot : c.t3 }}>{t('Due {date}', { date: dm(b.dueDate) })}{over ? ` · ${t(b.overdueDays === 1 ? '{n} day late' : '{n} days late', { n: b.overdueDays })}` : ''}</Txt> : null}
+                  {b.dueDate ? <Txt size={12} style={{ color: over ? hot : c.t3 }}>{t('Due {date}', { date: dm(b.dueDate) })}</Txt> : null}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
                   <Txt w={600} num>₹ {inr0(b.pending)}</Txt>
-                  <T tone={over ? 'red' : 'gray'} label={t(b.ageDays === 1 ? '{n} day' : '{n} days', { n: b.ageDays })} />
+                  <T tone={over ? 'red' : 'gray'} label={over ? t(b.overdueDays === 1 ? '{n} day late' : '{n} days late', { n: b.overdueDays }) : t(b.ageDays === 1 ? '{n} day' : '{n} days', { n: b.ageDays })} />
                 </View>
               </View>
             );

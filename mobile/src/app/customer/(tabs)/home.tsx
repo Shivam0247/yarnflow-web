@@ -24,7 +24,9 @@ export default function HomeScreen() {
   const { c } = useTheme();
   const { account, customer, selectAccount } = useSession();
   const home = useApi<Home>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
-  const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 2 })}` : null);
+  const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 6 })}` : null);
+  // the latest saudas that still mean something (a cancelled one is in My saudas › All)
+  const recent = (sd.data?.rows ?? []).filter((s) => s.status !== 'CANCELLED').slice(0, 3);
   const cat = useCatalog();
   // what this firm books most, with today's rate of each (tap: the yarn, with the kg booked last time)
   const usual = useApi<Usual[]>(account ? `/portal/usual-yarns${qs({ accountId: account.id })}` : null);
@@ -84,7 +86,7 @@ export default function HomeScreen() {
             </>
           )}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button primary flex title={t('View bills')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
+            <Button flex title={t('View bills')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
             <Button flex title={t('View ledger')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'ledger' } })} />
           </View>
           {o.creditLimit > 0 && (
@@ -95,6 +97,9 @@ export default function HomeScreen() {
           )}
         </Box>
       ) : null}
+
+      {/* the one thing a customer comes to do: book (the yarn and grade are chosen on Yarn rates) */}
+      <Button large primary icon="plus" title={t('Book a sauda')} onPress={() => router.navigate('/customer/rates')} />
 
       {many && all.data ? (
         <View style={{ gap: 4 }}>
@@ -144,7 +149,7 @@ export default function HomeScreen() {
 
       <View style={{ gap: 4 }}>
         <Hh title={t('Recent saudas')} link={t('View all')} onLink={() => router.navigate('/customer/saudas')} />
-        {sd.data?.rows.length ? sd.data.rows.map((s, i) => <SaudaRowView key={s.id} s={s} last={i === sd.data!.rows.length - 1} />)
+        {recent.length ? recent.map((s, i) => <SaudaRowView key={s.id} s={s} last={i === recent.length - 1} />)
           : sd.loading ? <Loading /> : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>{t('No saudas yet. Book one from Yarn rates.')}</Txt>}
       </View>
     </Page>

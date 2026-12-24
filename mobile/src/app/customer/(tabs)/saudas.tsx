@@ -11,7 +11,7 @@ import { useTheme, weight } from '@/theme';
 import type { SaudaRow } from '@/ui/cust';
 import { Hdr, IB, Lg, Seg, T } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
-import { Txt } from '@/ui/kit';
+import { Button, Txt } from '@/ui/kit';
 import { Empty, ErrorView, Loading, Page } from '@/ui/layout';
 import { t } from '@/lib/i18n';
 
@@ -107,7 +107,8 @@ export default function Saudas() {
       }
       style={{ paddingTop: 14 }} gap={10} refreshing={refreshing} onRefresh={reload}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : !rows.length ? (
-        <Empty icon="stock" title={t(n ? 'Nothing matches' : f === 'active' ? 'No active saudas' : 'No saudas here')} text={n ? undefined : t('Book a sauda from Yarn rates.')} />
+        <Empty icon="stock" title={t(n ? 'Nothing matches' : f === 'active' ? 'No active saudas' : 'No saudas here')} text={n ? undefined : t('Pick a yarn and grade on Yarn rates, then send the sauda.')}
+          action={n ? undefined : <Button primary icon="plus" title={t('Book a sauda')} onPress={() => router.navigate('/customer/rates')} style={{ marginTop: 8 }} />} />
       ) : rows.map((s) => <Card key={s.id} s={s} />)}
     </Page>
   );

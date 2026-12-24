@@ -81,7 +81,7 @@ export default function ProfileTab() {
           </View>
 
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 8 }}>
-            {[['Credit limit', p.creditLimit ? `${rupees(p.creditLimit)}${p.creditDays ? ` · ${t('{n} days', { n: p.creditDays })}` : ''}` : '—'], ['GSTIN', p.gstin ?? '—'], ['Broker', p.broker ?? '—'], ['Group', p.groupPath ?? p.groupName ?? '—']].map(([k, v]) => (
+            {[['Credit limit', p.creditLimit ? `${rupees(p.creditLimit)}${p.creditDays ? ` · ${t('{n} days', { n: p.creditDays })}` : ''}` : '—'], ['GSTIN', p.gstin ?? '—'], ['Broker', p.broker ?? '—']].map(([k, v]) => (
               <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, minHeight: 22 }}><Txt color="t3">{t(k)}</Txt><Txt num style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
             ))}
           </View>
