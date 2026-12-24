@@ -388,20 +388,23 @@ async function uniqueCheck(ctx: Ctx, def: MasterDef, data: Record<string, unknow
 }
 
 /**
- * One number, one party group: the app signs a group in by its number, so a phone already saved on another party group
- * is refused (a number kept unchanged from the old software is not checked again on edit).
+ * One number, one party group / one sales person: the apps sign a group (Customer app) or a sales person (Sales app)
+ * in by its number, so a phone already saved on another party group, or on another sales person, is refused (a number
+ * kept unchanged from the old software is not checked again on edit).
  */
 async function groupPhoneCheck(ctx: Ctx, def: MasterDef, data: Record<string, unknown>, existing?: Record<string, unknown>) {
   if (!PERSON_ROLES[def.slug] || !data.phone) return;
   const role = (data.role ?? existing?.role ?? PERSON_ROLES[def.slug][0]) as string;
-  if (role !== 'PARTY_GROUP') return;
+  if (role !== 'PARTY_GROUP' && role !== 'SALES_PERSON') return;
+  if (existing && existing.phone === data.phone && existing.role === role) return;
+  const what = role === 'PARTY_GROUP' ? 'party group' : 'sales person';
   const rows = (await ctx.db.execute<{ name: string; code: string | null; m: string[] }>(sql`
     select g.name, g.code, array(select x from unnest(mobiles_of(g.phone)) x where x = any(mobiles_of(${data.phone as string}))) as m
-    from persons g where g.company_id = ${cid(ctx, def)} and g.role = 'PARTY_GROUP' and g.id <> ${(existing?.id as number) ?? 0}
+    from persons g where g.company_id = ${cid(ctx, def)} and g.role = ${role} and g.id <> ${(existing?.id as number) ?? 0}
       and mobiles_of(g.phone) && mobiles_of(${data.phone as string}) order by g.name limit 3`)).rows;
   if (rows.length) {
     const r = rows[0];
-    throw conflict(`Mobile ${r.m[0]} is already saved on party group ${r.name}${r.code ? ` (${r.code})` : ''}. One number can belong to one party group only`);
+    throw conflict(`Mobile ${r.m[0]} is already saved on ${what} ${r.name}${r.code ? ` (${r.code})` : ''}. One number can belong to one ${what} only`);
   }
 }
 

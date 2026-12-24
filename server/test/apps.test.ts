@@ -334,11 +334,10 @@ describe('Customer app screens', () => {
 });
 
 describe('Sales app', () => {
-  it('signs staff in for 30 days; a customer token cannot', async () => {
+  it('has no password sign-in (mobile and code only, see appAuth.test); a customer token cannot open it', async () => {
     const { app } = await getApp();
     const anon = new Client(app);
-    const r = await anon.ok(anon.post('/sales-app/login', { email: w.admin.email, password: w.admin.password }));
-    expect(r.user.companies.some((c: any) => c.id === w.company.id)).toBe(true);
+    expect((await anon.post('/sales-app/login', { email: w.admin.email, password: w.admin.password })).status).toBe(404);
     expect((await cust.req('GET', '/sales-app/home', undefined, { 'x-company-id': String(w.company.id) })).status).toBe(401);
   });
   it('books a sauda below the minimum rate: it waits for approval', async () => {

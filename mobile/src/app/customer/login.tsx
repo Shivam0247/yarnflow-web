@@ -12,8 +12,8 @@ import { Button, Input, Logo, Txt } from '@/ui/kit';
 import { Notice, Page } from '@/ui/layout';
 import { t } from '@/lib/i18n';
 import { LangSwitch } from '@/ui/LangSwitch';
+import type { OtpSent } from '@/ui/CodeEntry';
 
-export type OtpSent = { sent: boolean; mobile: string; channel: 'sms' | 'whatsapp'; maskedTo: string; expiresInSec: number; devCode?: string };
 
 export default function Login() {
   const { c } = useTheme();

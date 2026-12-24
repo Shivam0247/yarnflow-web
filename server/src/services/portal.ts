@@ -156,7 +156,7 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
   const list = await accountsOf(db, mobile);
   if (!list.length) throw notFound('This mobile number is not registered with us. Use "Open an account", or ask your sales person to add it to your firm');
   const recent = (await db.execute<{ n: number; last: string | null }>(sql`
-    select count(*)::int as n, max(created_at)::text as last from portal_otps where mobile = ${mobile} and created_at > now() - interval '1 hour'`)).rows[0];
+    select count(*)::int as n, max(created_at)::text as last from portal_otps where app = 'customer' and mobile = ${mobile} and created_at > now() - interval '1 hour'`)).rows[0];
   if (N(recent.n) >= 5) throw conflict('Too many codes asked for. Please try again after an hour');
   if (recent.last && Date.now() - new Date(recent.last).getTime() < 30_000) throw conflict('Please wait 30 seconds before asking for another code');
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
@@ -170,7 +170,7 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
 export async function verifyOtp(db: Tx, raw: unknown) {
   const b = z.object({ mobile: MOBILE, code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') }).parse(raw);
   const o = (await db.execute<Row>(sql`select id, code_hash, attempts, expires_at > now() as live from portal_otps
-    where mobile = ${b.mobile} and used_at is null order by id desc limit 1`)).rows[0];
+    where app = 'customer' and mobile = ${b.mobile} and used_at is null order by id desc limit 1`)).rows[0];
   if (!o || !o.live) throw unprocessable('The code has expired. Ask for a new one');
   if (N(o.attempts) >= 5) throw unprocessable('Too many wrong tries. Ask for a new code');
   if (o.code_hash !== hash(b.mobile, b.code)) {

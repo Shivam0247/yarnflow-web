@@ -43,10 +43,9 @@ export async function registerForPush(): Promise<string | null> {
   }
 }
 
-/** sign-out: this phone stops getting notifications for that user */
+/** sign-out: the server ends this phone's sign-in, and the phone stops getting notifications for that user */
 export async function unregisterPush() {
-  if (!lastToken) return;
-  try { await post(VARIANT === 'sales' ? '/sales-app/sign-out' : '/portal/sign-out', { token: lastToken }); } catch { /* signed out anyway */ }
+  try { await post(VARIANT === 'sales' ? '/sales-app/sign-out' : '/portal/sign-out', lastToken ? { token: lastToken } : {}); } catch { /* signed out anyway */ }
   lastToken = null;
 }
 

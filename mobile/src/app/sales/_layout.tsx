@@ -11,6 +11,7 @@ export default function SalesLayout() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }}>
       <Stack.Protected guard={!sales}>
         <Stack.Screen name="login" />
+        <Stack.Screen name="otp" />
       </Stack.Protected>
       <Stack.Protected guard={!!sales}>
         <Stack.Screen name="company" />

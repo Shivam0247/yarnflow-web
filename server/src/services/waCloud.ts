@@ -320,14 +320,14 @@ export function pdfMaker(webUrl: string, sessionFor: (companyId: number) => Prom
 }
 
 /* ------------------------------------------------------------------ Customer app login code */
-const otpText = (company: string, code: string) => `${code} is your ${company} login code for the Customer app. It is valid for 10 minutes. Do not share it with anyone.`;
+const otpText = (company: string, code: string, app: string) => `${code} is your ${company} login code for the ${app}. It is valid for 10 minutes. Do not share it with anyone.`;
 
 /**
  * Send a login code on WhatsApp. Official API: at once, as the approved authentication template (never queued, so
  * the code is not kept anywhere). Linked WhatsApp: queued for the desktop WhatsApp Sender like other messages; the
  * Messages list in the ERP shows the code hidden.
  */
-export async function sendLoginCode(db: DB, mcId: number, mobile: string, code: string) {
+export async function sendLoginCode(db: DB, mcId: number, mobile: string, code: string, app: 'Customer app' | 'Sales app' = 'Customer app') {
   const to = '91' + mobile.replace(/\D/g, '').slice(-10);
   const mode = S((await db.execute<Row>(sql`select mode from whatsapp_settings where company_id = ${mcId}`)).rows[0]?.mode || 'linked');
   if (mode === 'cloud') {
@@ -340,6 +340,6 @@ export async function sendLoginCode(db: DB, mcId: number, mobile: string, code: 
   }
   const co = S((await db.execute<Row>(sql`select name from companies where id = ${mcId}`)).rows[0]?.name || 'YarnFlow');
   await db.execute(sql`insert into whatsapp_messages (company_id, form_type, msg_type, voucher_id, bill_no, mobile, body, caption, attachment, status, user_id, meta)
-    values (${mcId}, 'PORTAL_OTP', 'TEXT', null, 'Login code', ${to}, ${otpText(co, code)}, 'Customer app login', null, 'PENDING', null, null)`);
+    values (${mcId}, 'PORTAL_OTP', 'TEXT', null, 'Login code', ${to}, ${otpText(co, code, app)}, ${app + ' login'}, null, 'PENDING', null, null)`);
   return 'linked';
 }

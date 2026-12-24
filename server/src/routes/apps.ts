@@ -12,12 +12,14 @@ import { bump, bumpChan } from '../lib/cache.js';
 import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { pdfMakerOf } from '../lib/pdf.js';
 import * as admin from '../services/admin.js';
+import * as appAuth from '../services/appAuth.js';
 import * as appErrors from '../services/appErrors.js';
 import * as catalog from '../services/catalog.js';
 import * as custApp from '../services/custApp.js';
 import * as dailyRates from '../services/dailyRates.js';
 import * as portal from '../services/portal.js';
 import * as push from '../services/push.js';
+import * as salesAuth from '../services/salesAuth.js';
 import * as salesFollow from '../services/salesFollow.js';
 import * as salesScreens from '../services/salesScreens.js';
 import * as salesApp from '../services/salesApp.js';
@@ -35,6 +37,15 @@ const accountIdOf = (req: FastifyRequest) => (req.query as Q).accountId ?? (req.
 
 export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   const { db, read, write } = kit;
+  /** the access token of a phone sign-in (15 minutes; the refresh token renews it) */
+  const sign: appAuth.Signer = (payload, opts) => app.jwt.sign(payload, opts);
+  const deviceOf = (req: FastifyRequest) => String(req.headers['x-device'] ?? req.headers['user-agent'] ?? '').slice(0, 120) || null;
+  /** may this sign-in still use its app (a refresh): an active staff user; a number still registered and not blocked */
+  const stillAllowed = async (who: appAuth.Who): Promise<appAuth.Who> => {
+    if (who.app === 'sales') return { ...who, role: await salesAuth.stillStaff(db, who.userId) };
+    if (!(await portal.accountsOf(db, who.mobile)).length) throw unauthorized('This mobile number is no longer registered with us');
+    return who;
+  };
 
   /* ------------------------------------------------------------- Customer app: sign-in */
   app.post('/api/portal/otp', async (req) => portal.requestOtp(db, req.body, req.ip, async (mcId, mobile, code, channel) => {
@@ -44,9 +55,21 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   }));
   app.post('/api/portal/verify', async (req) => {
     const r = await portal.verifyOtp(db, req.body);
-    // a customer stays signed in for 90 days on that phone (signing out, or the mobile taken off the party, ends it)
-    const token = app.jwt.sign({ sub: 0, role: 'VIEWER', kind: 'customer', mobile: r.mobile }, { expiresIn: '90d' });
-    return { token, mobile: r.mobile, accounts: r.accounts };
+    // the phone stays signed in (refresh token, renewed on use); signing out, or the number taken off / blocked, ends it
+    const pair = await appAuth.start(db, sign, { app: 'customer', mobile: r.mobile }, deviceOf(req));
+    return { ...pair, mobile: r.mobile, accounts: r.accounts };
+  });
+
+  /* ------------------------------------------------------------- both apps: staying signed in */
+  app.post('/api/app/refresh', async (req) => appAuth.refresh(db, sign, req.body, stillAllowed));
+  // a phone signed in before refresh tokens (one long token): its first pair, once, while that token is still valid
+  app.post('/api/app/session', async (req) => {
+    try { await req.jwtVerify(); } catch { throw unauthorized(); }
+    const u = req.user;
+    if (u.sid) throw badRequest('This sign-in already stays signed in');
+    const who: appAuth.Who = u.kind === 'customer' && u.mobile ? { app: 'customer', mobile: u.mobile } : { app: 'sales', userId: Number(u.sub), role: u.role };
+    if (who.app === 'sales' && !(who.userId > 0)) throw unauthorized();
+    return appAuth.start(db, sign, await stillAllowed(who), deviceOf(req));
   });
   app.post('/api/portal/kyc', async (req) => portal.kyc(db, req.body));
   app.post('/api/portal/kyc/:id/files', { bodyLimit: 9 * 1024 * 1024 }, async (req) => portal.kycFile(db, idOf(req), req.body));
@@ -155,14 +178,21 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/portal/orders/:id/counter', cWrite((tx, acc, req) => portal.answerCounter(tx, acc, idOf(req), req.body)));
   app.post('/api/portal/orders/:id/cancel', cWrite((tx, acc, req) => portal.cancelOrder(tx, acc, idOf(req), req.body)));
   app.post('/api/portal/push-token', async (req) => push.register(db, { app: 'customer', mobile: await customer(req) }, req.body));
-  app.post('/api/portal/sign-out', async (req) => { await customer(req); return push.unregister(db, req.body); });
+  app.post('/api/portal/sign-out', async (req) => {
+    await customer(req);
+    await appAuth.end(db, req.user.sid);
+    // the phone's notification token, when it had one
+    return (req.body as { token?: string } | undefined)?.token ? push.unregister(db, req.body) : { ok: true };
+  });
 
   /* ------------------------------------------------------------- Sales app (staff) */
-  // the same sign-in as the ERP; the phone stays signed in for 30 days
-  app.post('/api/sales-app/login', async (req) => {
-    const u = await admin.verifyLogin(db, req.body);
-    const token = app.jwt.sign({ sub: u.id, role: u.role }, { expiresIn: '30d' });
-    return { token, user: await admin.profile(db, u.id) };
+  // the staff member's mobile and a code on WhatsApp (no password on the phone); then the phone stays signed in
+  app.post('/api/sales-app/otp', async (req) => salesAuth.requestOtp(db, req.body, req.ip, (mcId, mobile, code) => sendLoginCode(db, mcId, mobile, code, 'Sales app')));
+  app.post('/api/sales-app/verify', async (req) => {
+    const who = await salesAuth.verifyOtp(db, req.body);
+    const role = await salesAuth.stillStaff(db, who.userId);
+    const pair = await appAuth.start(db, sign, { app: 'sales', userId: who.userId, role }, deviceOf(req));
+    return { ...pair, user: await admin.profile(db, who.userId) };
   });
   app.get('/api/sales-app/home', read((ctx, req) => salesApp.home(ctx, q(req))));
   app.get('/api/sales-app/queue', read((ctx, req) => salesApp.queue(ctx, q(req))));
@@ -198,7 +228,10 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.post('/api/sales-app/visits', write((ctx, req) => salesFollow.logVisit(ctx, req.body), 201));
   app.get('/api/sales-app/stock-report', read((ctx) => salesScreens.stockReport(ctx)));
   app.post('/api/sales-app/push-token', read((ctx, req) => push.register(ctx.db, { app: 'sales', userId: ctx.userId }, req.body)));
-  app.post('/api/sales-app/sign-out', read((ctx, req) => push.unregister(ctx.db, req.body)));
+  app.post('/api/sales-app/sign-out', read(async (ctx, req) => {
+    await appAuth.end(ctx.db, req.user.sid);
+    return (req.body as { token?: string } | undefined)?.token ? push.unregister(ctx.db, req.body) : { ok: true };
+  }));
 
   /* ------------------------------------------------------------- ERP screens for the apps */
   app.get('/api/daily-rates', read((ctx, req) => dailyRates.getList(ctx, q(req))));
