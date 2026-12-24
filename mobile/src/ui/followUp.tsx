@@ -14,6 +14,7 @@ import { useTheme } from '@/theme';
 import { Seg } from './d';
 import { Button, Field, Input, Txt } from './kit';
 import { Notice } from './layout';
+import { dateLocale, t } from '@/lib/i18n';
 
 export type Channel = 'CALL' | 'WHATSAPP' | 'VISIT';
 type Purpose = 'PAYMENT' | 'ORDER' | 'OTHER';
@@ -22,7 +23,7 @@ export type FollowUp = { id: number; partyId: number; party: string; date: strin
 
 const ist = () => new Date(Date.now() + 5.5 * 3_600_000);
 const plus = (n: number) => new Date(ist().getTime() + n * 86_400_000).toISOString().slice(0, 10);
-const label = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const label = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const CHOICES = [[1, 'Tomorrow'], [3, 'In 3 days'], [7, 'In a week'], [15, 'In 15 days'], [30, 'In a month']] as const;
 
 type Props = { visible: boolean; party: { id: number; name: string }; channel?: Channel; onClose: () => void; onSaved: (what: string) => void };
@@ -59,24 +60,24 @@ function Body({ party, channel: first = 'CALL', onClose, onSaved }: Props) {
         const at = await here();
         await post('/sales-app/visits', { partyId: party.id, purpose, note: note.trim(), lat: at?.lat ?? null, lng: at?.lng ?? null,
           ...(purpose === 'PAYMENT' ? { nextDate: next, amount: amt || null } : {}) });
-        onSaved(`Visit logged${at ? '' : ' (without location)'}`);
+        onSaved(t(at ? 'Visit logged' : 'Visit logged (without location)'));
       } else {
         await post(`/sales-app/customers/${party.id}/followups`, { channel, note: note.trim(), nextDate: next, amount: amt || null });
-        onSaved(amt ? `Promise of ₹ ${Math.round(amt).toLocaleString('en-IN')} by ${label(next)} saved` : `Follow-up on ${label(next)} saved`);
+        onSaved(amt ? t('Promise of ₹ {amount} by {date} saved', { amount: Math.round(amt).toLocaleString('en-IN'), date: label(next) }) : t('Follow-up on {date} saved', { date: label(next) }));
       }
       onClose();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : 'Could not save. Please try again.');
+      setErr(e instanceof ApiError ? e.message : t('Could not save. Please try again.'));
     } finally { setBusy(false); }
   };
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={busy ? undefined : onClose} accessibilityLabel="Close" />
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={busy ? undefined : onClose} accessibilityLabel={t('Close')} />
       <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '88%' }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: Math.max(ins.bottom, 16) + 4, gap: 14 }}>
           <View>
-            <Txt size={18} w={600}>Log {visit ? 'a visit' : 'a follow-up'}</Txt>
+            <Txt size={18} w={600}>{t(visit ? 'Log a visit' : 'Log a follow-up')}</Txt>
             <Txt size={13} color="t3" numberOfLines={1}>{party.name}</Txt>
           </View>
           <Seg<Channel> fs={13} value={channel} onChange={setChannel} items={[{ key: 'CALL', label: 'Call' }, { key: 'WHATSAPP', label: 'WhatsApp' }, { key: 'VISIT', label: 'Visit' }]} />
@@ -94,22 +95,22 @@ function Body({ party, channel: first = 'CALL', onClose, onSaved }: Props) {
                     return (
                       <Pressable key={n} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setDays(n)}
                         style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center', borderWidth: 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.s2 : c.bg }}>
-                        <Txt size={13} w={on ? 600 : 400}>{l}</Txt>
+                        <Txt size={13} w={on ? 600 : 400}>{t(l)}</Txt>
                       </Pressable>
                     );
                   })}
                 </View>
               </Field>
-              <Field label="Amount promised (optional)">
+              <Field label={t('Amount promised (optional)')}>
                 <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="₹" maxLength={12} />
               </Field>
             </>
           ) : null}
-          {visit ? <Txt size={12} color="t3">Your location is saved with the visit, if you allow it.</Txt> : null}
+          {visit ? <Txt size={12} color="t3">{t('Your location is saved with the visit, if you allow it.')}</Txt> : null}
           {err ? <Notice tone="red" icon="alert" text={err} /> : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title="Cancel" onPress={onClose} disabled={busy} flex />
-            <Button primary title="Save" loading={busy} disabled={need} onPress={() => void save()} flex />
+            <Button title={t('Cancel')} onPress={onClose} disabled={busy} flex />
+            <Button primary title={t('Save')} loading={busy} disabled={need} onPress={() => void save()} flex />
           </View>
         </ScrollView>
       </View>

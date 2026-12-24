@@ -15,6 +15,7 @@ import { Icon } from '@/ui/Icon';
 import { Button, Field, Initials, Input, Row, SearchBox, Txt } from '@/ui/kit';
 import { BackHeader, Empty, Footer, Loading, Notice, Page } from '@/ui/layout';
 import { basketTotals, OrderLineEditor } from '@/ui/OrderBuilder';
+import { t } from '@/lib/i18n';
 
 function PartyPicker({ onPicked }: { onPicked: () => void }) {
   const [q, setQ] = useState('');
@@ -23,8 +24,8 @@ function PartyPicker({ onPicked }: { onPicked: () => void }) {
   const { data, loading } = useApi<PartyRow[]>(`/sales-app/parties${qs({ q: term, limit: 50 })}`);
   return (
     <View style={{ gap: 10 }}>
-      <Txt size={15} w={600}>Party</Txt>
-      <SearchBox value={q} onChangeText={setQ} placeholder="Search party" autoFocus />
+      <Txt size={15} w={600}>{t('Party')}</Txt>
+      <SearchBox value={q} onChangeText={setQ} placeholder={t('Search party')} autoFocus />
       {loading && !data ? <Loading /> : (
         <View>
           {(data ?? []).map((p, i, a) => (
@@ -50,11 +51,11 @@ function ItemPicker({ onDone }: { onDone: () => void }) {
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Txt size={15} w={600}>Add items</Txt>
-        <Pressable onPress={onDone} hitSlop={8}><Txt size={13} w={500} color="t2">Done</Txt></Pressable>
+        <Txt size={15} w={600}>{t('Add items')}</Txt>
+        <Pressable onPress={onDone} hitSlop={8}><Txt size={13} w={500} color="t2">{t('Done')}</Txt></Pressable>
       </View>
-      <SearchBox value={q} onChangeText={setQ} placeholder="Search item, brand or grade" />
-      {loading && !data ? <Loading /> : !rows.length ? <Empty icon="yarn" title="No published rates" text="Publish today's rates in the ERP first." /> : (
+      <SearchBox value={q} onChangeText={setQ} placeholder={t('Search item, brand or grade')} />
+      {loading && !data ? <Loading /> : !rows.length ? <Empty icon="yarn" title={t('No published rates')} text={t('Publish today\'s rates in the ERP first.')} /> : (
         <View>
           {rows.map((r, i) => {
             const on = inB.has(lineKey(r));
@@ -79,29 +80,29 @@ export default function Book() {
   const [picking, setPicking] = useState(() => !!basket.get().partyId && !basket.get().lines.length);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const t = basketTotals(b.lines);
+  const tot = basketTotals(b.lines);
 
   const submit = async () => {
-    if (!b.partyId || !t.ready) return;
+    if (!b.partyId || !tot.ready) return;
     setBusy(true); setError(null);
     try {
       const o = await post<{ id: number; number: string; status: string }>('/sales-app/book', { partyId: b.partyId, lines: basket.payload(), remark: b.remark.trim() || null });
       basket.clear();
       router.replace(o.status === 'PENDING_APPROVAL' ? `/sales/review/${o.id}` : `/sales/home`);
-    } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not book. Please try again.'); } finally { setBusy(false); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : t('Could not book. Please try again.')); } finally { setBusy(false); }
   };
 
   return (
     <Page
-      header={<BackHeader title="Book a sauda" subtitle={b.partyName ?? 'Choose the party'} onBack={() => { router.back(); }} />}
+      header={<BackHeader title={t('Book a sauda')} subtitle={b.partyName ?? 'Choose the party'} onBack={() => { router.back(); }} />}
       footer={b.partyId && b.lines.length && !picking ? (
         <Footer>
           {error ? <Notice tone="red" icon="alert" text={error} /> : null}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Txt size={13} color="t2">{kg(t.qty)}</Txt>
-            <Txt size={13} w={600} num>{rupees(t.total)} with GST</Txt>
+            <Txt size={13} color="t2">{kg(tot.qty)}</Txt>
+            <Txt size={13} w={600} num>{rupees(tot.total)} {t('with GST')}</Txt>
           </View>
-          <Button primary title="Book sauda" loading={busy} disabled={!t.ready} onPress={submit} />
+          <Button primary title={t('Book sauda')} loading={busy} disabled={!tot.ready} onPress={submit} />
         </Footer>
       ) : undefined}
       gap={12}>
@@ -109,15 +110,15 @@ export default function Book() {
         <>
           <Row last onPress={() => { basket.setParty(null, null); }}>
             <Initials text={initials(b.partyName)} />
-            <View style={{ flex: 1 }}><Txt w={600}>{b.partyName}</Txt><Txt size={12} color="t3">Tap to change party</Txt></View>
+            <View style={{ flex: 1 }}><Txt w={600}>{b.partyName}</Txt><Txt size={12} color="t3">{t('Tap to change party')}</Txt></View>
             <Icon name="x" size={18} />
           </Row>
           {picking ? <ItemPicker onDone={() => setPicking(false)} /> : (
             <>
               {b.lines.map((l) => <OrderLineEditor key={l.key} l={l} offerLabel="Different rate" anyRate />)}
               <Button title={b.lines.length ? 'Add another item' : 'Add items'} icon="plus" onPress={() => setPicking(true)} />
-              {b.lines.length > 0 && !t.ready && <Notice text="Enter the quantity (kg) for every item." />}
-              <Field label="Note"><Input value={b.remark} onChangeText={basket.setRemark} maxLength={180} placeholder="Optional" /></Field>
+              {b.lines.length > 0 && !tot.ready && <Notice text={t('Enter the quantity (kg) for every item.')} />}
+              <Field label={t('Note')}><Input value={b.remark} onChangeText={basket.setRemark} maxLength={180} placeholder={t('Optional')} /></Field>
               <Txt size={12} color="t3">A rate below today&apos;s, or a party over its credit limit, sends the sauda for approval.</Txt>
             </>
           )}

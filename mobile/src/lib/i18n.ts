@@ -34,6 +34,8 @@ export function t(s: string, v?: Record<string, string | number>): string {
 export const ts = (s: string | null | undefined) => (s ? t(s) : '');
 
 export const currentLang = () => lang;
+/** the locale for dates written out (weekday, month) in the chosen language */
+export const dateLocale = () => (lang === 'gu' ? 'gu-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN');
 export async function loadLang() {
   const saved = (await getItem(KEY)) as Lang | null;
   if (saved && (saved === 'en' || saved in DICT)) lang = saved;
@@ -55,3 +57,45 @@ export function useLang() {
 /** a yarn's finish and shade as the catalogue sends them ("Semi dull · raw white"), word group by word group */
 export const tYarn = (s: string | null | undefined) =>
   (s ?? '').split(' · ').map((p) => { const k = p.trim().toLowerCase(); const out = t(k); return out === k ? p : out; }).join(' · ');
+
+/**
+ * A sentence built by the server ("Oldest bill 412 days", "Last paid 02-04 · ₹ 95,000"), in the chosen language: each
+ * part between " · " is looked up as it is, else matched to one of the server's known patterns, else kept.
+ */
+const PATTERNS: [RegExp, string, string[]][] = [
+  [/^Oldest bill (\d+) days$/, 'Oldest bill {n} days', ['n']],
+  [/^Last paid (\S+)$/, 'Last paid {date}', ['date']],
+  [/^Usually pays in (\d+) days$/, 'Usually pays in {n} days', ['n']],
+  [/^No sauda since (\S+)$/, 'No sauda since {date}', ['date']],
+  [/^Promised for (\S+)$/, 'Promised for {date}', ['date']],
+  [/^Promised (\S+)$/, 'Promised {date}', ['date']],
+  [/^paid (₹ [\d,]+)$/, 'paid {amount}', ['amount']],
+  [/^(₹ [\d,]+) paid so far$/, '{amount} paid so far', ['amount']],
+  [/^(₹ [\d,.]+(?: L| Cr)?) promised for (\S+)$/, '{amount} promised for {date}', ['amount', 'date']],
+  [/^Old follow-up of (\S+)$/, 'Old follow-up of {date}', ['date']],
+  [/^Overdue (₹ [\d,]+)$/, 'Overdue {amount}', ['amount']],
+  [/^Due (\S+)$/, 'Due {date}', ['date']],
+  [/^(\d+) bills?$/, '{n} bills', ['n']],
+  [/^(\d+) firms?$/, '{n} firms', ['n']],
+  [/^(\d+)–(\d+) days$/, '{a}–{b} days', ['a', 'b']],
+  [/^(\d+) days?$/, '{n} days', ['n']],
+  [/^([\d,]+) of ([\d,]+ kg) sent$/, '{a} of {b} sent', ['a', 'b']],
+  [/^Customer accepted (₹ [\d.]+\/kg)$/, 'Customer accepted {rate}', ['rate']],
+  [/^Customer declined (₹ [\d.]+\/kg)$/, 'Customer declined {rate}', ['rate']],
+  [/^Offer (₹ [\d,.]+)$/, 'Offer {rate}', ['rate']]
+];
+export function tp(s: string | null | undefined): string {
+  if (!s) return '';
+  if (lang === 'en') return s;
+  const whole = t(s);
+  if (whole !== s) return whole;
+  return s.split(' · ').map((part) => {
+    const exact = t(part);
+    if (exact !== part) return exact;
+    for (const [re, key, names] of PATTERNS) {
+      const m = re.exec(part);
+      if (m) return t(key, Object.fromEntries(names.map((n, i) => [n, m[i + 1]])));
+    }
+    return part;
+  }).join(' · ');
+}

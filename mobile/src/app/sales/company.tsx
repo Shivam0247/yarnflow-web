@@ -7,6 +7,7 @@ import { useTheme } from '@/theme';
 import { Icon } from '@/ui/Icon';
 import { Button, Initials, Row, Txt } from '@/ui/kit';
 import { BackHeader, Page, TitleHeader } from '@/ui/layout';
+import { t } from '@/lib/i18n';
 
 export default function Company() {
   const { c } = useTheme();
@@ -14,7 +15,7 @@ export default function Company() {
   if (!sales) return null;
   const back = !!sales.companyId;
   return (
-    <Page header={back ? <BackHeader title="Choose company" /> : <TitleHeader title="Choose company" subtitle={`Signed in as ${sales.user.name}`} />}>
+    <Page header={back ? <BackHeader title={t('Choose company')} /> : <TitleHeader title={t('Choose company')} subtitle={`Signed in as ${sales.user.name}`} />}>
       <View>
         {sales.user.companies.map((co, i) => (
           <Row key={co.id} last={i === sales.user.companies.length - 1} onPress={() => { void selectCompany(co.id).then(() => router.replace('/sales/home')); }}>
@@ -27,7 +28,7 @@ export default function Company() {
           </Row>
         ))}
       </View>
-      {!back && <Button title="Sign out" icon="logout" onPress={() => void signOut().then(() => router.replace('/sales/login'))} />}
+      {!back && <Button title={t('Sign out')} icon="logout" onPress={() => void signOut().then(() => router.replace('/sales/login'))} />}
     </Page>
   );
 }

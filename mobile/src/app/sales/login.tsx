@@ -9,6 +9,8 @@ import { useSession } from '@/lib/session';
 import type { StaffUser } from '@/lib/types';
 import { Button, Field, Input, Logo, Txt } from '@/ui/kit';
 import { Notice, Page } from '@/ui/layout';
+import { t } from '@/lib/i18n';
+import { LangSwitch } from '@/ui/LangSwitch';
 
 export default function SalesLogin() {
   const ins = useSafeAreaInsets();
@@ -25,11 +27,11 @@ export default function SalesLogin() {
     setBusy(true); setError(null);
     try {
       const r = await post<{ token: string; user: StaffUser }>('/sales-app/login', { email: email.trim().toLowerCase(), password });
-      if (!r.user.companies.length) { setError('Your user has no company. Ask the admin to give you access in the ERP (Users).'); return; }
+      if (!r.user.companies.length) { setError(t('Your user has no company. Ask the admin to give you access in the ERP (Users).')); return; }
       await signInSales(r.token, r.user);
       router.replace(r.user.companies.length === 1 ? '/sales/home' : '/sales/company');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not sign in. Please try again.');
+      setError(e instanceof ApiError ? e.message : t('Could not sign in. Please try again.'));
     } finally { setBusy(false); }
   };
 
@@ -39,26 +41,27 @@ export default function SalesLogin() {
         <Logo size={44} />
         <View>
           <Txt size={17} w={600}>{COMPANY_NAME}</Txt>
-          <Txt size={13} color="t3">Sales</Txt>
+          <Txt size={13} color="t3">{t('Sales')}</Txt>
         </View>
       </View>
+      <LangSwitch />
       <View style={{ gap: 8, marginTop: 24 }}>
-        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">Sign in</Txt>
-        <Txt size={15} lh={22} color="t2">Use your YarnFlow ERP email and password.</Txt>
+        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">{t('Sign in')}</Txt>
+        <Txt size={15} lh={22} color="t2">{t('Use your YarnFlow ERP email and password.')}</Txt>
       </View>
       <View style={{ gap: 16 }}>
-        <Field label="Email">
+        <Field label={t('Email')}>
           <Input value={email} onChangeText={(t) => { setEmail(t); setError(null); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
-            textContentType="username" autoComplete="email" returnKeyType="next" onSubmitEditing={() => pw.current?.focus()} placeholder="you@shreeumiyayarn.com" />
+            textContentType="username" autoComplete="email" returnKeyType="next" onSubmitEditing={() => pw.current?.focus()} placeholder={t('you@shreeumiyayarn.com')} />
         </Field>
-        <Field label="Password">
+        <Field label={t('Password')}>
           <Input ref={pw} value={password} onChangeText={(t) => { setPassword(t); setError(null); }} secureTextEntry textContentType="password" autoComplete="current-password"
             returnKeyType="go" onSubmitEditing={submit} />
         </Field>
       </View>
       {error ? <Notice tone="red" icon="alert" text={error} /> : null}
-      <Button large primary title="Sign in" loading={busy} disabled={!ok} onPress={submit} />
-      <Txt size={12} lh={17} color="t3" center style={{ marginTop: 'auto' }}>Forgot your password? Ask the ERP admin to reset it in Users.</Txt>
+      <Button large primary title={t('Sign in')} loading={busy} disabled={!ok} onPress={submit} />
+      <Txt size={12} lh={17} color="t3" center style={{ marginTop: 'auto' }}>{t('Forgot your password? Ask the ERP admin to reset it in Users.')}</Txt>
     </Page>
   );
 }

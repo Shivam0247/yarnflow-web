@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './kit';
-import { t } from '@/lib/i18n';
+import { t, tp } from '@/lib/i18n';
 
 /** header frame: padding 44 16 12 (the status bar is inside the 44), optional bottom border */
 export function Hdr({ children, border = true, gap = 12, column, style }: { children: ReactNode; border?: boolean; gap?: number; column?: boolean; style?: StyleProp<ViewStyle> }) {
@@ -28,7 +28,7 @@ export function Hdr({ children, border = true, gap = 12, column, style }: { chil
 export function IB({ icon, label, onPress, dot, badge, dim, size = 40, dark }: { icon: IconName; label: string; onPress?: () => void; dot?: boolean; badge?: number; dim?: boolean; size?: number; dark?: boolean }) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}
+    <Pressable accessibilityRole="button" accessibilityLabel={t(label)} onPress={onPress} hitSlop={6}
       style={({ pressed }) => ({ width: size, height: size, borderRadius: 10, backgroundColor: dark ? c.ib : c.s2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
       <Icon name={icon} size={size >= 40 ? 19 : 16} color={dark ? c.it : dim ? c.t2 : c.t1} />
       {dot && <View style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: '#F97316' }} />}
@@ -62,7 +62,7 @@ export function T({ label, tone, small }: { label: string; tone: TagTone; small?
   const tc = map[tone];
   return (
     <View style={{ height: small ? 20 : 22, paddingHorizontal: small ? 7 : 8, borderRadius: small ? 5 : 6, backgroundColor: tc.bg, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <Txt size={small ? 11 : 12} w={small ? 600 : 500} lh={small ? 14 : 16} numberOfLines={1} style={{ color: tc.fg }}>{t(label)}</Txt>
+      <Txt size={small ? 11 : 12} w={small ? 600 : 500} lh={small ? 14 : 16} numberOfLines={1} style={{ color: tc.fg }}>{tp(label)}</Txt>
     </View>
   );
 }
@@ -90,7 +90,7 @@ export function Seg<K extends string>({ value, items, onChange, fill, fs = 14 }:
           <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(it.key)}
             style={[{ flex: 1, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
               on && (fill ? { backgroundColor: c.s3 } : { backgroundColor: c.bg, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 })]}>
-            <Txt size={fs} w={on ? (fill ? 500 : 600) : 400} color={on ? 't1' : 't3'} numberOfLines={1}>{it.label}</Txt>
+            <Txt size={fs} w={on ? (fill ? 500 : 600) : 400} color={on ? 't1' : 't3'} numberOfLines={1}>{t(it.label)}</Txt>
             {it.count !== undefined && (
               <View style={{ height: fs < 14 ? 16 : 18, paddingHorizontal: fs < 14 ? 5 : 6, borderRadius: 6, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
                 <Txt size={fs < 14 ? 11 : 12} lh={fs < 14 ? 15 : 16} color="t2">{String(it.count)}</Txt>

@@ -11,6 +11,7 @@ import { IB, T, type TagTone } from '@/ui/d';
 import { Button, Txt } from '@/ui/kit';
 import { FollowSheet, type Channel, type FollowUp } from '@/ui/followUp';
 import { Empty, ErrorView, Loading, Notice, Page } from '@/ui/layout';
+import { t, tp } from '@/lib/i18n';
 
 type Tab = 'ov' | 'sa' | 'le' | 'bi';
 type C360 = {
@@ -35,7 +36,7 @@ const Card = ({ children, gap = 10 }: { children: ReactNode; gap?: number }) => 
   return <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap }}>{children}</View>;
 };
 const Kv = ({ k, v, tone }: { k: string; v: string; tone?: 'ok' | 'hot' }) => (
-  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><Txt size={13} color="t3">{k}</Txt><Txt size={13} num color={tone ?? 't1'} style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
+  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><Txt size={13} color="t3">{t(k)}</Txt><Txt size={13} num color={tone ?? 't1'} style={{ flexShrink: 1, textAlign: 'right' }}>{v}</Txt></View>
 );
 const Stat = ({ k, v, tone, w = '48%' }: { k: string; v: string; tone?: 'ok' | 'hot'; w?: `${number}%` }) => (
   <View style={{ width: w }}><Txt size={12} color="t3">{k}</Txt><Txt w={600} num color={tone ?? 't1'}>{v}</Txt></View>
@@ -60,23 +61,23 @@ function FollowCard({ p, onDone }: { p: C360; onDone: (t: string) => void }) {
   const lastVisit = v.data?.rows[0];
   return (
     <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, padding: 14, gap: 10 }}>
-      <Txt w={600}>Follow-ups</Txt>
-      {f.loading && !f.data ? <Txt size={13} color="t3">Loading…</Txt> : open ? (
+      <Txt w={600}>{t('Follow-ups')}</Txt>
+      {f.loading && !f.data ? <Txt size={13} color="t3">{t('Loading…')}</Txt> : open ? (
         <View style={{ gap: 2 }}>
           <Txt size={13} w={600} style={{ color: open.kept ? ok : open.lateDays ? hot : c.t1 }}>
-            {open.amount ? `${inr(open.amount)} promised` : 'Next follow-up'} for {dm(open.nextDate)}
+            {open.amount ? t('{amount} promised for {date}', { amount: inr(open.amount), date: dm(open.nextDate) }) : t('Next follow-up on {date}', { date: dm(open.nextDate) })}
             {open.kept ? ` · paid ${inr(open.paidSince)}` : open.lateDays ? ` · ${open.lateDays} ${open.lateDays === 1 ? 'day' : 'days'} late` : open.paidSince > 0.5 ? ` · ${inr(open.paidSince)} paid so far` : ''}
           </Txt>
           <Txt size={12} color="t3" numberOfLines={2}>{open.note}{open.by ? ` · ${open.by}` : ''} · {dm(open.date)}</Txt>
         </View>
-      ) : <Txt size={13} color="t3">No follow-up open</Txt>}
+      ) : <Txt size={13} color="t3">{t('No follow-up open')}</Txt>}
       {past.map((x) => (
-        <Txt key={x.id} size={12} color="t3" numberOfLines={1}>{dm(x.date)} · {x.channel ? HOW[x.channel] + ' · ' : ''}{x.note}</Txt>
+        <Txt key={x.id} size={12} color="t3" numberOfLines={1}>{dm(x.date)} · {x.channel ? t(HOW[x.channel]) + ' · ' : ''}{x.note}</Txt>
       ))}
-      {lastVisit ? <Txt size={12} color="t3" numberOfLines={1}>Last visit {dm(lastVisit.at.slice(0, 10))}{lastVisit.by ? ` by ${lastVisit.by}` : ''} · {lastVisit.note || lastVisit.purpose.toLowerCase()}</Txt> : null}
+      {lastVisit ? <Txt size={12} color="t3" numberOfLines={1}>{t('Last visit {date}', { date: dm(lastVisit.at.slice(0, 10)) })}{lastVisit.by ? ` · ${lastVisit.by}` : ''} · {lastVisit.note || t(lastVisit.purpose === 'ORDER' ? 'Order' : lastVisit.purpose === 'PAYMENT' ? 'Payment' : 'Other')}</Txt> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button title="Log call" onPress={() => setLog('CALL')} style={{ flex: 1, height: 38 }} />
-        <Button title="Log visit" onPress={() => setLog('VISIT')} style={{ flex: 1, height: 38 }} />
+        <Button title={t('Log call')} onPress={() => setLog('CALL')} style={{ flex: 1, height: 38 }} />
+        <Button title={t('Log visit')} onPress={() => setLog('VISIT')} style={{ flex: 1, height: 38 }} />
       </View>
       {log ? <FollowSheet visible party={{ id: p.id, name: p.name }} channel={log} onClose={() => setLog(null)} onSaved={(t) => { onDone(t); f.reload(); v.reload(); }} /> : null}
     </View>
@@ -93,19 +94,19 @@ function Overview({ p }: { p: C360 }) {
         <Pressable onPress={() => router.push(`/sales/group/${p.group!.id}`)} accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: c.s1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt size={12} color="t3">Part of party group</Txt>
-            <Txt w={600} numberOfLines={1}>{p.group.name} · {p.group.firms} firms</Txt>
+            <Txt size={12} color="t3">{t('Part of party group')}</Txt>
+            <Txt w={600} numberOfLines={1}>{p.group.name} · {t('{n} firms', { n: p.group.firms })}</Txt>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Txt w={600} num>{inr(p.group.balance)}</Txt>
-            {p.group.overdue > 0.5 ? <Txt size={12} color="hot" num>{inr(p.group.overdue)} overdue</Txt> : <Txt size={12} color="t3">all firms</Txt>}
+            {p.group.overdue > 0.5 ? <Txt size={12} color="hot" num>{t('{amount} overdue', { amount: inr(p.group.overdue) })}</Txt> : <Txt size={12} color="t3">{t('all firms')}</Txt>}
           </View>
         </Pressable>
       ) : null}
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View><Txt size={13} color="t3">Outstanding</Txt><Txt size={24} lh={30} w={600} num>{inr(Math.abs(p.balance))} <Txt size={14} w={500} color="t3">{p.balance < 0 ? 'Cr' : 'Dr'}</Txt></Txt></View>
-          {p.overdue > 0.5 ? <T tone="red" label={`${inr(p.overdue)} overdue`} /> : <T tone="green" label="Nothing overdue" />}
+          <View><Txt size={13} color="t3">{t('Outstanding')}</Txt><Txt size={24} lh={30} w={600} num>{inr(Math.abs(p.balance))} <Txt size={14} w={500} color="t3">{p.balance < 0 ? 'Cr' : 'Dr'}</Txt></Txt></View>
+          {p.overdue > 0.5 ? <T tone="red" label={`${inr(p.overdue)} overdue`} /> : <T tone="green" label={t('Nothing overdue')} />}
         </View>
         {p.aging.some((x) => x > 0) ? (
           <>
@@ -125,7 +126,7 @@ function Overview({ p }: { p: C360 }) {
         </View>
       </Card>
       <Card>
-        <Txt w={600}>This year</Txt>
+        <Txt w={600}>{t('This year')}</Txt>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Stat w="31%" k="Saudas" v={String(p.year.saudas)} />
           <Stat w="34%" k="Lifted" v={`${Math.round(p.year.liftedKg).toLocaleString('en-IN')} kg`} />
@@ -135,13 +136,13 @@ function Overview({ p }: { p: C360 }) {
         <Kv k="Last sauda" v={p.lastSauda ? `${p.lastSauda.number} · ${dmy(p.lastSauda.date)}` : '—'} />
       </Card>
       <Card>
-        <Txt w={600}>Party details</Txt>
+        <Txt w={600}>{t('Party details')}</Txt>
         <Kv k="Contact" v={[p.contactPerson, p.mobile ? mobile(p.mobile) : null].filter(Boolean).join(' · ') || '—'} />
         <Kv k="GSTIN" v={p.details.gstin ?? '—'} />
         {p.details.looms ? <Kv k="Looms" v={p.details.looms} /> : null}
         {(p.details.gaam || p.details.samaj) ? <Kv k="Gaam · samaj" v={[p.details.gaam, p.details.samaj].filter(Boolean).join(' · ')} /> : null}
         <Kv k="Broker" v={p.details.broker ?? '—'} />
-        <Kv k="KYC" v={kyc ? `${kyc.status === 'PENDING' ? 'Under review' : kyc.status === 'REJECTED' ? 'Needs changes' : 'Verified'}${kyc.files ? ` · ${kyc.files} ${kyc.files === 1 ? 'document' : 'documents'}` : ''}` : p.details.gstin ? 'On file' : '—'}
+        <Kv k="KYC" v={kyc ? `${t(kyc.status === 'PENDING' ? 'Under review' : kyc.status === 'REJECTED' ? 'Needs changes' : 'Verified')}${kyc.files ? ` · ${t(kyc.files === 1 ? '{n} document' : '{n} documents', { n: kyc.files })}` : ''}` : p.details.gstin ? t('On file') : '—'}
           tone={kyc && kyc.status !== 'PENDING' && kyc.status !== 'REJECTED' ? 'ok' : undefined} />
       </Card>
     </>
@@ -153,7 +154,7 @@ function Saudas({ id }: { id: number }) {
   const { c } = useTheme();
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView error={error} onRetry={reload} />;
-  if (!data?.length) return <Empty icon="stock" title="No saudas yet" />;
+  if (!data?.length) return <Empty icon="stock" title={t('No saudas yet')} />;
   return (
     <>
       {data.map((s) => (
@@ -164,7 +165,7 @@ function Saudas({ id }: { id: number }) {
             <T label={s.label} tone={s.tone} />
           </View>
           <Txt>{s.yarn}</Txt>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">{s.qtyLine}</Txt><Txt size={13} w={600} num>{inr(s.amount)}</Txt></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">{tp(s.qtyLine)}</Txt><Txt size={13} w={600} num>{inr(s.amount)}</Txt></View>
         </Pressable>
       ))}
     </>
@@ -181,7 +182,7 @@ function LedgerTab({ id }: { id: number }) {
   return (
     <>
       <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 4 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">Closing balance</Txt><Txt size={13} w={600} num>₹ {amt2(data.closing)} {data.closingType === 'CR' ? 'Cr' : 'Dr'}</Txt></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">{t('Closing balance')}</Txt><Txt size={13} w={600} num>₹ {amt2(data.closing)} {data.closingType === 'CR' ? 'Cr' : 'Dr'}</Txt></View>
         <Kv k="Debit · credit this month" v={`${amt2(data.monthDebit)} · ${amt2(data.monthCredit)}`} />
       </View>
       <View>
@@ -196,12 +197,12 @@ function LedgerTab({ id }: { id: number }) {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Txt w={600} num style={{ color: dr ? c.t1 : cr }}>{dr ? '+ ' : '− '}{amt2(dr ? e.debit : e.credit)}</Txt>
-                <Txt size={12} color="t3" num>Bal {amt2(e.balance)} {e.balanceType === 'CR' ? 'Cr' : 'Dr'}</Txt>
+                <Txt size={12} color="t3" num>{t('Bal')} {amt2(e.balance)} {t(e.balanceType === 'CR' ? 'Cr' : 'Dr')}</Txt>
               </View>
             </View>
           );
         })}
-        {!data.entries.length ? <Empty icon="book" title="No entries this year" /> : null}
+        {!data.entries.length ? <Empty icon="book" title={t('No entries this year')} /> : null}
       </View>
     </>
   );
@@ -212,13 +213,13 @@ function BillsTab({ id }: { id: number }) {
   const { data, error, loading, reload } = useApi<Bills>(`/sales-app/customers/${id}/bills`);
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView error={error} onRetry={reload} />;
-  if (!data?.bills.length) return <Empty icon="check" title="No pending bills" />;
+  if (!data?.bills.length) return <Empty icon="check" title={t('No pending bills')} />;
   const hot = dark ? '#F87171' : '#B91C1C';
   return (
     <View>
       {data.bills.map((b) => {
         const over = b.overdueDays > 0;
-        const due = b.dueDate ? `Due ${dm(b.dueDate)}${b.pending < b.amount - 0.5 ? (over ? ' · balance' : ' · part paid') : ''}` : b.pending < b.amount - 0.5 ? 'Part paid' : '';
+        const due = b.dueDate ? `${t('Due {date}', { date: dm(b.dueDate) })}${b.pending < b.amount - 0.5 ? ` · ${t(over ? 'balance' : 'part paid')}` : ''}` : b.pending < b.amount - 0.5 ? t('Part paid') : '';
         return (
           <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: c.bd }}>
             <View style={{ flex: 1 }}>
@@ -232,7 +233,7 @@ function BillsTab({ id }: { id: number }) {
           </View>
         );
       })}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 }}><Txt w={600}>Total pending</Txt><Txt w={600} num>{inr(data.total)}</Txt></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 }}><Txt w={600}>{t('Total pending')}</Txt><Txt w={600} num>{inr(data.total)}</Txt></View>
     </View>
   );
 }
@@ -249,15 +250,15 @@ export default function Customer() {
     setBusy(kind); setMsg(null);
     try {
       const r = await post<{ to: string[] }>(`/sales-app/customers/${pid}/remind`, { kind });
-      setMsg({ tone: 'green', text: `${kind === 'statement' ? 'Statement' : 'Payment reminder'} queued on WhatsApp to ${r.to.join(', ')}` });
-    } catch (e) { setMsg({ tone: 'red', text: e instanceof ApiError ? e.message : 'Could not send. Please try again.' }); } finally { setBusy(null); }
+      setMsg({ tone: 'green', text: t(kind === 'statement' ? 'Statement queued on WhatsApp to {to}' : 'Payment reminder queued on WhatsApp to {to}', { to: r.to.join(', ') }) });
+    } catch (e) { setMsg({ tone: 'red', text: e instanceof ApiError ? e.message : t('Could not send. Please try again.') }); } finally { setBusy(null); }
   };
   return (
     <Page
       header={
         <View style={{ backgroundColor: c.bg }}>
           <View style={{ paddingTop: 44, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <IB icon="left" label="Back" dim onPress={() => (router.canGoBack() ? router.back() : router.replace('/sales/customers'))} />
+            <IB icon="left" label={t('Back')} dim onPress={() => (router.canGoBack() ? router.back() : router.replace('/sales/customers'))} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt size={17} w={600} numberOfLines={1}>{p?.name ?? ''}</Txt>
               <Txt size={12} color="t3" numberOfLines={1}>{[p?.code, p?.place].filter(Boolean).join(' · ')}</Txt>
@@ -275,7 +276,7 @@ export default function Customer() {
               return (
                 <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(k)}
                   style={{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: on ? c.t1 : 'transparent', marginBottom: -1 }}>
-                  <Txt w={on ? 600 : 400} color={on ? 't1' : 't3'}>{l}</Txt>
+                  <Txt w={on ? 600 : 400} color={on ? 't1' : 't3'}>{t(l)}</Txt>
                 </Pressable>
               );
             })}
@@ -286,14 +287,14 @@ export default function Customer() {
         <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
           {msg ? <Notice tone={msg.tone} icon={msg.tone === 'red' ? 'alert' : 'check'} text={msg.text} /> : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title="Send statement" loading={busy === 'statement'} disabled={!!busy} onPress={() => void send('statement')} style={{ flex: 1, height: 44 }} />
-            <Button primary title="Payment reminder" loading={busy === 'reminder'} disabled={!!busy} onPress={() => void send('reminder')} style={{ flex: 1, height: 44 }} />
+            <Button title={t('Send statement')} loading={busy === 'statement'} disabled={!!busy} onPress={() => void send('statement')} style={{ flex: 1, height: 44 }} />
+            <Button primary title={t('Payment reminder')} loading={busy === 'reminder'} disabled={!!busy} onPress={() => void send('reminder')} style={{ flex: 1, height: 44 }} />
           </View>
         </View>
       }
       style={{ paddingTop: 14 }} gap={12} refreshing={refreshing} onRefresh={reload}>
       {loading && !p ? <Loading /> : error && !p ? <ErrorView error={error} onRetry={reload} /> : p ? (
-        tab === 'ov' ? <><Overview p={p} /><FollowCard p={p} onDone={(t) => setMsg({ tone: 'green', text: t })} /></> : tab === 'sa' ? <Saudas id={pid} /> : tab === 'le' ? <LedgerTab id={pid} /> : <BillsTab id={pid} />
+        tab === 'ov' ? <><Overview p={p} /><FollowCard p={p} onDone={(m) => setMsg({ tone: 'green', text: m })} /></> : tab === 'sa' ? <Saudas id={pid} /> : tab === 'le' ? <LedgerTab id={pid} /> : <BillsTab id={pid} />
       ) : null}
     </Page>
   );

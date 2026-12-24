@@ -101,7 +101,7 @@ export default function TrackScreen() {
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingTop: 4 }}>
             <Txt size={15} w={600}>{t('Dispatches & bills')}</Txt>
-            <Txt size={12} color="t3">{s.dispatches.length} of {s.dispatches.length + (s.pending > 0.5 ? 1 : 0)} parts</Txt>
+            <Txt size={12} color="t3">{t('{a} of {b} parts', { a: s.dispatches.length, b: s.dispatches.length + (s.pending > 0.5 ? 1 : 0) })}</Txt>
           </View>
 
           {s.dispatches.map((d) => (

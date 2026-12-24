@@ -3,13 +3,14 @@ import { router } from 'expo-router';
 import { useDeferredValue, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { qs } from '@/lib/api';
-import { dm, initials, lakhs } from '@/lib/format';
+import { dm, initials, lakhs, plural } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
 import { Hdr, Seg, T, type TagTone } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { SearchBox, Txt } from '@/ui/kit';
 import { Empty, ErrorView, Loading, Page } from '@/ui/layout';
+import { t, tp } from '@/lib/i18n';
 
 type F = 'all' | 'overdue' | 'limit';
 type Row = { id: number; name: string; place: string | null; lastSauda: string | null; balance: number; overdue: number; groupId: number | null; groupName: string | null; tag: { label: string; tone: TagTone } };
@@ -41,7 +42,7 @@ export default function Customers() {
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt w={600} numberOfLines={1}>{name}</Txt>
-        <Txt size={12} color="t3" numberOfLines={1}>{sub}</Txt>
+        <Txt size={12} color="t3" numberOfLines={1}>{tp(sub)}</Txt>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
         <Txt w={600} num>₹ {Math.round(balance).toLocaleString('en-IN')}</Txt>
@@ -55,14 +56,14 @@ export default function Customers() {
       header={
         <Hdr column>
           <View>
-            <Txt size={22} lh={28} w={600} accessibilityRole="header">My customers</Txt>
-            <Txt size={13} color="t3">{data ? `${data.counts.all} ${data.counts.all === 1 ? 'party' : 'parties'} · ${lakhs(data.outstanding)} outstanding` : ' '}</Txt>
+            <Txt size={22} lh={28} w={600} accessibilityRole="header">{t('My customers')}</Txt>
+            <Txt size={13} color="t3">{data ? `${plural(data.counts.all, 'party', 'parties')} · ${t('{amount} outstanding', { amount: lakhs(data.outstanding) })}` : ' '}</Txt>
           </View>
-          <SearchBox value={q} onChangeText={setQ} placeholder="Search party, city or mobile" accessibilityLabel="Search customers" />
+          <SearchBox value={q} onChangeText={setQ} placeholder={t('Search party, city or mobile')} accessibilityLabel={t('Search customers')} />
           <Seg<F> fs={13} value={f} onChange={setF} items={[
-            { key: 'all', label: `All ${data?.counts.all ?? ''}`.trim() },
-            { key: 'overdue', label: `Overdue ${data?.counts.overdue ?? ''}`.trim() },
-            { key: 'limit', label: `Credit limit ${data?.counts.limit ?? ''}`.trim() }
+            { key: 'all', label: `${t('All')} ${data?.counts.all ?? ''}`.trim() },
+            { key: 'overdue', label: `${t('Overdue')} ${data?.counts.overdue ?? ''}`.trim() },
+            { key: 'limit', label: `${t('Credit limit')} ${data?.counts.limit ?? ''}`.trim() }
           ]} />
         </Hdr>
       }
