@@ -13,6 +13,7 @@ import {
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { BRAND, useTheme, weight, type Tone } from '@/theme';
 import { Icon, type IconName } from './Icon';
+import { t, tp } from '@/lib/i18n';
 
 /* ------------------------------------------------------------------ text (line height 20 px unless set, as the designs' body) */
 type TxtProps = TextProps & { size?: number; w?: 400 | 500 | 600 | 700; color?: 't1' | 't2' | 't3' | 'hot' | 'ok' | 'it'; lh?: number; num?: boolean; center?: boolean };
@@ -65,7 +66,7 @@ export function Button({ title, primary, danger, large, icon, loading, disabled,
       ]}
       {...rest}>
       {loading ? <ActivityIndicator size="small" color={fg} /> : icon ? <Icon name={icon} size={large ? 17 : 16} color={fg} /> : null}
-      <Txt size={large ? 15 : 14} w={500} style={{ color: fg }}>{title}</Txt>
+      <Txt size={large ? 15 : 14} w={500} style={{ color: fg }}>{t(title)}</Txt>
     </Pressable>
   );
 }
@@ -74,7 +75,7 @@ export function Button({ title, primary, danger, large, icon, loading, disabled,
 export function IconButton({ name, onPress, size = 40, label, dot, color, disabled }: { name: IconName; onPress?: () => void; size?: number; label: string; dot?: boolean; color?: string; disabled?: boolean }) {
   const { c } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} hitSlop={6}
+    <Pressable accessibilityRole="button" accessibilityLabel={label ? t(label) : undefined} onPress={onPress} disabled={disabled} hitSlop={6}
       style={({ pressed }) => ({ width: size, height: size, borderRadius: 10, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : disabled ? 0.5 : 1 })}>
       <Icon name={name} size={size >= 40 ? 19 : 16} color={color ?? c.t2} />
       {dot && <View style={{ position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: '#F97316' }} />}
@@ -102,9 +103,9 @@ export const Input = forwardRef<TextInputInstance, TextInputProps & { invalid?: 
 export function Field({ label, children, hint, error }: { label: string; children: ReactNode; hint?: string; error?: string | null }) {
   return (
     <View style={{ gap: 8 }}>
-      <Txt size={13} color="t3">{label}</Txt>
+      <Txt size={13} color="t3">{t(label)}</Txt>
       {children}
-      {error ? <Txt size={13} color="hot">{error}</Txt> : hint ? <Txt size={13} color="t3">{hint}</Txt> : null}
+      {error ? <Txt size={13} color="hot">{t(error)}</Txt> : hint ? <Txt size={13} color="t3">{t(hint)}</Txt> : null}
     </View>
   );
 }
@@ -119,10 +120,10 @@ export function Card({ children, style, filled, onPress }: { children: ReactNode
 
 export function Tag({ label, tone = 'grey' }: { label: string; tone?: Tone }) {
   const { c } = useTheme();
-  const t = c[tone];
+  const tc = c[tone];
   return (
-    <View style={{ height: 22, paddingHorizontal: 8, borderRadius: 6, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <Txt size={12} w={500} lh={16} numberOfLines={1} style={{ color: t.fg }}>{label}</Txt>
+    <View style={{ height: 22, paddingHorizontal: 8, borderRadius: 6, backgroundColor: tc.bg, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }}>
+      <Txt size={12} w={500} lh={16} numberOfLines={1} style={{ color: tc.fg }}>{tp(label)}</Txt>
     </View>
   );
 }
@@ -149,8 +150,8 @@ export function Row({ children, onPress, last, style }: { children: ReactNode; o
 export function SectionHead({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
-      <Txt size={15} w={600}>{title}</Txt>
-      {link && <Pressable onPress={onLink} hitSlop={8} accessibilityRole="link"><Txt size={13} w={500} color="t2">{link}</Txt></Pressable>}
+      <Txt size={15} w={600}>{t(title)}</Txt>
+      {link && <Pressable onPress={onLink} hitSlop={8} accessibilityRole="link"><Txt size={13} w={500} color="t2">{t(link)}</Txt></Pressable>}
     </View>
   );
 }
@@ -159,7 +160,7 @@ export function SectionHead({ title, link, onLink }: { title: string; link?: str
 export function KV({ k, v, strong, tone }: { k: string; v: ReactNode; strong?: boolean; tone?: 'hot' | 'ok' }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, paddingVertical: 4 }}>
-      <Txt size={13} color="t3">{k}</Txt>
+      <Txt size={13} color="t3">{t(k)}</Txt>
       {typeof v === 'string' || typeof v === 'number'
         ? <Txt size={14} w={strong ? 600 : 500} num color={tone ?? 't1'} style={{ flexShrink: 1, textAlign: 'right' }}>{String(v)}</Txt>
         : v}

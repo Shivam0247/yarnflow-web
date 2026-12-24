@@ -1,35 +1,37 @@
-/** Sales app · Sign in with the ERP user (same email and password as the ERP) */
+/** Sales app · Sign in with your mobile number: a 6-digit code comes on WhatsApp (no password on the phone) */
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { View, type TextInputInstance } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
 import { COMPANY_NAME } from '@/lib/config';
 import { useSession } from '@/lib/session';
-import type { StaffUser } from '@/lib/types';
-import { Button, Field, Input, Logo, Txt } from '@/ui/kit';
+import { useTheme } from '@/theme';
+import { Button, Input, Logo, Txt } from '@/ui/kit';
 import { Notice, Page } from '@/ui/layout';
+import { t } from '@/lib/i18n';
+import { LangSwitch } from '@/ui/LangSwitch';
+import type { OtpSent } from '@/ui/CodeEntry';
 
 export default function SalesLogin() {
+  const { c } = useTheme();
   const ins = useSafeAreaInsets();
-  const { signInSales } = useSession();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const { signedOutReason, clearSignedOutReason } = useSession();
+  const [mobile, setMobile] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pw = useRef<TextInputInstance>(null);
-  const ok = /^\S+@\S+\.\S+$/.test(email.trim()) && password.length > 0;
+  // signed out by the app itself (user made inactive, number shared): the reason shows until they type
+  const [error, setError] = useState<string | null>(signedOutReason);
+  const digits = mobile.replace(/\D/g, '');
+  const valid = /^[6-9]\d{9}$/.test(digits);
 
-  const submit = async () => {
-    if (!ok) return;
+  const send = async () => {
+    if (!valid) { setError(t('Enter your 10-digit mobile number')); return; }
     setBusy(true); setError(null);
     try {
-      const r = await post<{ token: string; user: StaffUser }>('/sales-app/login', { email: email.trim().toLowerCase(), password });
-      if (!r.user.companies.length) { setError('Your user has no company. Ask the admin to give you access in the ERP (Users).'); return; }
-      await signInSales(r.token, r.user);
-      router.replace(r.user.companies.length === 1 ? '/sales/home' : '/sales/company');
+      const r = await post<OtpSent>('/sales-app/otp', { mobile: digits });
+      router.push({ pathname: '/sales/otp', params: { mobile: r.mobile, to: r.maskedTo, dev: r.devCode ?? '' } });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not sign in. Please try again.');
+      setError(e instanceof ApiError ? e.message : t('Could not send the code. Please try again.'));
     } finally { setBusy(false); }
   };
 
@@ -39,26 +41,30 @@ export default function SalesLogin() {
         <Logo size={44} />
         <View>
           <Txt size={17} w={600}>{COMPANY_NAME}</Txt>
-          <Txt size={13} color="t3">Sales</Txt>
+          <Txt size={13} color="t3">{t('Sales')}</Txt>
         </View>
       </View>
+      <LangSwitch />
       <View style={{ gap: 8, marginTop: 24 }}>
-        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">Sign in</Txt>
-        <Txt size={15} lh={22} color="t2">Use your YarnFlow ERP email and password.</Txt>
+        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">{t('Sign in')}</Txt>
+        <Txt size={15} lh={22} color="t2">{t('Use the mobile number saved on your user or sales person in the ERP. We\'ll send a 6-digit code on WhatsApp.')}</Txt>
       </View>
-      <View style={{ gap: 16 }}>
-        <Field label="Email">
-          <Input value={email} onChangeText={(t) => { setEmail(t); setError(null); }} keyboardType="email-address" autoCapitalize="none" autoCorrect={false}
-            textContentType="username" autoComplete="email" returnKeyType="next" onSubmitEditing={() => pw.current?.focus()} placeholder="you@shreeumiyayarn.com" />
-        </Field>
-        <Field label="Password">
-          <Input ref={pw} value={password} onChangeText={(t) => { setPassword(t); setError(null); }} secureTextEntry textContentType="password" autoComplete="current-password"
-            returnKeyType="go" onSubmitEditing={submit} />
-        </Field>
+      <View style={{ gap: 8 }}>
+        <Txt size={13} color="t3" nativeID="mobLabel">{t('Mobile number')}</Txt>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ height: 48, borderRadius: 10, backgroundColor: c.s2, paddingHorizontal: 14, justifyContent: 'center' }}>
+            <Txt size={16} w={500}>+91</Txt>
+          </View>
+          <Input accessibilityLabelledBy="mobLabel" accessibilityLabel={t('Mobile number')} value={mobile}
+            onChangeText={(v) => { setError(null); clearSignedOutReason(); const d = v.replace(/\D/g, '').slice(0, 10); setMobile(d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d); }}
+            keyboardType="number-pad" inputMode="numeric" textContentType="telephoneNumber" autoComplete="tel"
+            placeholder="98250 47312" maxLength={11} returnKeyType="send" onSubmitEditing={() => void send()}
+            invalid={!!error} style={{ flex: 1, letterSpacing: 0.32 }} autoFocus />
+        </View>
       </View>
       {error ? <Notice tone="red" icon="alert" text={error} /> : null}
-      <Button large primary title="Sign in" loading={busy} disabled={!ok} onPress={submit} />
-      <Txt size={12} lh={17} color="t3" center style={{ marginTop: 'auto' }}>Forgot your password? Ask the ERP admin to reset it in Users.</Txt>
+      <Button large primary title={t('Get code on WhatsApp')} icon="whatsapp" loading={busy} disabled={!valid || busy} onPress={() => void send()} />
+      <Txt size={12} lh={17} color="t3" center style={{ marginTop: 'auto' }}>{t('Number not accepted? Ask the office to save it on your user in the ERP (Users).')}</Txt>
     </Page>
   );
 }

@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { qs } from '@/lib/api';
-import { useCatalog, mainGrade, denierParams } from '@/lib/catalog';
+import { useCatalog, mainGrade, denierParams, findDenier } from '@/lib/catalog';
 import { initials, rupees, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -12,15 +12,29 @@ import { Box, Chg, Dot, Hdr, IB, Lg, T } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { Button, Logo, Txt } from '@/ui/kit';
 import { ErrorView, Loading, Page } from '@/ui/layout';
+import { t } from '@/lib/i18n';
 
-type Home = { outstanding: { total: number; overdue: number; net: number; aging: number[]; creditLimit: number; creditDays: number; creditLeft: number | null } };
+type Home = { outstanding: { total: number; overdue: number; net: number; aging: number[]; creditLimit: number; creditDays: number; creditLeft: number | null }; company?: string };
+
+/** a yarn this firm books often, and its last sauda */
+/** a yarn this firm books often (GET /portal/usual-yarns) */
+export type Usual = { itemId: number; brandId: number | null; brand: string | null; grade: string | null; name: string; times: number; totalQty: number; lastQty: number; lastRate: number; lastDate: string };
 
 export default function HomeScreen() {
   const { c } = useTheme();
   const { account, customer, selectAccount } = useSession();
   const home = useApi<Home>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
-  const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 2 })}` : null);
+  const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 6 })}` : null);
+  // the latest saudas that still mean something (a cancelled one is in My saudas › All)
+  const recent = (sd.data?.rows ?? []).filter((s) => s.status !== 'CANCELLED').slice(0, 3);
   const cat = useCatalog();
+  // what this firm books most, with today's rate of each (tap: the yarn, with the kg booked last time)
+  const usual = useApi<Usual[]>(account ? `/portal/usual-yarns${qs({ accountId: account.id })}` : null);
+  const mine = (usual.data ?? []).slice(0, 4).map((u) => {
+    const hit = findDenier(cat.data, u.itemId, u.brandId);
+    const g = u.grade && hit?.d.grades[u.grade] ? u.grade : hit ? Object.keys(hit.d.grades)[0] : null;
+    return { ...u, co: hit?.co.name ?? u.brand ?? '', cell: hit && g ? hit.d.grades[g] : null, g };
+  });
   const o = home.data?.outstanding;
 
   // Today's rates in the main grade (A+ when sold), one denier from each company
@@ -45,10 +59,10 @@ export default function HomeScreen() {
                 <Txt size={15} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{account?.name}</Txt>
                 {many ? <Icon name="down" size={14} color={c.t3} /> : null}
               </View>
-              <Txt size={12} color="t3" numberOfLines={1}>{[account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
+              <Txt size={12} color="t3" numberOfLines={1}>{[home.data?.company ?? account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
             </View>
           </Pressable>
-          <IB icon="bell" label="Notifications" dim onPress={() => router.navigate('/customer/saudas')} />
+          <IB icon="bell" label={t('Notifications')} dim onPress={() => router.navigate('/customer/saudas')} />
         </Hdr>
       }
       gap={20} refreshing={home.refreshing} onRefresh={() => { void home.reload(); void sd.reload(); void cat.reload(); if (many) void all.reload(); }}>
@@ -56,14 +70,14 @@ export default function HomeScreen() {
         <Box>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
             <View>
-              <Txt size={13} color="t3">{o.net < 0 ? 'Advance' : 'Outstanding'}</Txt>
-              <Txt size={26} lh={34} w={600} num style={{ letterSpacing: -0.26 }}>{rupees(Math.abs(o.net))} <Txt size={15} w={500} color="t3">{o.net < 0 ? 'Cr' : 'Dr'}</Txt></Txt>
+              <Txt size={13} color="t3">{t(o.net < 0 ? 'Advance' : 'Outstanding')}</Txt>
+              <Txt size={26} lh={34} w={600} num style={{ letterSpacing: -0.26 }}>{rupees(Math.abs(o.net))} <Txt size={15} w={500} color="t3">{t(o.net < 0 ? 'Cr' : 'Dr')}</Txt></Txt>
             </View>
-            {o.overdue > 0 && <T tone="red" label={`${rupees(o.overdue)} overdue`} />}
+            {o.overdue > 0 && <T tone="red" label={t('{amount} overdue', { amount: rupees(o.overdue) })} />}
           </View>
           {total > 0 && (
             <>
-              <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 }} accessibilityRole="image" accessibilityLabel="Outstanding by age">
+              <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 }} accessibilityRole="image" accessibilityLabel={t('Outstanding by age')}>
                 {o.aging.map((v, i) => (v > 0 ? <View key={i} style={{ flex: v / total, backgroundColor: AGING[i].color }} /> : null))}
               </View>
               <View style={{ flexDirection: 'row', columnGap: 16, rowGap: 4, flexWrap: 'wrap' }}>
@@ -72,28 +86,51 @@ export default function HomeScreen() {
             </>
           )}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button primary flex title="View bills" onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
-            <Button flex title="View ledger" onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'ledger' } })} />
+            <Button flex title={t('View bills')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
+            <Button flex title={t('View ledger')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'ledger' } })} />
           </View>
           {o.creditLimit > 0 && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
-              <Txt size={12} color="t3">Credit limit {rupees(o.creditLimit)}{o.creditDays ? ` · ${o.creditDays} days` : ''}</Txt>
-              <Txt size={12} w={500} color={(o.creditLeft ?? 0) > 0 ? 'ok' : 'hot'}>{rupees(Math.abs(o.creditLeft ?? 0))} {(o.creditLeft ?? 0) >= 0 ? 'left' : 'over'}</Txt>
+              <Txt size={12} color="t3">{t('Credit limit')} {rupees(o.creditLimit)}{o.creditDays ? ` · ${t('{n} days', { n: o.creditDays })}` : ''}</Txt>
+              <Txt size={12} w={500} color={(o.creditLeft ?? 0) > 0 ? 'ok' : 'hot'}>{rupees(Math.abs(o.creditLeft ?? 0))} {t((o.creditLeft ?? 0) >= 0 ? 'left' : 'over')}</Txt>
             </View>
           )}
         </Box>
       ) : null}
 
+      {/* the one thing a customer comes to do: book (the yarn and grade are chosen on Yarn rates) */}
+      <Button large primary icon="plus" title={t('Book a sauda')} onPress={() => router.navigate('/customer/rates')} />
+
       {many && all.data ? (
         <View style={{ gap: 4 }}>
-          <Hh title={group ?? 'All your firms'} sub={`${all.data.firms.length} firms · ${rupees(Math.abs(all.data.net))}${all.data.net < -0.5 ? ' Cr' : ''}${all.data.overdue > 0.5 ? ` · ${rupees(all.data.overdue)} overdue` : ''}`}
-            link="All firms" onLink={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding', all: '1' } })} />
+          <Hh title={group ?? t('All your firms')} sub={`${t('{n} firms', { n: all.data.firms.length })} · ${rupees(Math.abs(all.data.net))}${all.data.net < -0.5 ? ' ' + t('Cr') : ''}${all.data.overdue > 0.5 ? ` · ${t('{amount} overdue', { amount: rupees(all.data.overdue) })}` : ''}`}
+            link={t('All firms')} onLink={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding', all: '1' } })} />
           <FirmRows firms={all.data.firms} current={account?.id ?? null} onPick={(id) => { if (id !== account?.id) void selectAccount(id); }} />
         </View>
       ) : null}
 
-      <View style={{ gap: 4 }}>
-        <Hh title={`Today's ${grade ?? ''} rates`} sub="₹/kg + GST" link="All grades" onLink={() => router.navigate('/customer/rates')} />
+      {mine.length ? (
+        <View style={{ gap: 4 }}>
+          <Hh title={t('Your usual yarns')} sub={t('today\'s rate')} link={t('All rates')} onLink={() => router.navigate('/customer/rates')} />
+          {mine.map((u, i) => (
+            <Pressable key={`${u.itemId}:${u.brandId ?? 0}:${u.grade ?? ''}`} accessibilityRole="button" accessibilityLabel={`${u.name} ${u.co} ${u.grade ?? ''}, ${t('book again')}`}
+              onPress={() => router.push({ pathname: '/customer/denier', params: { ...denierParams({ itemId: u.itemId, brandId: u.brandId }, u.g), qty: String(u.lastQty) } })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: i === mine.length - 1 ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
+              <Lg text={initials(u.co || u.name)} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt w={500} numberOfLines={1}>{u.name}</Txt>
+                <Txt size={12} color="t3" numberOfLines={1}>{[u.co, u.grade].filter(Boolean).join(' · ')} · {t('last {kg} kg at {rate}', { kg: Math.round(u.lastQty).toLocaleString('en-IN'), rate: r2s(u.lastRate) })}</Txt>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                {u.cell ? <><Txt w={600} num>{r2s(u.cell.rate)}</Txt><Chg v={u.cell.change} /></> : <Txt size={12} color="t3">{cat.loading ? '…' : t('No rate today')}</Txt>}
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={{ gap: 4, display: mine.length ? 'none' : 'flex' }}>
+        <Hh title={t('Today\'s {grade} rates', { grade: grade ?? '' })} sub={t('₹/kg + GST')} link={t('All grades')} onLink={() => router.navigate('/customer/rates')} />
         {cat.loading && !cat.data ? <Loading /> : rates.length ? rates.map((r, i) => (
           <Pressable key={`${r.itemId}:${r.brandId ?? 0}`} onPress={() => router.push({ pathname: '/customer/denier', params: denierParams(r, grade) })}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: i === rates.length - 1 ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
@@ -107,13 +144,13 @@ export default function HomeScreen() {
               <Chg v={r.change} />
             </View>
           </Pressable>
-        )) : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>Today&apos;s rates are not out yet.</Txt>}
+        )) : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>{t('Today\'s rates are not out yet.')}</Txt>}
       </View>
 
       <View style={{ gap: 4 }}>
-        <Hh title="Recent saudas" link="View all" onLink={() => router.navigate('/customer/saudas')} />
-        {sd.data?.rows.length ? sd.data.rows.map((s, i) => <SaudaRowView key={s.id} s={s} last={i === sd.data!.rows.length - 1} />)
-          : sd.loading ? <Loading /> : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>No saudas yet. Book one from Yarn rates.</Txt>}
+        <Hh title={t('Recent saudas')} link={t('View all')} onLink={() => router.navigate('/customer/saudas')} />
+        {recent.length ? recent.map((s, i) => <SaudaRowView key={s.id} s={s} last={i === recent.length - 1} />)
+          : sd.loading ? <Loading /> : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>{t('No saudas yet. Book one from Yarn rates.')}</Txt>}
       </View>
     </Page>
   );

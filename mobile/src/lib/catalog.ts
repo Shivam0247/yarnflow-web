@@ -1,10 +1,12 @@
 /**
  * The yarn catalogue (company → denier → grade → rate, lots), fetched once and shared by Home, Yarn rates and the
- * denier screen; refreshed when it is more than a minute old.
+ * denier screen; refreshed when it is more than a minute old. The last one is kept on the phone (lib/offline): shown at
+ * once on opening, and with no connection (a sauda still needs the server, which checks the rate is today's).
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { ApiError, get } from './api';
 import { VARIANT } from './config';
+import { readCache, writeCache } from './offline';
 
 export type Hold = { so: string; party: string; qty: number };
 export type Lot = { no: string; made: string | null; ageDays: number; total: number; boxes: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
@@ -27,11 +29,18 @@ export async function loadCatalog(force = false) {
   if (state.loading || (!force && state.data && Date.now() - state.at < 60_000)) return;
   const mine = gen;
   set({ loading: true });
+  const path = VARIANT === 'sales' ? '/sales-app/catalog' : '/portal/catalog' + accountQs();
+  // the one kept from last time, at once, while the fresh one loads
+  if (!state.data) void readCache<Catalog>(path).then((c) => { if (c && mine === gen && !state.data) set({ data: c.data }); });
   try {
-    const data = await get<Catalog>(VARIANT === 'sales' ? '/sales-app/catalog' : '/portal/catalog' + accountQs());
+    const data = await get<Catalog>(path);
     if (mine === gen) set({ data, error: null, at: Date.now(), loading: false });
+    void writeCache(path, data);
   } catch (e) {
-    if (mine === gen) set({ error: e instanceof ApiError ? e : new ApiError(0, String(e)), loading: false });
+    if (mine === gen) {
+      const kept = state.data ?? (await readCache<Catalog>(path))?.data ?? null;
+      set({ data: kept, error: e instanceof ApiError ? e : new ApiError(0, String(e)), loading: false });
+    }
   } finally {
     // the firm changed while this was out: fetch the new firm's for the screens showing it
     if (mine !== gen) {
@@ -65,6 +74,15 @@ export function mainGrade(cat: Catalog | null | undefined): string | undefined {
   const n = new Map<string, number>();
   for (const co of cat.companies) for (const d of co.deniers) for (const g of Object.keys(d.grades)) n.set(g, (n.get(g) ?? 0) + 1);
   return [...cat.grades].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0))[0];
+}
+
+/** the grade a company's (brand's) list opens on: A+ when it sells it, else the grade most of its deniers are rated in */
+export function mainGradeOf(co: Company | null | undefined, order: string[] = []): string | undefined {
+  if (!co?.deniers.length) return undefined;
+  const n = new Map<string, number>();
+  for (const d of co.deniers) for (const g of Object.keys(d.grades)) n.set(g, (n.get(g) ?? 0) + 1);
+  if (n.has('A+')) return 'A+';
+  return [...n.keys()].sort((a, b) => (n.get(b) ?? 0) - (n.get(a) ?? 0) || order.indexOf(a) - order.indexOf(b))[0];
 }
 
 /** a denier of a company: the item of that brand (no brand given: the first brand it is offered in) */

@@ -1,6 +1,6 @@
 /** What the ERP sends the apps (server/src/services/portal.ts, salesApp.ts, dailyRates.ts) */
 
-export type PortalAccount = { id: number; name: string; mcId: number; city: string | null; gstin: string | null; creditLimit: number; creditDays: number; status: string; companyName: string };
+export type PortalAccount = { id: number; name: string; mcId: number; city: string | null; gstin: string | null; creditLimit: number; creditDays: number; status: string; companyName: string; groupId?: number | null; groupName?: string | null };
 
 export type RateRow = {
   itemId: number; itemName: string; itemCode?: string | null; groupName?: string | null; brandId: number | null; brandName: string | null; grade: string | null;
@@ -48,7 +48,7 @@ export type QueueRow = {
 };
 export type FollowRow = { partyId: number; partyName: string; city: string | null; mobile: string | null; overdue: number; total: number; net: number; oldestDays: number; bills: number; lastPayment: unknown };
 export type SalesHome = {
-  userName: string; personName: string | null; companyName: string; mine: boolean; date: string;
+  userName: string; personName: string | null; mine: boolean; date: string;
   approvals: { count: number; qty: number; amount: number; offers: number; overLimit: number; overdue: number; top: QueueRow[] };
   bookedToday: { count: number; qty: number; amount: number };
   overdue: { amount: number; parties: number; top: FollowRow[] };

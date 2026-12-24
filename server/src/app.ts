@@ -30,8 +30,8 @@ declare module 'fastify' {
 declare module '@fastify/jwt' {
   interface FastifyJWT {
     /** staff: { sub, role }; Customer app: { kind: 'customer', mobile } (sub 0) */
-    payload: { sub: number; role: Role; kind?: 'customer'; mobile?: string };
-    user: { sub: number; role: Role; kind?: 'customer'; mobile?: string };
+    payload: { sub: number; role: Role; kind?: 'customer'; mobile?: string; app?: 'sales'; sid?: number };
+    user: { sub: number; role: Role; kind?: 'customer'; mobile?: string; app?: 'sales'; sid?: number };
   }
 }
 

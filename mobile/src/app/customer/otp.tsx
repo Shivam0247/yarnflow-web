@@ -1,120 +1,20 @@
 /** Customer app · Enter the 6-digit code (sent by SMS or on WhatsApp) */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, TextInput, View, type TextInputInstance } from 'react-native';
-import { ApiError, post } from '@/lib/api';
+import { post, type Tokens } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { PortalAccount } from '@/lib/types';
-import { useTheme, weight } from '@/theme';
-import { mobile } from '@/lib/format';
-import { IB } from '@/ui/d';
-import { Icon } from '@/ui/Icon';
-import { Button, Txt } from '@/ui/kit';
-import { Notice, Page } from '@/ui/layout';
-import { COMPANY_NAME } from '@/lib/config';
-import type { OtpSent } from './login';
-
-const WAIT = 30;
-const company = COMPANY_NAME;
+import { CodeEntry, type OtpSent } from '@/ui/CodeEntry';
 
 export default function Otp() {
-  const { c } = useTheme();
   const p = useLocalSearchParams<{ mobile: string; to: string; channel?: string; dev?: string }>();
   const { signInCustomer } = useSession();
-  const [code, setCode] = useState('');
-  const [to, setTo] = useState(p.to ?? '');
-  const [channel, setChannel] = useState(p.channel === 'sms' ? 'sms' : 'whatsapp');
-  const [dev, setDev] = useState(p.dev ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [left, setLeft] = useState(WAIT);
-  const [resending, setResending] = useState<false | 'sms' | 'whatsapp'>(false);
-  const input = useRef<TextInputInstance>(null);
-
-  useEffect(() => {
-    if (left <= 0) return;
-    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [left]);
-
-  const verify = async (value: string) => {
-    if (value.length !== 6 || busy) return;
-    setBusy(true); setError(null);
-    try {
-      const r = await post<{ token: string; mobile: string; accounts: PortalAccount[] }>('/portal/verify', { mobile: p.mobile, code: value });
-      await signInCustomer(r.token, r.mobile, r.accounts);
-      router.replace(r.accounts.length > 1 ? '/customer/firm' : '/customer/home');
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not check the code. Please try again.');
-      setCode('');
-      input.current?.focus();
-    } finally { setBusy(false); }
-  };
-
-  const resend = async (channel: 'sms' | 'whatsapp') => {
-    setResending(channel); setError(null);
-    try {
-      const r = await post<OtpSent>('/portal/otp', { mobile: p.mobile, channel });
-      setTo(r.maskedTo); setChannel(r.channel); setDev(r.devCode ?? ''); setLeft(WAIT); setCode('');
-      input.current?.focus();
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not send a new code.');
-    } finally { setResending(false); }
-  };
-
-  const full = `+91 ${mobile(p.mobile)}`;
   return (
-    <Page header={<View />} pad={24} gap={28} style={{ paddingTop: 48, paddingBottom: 32, flexGrow: 1 }}>
-      <IB icon="left" label="Back" onPress={() => router.back()} />
-      <View style={{ gap: 8 }}>
-        <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">Enter OTP</Txt>
-        <Txt size={15} lh={22} color="t2" accessibilityLabel={`Sent ${channel === 'sms' ? 'by SMS' : 'on WhatsApp'} to ${to || full}`}>
-          Sent to {full} · <Txt size={15} lh={22} w={500} style={{ textDecorationLine: 'underline' }} onPress={() => router.back()} accessibilityRole="link">Change</Txt>
-        </Txt>
-      </View>
-
-      <Pressable onPress={() => input.current?.focus()} accessibilityLabel="6-digit OTP" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {Array.from({ length: 6 }, (_, i) => {
-          const on = !busy && i === Math.min(code.length, 5) && code.length < 6;
-          return (
-            <View key={i} style={{ width: 48, height: 56, borderRadius: 10, backgroundColor: on ? c.bg : c.s2, borderWidth: 1, borderColor: error ? c.hot : on ? c.t1 : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              <Txt size={22} lh={28} w={600}>{code[i] ?? ''}</Txt>
-            </View>
-          );
-        })}
-        <TextInput
-          ref={input}
-          value={code}
-          onChangeText={(t) => { const d = t.replace(/\D/g, '').slice(0, 6); setCode(d); setError(null); if (d.length === 6) void verify(d); }}
-          keyboardType="number-pad" inputMode="numeric" textContentType="oneTimeCode" autoComplete="sms-otp" maxLength={6} autoFocus
-          accessibilityLabel="Enter the 6-digit code"
-          style={{ position: 'absolute', opacity: 0, width: '100%', height: 56, color: 'transparent', fontFamily: weight(400) }}
-          caretHidden
-        />
-      </Pressable>
-
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: -8 }}>
-        <Txt color="t2">Didn&apos;t get it?</Txt>
-        {left > 0 ? (
-          <Txt color="t3">Resend in <Txt w={600} num>00:{String(left).padStart(2, '0')}</Txt></Txt>
-        ) : resending ? <Txt color="t3">Sending…</Txt> : (
-          <Txt color="t3">
-            <Txt w={500} style={{ textDecorationLine: 'underline' }} onPress={() => void resend('sms')} accessibilityRole="button">Resend SMS</Txt>
-            {'  ·  '}
-            <Txt w={500} style={{ textDecorationLine: 'underline' }} onPress={() => void resend('whatsapp')} accessibilityRole="button">WhatsApp</Txt>
-          </Txt>
-        )}
-      </View>
-
-      {dev ? <Notice tone="orange" text={`Test server: the code is ${dev}`} /> : null}
-      {error ? <Notice tone="red" icon="alert" text={error} /> : null}
-
-      <Button large primary title="Verify & continue" loading={busy} disabled={code.length !== 6} onPress={() => void verify(code)} />
-
-      <View style={{ marginTop: 'auto', flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1, borderColor: c.bd, borderRadius: 12 }}>
-        <Icon name="shield" size={18} color={c.t2} />
-        <Txt size={13} lh={19} color="t2" style={{ flex: 1 }}>{company} never asks for your OTP on a call. Don&apos;t share it with anyone.</Txt>
-      </View>
-    </Page>
+    <CodeEntry p={p}
+      verifyCode={async (code) => {
+        const r = await post<Tokens & { mobile: string; accounts: PortalAccount[] }>('/portal/verify', { mobile: p.mobile, code });
+        await signInCustomer(r, r.mobile, r.accounts);
+        router.replace(r.accounts.length > 1 ? '/customer/firm' : '/customer/home');
+      }}
+      sendAgain={(channel) => post<OtpSent>('/portal/otp', { mobile: p.mobile, channel })} />
   );
 }

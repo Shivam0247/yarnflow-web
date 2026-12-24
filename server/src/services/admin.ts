@@ -1,12 +1,13 @@
 /** Users, companies, financial years. */
 import bcrypt from 'bcryptjs';
 import { rightsOf } from './rights.js';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/index.js';
 import { auditLogs, companies, financialYears, userCompanies, users } from '../db/schema.js';
 import { fyRange } from '../lib/dates.js';
 import { conflict, notFound, unauthorized, unprocessable } from '../lib/errors.js';
+import { endUser } from './appAuth.js';
 import { requireRole, type Ctx, type Role } from './context.js';
 import { createCompany } from './setup.js';
 
@@ -60,11 +61,20 @@ export async function listUsers(ctx: Ctx) {
   return us.map((u) => publicUser(u, all.filter((l) => l.userId === u.id).map((l) => l.companyId)));
 }
 
+/** one number, one active user: the Sales app signs a user in by the code sent to their mobile */
+async function mobileCheck(ctx: Ctx, mobile: string | null | undefined, active: boolean, exceptId = 0) {
+  if (!active || !mobile || mobile.replace(/\D/g, '').length < 10) return;
+  const r = (await ctx.db.execute<{ name: string; email: string }>(sql`select name, email from users
+    where is_active and id <> ${exceptId} and mobiles_of(mobile) && mobiles_of(${mobile}) order by name limit 1`)).rows[0];
+  if (r) throw conflict(`Mobile ${mobile} is already saved on user ${r.name} (${r.email}). One number can belong to one active user only`);
+}
+
 export async function createUser(ctx: Ctx, raw: unknown) {
   requireRole(ctx, ['ADMIN'], 'manage users');
   const d = userCreateSchema.parse(raw);
   const dup = await ctx.db.select({ id: users.id }).from(users).where(eq(users.email, d.email));
   if (dup.length) throw conflict('A user with this email already exists');
+  await mobileCheck(ctx, d.mobile, d.isActive ?? true);
   const [u] = await ctx.db.insert(users).values({ name: d.name, email: d.email, mobile: d.mobile ?? null, role: d.role, isActive: d.isActive ?? true, passwordHash: await bcrypt.hash(d.password, 10) }).returning();
   const cids = d.companyIds?.length ? d.companyIds : [ctx.companyId];
   await ctx.db.insert(userCompanies).values(cids.map((c) => ({ userId: u.id, companyId: c }))).onConflictDoNothing();
@@ -78,10 +88,15 @@ export async function updateUser(ctx: Ctx, id: number, raw: unknown) {
   const [u] = await ctx.db.select().from(users).where(eq(users.id, id));
   if (!u) throw notFound('User');
   if (id === ctx.userId && (d.role && d.role !== 'ADMIN' || d.isActive === false)) throw unprocessable('You cannot remove your own admin access');
+  const mob = d.mobile !== undefined ? d.mobile : u.mobile, active = d.isActive ?? u.isActive;
+  if (mob !== u.mobile || (active && !u.isActive)) await mobileCheck(ctx, mob, active, id);
   const patch: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
   for (const k of ['name', 'email', 'mobile', 'role', 'isActive'] as const) if (d[k] !== undefined) (patch as Record<string, unknown>)[k] = d[k];
   if (d.password) patch.passwordHash = await bcrypt.hash(d.password, 10);
   await ctx.db.update(users).set(patch).where(eq(users.id, id));
+  // made inactive, or another mobile (the phone may be someone else's now): the phones signed in as this user sign in again
+  if (d.isActive === false && u.isActive) await endUser(ctx.db, id, 'user disabled');
+  else if (d.mobile !== undefined && (d.mobile ?? '') !== (u.mobile ?? '')) await endUser(ctx.db, id, 'mobile changed');
   if (d.companyIds) {
     await ctx.db.delete(userCompanies).where(eq(userCompanies.userId, id));
     if (d.companyIds.length) await ctx.db.insert(userCompanies).values(d.companyIds.map((c) => ({ userId: id, companyId: c })));

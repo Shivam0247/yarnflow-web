@@ -379,6 +379,34 @@
       "when": 1798830006000,
       "tag": "0053_app_errors",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798830007000,
+      "tag": "0054_app_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798830008000,
+      "tag": "0055_sales_followups_visits",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798916408000,
+      "tag": "0056_sales_targets_group",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1799002808000,
+      "tag": "0057_app_sessions",
+      "breakpoints": true
     }
   ]
 }

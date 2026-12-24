@@ -5,6 +5,7 @@ import type { OrderRow, RateRow } from '@/lib/types';
 import { useTheme, type Tone } from '@/theme';
 import { Icon } from './Icon';
 import { Initials, Row, Tag, Txt } from './kit';
+import { t } from '@/lib/i18n';
 
 /** the ERP's order status as the customer reads it */
 export const statusTone = (s: string): Tone =>
@@ -28,7 +29,7 @@ export function Change({ v }: { v: number | null | undefined }) {
 }
 
 export function RateLine({ r, last, onPress, right }: { r: RateRow; last?: boolean; onPress?: () => void; right?: React.ReactNode }) {
-  const sub = [r.brandName, r.grade].filter(Boolean).join(' · ') || r.groupName || 'All brands';
+  const sub = [r.brandName, r.grade].filter(Boolean).join(' · ') || r.groupName || t('All brands');
   return (
     <Row last={last} onPress={onPress}>
       {r.brandName ? <Initials text={initials(r.brandName)} /> : <Initials icon="yarn" />}
@@ -37,7 +38,7 @@ export function RateLine({ r, last, onPress, right }: { r: RateRow; last?: boole
         <Txt size={12} color="t3" numberOfLines={1}>{sub}</Txt>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Txt w={600} num>{rate(r.rate)}<Txt size={12} color="t3"> /kg</Txt></Txt>
+        <Txt w={600} num>{rate(r.rate)}<Txt size={12} color="t3"> {t('/kg')}</Txt></Txt>
         <Change v={r.change} />
       </View>
       {right}

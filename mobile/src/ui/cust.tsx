@@ -8,16 +8,18 @@ import { Icon } from './Icon';
 import { useState } from 'react';
 import type { Source } from '@/lib/upload';
 import { Txt } from './kit';
+import { t } from '@/lib/i18n';
 
 /** aging colours: 0–30 grey, 31–60 orange, 61–90 red, 90+ dark red (designs: Home, Outstanding) */
+/** ageing buckets; the label is read in the chosen language each time it is shown */
 export const AGING = [
-  { label: '0–30 days', color: '#8F8F8F' }, { label: '31–60 days', color: '#F97316' },
-  { label: '61–90 days', color: '#EF4444' }, { label: '90+ days', color: '#991B1B' }
+  { get label() { return t('0–30 days'); }, color: '#8F8F8F' }, { get label() { return t('31–60 days'); }, color: '#F97316' },
+  { get label() { return t('61–90 days'); }, color: '#EF4444' }, { get label() { return t('90+ days'); }, color: '#991B1B' }
 ];
 
 export type SaudaRow = {
   id: number; number: string; date: string; createdAt: string; status: string; label: string; tone: TagTone; amount: number; qty: number; dispatched: number; progress: number;
-  lines: { company: string; item: string; grade: string | null; lot: string | null; qty: number; rate: number; listRate: number | null }[];
+  lines: { itemId: number | null; brandId: number | null; company: string; item: string; grade: string | null; lot: string | null; qty: number; rate: number; listRate: number | null }[];
   offerNote: { rate: number; list: number } | null; counter: { rate: number; value: number } | null; reason: string | null; remark: string | null; lastBill: { number: string; date: string } | null;
 };
 
@@ -26,7 +28,7 @@ export function saudaLine(s: SaudaRow) {
   const l = s.lines[0];
   if (!l) return '';
   const name = [l.company, l.item].filter(Boolean).join(' ');
-  if (s.dispatched > 0 && s.status !== 'COMPLETED') return `${name} · ${s.dispatched.toLocaleString('en-IN')} of ${s.qty.toLocaleString('en-IN')} kg sent`;
+  if (s.dispatched > 0 && s.status !== 'COMPLETED') return `${name} · ${t('{a} of {b} kg sent', { a: s.dispatched.toLocaleString('en-IN'), b: s.qty.toLocaleString('en-IN') })}`;
   return [name, l.grade, `${l.qty.toLocaleString('en-IN')} kg`].filter(Boolean).join(' · ') + (s.lines.length > 1 ? ` +${s.lines.length - 1}` : '');
 }
 
@@ -55,8 +57,8 @@ export function SaudaRowView({ s, last }: { s: SaudaRow; last?: boolean }) {
 export function Hh({ title, sub, link, onLink }: { title: string; sub?: string; link?: string; onLink?: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Txt size={15} w={600}>{title}{sub ? <Txt size={12} color="t3">{' '}{sub}</Txt> : null}</Txt>
-      {link ? <Pressable onPress={onLink} hitSlop={8} accessibilityRole="link"><Txt size={13} w={500} color="t2">{link}</Txt></Pressable> : null}
+      <Txt size={15} w={600}>{t(title)}{sub ? <Txt size={12} color="t3">{' '}{t(sub)}</Txt> : null}</Txt>
+      {link ? <Pressable onPress={onLink} hitSlop={8} accessibilityRole="link"><Txt size={13} w={500} color="t2">{t(link)}</Txt></Pressable> : null}
     </View>
   );
 }
@@ -69,16 +71,16 @@ export function UploadTile({ label, hint, fileName, busy, onPick }: { label: str
   const ok = dark ? '#4ADE80' : '#15803D';
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label}${done ? ', uploaded' : ''}`} disabled={busy} onPress={() => setAsk(true)}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}${done ? t(', uploaded') : ''}`} disabled={busy} onPress={() => setAsk(true)}
         style={{ flex: 1, minHeight: 104, borderRadius: 12, padding: 14, gap: 8, alignItems: 'flex-start', borderWidth: 1, borderStyle: done ? 'solid' : 'dashed', borderColor: done ? c.bd : c.bd2, backgroundColor: done ? c.s1 : 'transparent' }}>
         <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
           {busy ? <ActivityIndicator size="small" color={c.t2} /> : <Icon name={done ? 'check' : 'upload'} size={16} color={done ? ok : c.t2} />}
         </View>
-        <Txt w={500}>{label}</Txt>
-        <Txt size={12} color="t3" numberOfLines={1}>{fileName ?? hint}</Txt>
+        <Txt w={500}>{t(label)}</Txt>
+        <Txt size={12} color="t3" numberOfLines={1}>{fileName ?? t(hint)}</Txt>
       </Pressable>
-      <ChoiceSheet visible={ask} title={label} value={null} onClose={() => setAsk(false)} onPick={(k) => onPick(k)}
-        items={[{ key: 'camera' as Source, label: 'Take a photo' }, { key: 'photos' as Source, label: 'Choose from gallery' }, { key: 'file' as Source, label: 'Choose a PDF or file' }]} />
+      <ChoiceSheet visible={ask} title={t(label)} value={null} onClose={() => setAsk(false)} onPick={(k) => onPick(k)}
+        items={[{ key: 'camera' as Source, label: t('Take a photo') }, { key: 'photos' as Source, label: t('Choose from gallery') }, { key: 'file' as Source, label: t('Choose a PDF or file') }]} />
     </>
   );
 }
@@ -114,11 +116,11 @@ export function FirmRows({ firms, current, onPick }: { firms: Firm[]; current: n
               <Txt w={500} numberOfLines={1} style={{ flexShrink: 1 }}>{f.name}</Txt>
               {f.id === current ? <Icon name="check" size={14} color={c.ok} stroke={2.5} /> : null}
             </View>
-            <Txt size={12} color="t3" numberOfLines={1}>{[f.city, f.activeSaudas ? `${f.activeSaudas} active ${f.activeSaudas === 1 ? 'sauda' : 'saudas'}` : null].filter(Boolean).join(' · ') || '—'}</Txt>
+            <Txt size={12} color="t3" numberOfLines={1}>{[f.city, f.activeSaudas ? t(f.activeSaudas === 1 ? '{n} active sauda' : '{n} active saudas', { n: f.activeSaudas }) : null].filter(Boolean).join(' · ') || '—'}</Txt>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 4 }}>
-            <Txt w={600} num>{rupees(Math.abs(f.net))}{f.net < -0.5 ? ' Cr' : ''}</Txt>
-            {f.overdue > 0.5 ? <T small tone="red" label={`${rupees(f.overdue)} overdue`} /> : <T small tone="green" label="On time" />}
+            <Txt w={600} num>{rupees(Math.abs(f.net))}{f.net < -0.5 ? ' ' + t('Cr') : ''}</Txt>
+            {f.overdue > 0.5 ? <T small tone="red" label={t('{amount} overdue', { amount: rupees(f.overdue) })} /> : <T small tone="green" label={t('On time')} />}
           </View>
         </Pressable>
       ))}

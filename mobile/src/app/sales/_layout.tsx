@@ -1,4 +1,4 @@
-/** Sales app: sign in → (several companies: choose one) → the app */
+/** Sales app: sign in → (a user of several company groups: choose one) → the app */
 import { Stack } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/theme';
@@ -11,6 +11,7 @@ export default function SalesLayout() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }}>
       <Stack.Protected guard={!sales}>
         <Stack.Screen name="login" />
+        <Stack.Screen name="otp" />
       </Stack.Protected>
       <Stack.Protected guard={!!sales}>
         <Stack.Screen name="company" />
@@ -24,6 +25,7 @@ export default function SalesLayout() {
         <Stack.Screen name="group/[id]" />
         <Stack.Screen name="book" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="visits" />
       </Stack.Protected>
     </Stack>
   );

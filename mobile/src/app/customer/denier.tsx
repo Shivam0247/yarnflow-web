@@ -9,6 +9,7 @@ import { useTheme, weight } from '@/theme';
 import { Bar, Hdr, IB, Switch, T } from '@/ui/d';
 import { Button, Txt } from '@/ui/kit';
 import { ErrorView, Loading, Page } from '@/ui/layout';
+import { t, tYarn } from '@/lib/i18n';
 
 const inr = (n: number) => Math.round(n).toLocaleString('en-IN');
 const denOf = (name: string) => name.split(' ')[0];
@@ -19,9 +20,9 @@ function Sec({ n, title, note }: { n?: number; title: string; note?: string }) {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {n !== undefined && <View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center', marginRight: 8 }}><Txt size={11} lh={14} w={600} color="t2">{String(n)}</Txt></View>}
-        <Txt size={15} w={600}>{title}</Txt>
+        <Txt size={15} w={600}>{t(title)}</Txt>
       </View>
-      {note ? <Txt size={12} color="t3" numberOfLines={1}>{note}</Txt> : null}
+      {note ? <Txt size={12} color="t3" numberOfLines={1}>{t(note)}</Txt> : null}
     </View>
   );
 }
@@ -34,8 +35,8 @@ function Opt({ on, title, sub, tag, onPress }: { on: boolean; title: string; sub
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.s1 : c.bg }}>
       <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 5 : 1.5, borderColor: on ? c.t1 : c.bd2 }} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Txt w={600}>{title}</Txt>{tag ? <T small tone="green" label={tag} /> : null}</View>
-        <Txt size={12} color="t3">{sub}</Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Txt w={600}>{t(title)}</Txt>{tag ? <T small tone="green" label={tag} /> : null}</View>
+        <Txt size={12} color="t3">{t(sub)}</Txt>
       </View>
     </Pressable>
   );
@@ -43,7 +44,7 @@ function Opt({ on, title, sub, tag, onPress }: { on: boolean; title: string; sub
 
 export default function DenierScreen() {
   const { c } = useTheme();
-  const p = useLocalSearchParams<{ itemId: string; brandId?: string; grade?: string }>();
+  const p = useLocalSearchParams<{ itemId: string; brandId?: string; grade?: string; qty?: string }>();
   const cat = useCatalog();
   // the list's "valid till" has passed: no saudas until the office publishes the next
   const closed = !!cat.data?.date && !cat.data.open;
@@ -51,12 +52,13 @@ export default function DenierScreen() {
   const grades = hit ? (cat.data!.grades.filter((g) => hit.d.grades[g])) : [];
   const [grade, setGrade] = useState<string | null>(null);
   const [lot, setLot] = useState<string | null>(null);
-  const [kg, setKg] = useState(1000);
+  // Book again / a usual yarn opens with the quantity booked last time
+  const [kg, setKg] = useState(() => (Number(p.qty) > 0 ? Math.round(Number(p.qty)) : 1000));
   const [offerOn, setOfferOn] = useState(false);
   const [offer, setOffer] = useState('');
 
   if (!hit) {
-    return <Page header={<Hdr><IB icon="left" label="Back" onPress={() => router.back()} /></Hdr>}>{cat.loading ? <Loading /> : cat.error ? <ErrorView error={cat.error} onRetry={cat.reload} /> : <Txt color="t3">This yarn is not in today&apos;s rates.</Txt>}</Page>;
+    return <Page header={<Hdr><IB icon="left" label={t('Back')} onPress={() => router.back()} /></Hdr>}>{cat.loading ? <Loading /> : cat.error ? <ErrorView error={cat.error} onRetry={cat.reload} /> : <Txt color="t3">{t('This yarn is not in today\'s rates.')}</Txt>}</Page>;
   }
   const { co, d } = hit;
   const g = grade && d.grades[grade] ? grade : p.grade && d.grades[p.grade] ? p.grade : grades[0];
@@ -81,12 +83,12 @@ export default function DenierScreen() {
     <Page
       header={
         <Hdr>
-          <IB icon="left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer/rates'))} />
+          <IB icon="left" label={t('Back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer/rates'))} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt size={13} color="t3" numberOfLines={1}>{co.name} · {d.type.toLowerCase()}</Txt>
+            <Txt size={13} color="t3" numberOfLines={1}>{co.name} · {tYarn(d.type.toLowerCase())}</Txt>
             <Txt size={18} lh={24} w={600} numberOfLines={1}>{d.name}</Txt>
           </View>
-          <Txt size={12} w={500} color={!ch ? 't3' : ch > 0 ? 'ok' : 'hot'}>{!ch ? 'No change today' : `${ch > 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(2)} today`}</Txt>
+          <Txt size={12} w={500} color={!ch ? 't3' : ch > 0 ? 'ok' : 'hot'}>{!ch ? t('No change today') : `${ch > 0 ? '▲' : '▼'} ${t('{n} today', { n: Math.abs(ch).toFixed(2) })}`}</Txt>
         </Hdr>
       }
       footer={
@@ -95,12 +97,12 @@ export default function DenierScreen() {
             <Txt size={12} color="t3" numberOfLines={1}>{inr(kg)} kg × ₹ {rate.toFixed(2)} + GST</Txt>
             <Txt size={20} lh={26} w={600} num>{rupees(kg * rate)}</Txt>
           </View>
-          <Button large primary title={closed ? 'Rates updating' : 'Review sauda'} disabled={kg <= 0 || offerBad || closed} onPress={review} style={{ flex: 1.2 }} />
+          <Button large primary title={t(closed ? 'Rates updating' : 'Review sauda')} disabled={kg <= 0 || offerBad || closed} onPress={review} style={{ flex: 1.2 }} />
         </Bar>
       }
       gap={22}>
       <View style={{ gap: 8 }}>
-        <Sec n={1} title="Grade" note={`${grades.length} ${grades.length === 1 ? 'grade' : 'grades'}${grades.length > 3 ? ' · scroll for more' : ''}`} />
+        <Sec n={1} title="Grade" note={`${t(grades.length === 1 ? '{n} grade' : '{n} grades', { n: grades.length })}${grades.length > 3 ? ` · ${t('scroll for more')}` : ''}`} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -16 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 2, gap: 6 }}>
           {grades.map((x) => {
             const on = x === g;
@@ -109,7 +111,7 @@ export default function DenierScreen() {
                 style={{ width: 86, gap: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.s1 : c.bg }}>
                 <Txt size={13} w={600}>{x}</Txt>
                 <Txt size={14} w={600} num>₹ {d.grades[x].rate.toFixed(2)}</Txt>
-                <Txt size={11} w={500} color="t3">per kg</Txt>
+                <Txt size={11} w={500} color="t3">{t('per kg')}</Txt>
               </Pressable>
             );
           })}
@@ -118,7 +120,7 @@ export default function DenierScreen() {
 
       <View style={{ gap: 8 }}>
         <Sec n={2} title="Lot no." note="Pick a lot or let us choose" />
-        {live.map((l) => <Opt key={l.no} on={lotSel === l.no} title={`Lot ${l.no}`} tag={l.ageDays <= 10 ? 'Fresh' : undefined} sub={`Grade ${g} · ₹ ${list.toFixed(2)}/kg`} onPress={() => setLot(l.no)} />)}
+        {live.map((l) => <Opt key={l.no} on={lotSel === l.no} title={t('Lot {no}', { no: l.no })} tag={l.ageDays <= 10 ? t('Fresh') : undefined} sub={t('Grade {g} · ₹ {rate}/kg', { g: g ?? '', rate: list.toFixed(2) })} onPress={() => setLot(l.no)} />)}
         {live.length ? <Opt on={lotSel === 'ANY'} title="Any lot" sub="Office picks the lot · same grade and rate" onPress={() => setLot('ANY')} />
           : <Opt on title="Lot allotted by office" sub="We confirm the lot number after booking" onPress={() => setLot('ANY')} />}
       </View>
@@ -137,24 +139,24 @@ export default function DenierScreen() {
           })}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Txt size={13} color="t3">Or enter kg</Txt>
-          <TextInput value={kg ? String(kg) : ''} onChangeText={(t) => setKg(parseInt(t.replace(/\D/g, ''), 10) || 0)} keyboardType="number-pad" inputMode="numeric" accessibilityLabel="Quantity in kg"
+          <Txt size={13} color="t3">{t('Or enter kg')}</Txt>
+          <TextInput value={kg ? String(kg) : ''} onChangeText={(t) => setKg(parseInt(t.replace(/\D/g, ''), 10) || 0)} keyboardType="number-pad" inputMode="numeric" accessibilityLabel={t('Quantity in kg')}
             style={{ flex: 1, height: 44, borderRadius: 10, backgroundColor: c.s2, paddingHorizontal: 12, fontSize: 15, color: c.t1, fontFamily: weight(400), outlineStyle: 'none' } as object} />
         </View>
       </View>
 
       <View style={{ gap: 8 }}>
-        <Sec n={4} title="Rate" note={`List rate ${g} · ₹ ${list.toFixed(2)}/kg`} />
+        <Sec n={4} title="Rate" note={t('List rate {g} · ₹ {rate}/kg', { g: g ?? '', rate: list.toFixed(2) })} />
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: offerOn }} onPress={() => { if (!offerOn && !offer) setOffer((list - 0.5).toFixed(2)); setOfferOn(!offerOn); }}
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
-          <View><Txt w={500}>Make a counter offer</Txt><Txt size={12} color="t3">Agreed a lower rate on call? Enter it here</Txt></View>
+          <View><Txt w={500}>{t('Make a counter offer')}</Txt><Txt size={12} color="t3">{t('Agreed a lower rate on call? Enter it here')}</Txt></View>
           <Switch on={offerOn} />
         </Pressable>
         {offerOn && (
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Txt w={500}>Your rate ₹</Txt>
-              <TextInput value={offer} onChangeText={(t) => setOffer(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" inputMode="decimal" accessibilityLabel="Your rate per kg"
+              <Txt w={500}>{t('Your rate ₹')}</Txt>
+              <TextInput value={offer} onChangeText={(t) => setOffer(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" inputMode="decimal" accessibilityLabel={t('Your rate per kg')}
                 style={{ flex: 1, height: 44, borderRadius: 10, backgroundColor: c.s2, paddingHorizontal: 12, fontSize: 15, color: c.t1, fontFamily: weight(600), borderWidth: 1, borderColor: offerBad ? c.hot : 'transparent', outlineStyle: 'none' } as object} />
               <Txt color="t3">/kg</Txt>
             </View>
@@ -165,23 +167,23 @@ export default function DenierScreen() {
                 </Pressable>
               ))}
             </View>
-            <Txt size={12} lh={17} style={{ color: offerBad ? c.hot : '#C2410C' }}>{offerBad ? `Your rate must be below ₹ ${list.toFixed(2)}` : 'Sales confirms your rate. If not accepted, we\'ll call you before booking.'}</Txt>
+            <Txt size={12} lh={17} style={{ color: offerBad ? c.hot : '#C2410C' }}>{offerBad ? t('Your rate must be below ₹ {rate}', { rate: list.toFixed(2) }) : t('Sales confirms your rate. If not accepted, we\'ll call you before booking.')}</Txt>
           </View>
         )}
       </View>
 
       {cmp.length > 1 && (
         <View style={{ gap: 8 }}>
-          <Sec title={`${den} at all companies`} note={`${g} rate`} />
+          <Sec title={t('{yarn} at all companies', { yarn: den })} note={t('{g} rate', { g: g ?? '' })} />
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, overflow: 'hidden' }}>
             {cmp.map((r, i) => (
               <Pressable key={r.co + i} disabled={r.me || !r.cell} onPress={() => router.replace({ pathname: '/customer/denier', params: denierParams(r, g) })}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.bd }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt size={15} lh={20} w={r.me ? 700 : 600} numberOfLines={1}>{r.co}</Txt>
-                  <Txt size={12} lh={16} w={500} color="t3" numberOfLines={1}>{r.me ? 'This yarn' : r.t}</Txt>
+                  <Txt size={12} lh={16} w={500} color="t3" numberOfLines={1}>{r.me ? t('This yarn') : r.t}</Txt>
                 </View>
-                {r.cell ? <Txt size={16} lh={22} w={600} num>₹ {r.cell.rate.toFixed(2)}</Txt> : <Txt size={13} color="t3">Not in {g}</Txt>}
+                {r.cell ? <Txt size={16} lh={22} w={600} num>₹ {r.cell.rate.toFixed(2)}</Txt> : <Txt size={13} color="t3">{t('Not in {g}', { g: g ?? '' })}</Txt>}
               </Pressable>
             ))}
           </View>

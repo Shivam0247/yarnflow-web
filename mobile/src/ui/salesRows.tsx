@@ -3,6 +3,7 @@ import { Linking, View } from 'react-native';
 import { initials, kg, rupees } from '@/lib/format';
 import type { FollowRow, QueueRow, Tag as TagT } from '@/lib/types';
 import { IconButton, Initials, Row, Tag, Txt } from './kit';
+import { t } from '@/lib/i18n';
 
 export const tagTone = (t: TagT) => (t.kind === 'offer' ? 'orange' : 'red') as 'orange' | 'red';
 
@@ -35,9 +36,9 @@ export function FollowLine({ f, last, onPress }: { f: FollowRow; last?: boolean;
       <Initials text={initials(f.partyName)} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt w={500} numberOfLines={1}>{f.partyName}</Txt>
-        <Txt size={12} color="hot" numberOfLines={1}>{rupees(f.overdue)} overdue · oldest {f.oldestDays} days</Txt>
+        <Txt size={12} color="hot" numberOfLines={1}>{t('{amount} overdue · oldest {n} days', { amount: rupees(f.overdue), n: f.oldestDays })}</Txt>
       </View>
-      <IconButton name="phone" size={36} label={has ? `Call ${f.partyName}` : 'No mobile number on this party'} disabled={!has} onPress={() => call(f.mobile)} />
+      <IconButton name="phone" size={36} label={has ? t('Call {name}', { name: f.partyName }) : t('No mobile number on this party')} disabled={!has} onPress={() => call(f.mobile)} />
     </Row>
   );
 }

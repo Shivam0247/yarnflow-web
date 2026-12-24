@@ -3,13 +3,15 @@ import { router } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs as HeadlessTabs } from 'expo-router/ui';
 import { useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, View, type PressableProps, type StyleProp, type ViewStyle
+  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, View, useWindowDimensions, type PressableProps, type StyleProp, type ViewStyle
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
+import { InTabs, MAX_W, sheetPanel, useInTabs, useSide } from './frame';
 import type { ApiError } from '@/lib/api';
 import { Icon, type IconName } from './Icon';
 import { Button, IconButton, Input, Logo, Txt } from './kit';
+import { t } from '@/lib/i18n';
 
 /** a screen: safe area, optional scroll with pull-to-refresh, design padding 16 and 18 px gaps */
 export function Page({ children, header, footer, scroll = true, refreshing, onRefresh, pad = 16, gap = 18, style }: {
@@ -17,18 +19,23 @@ export function Page({ children, header, footer, scroll = true, refreshing, onRe
 }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const side = useSide(pad);
+  // a screen with neither a footer nor the tab bar under it keeps its last line above the phone's own buttons
+  const inTabs = useInTabs();
+  const bottom = footer || inTabs ? 0 : ins.bottom;
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.bg }}>
+    // the app is drawn edge to edge (Android too): the keyboard is made room for the same way on both
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: c.bg }}>
       {header ?? <View style={{ height: ins.top }} />}
       {scroll ? (
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={[{ padding: pad, gap, paddingBottom: pad + (footer ? 0 : 8) }, style]}
+          contentContainerStyle={[{ paddingTop: pad, paddingHorizontal: side, gap, paddingBottom: pad + (footer ? 0 : 8) + bottom }, style]}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.t3} /> : undefined}>
           {children}
         </ScrollView>
-      ) : <View style={[{ flex: 1 }, style]}>{children}</View>}
+      ) : <View style={[{ flex: 1, width: '100%', maxWidth: MAX_W + 2 * pad, alignSelf: 'center', paddingBottom: bottom }, style]}>{children}</View>}
       {footer}
     </KeyboardAvoidingView>
   );
@@ -39,7 +46,7 @@ function HeaderFrame({ children }: { children: ReactNode }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
+    <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: useSide(16), paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
       {children}
     </View>
   );
@@ -63,7 +70,7 @@ export const TitleHeader = BrandHeader;
 export function BackHeader({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: ReactNode; onBack?: () => void }) {
   return (
     <HeaderFrame>
-      <IconButton name="left" size={36} label="Back" onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} />
+      <IconButton name="left" size={36} label={t('Back')} onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} />
       <HeaderText title={title} subtitle={subtitle} />
       {right}
     </HeaderFrame>
@@ -74,15 +81,16 @@ export function BackHeader({ title, subtitle, right, onBack }: { title: string; 
 export function Footer({ children }: { children: ReactNode }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
-  return <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12), borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg, gap: 8 }}>{children}</View>;
+  const side = useSide(16);
+  return <View style={{ paddingHorizontal: side, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 12), borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg, gap: 8 }}>{children}</View>;
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
   const { c } = useTheme();
   return (
     <View style={{ paddingVertical: 48, alignItems: 'center', gap: 10 }}>
       <ActivityIndicator color={c.t3} />
-      <Txt size={13} color="t3">{label}</Txt>
+      <Txt size={13} color="t3">{label ?? t('Loading…')}</Txt>
     </View>
   );
 }
@@ -93,9 +101,9 @@ export function ErrorView({ error, onRetry }: { error: ApiError | Error | string
   return (
     <View style={{ paddingVertical: 40, paddingHorizontal: 12, alignItems: 'center', gap: 12 }}>
       <Icon name="alert" size={28} />
-      <Txt size={15} w={600} center>{off ? 'Cannot reach the server' : 'Could not load this'}</Txt>
+      <Txt size={15} w={600} center>{t(off ? 'Cannot reach the server' : 'Could not load this')}</Txt>
       <Txt size={13} color="t2" center style={{ maxWidth: 300 }}>{msg}</Txt>
-      {onRetry && <Button title="Try again" icon="refresh" onPress={onRetry} />}
+      {onRetry && <Button title={t('Try again')} icon="refresh" onPress={onRetry} />}
     </View>
   );
 }
@@ -132,8 +140,9 @@ type TabButtonProps = PressableProps & { isFocused?: boolean; tab: TabDef };
 function TabButton({ isFocused, tab, ...rest }: TabButtonProps) {
   const { c } = useTheme();
   const on = !!isFocused;
+  const narrow = useWindowDimensions().width < 360;
   return (
-    <Pressable {...rest} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={tab.label}
+    <Pressable {...rest} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(tab.label)}
       style={{ flex: 1, alignItems: 'center', gap: 3, minWidth: 0 }}>
       <View style={{ width: 48, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.s2 : 'transparent' }}>
         <Icon name={tab.icon} size={20} color={on ? c.t1 : c.t3} />
@@ -143,7 +152,8 @@ function TabButton({ isFocused, tab, ...rest }: TabButtonProps) {
           </View>
         )}
       </View>
-      <Txt size={10.5} lh={14} w={on ? 600 : 500} color={on ? 't1' : 't3'} numberOfLines={1}>{tab.label}</Txt>
+      {/* six tabs on a narrow phone: the label shrinks to fit instead of being cut */}
+      <Txt size={narrow ? 9.5 : 10.5} lh={14} w={on ? 600 : 500} color={on ? 't1' : 't3'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t(tab.label)}</Txt>
     </Pressable>
   );
 }
@@ -152,11 +162,12 @@ function TabButton({ isFocused, tab, ...rest }: TabButtonProps) {
 export function TabsLayout({ tabs, padH = 2 }: { tabs: TabDef[]; padH?: number }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const side = useSide(padH);
   return (
     <HeadlessTabs style={{ flex: 1, backgroundColor: c.bg }}>
-      <TabSlot style={{ flex: 1 }} />
+      <InTabs.Provider value><TabSlot style={{ flex: 1 }} /></InTabs.Provider>
       <TabList asChild>
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: padH, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: side, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
           {tabs.map((t) => (
             <TabTrigger key={t.name} name={t.name} href={t.href as never} asChild>
               <TabButton tab={t} />
@@ -172,8 +183,9 @@ export function TabsLayout({ tabs, padH = 2 }: { tabs: TabDef[]; padH?: number }
 export function StaticTabBar({ tabs, active, padH = 2 }: { tabs: TabDef[]; active: string; padH?: number }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const side = useSide(padH);
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: padH, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-start', height: 76 + ins.bottom, paddingTop: 8, paddingHorizontal: side, paddingBottom: 14 + ins.bottom, borderTopWidth: 1, borderTopColor: c.bd, backgroundColor: c.bg }}>
       {tabs.map((t) => <TabButton key={t.name} tab={t} isFocused={t.name === active} onPress={() => router.dismissTo(t.href as never)} />)}
     </View>
   );
@@ -186,7 +198,7 @@ type SheetProps = {
 };
 export function ConfirmSheet(props: SheetProps) {
   return (
-    <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose}>
+    <Modal visible={props.visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={props.onClose}>
       {/* the body mounts each time the sheet opens, so a reason typed earlier never carries over */}
       {props.visible ? <SheetBody {...props} /> : null}
     </Modal>
@@ -198,15 +210,15 @@ function SheetBody({ title, text, confirm, danger, reason, reasonPlaceholder, re
   const [r, setR] = useState('');
   const need = reason && reasonRequired && !r.trim();
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={busy ? undefined : onClose} accessibilityLabel="Close" />
-      <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: Math.max(ins.bottom, 16) + 4, gap: 14 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }}>
+      <Pressable style={{ flex: 1 }} onPress={busy ? undefined : onClose} accessibilityLabel="Close" />
+      <View style={{ ...sheetPanel, backgroundColor: c.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: Math.max(ins.bottom, 16) + 4, gap: 14 }}>
         <Txt size={18} w={600}>{title}</Txt>
         {text ? <Txt size={14} color="t2" lh={21}>{text}</Txt> : null}
-        {reason && <Input value={r} onChangeText={setR} placeholder={reasonPlaceholder ?? 'Reason'} multiline style={{ height: 88, paddingTop: 12, textAlignVertical: 'top' }} maxLength={240} autoFocus />}
+        {reason && <Input value={r} onChangeText={setR} placeholder={reasonPlaceholder ?? t('Reason')} multiline style={{ height: 88, paddingTop: 12, textAlignVertical: 'top' }} maxLength={240} autoFocus />}
         {error ? <Notice tone="red" text={error} /> : null}
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title="Back" onPress={onClose} disabled={busy} flex />
+          <Button title={t('Back')} onPress={onClose} disabled={busy} flex />
           <Button title={confirm} primary={!danger} danger={danger} loading={busy} disabled={!!need} onPress={() => onConfirm(r.trim())} flex />
         </View>
       </View>

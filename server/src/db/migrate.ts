@@ -7,7 +7,12 @@ import { createDb } from './index.js';
 export async function runMigrations(url?: string) {
   const { db, pool } = createDb(url);
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../drizzle');
+  const applied = async () => Number((await pool.query(`select count(*)::int as n from drizzle.__drizzle_migrations`).catch(() => ({ rows: [{ n: 0 }] }))).rows[0].n);
+  const before = await applied();
   await migrate(db, { migrationsFolder: dir });
+  // new migrations can add indexes on expressions (e.g. extra->>'orderCode'): Postgres has no statistics for those
+  // until the table is analysed, and without them it may read a whole table instead of the index
+  if ((await applied()) > before) await pool.query('ANALYZE');
   await pool.end();
 }
 

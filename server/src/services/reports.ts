@@ -162,6 +162,8 @@ export type OutGroup = 'party' | 'group' | 'partyGroup' | 'salesPerson' | 'colle
 export interface OutOpts {
   asOn?: string;
   partyId?: number;
+  /** several parties at once (the apps' "all firms"): the same as asking for each alone, in one pass */
+  partyIds?: number[];
   groupBy?: OutGroup;
   /** ageing measured from the bill date (default) or the due date */
   basis?: 'bill' | 'due';
@@ -188,6 +190,9 @@ export const outstandingAsOn = (ctx: Ctx, side: 'receivable' | 'payable', asOn: 
   memo(`os|${ctx.companyId}|${ctx.mcId}|${ctx.period}|${side}|${asOn}`, 600_000, () => outstanding(ctx, side, { asOn }));
 export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts: OutOpts = {}) {
   const asOn = opts.asOn ?? today();
+  // the parties asked for (one, or several), as an id list for each of the queries below; none = every party
+  const only = opts.partyIds?.length ? [...new Set(opts.partyIds.map(Number))] : opts.partyId ? [Number(opts.partyId)] : null;
+  const inOnly = (col: string) => (only ? sql.raw(`and ${col} in (${only.join(',')})`) : sql``);
   const limits = (opts.buckets?.length ? [...opts.buckets] : [30, 60, 90, 180]).sort((a, b) => a - b);
   const labels = limits.map((l, i) => `${i === 0 ? 0 : limits[i - 1] + 1}–${l} days`).concat(`${limits.at(-1)}+ days`);
   const bucketOf = (d: number) => {
@@ -195,7 +200,7 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     return k < 0 ? limits.length : k;
   };
   const filters = sql.join([
-    opts.partyId ? sql`and v.party_id = ${opts.partyId}` : sql``,
+    inOnly('v.party_id'),
     opts.groupId ? sql`and p.group_id = ${opts.groupId}` : sql``,
     opts.brokerId ? sql`and coalesce(v.broker_id, p.broker_id) = ${opts.brokerId}` : sql``,
     opts.salesPersonId ? sql`and coalesce(v.sales_person_id, p.sales_person_id) = ${opts.salesPersonId}` : sql``,
@@ -252,22 +257,21 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
 
   // party ledger balances (as on) → on-account part
   const partyIds = [...new Set(bills.map((b) => b.partyId))];
-  const extraParties = await ctx.db.execute(sql`
-    select a.id from accounts a join account_groups g on g.id = a.group_id
-    where a.company_id = ${ctx.mcId} and g.show_in_outstanding = true and g.nature = ${side === 'receivable' ? 'ASSET' : 'LIABILITY'}
-      ${opts.partyId ? sql`and a.id = ${opts.partyId}` : sql``} ${opts.groupId ? sql`and a.group_id = ${opts.groupId}` : sql``}
-      ${opts.partyGroupId ? sql`and a.party_group_id = ${opts.partyGroupId}` : sql``}`);
   const sign = side === 'receivable' ? 1 : -1;
+  // the parties with pending bills, and every party of an outstanding group (Account Groups › show in outstanding)
+  // whose balance is not nil — a party with neither has nothing to show (the list below drops it), so it is not read
+  const balance = sql`(case when a.opening_type = 'DR' then a.opening_balance else -a.opening_balance end) + coalesce(lb.bal, 0)`;
   const balRows = await ctx.db.execute(sql`
-    select a.id, a.name, a.city, a.area, a.state, a.credit_limit as "creditLimit", a.credit_days as "creditDays", g.name as "groupName", pg.name as "partyGroupName",
-      pb.name as "brokerName", psp.name as "salesPersonName", cp.name as "collectionPersonName",
-      (case when a.opening_type = 'DR' then a.opening_balance else -a.opening_balance end)
-        + coalesce(lb.bal, 0) as bal
+    select a.id, a.name, a.city, a.area, a.state, a.mobile, a.credit_limit as "creditLimit", a.credit_days as "creditDays", g.name as "groupName", pg.name as "partyGroupName",
+      pb.name as "brokerName", psp.name as "salesPersonName", cp.name as "collectionPersonName", ${balance} as bal
     from accounts a join account_groups g on g.id = a.group_id left join persons pg on pg.id = a.party_group_id
       left join (select e.account_id, sum(e.debit - e.credit) as bal from ledger_entries e
-                 where e.company_id = ${ctx.companyId} and e.ledger_period = ${ctx.period} and e.date <= ${asOn} group by e.account_id) lb on lb.account_id = a.id
+                 where e.company_id = ${ctx.companyId} and e.ledger_period = ${ctx.period} and e.date <= ${asOn} ${inOnly('e.account_id')} group by e.account_id) lb on lb.account_id = a.id
       left join persons pb on pb.id = a.broker_id left join persons psp on psp.id = a.sales_person_id left join persons cp on cp.id = a.collection_person_id
-    where a.company_id = ${ctx.mcId} and a.id in ${sql.raw('(' + [0, ...partyIds, ...extraParties.rows.map((r: Row) => Number(r.id))].join(',') + ')')}
+    where a.company_id = ${ctx.mcId}
+      and (a.id in ${sql.raw('(' + [0, ...partyIds].join(',') + ')')}
+        or (g.show_in_outstanding = true and g.nature = ${side === 'receivable' ? 'ASSET' : 'LIABILITY'} and abs(${balance}) >= 0.005
+          ${inOnly('a.id')} ${opts.groupId ? sql`and a.group_id = ${opts.groupId}` : sql``}))
       ${opts.brokerId ? sql`and a.broker_id = ${opts.brokerId}` : sql``} ${opts.salesPersonId ? sql`and a.sales_person_id = ${opts.salesPersonId}` : sql``}
       ${opts.collectionPersonId ? sql`and a.collection_person_id = ${opts.collectionPersonId}` : sql``}
       ${opts.partyGroupId ? sql`and a.party_group_id = ${opts.partyGroupId}` : sql``}`);
@@ -290,12 +294,11 @@ export async function outstanding(ctx: Ctx, side: 'receivable' | 'payable', opts
     p.maxDays = Math.max(p.maxDays, b.ageDays);
   }
   // one party asked for (a party's outstanding, the apps): only its own last payment and mobile are read
-  const onlyParty = opts.partyId ? sql`and party_id = ${opts.partyId}` : sql``;
+  const onlyParty = inOnly('party_id');
   const lastPay = await ctx.db.execute(sql`select party_id as id, max(date) as d from vouchers where company_id = ${ctx.companyId} and type = ${side === 'receivable' ? 'RECEIPT' : 'PAYMENT'} and status <> 'CANCELLED' and date <= ${asOn} ${onlyParty} group by party_id`);
   const lastMap = new Map(lastPay.rows.map((r: Row) => [Number(r.id), r.d as string]));
-  // parties are kept by the group's main company (shared by all its companies)
-  const mob = await ctx.db.execute(sql`select id, mobile from accounts where company_id = ${ctx.mcId} and mobile is not null ${opts.partyId ? sql`and id = ${opts.partyId}` : sql``}`);
-  const mobMap = new Map(mob.rows.map((r: Row) => [Number(r.id), r.mobile as string]));
+  // parties are kept by the group's main company (shared by all its companies): their mobile came with the balances
+  const mobMap = new Map((balRows.rows as Row[]).filter((r) => r.mobile).map((r) => [Number(r.id), r.mobile as string]));
   let list = [...parties.values()].map((p) => ({ ...p, onAccount: r2(p.net - p.billsPending), overLimit: p.creditLimit > 0 && p.net > p.creditLimit, lastPayment: lastMap.get(p.partyId) ?? null, mobile: mobMap.get(p.partyId) ?? null }));
   list = list.filter((p) => Math.abs(p.net) > 0.005 || p.billsPending > 0.005);
   if (opts.overdueOnly || opts.minDays) list = list.filter((p) => p.billsPending > 0.005);

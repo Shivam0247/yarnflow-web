@@ -1,7 +1,9 @@
 /**
- * Where the sign-in is kept: the phone's secure store (Keychain on iPhone, Keystore on Android); in a web preview,
- * the browser's storage.
+ * Where the sign-in is kept: the tokens in the phone's secure store (Keychain on iPhone, Keystore on Android), which
+ * holds small values only; who is signed in (the user, firms, companies) in a file of the app's own. In a web
+ * preview, the browser's storage.
  */
+import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
@@ -27,3 +29,21 @@ export async function getJson<T>(key: string): Promise<T | null> {
   try { return JSON.parse(s) as T; } catch { return null; }
 }
 export const setJson = (key: string, v: unknown) => setItem(key, v === null || v === undefined ? null : JSON.stringify(v));
+
+/** larger, non-secret JSON (the signed-in user's profile): a file in the app's documents */
+export async function getFileJson<T>(key: string): Promise<T | null> {
+  if (web) return getJson<T>(key + '.file');
+  try {
+    const f = new File(Paths.document, key + '.json');
+    return f.exists ? (JSON.parse(await f.text()) as T) : null;
+  } catch { return null; }
+}
+export async function setFileJson(key: string, v: unknown) {
+  if (web) return setJson(key + '.file', v);
+  try {
+    const f = new File(Paths.document, key + '.json');
+    if (v === null || v === undefined) { if (f.exists) f.delete(); return; }
+    if (!f.exists) f.create();
+    f.write(JSON.stringify(v));
+  } catch { /* the next start signs in again */ }
+}

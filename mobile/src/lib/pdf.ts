@@ -5,10 +5,11 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { ApiError, apiUrl, authHeaders } from './api';
+import { ApiError, apiUrl, authHeaders, freshAuth } from './api';
 
 export async function openPdf(path: string, fileName: string) {
   const url = apiUrl(path);
+  await freshAuth();
   if (Platform.OS === 'web') {
     const res = await fetch(url, { headers: authHeaders() });
     if (!res.ok) throw new ApiError(res.status, await errorText(res));

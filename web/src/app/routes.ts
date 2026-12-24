@@ -85,13 +85,15 @@ export const ROUTES: Record<string, string> = {
   "YarnMaster": "/masters/yarn",
   "TransporterMaster": "/masters/transporters",
   "DailyRates": "/masters/daily-rates",
-  "AppErrors": "/utility/app-errors"
+  "AppErrors": "/utility/app-errors",
+  "SalesTargets": "/sales/targets"
 };
 
 export const PAGES: { path: string; Component: React.LazyExoticComponent<React.ComponentType> }[] = [
   { path: ROUTES.AccountMaster, Component: lazy(() => import('@/screens/AccountMaster/AccountMaster')) },
   { path: ROUTES.AdjustmentModule, Component: lazy(() => import('@/screens/AdjustmentModule/AdjustmentModule')) },
   { path: ROUTES.AppErrors, Component: lazy(() => import('@/screens/AppErrors/AppErrors')) },
+  { path: ROUTES.SalesTargets, Component: lazy(() => import('@/screens/SalesTargets/SalesTargets')) },
   { path: ROUTES.Approvals, Component: lazy(() => import('@/screens/Approvals/Approvals')) },
   { path: ROUTES.AutoDebitNote, Component: lazy(() => import('@/screens/AutoDebitNote/AutoDebitNote')) },
   { path: ROUTES.BankReco, Component: lazy(() => import('@/screens/BankReco/BankReco')) },

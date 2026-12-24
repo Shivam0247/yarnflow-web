@@ -40,6 +40,11 @@ services:
       EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
       # the company group "Open an account" requests go to (empty = the first main company)
       PORTAL_COMPANY_ID: ${PORTAL_COMPANY_ID:-}
+      # testing the phone apps before login codes are sent: these numbers sign in with this code, nothing is sent,
+      # and only until the date (all three needed; leave empty on the live server once codes go out)
+      APP_DEMO_LOGINS: ${APP_DEMO_LOGINS:-}
+      APP_DEMO_CODE: ${APP_DEMO_CODE:-}
+      APP_DEMO_UNTIL: ${APP_DEMO_UNTIL:-}
     volumes:
       - ${EXPORT_DIR:-./export}:/export:ro
       - ./reports:/reports

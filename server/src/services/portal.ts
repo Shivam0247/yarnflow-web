@@ -15,10 +15,12 @@ import { z } from 'zod';
 import type { Tx } from '../db/index.js';
 import { badRequest, conflict, forbidden, notFound, unauthorized, unprocessable, AppError } from '../lib/errors.js';
 import { periodOf, type Ctx } from './context.js';
+import * as custApp from './custApp.js';
 import * as docs from './documents.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
 import { TYPES } from './types.js';
+import { demoCodeFor } from './demoLogin.js';
 import { notify } from './push.js';
 
 type Row = Record<string, unknown>;
@@ -156,12 +158,14 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
   const list = await accountsOf(db, mobile);
   if (!list.length) throw notFound('This mobile number is not registered with us. Use "Open an account", or ask your sales person to add it to your firm');
   const recent = (await db.execute<{ n: number; last: string | null }>(sql`
-    select count(*)::int as n, max(created_at)::text as last from portal_otps where mobile = ${mobile} and created_at > now() - interval '1 hour'`)).rows[0];
+    select count(*)::int as n, max(created_at)::text as last from portal_otps where app = 'customer' and mobile = ${mobile} and created_at > now() - interval '1 hour'`)).rows[0];
   if (N(recent.n) >= 5) throw conflict('Too many codes asked for. Please try again after an hour');
   if (recent.last && Date.now() - new Date(recent.last).getTime() < 30_000) throw conflict('Please wait 30 seconds before asking for another code');
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  // a demo number (APP_DEMO_LOGINS, for testing): its fixed code, nothing sent
+  const demo = demoCodeFor(mobile);
+  const code = demo ?? String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   await db.execute(sql`insert into portal_otps (mobile, code_hash, expires_at, ip) values (${mobile}, ${hash(mobile, code)}, now() + interval '10 minutes', ${ip.slice(0, 60)})`);
-  const went = await send(list[0].mcId, mobile, code, channel);
+  const went = demo ? channel : await send(list[0].mcId, mobile, code, channel);
   // only on a test server (PORTAL_OTP_DEV=1) the code comes back in the answer, never in production
   return { sent: true, mobile, channel: went, maskedTo: '+91 ••••• ' + mobile.slice(-5), expiresInSec: 600, ...(process.env.PORTAL_OTP_DEV === '1' && process.env.NODE_ENV !== 'production' ? { devCode: code } : {}) };
 }
@@ -170,7 +174,7 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
 export async function verifyOtp(db: Tx, raw: unknown) {
   const b = z.object({ mobile: MOBILE, code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') }).parse(raw);
   const o = (await db.execute<Row>(sql`select id, code_hash, attempts, expires_at > now() as live from portal_otps
-    where mobile = ${b.mobile} and used_at is null order by id desc limit 1`)).rows[0];
+    where app = 'customer' and mobile = ${b.mobile} and used_at is null order by id desc limit 1`)).rows[0];
   if (!o || !o.live) throw unprocessable('The code has expired. Ask for a new one');
   if (N(o.attempts) >= 5) throw unprocessable('Too many wrong tries. Ask for a new code');
   if (o.code_hash !== hash(b.mobile, b.code)) {
@@ -213,41 +217,77 @@ async function ctxOf(db: Tx, mcId: number, co: { id: number; fyId: number; start
 }
 
 /**
- * The companies of the group this firm has dealt with (a ledger entry with an amount), latest first. The old software
+ * The companies of the group each firm has dealt with (a ledger entry with an amount), latest first. The old software
  * kept a zero opening row for every party in every company, so those do not count; a firm with none gets the main company.
  */
+async function firmCompaniesOf(db: Tx, accs: PortalAccount[]) {
+  const out = new Map<number, Company[]>();
+  if (!accs.length) return out;
+  const used = (await db.execute<Row>(sql`select account_id as a, company_id as id, max(date)::text as last from ledger_entries
+    where account_id in ${sql.raw('(' + accs.map((a) => a.id).join(',') + ')')} and (debit <> 0 or credit <> 0) group by account_id, company_id`)).rows;
+  const cosOf = new Map<number, Company[]>();
+  for (const acc of accs) {
+    if (!cosOf.has(acc.mcId)) cosOf.set(acc.mcId, await companiesOf(db, acc.mcId));
+    const cos = cosOf.get(acc.mcId)!;
+    const last = new Map(used.filter((u) => Number(u.a) === acc.id).map((u) => [Number(u.id), S(u.last)]));
+    const mine = cos.filter((c) => last.has(c.id)).sort((x, y) => (last.get(y.id) ?? '').localeCompare(last.get(x.id) ?? '') || x.id - y.id);
+    out.set(acc.id, mine.length ? mine : cos.slice(0, 1));
+  }
+  return out;
+}
 export async function firmCompanies(db: Tx, acc: PortalAccount) {
-  const cos = await companiesOf(db, acc.mcId);
-  const used = (await db.execute<Row>(sql`select company_id as id, max(date)::text as last from ledger_entries
-    where account_id = ${acc.id} and (debit <> 0 or credit <> 0) group by company_id`)).rows;
-  const last = new Map(used.map((u) => [Number(u.id), S(u.last)]));
-  const mine = cos.filter((c) => last.has(c.id)).sort((x, y) => (last.get(y.id) ?? '').localeCompare(last.get(x.id) ?? '') || x.id - y.id);
-  return mine.length ? mine : cos.slice(0, 1);
+  return (await firmCompaniesOf(db, [acc])).get(acc.id)!;
+}
+type Company = Awaited<ReturnType<typeof companiesOf>>[number];
+
+/**
+ * The outstanding (receivable) of several firms in every company of the group they deal with, bill by bill: each
+ * company's report once for all the firms (side by side), so a group of many firms costs no more than one firm.
+ */
+export async function outstandingOf(db: Tx, accs: PortalAccount[]) {
+  const cosOf = await firmCompaniesOf(db, accs);
+  const byCo = new Map<number, { co: Company; mcId: number; ids: number[] }>();
+  for (const acc of accs) for (const co of cosOf.get(acc.id) ?? []) {
+    const e = byCo.get(co.id) ?? { co, mcId: acc.mcId, ids: [] };
+    e.ids.push(acc.id);
+    byCo.set(co.id, e);
+  }
+  const each = await Promise.all([...byCo.values()].map(async (e) => [e.co, await rep.outstanding(await ctxOf(db, e.mcId, e.co), 'receivable', { partyIds: e.ids })] as const));
+  const t = today(), week = new Date(Date.parse(t) + 7 * 86_400_000).toISOString().slice(0, 10);
+  const out = new Map<number, ReturnType<typeof summary>>();
+  function summary(acc: PortalAccount) {
+    const bills: Row[] = [];
+    let onAccount = 0, interestRate = 0;
+    for (const [co, o] of each) {
+      for (const b of o.bills as Row[]) {
+        if (Number(b.partyId) !== acc.id) continue;
+        if (N(b.interestRate) > 0) interestRate = N(b.interestRate);
+        if (N(b.pending) > 0.005)
+          bills.push({ companyId: co.id, companyName: co.name, id: b.id, number: b.number, date: b.date, dueDate: b.dueDate ?? null, amount: N(b.net), pending: N(b.pending),
+            ageDays: N(b.ageDays), overdueDays: N(b.overdueDays), type: b.type,
+            // the party's Interest % (Party Master) a year, on what is pending, for the days past the due date
+            interest: N(b.interestRate) > 0 && N(b.overdueDays) > 0 ? r2((N(b.pending) * N(b.interestRate) / 100) * (N(b.overdueDays) / 365)) : 0 });
+      }
+      const p = (o.parties as Row[]).find((x) => Number(x.partyId) === acc.id);
+      if (p) onAccount += N(p.onAccount);
+    }
+    bills.sort((a, b) => N(b.overdueDays) - N(a.overdueDays) || S(a.date).localeCompare(S(b.date)));
+    const total = r2(bills.reduce((s2, b) => s2 + N(b.pending), 0));
+    const overdue = r2(bills.filter((b) => N(b.overdueDays) > 0).reduce((s2, b) => s2 + N(b.pending), 0));
+    const dueSoon = r2(bills.filter((b) => N(b.overdueDays) === 0 && b.dueDate && S(b.dueDate).slice(0, 10) >= t && S(b.dueDate).slice(0, 10) <= week).reduce((s2, b) => s2 + N(b.pending), 0));
+    // aging, as the designs: 0–30 / 31–60 / 61–90 / 90+ days from the bill date
+    const aging = [[0, 30], [31, 60], [61, 90], [91, 1e9]].map(([lo, hi]) => r2(bills.filter((b) => N(b.ageDays) >= lo && N(b.ageDays) <= hi).reduce((s2, b) => s2 + N(b.pending), 0)));
+    const interest = r2(bills.reduce((s2, b) => s2 + N(b.interest), 0));
+    return { total, overdue, dueSoon, aging, interestRate, interest, onAccount: r2(onAccount), net: r2(total + onAccount), oldestDays: bills.length ? Math.max(...bills.map((b) => N(b.ageDays))) : 0,
+      creditLimit: acc.creditLimit, creditDays: acc.creditDays, bills };
+  }
+  for (const acc of accs) out.set(acc.id, summary(acc));
+  return out;
 }
 
 /** the party's outstanding (receivable) in every company of the group it deals with, bill by bill */
 export async function outstanding(db: Tx, acc: PortalAccount) {
-  const cos = await firmCompanies(db, acc);
-  const bills: Row[] = [];
-  let onAccount = 0;
-  // each company's report on its own connection, side by side
-  const each = await Promise.all(cos.map(async (co) => [co, await rep.outstanding(await ctxOf(db, acc.mcId, co), 'receivable', { partyId: acc.id })] as const));
-  for (const [co, o] of each) {
-    for (const b of o.bills as Row[]) if (N(b.pending) > 0.005)
-      bills.push({ companyId: co.id, companyName: co.name, id: b.id, number: b.number, date: b.date, dueDate: b.dueDate ?? null, amount: N(b.net), pending: N(b.pending),
-        ageDays: N(b.ageDays), overdueDays: N(b.overdueDays), type: b.type });
-    const p = (o.parties as Row[]).find((x) => Number(x.partyId) === acc.id);
-    if (p) onAccount += N(p.onAccount);
-  }
-  bills.sort((a, b) => N(b.overdueDays) - N(a.overdueDays) || S(a.date).localeCompare(S(b.date)));
-  const total = r2(bills.reduce((s, b) => s + N(b.pending), 0));
-  const overdue = r2(bills.filter((b) => N(b.overdueDays) > 0).reduce((s, b) => s + N(b.pending), 0));
-  const t = today(), week = new Date(Date.parse(t) + 7 * 86_400_000).toISOString().slice(0, 10);
-  const dueSoon = r2(bills.filter((b) => N(b.overdueDays) === 0 && b.dueDate && S(b.dueDate).slice(0, 10) >= t && S(b.dueDate).slice(0, 10) <= week).reduce((s, b) => s + N(b.pending), 0));
-  // aging, as the designs: 0–30 / 31–60 / 61–90 / 90+ days from the bill date
-  const aging = [[0, 30], [31, 60], [61, 90], [91, 1e9]].map(([lo, hi]) => r2(bills.filter((b) => N(b.ageDays) >= lo && N(b.ageDays) <= hi).reduce((s, b) => s + N(b.pending), 0)));
-  return { total, overdue, dueSoon, aging, onAccount: r2(onAccount), net: r2(total + onAccount), oldestDays: bills.length ? Math.max(...bills.map((b) => N(b.ageDays))) : 0,
-    creditLimit: acc.creditLimit, creditDays: acc.creditDays, bills };
+  return (await outstandingOf(db, [acc])).get(acc.id)!;
 }
 
 /** what each ledger entry is, in the customer's words: the yarn and boxes on a bill, the bank and UTR on a receipt, the reason on a note */
@@ -371,21 +411,25 @@ export async function home(db: Tx, acc: PortalAccount) {
     pendingOrders: N((await db.execute<{ n: number }>(sql`select count(*)::int as n from vouchers where party_id = ${acc.id} and type = 'SALES_ORDER'
       and status in ('PENDING_APPROVAL','OPEN','PARTIAL')`)).rows[0]?.n),
     recentOrders: ord,
-    rates: { date: rl.date, count: rl.rows.length, top: rl.rows.slice(0, 5).map(forCustomer) }
+    rates: { date: rl.date, count: rl.rows.length, top: rl.rows.slice(0, 5).map(forCustomer) },
+    // the company of the group this firm deals with most lately (shown under its name; the group's own name otherwise)
+    company: (await firmCompanies(db, acc))[0]?.name ?? acc.companyName
   };
 }
 
 /** All firms: every firm of the signed-in mobile with what it owes, and the totals (Home › Your firms, Accounts › All firms) */
 export async function firms(db: Tx, mobile: string) {
   const list = await accountsOf(db, mobile);
-  const rows = await Promise.all(list.map(async (a) => {
-    const os = await outstanding(db, a);
-    const saudas = N((await db.execute<{ n: number }>(sql`select count(*)::int as n from vouchers where party_id = ${a.id} and type = 'SALES_ORDER' and status in ('PENDING_APPROVAL','OPEN','PARTIAL')`)).rows[0]?.n);
+  const [osOf, active] = await Promise.all([outstandingOf(db, list), list.length ? db.execute<Row>(sql`select party_id as id, count(*)::int as n from vouchers
+    where party_id in ${sql.raw('(' + list.map((a) => a.id).join(',') + ')')} and type = 'SALES_ORDER' and status in ('PENDING_APPROVAL','OPEN','PARTIAL') group by party_id`) : { rows: [] as Row[] }]);
+  const rows = list.map((a) => {
+    const os = osOf.get(a.id)!;
+    const saudas = N(active.rows.find((r) => Number(r.id) === a.id)?.n);
     return { id: a.id, name: a.name, city: a.city, gstin: a.gstin, groupId: a.groupId, groupName: a.groupName, creditLimit: a.creditLimit,
       net: os.net, total: os.total, overdue: os.overdue, aging: os.aging, oldestDays: os.oldestDays, activeSaudas: saudas,
       bills: os.bills.map((b) => ({ id: Number(b.id), number: S(b.number), date: S(b.date), dueDate: (b.dueDate as string) || null, amount: N(b.amount), pending: N(b.pending), ageDays: N(b.ageDays), overdueDays: N(b.overdueDays) })),
       onAccount: os.onAccount };
-  }));
+  });
   const r2_ = (n: number) => Math.round(n * 100) / 100;
   const groups = [...new Map(rows.filter((r) => r.groupId).map((r) => [r.groupId, r.groupName])).entries()].map(([id, name]) => ({ id: Number(id), name: S(name) }));
   return {
@@ -412,7 +456,7 @@ const OrderIn = z.object({
     seenRate: z.coerce.number().positive().max(100000).nullable().optional()
   })).min(1, 'Add at least one item').max(20),
   remark: z.string().trim().max(200).nullable().optional(),
-  /** ship to one of the party's delivery parties; empty = the party's own address */
+  /** deliver to another firm of the party group, or a delivery party the group has used; empty = the billing firm's own address */
   shipToId: z.coerce.number().int().positive().nullable().optional(),
   /** asked again after the duplicate warning */
   confirmDuplicate: z.boolean().optional()
@@ -428,7 +472,7 @@ export async function ensureAppOrderBook(db: Tx, companyId: number) {
 }
 
 /** the company an app order goes to: where the party last ordered or was billed, else the group's main company */
-async function orderCompany(db: Tx, acc: PortalAccount) {
+export async function orderCompany(db: Tx, acc: Pick<PortalAccount, "id" | "mcId">) {
   const cos = await companiesOf(db, acc.mcId);
   const last = (await db.execute<{ c: number }>(sql`select company_id as c from vouchers where party_id = ${acc.id} and type in ('SALES_ORDER','SALE_BILL')
     order by date desc, id desc limit 1`)).rows[0];
@@ -491,10 +535,10 @@ export async function placeOrder(db: Tx, acc: PortalAccount, raw: unknown) {
     const dup = recent.find((r) => S(r.sig) === sig);
     if (dup) throw conflict(`DUPLICATE:You placed the same order (${S(dup.number)}) a few minutes ago. Place it again?`);
   }
-  // ship to: only the party's own delivery parties (those used on its orders and bills)
+  // deliver to: a firm of the same party group, or a delivery party one of them has used (never anyone else's address)
   let shipTo: number | null = null;
-  if (b.shipToId) {
-    const ok = (await db.execute(sql`select 1 from vouchers where party_id = ${acc.id} and delivery_party_id = ${b.shipToId} limit 1`)).rows.length;
+  if (b.shipToId && b.shipToId !== acc.id) {
+    const ok = (await custApp.addresses(db, acc)).some((a) => (a.accountId ?? a.id) === b.shipToId);
     if (!ok) throw badRequest('Choose one of your delivery addresses');
     shipTo = b.shipToId;
   }
@@ -509,7 +553,11 @@ export async function placeOrder(db: Tx, acc: PortalAccount, raw: unknown) {
       extra: { appListRate: String(l.listRate), appOffer: l.offer ? '1' : '0' } }))
   }, { pendingApproval: ['Customer app order', ...qt.reasons].join('; ') })) as Row;
   // the sales person of the party and every approver hear of it at once
-  await notify(db, { staffOfCompany: co.id, partyId: acc.id }, { title: `New order from ${acc.name}`, body: `${S(v.number)} · ${qt.qty.toLocaleString('en-IN')} kg · ₹ ${qt.total.toLocaleString('en-IN')}${qt.reasons.length ? ' · ' + qt.reasons.join(', ') : ''}`, data: { kind: 'order', id: Number(v.id) } }).catch(() => null);
+  // an order with nothing to look at (today's listed rates, within the credit limit, nothing overdue) can be approved
+  // from the notification itself; any other is opened to review
+  const clean = !qt.reasons.length && qt.lines.every((l) => !l.offer);
+  await notify(db, { staffOfCompany: co.id, partyId: acc.id }, { title: `New order from ${acc.name}`, body: `${S(v.number)} · ${qt.qty.toLocaleString('en-IN')} kg · ₹ ${qt.total.toLocaleString('en-IN')}${qt.reasons.length ? ' · ' + qt.reasons.join(', ') : ''}`,
+    data: { kind: 'order', id: Number(v.id), quick: clean }, ...(clean ? { categoryId: 'order_quick' } : {}) }).catch(() => null);
   return { id: Number(v.id), number: v.number, status: v.status, statusLabel: statusLabel(S(v.status)), total: qt.total, reasons: qt.reasons };
 }
 

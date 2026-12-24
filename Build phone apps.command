@@ -1,0 +1,57 @@
+#!/bin/zsh -l
+# Double-click: builds the two Android test apps (Customer + Sales, APK) in Expo's cloud and prints a link for each.
+# Open the link on the phone to install. Needs an Expo account (free, https://expo.dev/signup); you sign in once.
+cd "$(dirname "$0")/mobile"
+[ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+say() { print -P "%F{cyan}›%f $1"; }
+command -v node >/dev/null || { echo "Node.js 20+ is needed: https://nodejs.org"; read; exit 1; }
+
+# 1. the ERP the apps talk to (kept for next time)
+SAVED=$([ -s .api-url ] && cat .api-url)
+print -n "ERP address the apps use${SAVED:+ [$SAVED]}: "; read URL
+URL=${URL:-$SAVED}; URL=${URL%/}
+[[ "$URL" == https://* ]] || { echo "✗ Give the https address, e.g. https://erp.shreeumiyayarn.com"; read; exit 1; }
+curl -fsS -m 15 "$URL/api/ping" >/dev/null || { echo "✗ $URL/api/ping does not answer — is the ERP running with the latest update?"; read; exit 1; }
+echo "$URL" > .api-url
+export API_URL="$URL"
+
+# 2. packages, Expo sign-in (once)
+say "Installing app packages…"; npm install --no-audit --no-fund >/dev/null || { read; exit 1; }
+EAS="npx --yes eas-cli@latest"
+$EAS whoami >/dev/null 2>&1 || { say "Sign in to your Expo account:"; $EAS login || { read; exit 1; }; }
+OWNER=$($EAS whoami 2>/dev/null | head -1)
+
+# 3. each app is its own Expo project (once): its id, then the address and id go into eas.json, which the cloud build reads
+for v in customer sales; do
+  f=.eas-project-id-$v
+  if [ ! -s $f ]; then
+    say "Creating the Expo project of the $v app (once)…"
+    APP_VARIANT=$v $EAS init --non-interactive --force 2>&1 | tee .eas-init-$v.log
+    grep -Eo '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' .eas-init-$v.log | head -1 > $f
+    if [ ! -s $f ]; then
+      echo "Open https://expo.dev → Projects → umiya-$v (create it if missing) and copy its ID."
+      print -n "Project ID of the $v app: "; read pid; echo "$pid" > $f
+    fi
+  fi
+done
+node -e "
+const fs = require('fs'); const e = JSON.parse(fs.readFileSync('eas.json', 'utf8'));
+e.build.base.env.API_URL = process.argv[1];
+for (const [p, v] of [['customer-apk', 'customer'], ['customer', 'customer'], ['sales-apk', 'sales'], ['sales', 'sales']])
+  if (e.build[p]) e.build[p].env = { ...e.build[p].env, EAS_PROJECT_ID: fs.readFileSync('.eas-project-id-' + v, 'utf8').trim() };
+fs.writeFileSync('eas.json', JSON.stringify(e, null, 2) + '\n');
+" "$URL"
+
+# 4. both APKs, side by side in Expo's cloud
+say "Building the Customer app and the Sales app in Expo's cloud (about 15 minutes)…"
+for v in customer sales; do
+  APP_VARIANT=$v EAS_PROJECT_ID=$(cat .eas-project-id-$v) $EAS build --profile $v-apk --platform android --non-interactive --no-wait > .build-$v.log 2>&1 &
+done
+wait
+for v in customer sales; do
+  link=$(grep -Eo 'https://expo.dev/accounts/[^ ]+/builds/[0-9a-f-]+' .build-$v.log | head -1)
+  if [ -n "$link" ]; then echo "  $v app: $link"; else echo "✗ $v app did not start:"; tail -15 .build-$v.log; fi
+done
+say "When a build shows Finished, open its link on the phone and tap Install (allow installing from the browser once)."
+read "?Press Return to close."

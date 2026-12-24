@@ -1,4 +1,5 @@
 /** Indian number formats, as in the designs: ₹ 3,36,900 · ₹ 6.80 L · 5,000 kg · 23 Dec */
+import { t } from './i18n';
 
 const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const inr2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -26,13 +27,13 @@ const parse = (d: string) => { const [y, m, day] = d.slice(0, 10).split('-').map
 export function date(d: string | null | undefined) {
   if (!d) return '';
   const { y, m, day } = parse(d);
-  return y === new Date().getFullYear() ? `${day} ${MON[m - 1]}` : `${day} ${MON[m - 1]} ${y}`;
+  return y === new Date().getFullYear() ? `${day} ${t(MON[m - 1])}` : `${day} ${t(MON[m - 1])} ${y}`;
 }
 /** 23 Dec 2026 */
 export function dateLong(d: string | null | undefined) {
   if (!d) return '';
   const { y, m, day } = parse(d);
-  return `${day} ${MON[m - 1]} ${y}`;
+  return `${day} ${t(MON[m - 1])} ${y}`;
 }
 /** 10:42 am */
 export function time(iso: string | null | undefined) {
@@ -52,12 +53,13 @@ export function mobile(m: string | null | undefined) {
   const d = String(m ?? '').replace(/\D/g, '').slice(-10);
   return d.length === 10 ? `${d.slice(0, 5)} ${d.slice(5)}` : String(m ?? '');
 }
-export const plural = (n: number, one: string, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`;
+/** "1 sauda" / "3 saudas", in the chosen language (the dictionary has '{n} sauda', '{n} saudas') */
+export const plural = (n: number, one: string, many = one + 's') => t(`{n} ${n === 1 ? one : many}`, { n: num(n) });
 
 /** Good morning / afternoon / evening (India time) */
 export function greeting() {
   const h = new Date(Date.now() + 5.5 * 3_600_000).getUTCHours();
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return t(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 }
 
 /** 20-10-2026 (the designs' date format) */

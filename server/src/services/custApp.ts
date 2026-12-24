@@ -43,55 +43,81 @@ const billsOfOrder = (ids: number[]) => sql`
   where ol.voucher_id in ${sql.raw('(' + (ids.length ? ids.join(',') : '0') + ')')}
   group by ol.voucher_id, sv.id, t.name`;
 
-/** a dispatch schedule is made for the order: one made here points at the order line; the old software's names the order (orderCode) */
-export const scheduledOf = (v: SQL) => sql`(exists(select 1 from voucher_lines ol join voucher_lines dl on dl.order_line_id = ol.id join vouchers dv on dv.id = dl.voucher_id
-    where ol.voucher_id = ${v}.id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED')
-  or (${v}.legacy_code is not null and exists(select 1 from voucher_lines dl join vouchers dv on dv.id = dl.voucher_id
-    where dl.extra ? 'orderCode' and dl.extra->>'orderCode' = ${v}.legacy_code and dv.company_id = ${v}.company_id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED')))`;
+/**
+ * Which of these orders have a dispatch schedule made for them: one made here points at the order line; the old
+ * software's names the order (orderCode). Asked for a page of orders at once (each an index lookup), never per row
+ * inside the orders' query, where Postgres would read every dispatch schedule.
+ */
+export async function scheduledOrders(db: Tx, ids: number[]) {
+  if (!ids.length) return new Set<number>();
+  const list = sql.raw('(' + ids.join(',') + ')');
+  const out = new Set<number>();
+  for (const r of (await db.execute<Row>(sql`select distinct ol.voucher_id as id from voucher_lines ol join voucher_lines dl on dl.order_line_id = ol.id join vouchers dv on dv.id = dl.voucher_id
+      where ol.voucher_id in ${list} and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED'`)).rows) out.add(Number(r.id));
+  // the old software's: the orders' codes first, then the schedule lines naming them (an index lookup per code)
+  const legacy = (await db.execute<Row>(sql`select id, legacy_code as code, company_id as co from vouchers where id in ${list} and legacy_code is not null`)).rows.filter((r) => !out.has(Number(r.id)));
+  if (legacy.length) {
+    // one index lookup per order (LATERAL … LIMIT 1): a join over all the codes at once makes Postgres read every line
+    const pairs = sql.join(legacy.map((r) => sql`(${Number(r.id)}::int, ${S(r.code)}::text, ${Number(r.co)}::int)`), sql`, `);
+    const hits = (await db.execute<Row>(sql`select c.id from (values ${pairs}) c(id, code, co)
+      cross join lateral (select 1 from voucher_lines dl join vouchers dv on dv.id = dl.voucher_id
+        where dl.extra ? 'orderCode' and dl.extra->>'orderCode' = c.code and dv.company_id = c.co and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED' limit 1) x`)).rows;
+    for (const h of hits) out.add(Number(h.id));
+  }
+  return out;
+}
 
-/** My saudas: Active (waiting, open, part dispatched) / Delivered / All, newest first */
-export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; limit?: string }) {
-  const rows = (await db.execute<Row>(sql`
-    select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark, v.extra->>'counterRate' as "counterRate",
-      exists(select 1 from voucher_lines l where l.voucher_id = v.id and l.extra->>'appOffer' = '1') as offer,
-      ${scheduledOf(sql`v`)} as scheduled,
-      (select reason from approval_logs where voucher_id = v.id and action in ('REJECTED','CANCELLED') order by id desc limit 1) as reason
-    from vouchers v where v.party_id = ${acc.id} and v.type = 'SALES_ORDER'
-    order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 100, 300)}`)).rows;
+const ACTIVE = ['PENDING_APPROVAL', 'OPEN', 'PARTIAL'];
+const DELIVERED = ['COMPLETED'];
+const inList = (xs: string[]) => sql.raw('(' + xs.map((x) => `'${x}'`).join(',') + ')');
+
+/** My saudas: Active (waiting, open, part dispatched) / Delivered / All, newest first; counts over every sauda of the firm */
+export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; limit?: string; id?: number }) {
+  const f = S(q.filter || 'active');
+  const which = q.id ? sql`and v.id = ${q.id}` : f === 'delivered' ? sql`and v.status in ${inList(DELIVERED)}` : f === 'all' ? sql`` : sql`and v.status in ${inList(ACTIVE)}`;
+  const [rows, cnt] = await Promise.all([
+    db.execute<Row>(sql`
+      select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark, v.extra->>'counterRate' as "counterRate",
+        exists(select 1 from voucher_lines l where l.voucher_id = v.id and l.extra->>'appOffer' = '1') as offer,
+        (select reason from approval_logs where voucher_id = v.id and action in ('REJECTED','CANCELLED') order by id desc limit 1) as reason
+      from vouchers v where v.party_id = ${acc.id} and v.type = 'SALES_ORDER' ${which}
+      order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 100, 300)}`).then((r) => r.rows),
+    db.execute<Row>(sql`select count(*) filter (where status in ${inList(ACTIVE)})::int as active, count(*) filter (where status in ${inList(DELIVERED)})::int as delivered, count(*)::int as "all"
+      from vouchers where party_id = ${acc.id} and type = 'SALES_ORDER'`).then((r) => r.rows[0])
+  ]);
   const ids = rows.map((r) => Number(r.id));
   const lines = ids.length ? (await db.execute<Row>(sql`
-    select l.voucher_id as vid, coalesce(i.name, l.description) as item, b.name as company, l.brand, l.grade, l.lot_no as lot, l.qty, l.rate, l.extra->>'appListRate' as "listRate"
+    select l.voucher_id as vid, l.item_id as "itemId", coalesce(lb.id, i.brand_id) as "brandId", coalesce(i.name, l.description) as item, b.name as company, l.brand, l.grade, l.lot_no as lot, l.qty, l.rate, l.extra->>'appListRate' as "listRate"
     from voucher_lines l left join items i on i.id = l.item_id left join brands b on b.id = i.brand_id
+      left join brands lb on lb.company_id = i.company_id and upper(btrim(lb.name)) = upper(btrim(l.brand))
     where l.voucher_id in ${sql.raw('(' + ids.join(',') + ')')} order by l.line_no`)).rows : [];
   const bills = ids.length ? (await db.execute<Row>(billsOfOrder(ids))).rows : [];
-  const all = rows.map((r) => {
+  const sched = await scheduledOrders(db, rows.map((r) => Number(r.id)));
+  const list = rows.map((r) => {
     const id = Number(r.id);
     const ls = lines.filter((l) => Number(l.vid) === id);
     const bs = bills.filter((b) => Number(b.orderId) === id);
     const sent = r2(bs.reduce((s, b) => s + N(b.qty), 0));
     const counter = r.status === 'PENDING_APPROVAL' && r.counterRate ? N(r.counterRate) : null;
-    const st = saudaStatus(S(r.status), !!r.offer, !!r.scheduled, sent, counter !== null);
+    const st = saudaStatus(S(r.status), !!r.offer, sched.has(id), sent, counter !== null);
     const first = ls[0];
     return {
       id, number: S(r.number), date: S(r.date), createdAt: r.createdAt, status: S(r.status), ...st,
       amount: N(r.amount), qty: N(r.qty), dispatched: sent, progress: N(r.qty) ? Math.min(1, sent / N(r.qty)) : 0,
-      lines: ls.map((l) => ({ company: S(l.brand || l.company), item: S(l.item), grade: (l.grade as string) || null, lot: (l.lot as string) || null, qty: N(l.qty), rate: N(l.rate), listRate: N(l.listRate) || null })),
+      lines: ls.map((l) => ({ itemId: l.itemId ? Number(l.itemId) : null, brandId: l.brandId ? Number(l.brandId) : null, company: S(l.brand || l.company), item: S(l.item), grade: (l.grade as string) || null, lot: (l.lot as string) || null, qty: N(l.qty), rate: N(l.rate), listRate: N(l.listRate) || null })),
       offerNote: first && N(first.listRate) && N(first.rate) < N(first.listRate) ? { rate: N(first.rate), list: N(first.listRate) } : null,
       counter: counter !== null ? { rate: counter, value: r2(N(r.amount) * (counter / (N(first?.rate) || counter))) } : null,
       reason: (r.reason as string) ?? null, remark: S(r.remark).replace(/^(Customer|Sales) app:?\s*/, '') || null,
       lastBill: bs.length ? { number: S(bs.at(-1)!.number), date: S(bs.at(-1)!.date) } : null
     };
   });
-  const active = all.filter((s) => ['PENDING_APPROVAL', 'OPEN', 'PARTIAL'].includes(s.status));
-  const delivered = all.filter((s) => s.status === 'COMPLETED' || s.status === 'CLOSED');
-  const f = S(q.filter || 'active');
-  return { counts: { active: active.length, delivered: delivered.length, all: all.length }, rows: f === 'delivered' ? delivered : f === 'all' ? all : active };
+  return { counts: { active: N(cnt?.active), delivered: N(cnt?.delivered), all: N(cnt?.all) }, rows: list };
 }
 
 /** Track sauda: quantities, and each dispatch with its bill, e-way bill, transporter, LR and vehicle */
 export async function track(db: Tx, acc: PortalAccount, id: number) {
-  const list = await saudas(db, acc, { filter: 'all', limit: '300' });
-  const s = list.rows.find((r) => r.id === id);
+  // the sauda itself (however old), not a search through the latest ones
+  const s = (await saudas(db, acc, { id })).rows[0];
   if (!s) throw notFound('Sauda');
   const bills = (await db.execute<Row>(billsOfOrder([id]))).rows.sort((a, b) => S(b.date).localeCompare(S(a.date)) || Number(b.id) - Number(a.id));
   const appr = (await db.execute<Row>(sql`select action, at from approval_logs where voucher_id = ${id} order by id`)).rows;
@@ -205,11 +231,11 @@ export async function invoice(db: Tx, acc: PortalAccount, id: number) {
 /* ------------------------------------------------------------------ profile, addresses, preferences */
 async function prefsOf(db: Tx, acc: PortalAccount, mobile: string) {
   const r = (await db.execute<Row>(sql`select prefs from portal_prefs where account_id = ${acc.id} and mobile = ${mobile}`)).rows[0];
-  return { alerts: true, language: 'English', savedYarns: [] as { itemId: number; grade: string | null }[], ...((r?.prefs as Row) ?? {}) } as { alerts: boolean; language: string; savedYarns: { itemId: number; grade: string | null }[] };
+  return { alerts: true, language: 'English', savedYarns: [] as { itemId: number; brandId?: number | null; grade: string | null }[], ...((r?.prefs as Row) ?? {}) } as { alerts: boolean; language: string; savedYarns: { itemId: number; brandId?: number | null; grade: string | null }[] };
 }
 export async function savePrefs(db: Tx, acc: PortalAccount, mobile: string, raw: unknown) {
   const b = z.object({ alerts: z.boolean().optional(), language: z.enum(['English', 'ગુજરાતી', 'हिन्दी']).optional(),
-    savedYarns: z.array(z.object({ itemId: z.number().int().positive(), grade: z.string().max(40).nullable() })).max(100).optional() }).parse(raw);
+    savedYarns: z.array(z.object({ itemId: z.number().int().positive(), brandId: z.number().int().positive().nullable().optional(), grade: z.string().max(40).nullable() })).max(100).optional() }).parse(raw);
   const cur = await prefsOf(db, acc, mobile);
   const next = { ...cur, ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)) };
   await db.execute(sql`insert into portal_prefs (account_id, mobile, prefs) values (${acc.id}, ${mobile}, ${JSON.stringify(next)}::jsonb)
@@ -217,14 +243,33 @@ export async function savePrefs(db: Tx, acc: PortalAccount, mobile: string, raw:
   return next;
 }
 
-/** where the party takes delivery: its own address and the delivery parties used on its orders and bills */
+/**
+ * Where a sauda can be delivered: the firm's own address, the other firms of its party group (one owner), and the
+ * delivery parties any of those firms has used on its orders and bills. Each carries the account id to send as
+ * shipToId (the billing firm's own address: none, it is the default).
+ */
 export async function addresses(db: Tx, acc: PortalAccount) {
-  const own = (await db.execute<Row>(sql`select name, address1, address2, area, city, pincode from accounts where id = ${acc.id}`)).rows[0];
-  const others = (await db.execute<Row>(sql`select distinct d.id, d.name, d.address1, d.address2, d.area, d.city, d.pincode from vouchers v join accounts d on d.id = v.delivery_party_id
-    where v.party_id = ${acc.id} and v.delivery_party_id is not null and v.delivery_party_id <> ${acc.id} and v.type in ('SALES_ORDER','SALE_BILL') order by d.name limit 20`)).rows;
+  const firms = await groupFirms(db, acc);
   const line = (r: Row) => [r.address1, r.address2, r.area, r.city].map(S).filter(Boolean).join(', ');
-  return [{ id: null as number | null, name: S(own?.name), address: line(own ?? {}) || S(own?.city) || 'Registered address', own: true },
-    ...others.map((r) => ({ id: Number(r.id), name: S(r.name), address: line(r), own: false }))];
+  const rows = (await db.execute<Row>(sql`select id, name, gstin, address1, address2, area, city, pincode from accounts where id in ${sql.raw('(' + firms.join(',') + ')')}`)).rows;
+  const others = (await db.execute<Row>(sql`select distinct d.id, d.name, d.address1, d.address2, d.area, d.city, d.pincode from vouchers v join accounts d on d.id = v.delivery_party_id
+    where v.party_id in ${sql.raw('(' + firms.join(',') + ')')} and v.delivery_party_id is not null and v.delivery_party_id not in ${sql.raw('(' + firms.join(',') + ')')}
+      and v.type in ('SALES_ORDER','SALE_BILL') order by d.name limit 40`)).rows;
+  const own = rows.find((r) => Number(r.id) === acc.id);
+  return [
+    { id: null as number | null, accountId: acc.id, name: S(own?.name), address: line(own ?? {}) || S(own?.city) || 'Registered address', own: true, firm: true },
+    ...rows.filter((r) => Number(r.id) !== acc.id).sort((x, y) => S(x.name).localeCompare(S(y.name)))
+      .map((r) => ({ id: Number(r.id), accountId: Number(r.id), name: S(r.name), address: line(r) || S(r.city), own: false, firm: true })),
+    ...others.map((r) => ({ id: Number(r.id), accountId: null as number | null, name: S(r.name), address: line(r), own: false, firm: false }))
+  ];
+}
+
+/** the firms of the party group a firm belongs to (one owner), itself first; a firm with no group: itself */
+export async function groupFirms(db: Tx, acc: PortalAccount) {
+  if (!acc.groupId) return [acc.id];
+  const r = (await db.execute<Row>(sql`select a.id from accounts a join persons g on g.id = a.party_group_id and is_app_group(g)
+    where a.party_group_id = ${acc.groupId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' order by a.name`)).rows.map((x) => Number(x.id));
+  return [acc.id, ...r.filter((id) => id !== acc.id)];
 }
 
 export async function profile(db: Tx, acc: PortalAccount, mobile: string) {
@@ -274,4 +319,25 @@ export async function uploadDocument(db: Tx, acc: PortalAccount, raw: unknown) {
   await db.execute(sql`delete from portal_files where account_id = ${acc.id} and kyc_id is null and kind = ${b.kind}`);
   await db.execute(sql`insert into portal_files (account_id, kind, file_name, content_type, size, data) values (${acc.id}, ${b.kind}, ${b.fileName}, ${b.contentType}, ${buf.length}, ${buf})`);
   return { kind: b.kind, size: buf.length };
+}
+
+/**
+ * Your usual yarns: what this firm books most (yarn, brand, grade) over the last year, with its last sauda — to book
+ * again in a tap. Cancelled and rejected saudas do not count.
+ */
+export async function usualYarns(db: Tx, acc: PortalAccount) {
+  const rows = (await db.execute<Row>(sql`
+    with l as (
+      select l.item_id, coalesce(lb.id, i.brand_id) as brand_id, coalesce(lb.name, b.name, nullif(btrim(l.brand), '')) as brand,
+        nullif(upper(regexp_replace(btrim(coalesce(l.grade, '')), '\s+', ' ', 'g')), '') as grade, l.qty, l.rate, v.date, v.id as vid
+      from voucher_lines l join vouchers v on v.id = l.voucher_id join items i on i.id = l.item_id
+        left join brands b on b.id = i.brand_id left join brands lb on lb.company_id = i.company_id and upper(btrim(lb.name)) = upper(btrim(l.brand))
+      where v.party_id = ${acc.id} and v.type = 'SALES_ORDER' and v.status not in ('CANCELLED', 'REJECTED') and v.date > current_date - 365 and l.qty > 0)
+    select l.item_id as "itemId", l.brand_id as "brandId", max(l.brand) as brand, l.grade, i.name, count(distinct l.vid)::int as times, sum(l.qty) as "totalQty",
+      (array_agg(l.qty order by l.date desc, l.vid desc))[1] as "lastQty", (array_agg(l.rate order by l.date desc, l.vid desc))[1] as "lastRate", max(l.date)::text as "lastDate"
+    from l join items i on i.id = l.item_id
+    group by l.item_id, l.brand_id, l.grade, i.name
+    order by count(distinct l.vid) desc, max(l.date) desc limit 8`)).rows;
+  return rows.map((r) => ({ itemId: Number(r.itemId), brandId: r.brandId ? Number(r.brandId) : null, brand: (r.brand as string) || null, grade: (r.grade as string) || null, name: S(r.name),
+    times: Number(r.times), totalQty: r2(N(r.totalQty)), lastQty: r2(N(r.lastQty)), lastRate: N(r.lastRate), lastDate: S(r.lastDate) }));
 }

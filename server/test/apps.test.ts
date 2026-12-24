@@ -61,6 +61,34 @@ describe('Rates from saudas, rate changes, valid till', () => {
   });
 });
 
+describe('Customer app notices', () => {
+  it('tells a firm with the app of its bill, the dispatch, a payment — each once, nothing from before', async () => {
+    const { customerNotices } = await import('../src/services/push.js');
+    const mob = MOBILE;
+    await w.db.execute(sql`insert into push_tokens (token, app, mobile) values (${'ExponentPushToken[test-' + mob + ']'}, 'customer', ${mob}) on conflict do nothing`);
+    await w.db.execute(sql`insert into app_notice_state (id, since) values (1, now() - interval '1 second') on conflict (id) do update set since = now() - interval '1 second'`);
+    const sb = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 50, rate: 150 }] }));
+    const told = async () => (await w.db.execute<{ kind: string }>(sql`select kind from app_notices where voucher_id = ${sb.id} order by kind`)).rows.map((r) => r.kind);
+    await customerNotices(w.db as never);
+    expect(await told()).toEqual(['bill']);
+    await customerNotices(w.db as never);
+    expect(await told()).toEqual(['bill']); // told once
+    await w.db.execute(sql`update vouchers set ewb_no = '611122223333', vehicle_no = 'GJ05AB1234' where id = ${sb.id}`);
+    await customerNotices(w.db as never);
+    expect(await told()).toEqual(['bill', 'dispatch']);
+    const rc = await w.api.ok(w.api.post('/vouchers/receipts', { date: today, partyId: w.customer.id, bankAccountId: w.bank.id, mode: 'NEFT', instrumentNo: 'UTR' + Date.now(), amount: 500, allocations: [] }));
+    await customerNotices(w.db as never);
+    expect((await w.db.execute(sql`select 1 from app_notices where voucher_id = ${rc.id} and kind = 'payment'`)).rows.length).toBe(1);
+    // a bill of another firm is told only if one of its numbers (or its group's) has the app
+    const other = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: w.outCustomer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 10, rate: 150 }] }));
+    await customerNotices(w.db as never);
+    const ot = (await w.db.execute(sql`select 1 from app_notices where voucher_id = ${other.id}`)).rows.length;
+    const shared = (await w.db.execute<{ n: number }>(sql`select count(*)::int n from push_tokens pt join accounts a on a.id = ${w.outCustomer.id} where firm_mobiles(a.mobile, a.phone, a.extra) @> array[pt.mobile]::text[]`)).rows[0].n;
+    expect(ot).toBe(shared ? 1 : 0);
+    await w.db.execute(sql`delete from push_tokens where mobile = ${mob}`);
+  });
+});
+
 describe('App errors', () => {
   it('keeps what a phone reports, one row a day per error with a count, and shows it to the office', async () => {
     const { app } = await getApp();
@@ -306,11 +334,10 @@ describe('Customer app screens', () => {
 });
 
 describe('Sales app', () => {
-  it('signs staff in for 30 days; a customer token cannot', async () => {
+  it('has no password sign-in (mobile and code only, see appAuth.test); a customer token cannot open it', async () => {
     const { app } = await getApp();
     const anon = new Client(app);
-    const r = await anon.ok(anon.post('/sales-app/login', { email: w.admin.email, password: w.admin.password }));
-    expect(r.user.companies.some((c: any) => c.id === w.company.id)).toBe(true);
+    expect((await anon.post('/sales-app/login', { email: w.admin.email, password: w.admin.password })).status).toBe(404);
     expect((await cust.req('GET', '/sales-app/home', undefined, { 'x-company-id': String(w.company.id) })).status).toBe(401);
   });
   it('books a sauda below the minimum rate: it waits for approval', async () => {
@@ -464,6 +491,25 @@ describe('party groups: one owner, several firms', () => {
     expect((await w.api.ok(w.api.get('/sales-app/customers'))).groups.some((x: any) => x.id === gid)).toBe(false);
     await w.db.execute(sql`update persons set extra = extra - 'App_NotGroup' where id = ${gid}`);
   });
+  it('bills a sauda to any firm of the group and delivers to another firm of it, never outside the group', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    const code = (await anon.ok(anon.post('/portal/otp', { mobile: GMOB }))).devCode;
+    const g = new Client(app, (await anon.ok(anon.post('/portal/verify', { mobile: GMOB, code }))).token);
+    const ad = await g.ok(g.get('/portal/addresses?accountId=' + w.outCustomer.id));
+    expect(ad[0]).toMatchObject({ id: null, accountId: w.outCustomer.id, own: true, firm: true });
+    expect(ad.some((a: any) => a.accountId === w.customer.id && a.firm)).toBe(true);
+    const o = await g.ok(g.post('/portal/orders', { accountId: w.outCustomer.id, shipToId: w.customer.id, lines: [{ itemId: w.item.id, qty: 100 }], remark: 'group delivery' }));
+    const v = (await w.db.execute<any>(sql`select party_id, delivery_party_id from vouchers where id = ${o.id}`)).rows[0];
+    expect(v).toMatchObject({ party_id: w.outCustomer.id, delivery_party_id: w.customer.id });
+    // its own address: no delivery party
+    const own = await g.ok(g.post('/portal/orders', { accountId: w.outCustomer.id, shipToId: w.outCustomer.id, lines: [{ itemId: w.item.id, qty: 110 }] }));
+    expect((await w.db.execute<any>(sql`select delivery_party_id from vouchers where id = ${own.id}`)).rows[0].delivery_party_id).toBeNull();
+    // anyone else's address, or a firm outside the group, is refused
+    expect((await g.post('/portal/orders', { accountId: w.outCustomer.id, shipToId: w.supplier.id, lines: [{ itemId: w.item.id, qty: 120 }] })).status).toBe(400);
+    for (const id of [o.id, own.id]) await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${id}`);
+  });
   it('a number on another party group (even one with no firms) does not sign in; the master refuses a second group with it', async () => {
     const { app } = await getApp();
     const anon = new Client(app);
@@ -578,6 +624,48 @@ describe('a firm that deals with a group company other than the main one', () =>
   });
 });
 
+describe('Sales app over the whole group', () => {
+  it('shows, approves and books saudas of a branch company without choosing it, and adds up its books', async () => {
+    const { db, app } = await getApp();
+    const { company: b, fy: bfy } = await db.transaction((tx) => createCompany(tx, { name: 'Branch ' + Date.now(), gstin: '24AAKCB4471M1Z5', stateCode: '24', city: 'Surat', fyLabel: '26-27' }));
+    await db.execute(sql`update companies set master_company_id = ${w.company.id} where id = ${b.id}`);
+    const u = await makeUser(db, 'ADMIN', [w.company.id, b.id]);
+    const inBranch = await login(app, u.email, u.password, b.id, bfy.id);
+    // the Sales app signs in to the group's main company only
+    const sales = await login(app, u.email, u.password, w.company.id);
+    const mob = '94' + String(Date.now()).slice(-8);
+    const p = await w.api.ok(w.api.post('/masters/accounts', { name: 'Branch Buyer ' + mob.slice(-4), kind: 'CUSTOMER', groupId: w.g('Sundry Debtors'), mobile: mob, city: 'Surat', stateCode: '24' }));
+    await inBranch.ok(inBranch.post('/vouchers/opening-stock', { date: bfy.startDate ?? '2026-04-01', lines: [{ itemId: w.item.id, lotNo: 'BR1', qty: 500, rate: 140 }] }));
+    const bill = await inBranch.ok(inBranch.post('/vouchers/sale-bills', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, lotNo: 'BR1', qty: 100, rate: 150 }] }));
+    const main = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 10, rate: 150 }] }));
+    // both companies' bills, one balance, one ledger
+    const c360 = await sales.ok(sales.get('/sales-app/customers/' + p.id));
+    expect(c360.balance).toBeCloseTo(15750 + 1575, 0);
+    const bills = await sales.ok(sales.get(`/sales-app/customers/${p.id}/bills`));
+    expect(bills.bills.map((x: any) => x.id).sort()).toEqual([bill.id, main.id].sort());
+    const led = await sales.ok(sales.get(`/sales-app/customers/${p.id}/ledger`));
+    expect(led.closing).toBeCloseTo(15750 + 1575, 0);
+    expect(led.entries.length).toBe(2);
+    // a sauda waiting in the branch: in the approvals, approved in the branch's books
+    const so = await inBranch.ok(inBranch.post('/vouchers/sales-orders', { date: today, partyId: p.id, lines: [{ itemId: w.item.id, qty: 50, rate: 150 }] }));
+    await db.execute(sql`update vouchers set status = 'PENDING_APPROVAL' where id = ${so.id}`);
+    const ap = await sales.ok(sales.get('/sales-app/approvals'));
+    const card = ap.rows.find((r: any) => r.id === so.id);
+    expect(card.companyId).toBe(b.id);
+    expect((await sales.ok(sales.post(`/sales-app/review/${so.id}/decide`, { action: 'approve' }))).status).toBe('OPEN');
+    const after = (await db.execute<any>(sql`select status, company_id from vouchers where id = ${so.id}`)).rows[0];
+    expect(after).toMatchObject({ status: 'OPEN', company_id: b.id });
+    // a sauda booked from the app goes to the company the firm last dealt with (here the branch: its latest sauda)
+    const bk = await sales.ok(sales.post('/sales-app/book', { partyId: p.id, lines: [{ itemId: w.item.id, qty: 20, rate: 150 }] }));
+    expect(Number((await db.execute<any>(sql`select company_id from vouchers where id = ${bk.id}`)).rows[0].company_id)).toBe(b.id);
+    // a user without the branch does not see its sauda
+    const other = await makeUser(db, 'ADMIN', [w.company.id]);
+    const only = await login(app, other.email, other.password, w.company.id);
+    expect((await only.ok(only.get('/sales-app/approvals'))).rows.some((r: any) => r.id === so.id)).toBe(false);
+    expect((await only.post(`/sales-app/review/${so.id}/decide`, { action: 'approve' })).status).toBe(404);
+  });
+});
+
 describe('new customers and targets', () => {
   it('takes an "Open an account" request into the ERP list', async () => {
     const { app } = await getApp();
@@ -595,9 +683,106 @@ describe('new customers and targets', () => {
   it('keeps a monthly kg target per user', async () => {
     const month = today.slice(0, 7);
     const t = await w.api.ok(w.api.put('/sales-targets', { month, rows: [{ userId: w.admin.id, targetKg: 60000 }] }));
-    expect(t.find((r: any) => r.userId === w.admin.id).targetKg).toBe(60000);
+    expect(t.rows.find((r: any) => r.userId === w.admin.id).targetKg).toBe(60000);
     const home = await w.api.ok(w.api.get('/sales-app/home'));
     expect(home.target.targetKg).toBe(60000);
     expect(home.target.daysLeft).toBeGreaterThan(0);
+  });
+});
+
+describe('Sales app follow-ups, visits, summary', () => {
+  it('logs a promise from the phone as a Payment Followup, one open at a time, and sees it kept by a receipt', async () => {
+    const pid = w.customer.id;
+    const next = new Date(Date.parse(today) + 3 * 86_400_000).toISOString().slice(0, 10);
+    expect((await w.api.post(`/sales-app/customers/${pid}/followups`, { note: '', nextDate: next })).status).toBe(422);
+    expect((await w.api.post(`/sales-app/customers/${pid}/followups`, { note: 'x', nextDate: '2000-01-01' })).status).toBe(422);
+    const a = await w.api.ok(w.api.post(`/sales-app/customers/${pid}/followups`, { channel: 'CALL', note: 'Will pay after Diwali', nextDate: next }));
+    const big = Math.round(a.paidSince) + 100_000;
+    const b = await w.api.ok(w.api.post(`/sales-app/customers/${pid}/followups`, { channel: 'WHATSAPP', note: 'Confirmed on WhatsApp', nextDate: next, amount: big }));
+    expect(b.amount).toBe(big);
+    expect(b.kept).toBe(false);
+    const list = await w.api.ok(w.api.get(`/sales-app/customers/${pid}/followups`));
+    expect(list.open.id).toBe(b.id);
+    expect(list.history.find((x: any) => x.id === a.id).status).toBe('CLOSE'); // the new one took its place
+    // the office sees it in Payment Followup
+    const erp = await w.api.ok(w.api.get(`/payment-followups/${b.id}`));
+    expect(erp.description).toContain('WhatsApp: Confirmed on WhatsApp');
+    expect(erp.status).toBe('OPEN');
+    // promised tab shows the amount; a receipt of it marks it kept
+    const pr = await w.api.ok(w.api.get('/sales-app/collect?tab=promised'));
+    expect(pr.rows.find((r: any) => r.partyId === pid).sub).toContain('promised');
+    await w.api.ok(w.api.post('/vouchers/receipts', { date: today, partyId: pid, bankAccountId: w.bank.id, mode: 'NEFT', instrumentNo: 'UTR-F' + Date.now(), amount: 100_000, allocations: [] }));
+    const after = await w.api.ok(w.api.get(`/sales-app/customers/${pid}/followups`));
+    expect(after.open.kept).toBe(true);
+    expect(after.open.paidSince).toBeGreaterThanOrEqual(big);
+    // due today: a date passed and unpaid shows; a kept one is not counted
+    await w.db.execute(sql`update payment_followups set next_date = ${today} where id = ${b.id}`);
+    const due = await w.api.ok(w.api.get('/sales-app/followups/due'));
+    expect(due.rows.some((r: any) => r.id === b.id)).toBe(false);
+    expect(due.kept.some((r: any) => r.id === b.id)).toBe(true);
+    expect((await w.api.post(`/sales-app/customers/${w.supplier.id}/followups`, { note: 'x', nextDate: next })).status).toBe(404);
+  });
+  it('logs visits; a payment visit with a date is also the follow-up', async () => {
+    const pid = w.customer.id;
+    const next = new Date(Date.parse(today) + 5 * 86_400_000).toISOString().slice(0, 10);
+    expect((await w.api.post('/sales-app/visits', { partyId: pid, purpose: 'OTHER', note: '' })).status).toBe(422);
+    const v = await w.api.ok(w.api.post('/sales-app/visits', { partyId: pid, purpose: 'PAYMENT', note: 'Met the owner', nextDate: next, amount: 25000, lat: 21.17, lng: 72.83 }));
+    expect(v.followup.channel).toBe('VISIT');
+    await w.api.ok(w.api.post('/sales-app/visits', { partyId: pid, purpose: 'ORDER', note: 'Showed new 150D' }));
+    const mine = await w.api.ok(w.api.get('/sales-app/visits'));
+    expect(mine.rows.filter((r: any) => r.partyId === pid).length).toBeGreaterThanOrEqual(2);
+    const pay = mine.rows.find((r: any) => r.id === v.id);
+    expect(pay.nextDate).toBe(next);
+    expect(pay.amount).toBe(25000);
+    expect(pay.lat).toBeCloseTo(21.17, 2);
+    const party = await w.api.ok(w.api.get('/sales-app/visits?partyId=' + pid));
+    expect(party.rows.every((r: any) => r.partyId === pid)).toBe(true);
+    const t = await w.api.ok(w.api.get('/sales-targets'));
+    expect(t.rows.find((r: any) => r.userId === w.admin.id).visits).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(t.persons)).toBe(true);
+  });
+  it('sends the morning summary once a day, and refuses a quick approve when the rate moved', async () => {
+    const { salesMorning, summaryOf } = await import('../src/services/salesNotices.js');
+    const s = await summaryOf(w.db as never, w.admin.id);
+    expect(s === null || typeof s.body === 'string').toBe(true);
+    await w.db.execute(sql`insert into push_tokens (token, app, user_id) values ('ExponentPushToken[sales-test]', 'sales', ${w.admin.id}) on conflict do nothing`);
+    await w.db.execute(sql`insert into app_notice_state (id, since) values (1, now()) on conflict (id) do nothing`);
+    await w.db.execute(sql`update app_notice_state set summary_day = null where id = 1`);
+    await salesMorning(w.db as never, { force: true });
+    const day = (await w.db.execute<{ d: string }>(sql`select summary_day::text as d from app_notice_state where id = 1`)).rows[0].d;
+    expect(day).toBe(new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10));
+    expect((await salesMorning(w.db as never)).sent).toBe(0); // claimed: not again today
+    await w.db.execute(sql`delete from push_tokens where token = 'ExponentPushToken[sales-test]'`);
+    // an order at today's list rate, then the rate moves: no approving it from the notification
+    await w.db.execute(sql`update vouchers set created_at = now() - interval '1 day' where party_id = ${w.customer.id} and type = 'SALES_ORDER'`);
+    const o = await cust.ok(cust.post('/portal/orders?accountId=' + w.customer.id, { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 40 }] }));
+    await w.db.execute(sql`update daily_rates set rate = rate + 2 where date = ${today} and item_id = ${w.item.id}`);
+    expect((await w.api.post(`/sales-app/review/${o.id}/decide`, { action: 'approve', quick: true })).status).toBe(409);
+    await w.db.execute(sql`update daily_rates set rate = rate - 2 where date = ${today} and item_id = ${w.item.id}`);
+    expect((await w.api.ok(w.api.post(`/sales-app/review/${o.id}/decide`, { action: 'approve', quick: true }))).status).toBe('OPEN');
+  });
+});
+
+describe('Customer app notices in the customer\'s language', () => {
+  it('sends a payment notice in Gujarati to a mobile that chose Gujarati, in English to one that did not', async () => {
+    const { customerNotices } = await import('../src/services/push.js');
+    await w.db.execute(sql`insert into push_tokens (token, app, mobile) values (${'ExponentPushToken[gu-' + MOBILE + ']'}, 'customer', ${MOBILE}) on conflict do nothing`);
+    await w.db.execute(sql`insert into portal_prefs (account_id, mobile, prefs) values (${w.customer.id}, ${MOBILE}, ${JSON.stringify({ language: 'ગુજરાતી' })}::jsonb)
+      on conflict (account_id, mobile) do update set prefs = excluded.prefs, updated_at = now()`);
+    await w.db.execute(sql`update app_notice_state set since = now() - interval '1 second' where id = 1`);
+    const rc = await w.api.ok(w.api.post('/vouchers/receipts', { date: today, partyId: w.customer.id, bankAccountId: w.bank.id, mode: 'NEFT', instrumentNo: 'UTR-GU' + Date.now(), amount: 321, allocations: [] }));
+    process.env.PUSH_SENDER = 'log';
+    try { await customerNotices(w.db as never); } finally { process.env.PUSH_SENDER = 'off'; }
+    let title = '';
+    {
+      title = String((await w.db.execute<{ title: string }>(sql`select title from push_log where token = ${'ExponentPushToken[gu-' + MOBILE + ']'} and data->>'kind' = 'ledger' order by id desc limit 1`)).rows[0]?.title ?? '');
+    }
+    expect(title).toContain('ચુકવણી મળી');
+    expect((await w.db.execute(sql`select 1 from app_notices where voucher_id = ${rc.id} and kind = 'payment'`)).rows.length).toBe(1);
+    await w.db.execute(sql`delete from push_tokens where token = ${'ExponentPushToken[gu-' + MOBILE + ']'}`);
+    await w.db.execute(sql`update portal_prefs set prefs = prefs - 'language' where account_id = ${w.customer.id} and mobile = ${MOBILE}`);
+    const { text } = await import('../src/services/pushText.js');
+    expect(text('payment', 'hi', { amount: '321', no: 'R1', date: '24-12' }).title).toBe('भुगतान मिला · ₹ 321');
+    expect(text('payment', 'en', { amount: '321', no: 'R1', date: '24-12' }).body).toBe('Thank you. Receipt R1 of 24-12 is in your ledger.');
   });
 });

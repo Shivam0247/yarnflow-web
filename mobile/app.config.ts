@@ -24,12 +24,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // a JS update from `eas update` reaches only builds of the same app version (a native change needs a store build)
   runtimeVersion: { policy: 'appVersion' },
   updates: projectId ? { url: `https://u.expo.dev/${projectId}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0 } : { enabled: false },
-  orientation: 'portrait',
+  // a tablet turns either way (the content keeps to a column in the middle); a phone is kept upright at start (app/_layout)
+  orientation: 'default',
   icon: isSales ? './assets/brand/icon-sales.png' : './assets/brand/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: isSales ? 'in.shreeumiyayarn.sales' : 'in.shreeumiyayarn.customer',
-    supportsTablet: false,
+    supportsTablet: true,
     infoPlist: { ITSAppUsesNonExemptEncryption: false }
   },
   android: {
@@ -46,6 +47,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-image-picker', { photosPermission: 'Choose a photo of your KYC documents (GST certificate, PAN, Aadhaar, cheque).', cameraPermission: 'Take a photo of your KYC documents.', microphonePermission: false }],
     ['expo-notifications', { color: '#EA580C' }],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to open the app, so no one else with your phone sees your accounts.' }],
+    // Sales app visit log: where the phone was when a visit is logged (only then, never in the background)
+    ['expo-location', { locationWhenInUsePermission: 'Note where you are when you log a customer visit.', locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false, motionUsagePermission: false }],
     'expo-updates',
     ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/brand/splash.png', imageWidth: 96, dark: { backgroundColor: '#141414' } }]
   ],

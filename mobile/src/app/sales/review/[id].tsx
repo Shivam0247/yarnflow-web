@@ -2,14 +2,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
 import { dmy, hm, initials } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { useSide } from '@/ui/frame';
 import { useTheme, weight } from '@/theme';
 import { Hdr, IB, T } from '@/ui/d';
 import { Button, Txt } from '@/ui/kit';
 import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 import type { OrderCard } from '../(tabs)/approvals';
+import { t } from '@/lib/i18n';
 
 type Review = OrderCard & {
   label: string; gstRate: number; lustre: string | null; note: string | null; shipTo: string;
@@ -25,7 +28,7 @@ const ten = (m: string) => m.replace(/\D/g, '').slice(-10);
 function Kv({ k, v, tone, bold }: { k: string; v: string; tone?: 'ok' | 'hot'; bold?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-      <Txt size={13} color="t3">{k}</Txt>
+      <Txt size={13} color="t3">{t(k)}</Txt>
       <Txt size={13} w={bold ? 600 : 400} num color={tone ?? 't1'} style={{ textAlign: 'right', flexShrink: 1 }}>{v}</Txt>
     </View>
   );
@@ -46,17 +49,20 @@ function Opt({ on, title, sub, value, onPress }: { on: boolean; title: string; s
 }
 
 export default function ReviewScreen() {
+  const ins = useSafeAreaInsets();
+  const side = useSide(16);
   const { c } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // notice: why the notification's Approve button could not approve it (the rate moved, already decided …)
+  const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
   const { data: o, error, loading, reload } = useApi<Review>(/^\d+$/.test(String(id ?? '')) ? `/sales-app/review/${id}` : null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [counter, setCounter] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(notice ? String(notice) : null);
   const [reject, setReject] = useState(false);
 
   if (!o) {
-    return <Page header={<Hdr><IB icon="left" label="Back" onPress={() => router.back()} /></Hdr>}>{loading ? <Loading /> : error ? <ErrorView error={error} onRetry={reload} /> : null}</Page>;
+    return <Page header={<Hdr><IB icon="left" label={t('Back')} onPress={() => router.back()} /></Hdr>}>{loading ? <Loading /> : error ? <ErrorView error={error} onRetry={reload} /> : null}</Page>;
   }
   const list = o.listRate ?? o.rate;
   const m: Mode = mode ?? (o.offer !== null ? 'accept' : 'list');
@@ -73,7 +79,7 @@ export default function ReviewScreen() {
   const pctUsed = o.creditLimit > 0 ? Math.round((used / o.creditLimit) * 100) : null;
   const left = o.creditLimit > 0 ? o.creditLimit - used : null;
   const atCustomerRate = Math.abs(rate - o.rate) < 0.001;
-  const cta = atCustomerRate ? `Approve at ₹ ${o.rate.toFixed(2)}` : `Send ₹ ${(rate || 0).toFixed(2)} to customer`;
+  const cta = atCustomerRate ? t('Approve at ₹ {rate}', { rate: o.rate.toFixed(2) }) : t('Send ₹ {rate} to customer', { rate: (rate || 0).toFixed(2) });
   const p = o.party;
 
   const decide = async (action: 'approve' | 'reject' | 'counter', reason?: string) => {
@@ -83,27 +89,27 @@ export default function ReviewScreen() {
       setReject(false);
       if (action === 'reject') { router.back(); return; }
       router.replace({ pathname: '/sales/approved', params: { id: String(o.id), action, by: r.by, at: r.at, rate: String(rate), next: r.nextId ? String(r.nextId) : '', left: String(r.left), app: r.notified.app ? '1' : '' } });
-    } catch (e) { setErr(e instanceof ApiError ? e.message : 'Could not save. Please try again.'); } finally { setBusy(false); }
+    } catch (e) { setErr(e instanceof ApiError ? e.message : t('Could not save. Please try again.')); } finally { setBusy(false); }
   };
 
   return (
     <Page
       header={
         <Hdr>
-          <IB icon="left" label="Back" dim onPress={() => (router.canGoBack() ? router.back() : router.replace('/sales/approvals'))} />
-          <View style={{ flex: 1, minWidth: 0 }}><Txt size={17} w={600} numberOfLines={1}>{o.number.length > 10 ? o.number : `Review ${o.number}`}</Txt><Txt size={12} color="t3" numberOfLines={1}>Received {dmy(o.date)}{hm(o.createdAt) ? ` · ${hm(o.createdAt)}` : ''}</Txt></View>
+          <IB icon="left" label={t('Back')} dim onPress={() => (router.canGoBack() ? router.back() : router.replace('/sales/approvals'))} />
+          <View style={{ flex: 1, minWidth: 0 }}><Txt size={17} w={600} numberOfLines={1}>{o.number.length > 10 ? o.number : t('Review {no}', { no: o.number })}</Txt><Txt size={12} color="t3" numberOfLines={1}>{t('Received {date}', { date: dmy(o.date) })}{hm(o.createdAt) ? ` · ${hm(o.createdAt)}` : ''}</Txt></View>
           <T label={o.label} tone={o.label === 'Waiting approval' ? 'gray' : o.label === 'Rate offered' ? 'orange' : 'red'} />
         </Hdr>
       }
       footer={
-        <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
+        <View style={{ paddingTop: 12, paddingHorizontal: side, paddingBottom: Math.max(28, ins.bottom + 12), borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
           {err && !reject ? <Notice tone="red" icon="alert" text={err} /> : null}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
             <Txt color="t3">{o.qty.toLocaleString('en-IN')} kg × ₹ {(rate || 0).toFixed(2)} + {o.gstRate}% GST</Txt>
             <Txt w={600} num>{inr(value)}</Txt>
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button large title="Reject" disabled={busy} onPress={() => { setErr(null); setReject(true); }} style={{ flex: 1 }} />
+            <Button large title={t('Reject')} disabled={busy} onPress={() => { setErr(null); setReject(true); }} style={{ flex: 1 }} />
             <Button large primary title={cta} loading={busy} disabled={!(rate > 0)} onPress={() => void decide(atCustomerRate ? 'approve' : 'counter')} style={{ flex: 2 }} />
           </View>
         </View>
@@ -131,54 +137,54 @@ export default function ReviewScreen() {
         </View>
         {p.group && p.group.firms > 1 ? (
           <Pressable onPress={() => router.push(`/sales/group/${p.group!.id}`)} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, backgroundColor: c.s1, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 }}>
-            <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>Group {p.group.name} · {p.group.firms} firms</Txt>
+            <Txt size={13} color="t2" numberOfLines={1} style={{ flexShrink: 1 }}>{t('Group')} {p.group.name} · {t('{n} firms', { n: p.group.firms })}</Txt>
             <Txt size={13} w={600} num color={p.group.overdue > 0.5 ? 'hot' : 't1'}>{inr(p.group.balance)}{p.group.overdue > 0.5 ? ` · ${inr(p.group.overdue)} overdue` : ''}</Txt>
           </Pressable>
         ) : null}
         {o.creditLimit > 0 ? (
           <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">Credit limit {inr(o.creditLimit)}</Txt><Txt size={13} num>after this sauda {pctUsed}% used</Txt></View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt size={13} color="t3">{t('Credit limit')} {inr(o.creditLimit)}</Txt><Txt size={13} num>{t('after this sauda {pct}% used', { pct: pctUsed ?? 0 })}</Txt></View>
             <View style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: c.s3 }}>
               <View style={{ width: `${pctNow}%`, backgroundColor: c.t1 }} /><View style={{ width: `${pctAdd}%`, backgroundColor: '#F97316' }} />
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Txt size={13} color="t3">Limit left after approval</Txt>
+              <Txt size={13} color="t3">{t('Limit left after approval')}</Txt>
               <Txt size={13} w={600} num color={left !== null && left < 0 ? 'hot' : 't1'}>{left !== null && left < 0 ? `− ${inr(-left)}` : inr(left ?? 0)}</Txt>
             </View>
           </View>
-        ) : <Txt size={13} color="t3">No credit limit set for this party</Txt>}
+        ) : <Txt size={13} color="t3">{t('No credit limit set for this party')}</Txt>}
       </View>
 
       <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 10 }}>
-        <Txt size={12} w={600} color="t3">SAUDA</Txt>
+        <Txt size={12} w={600} color="t3">{t('SAUDA')}</Txt>
         <Txt size={16} w={600}>{o.item}{o.lustre ? ` · ${o.lustre.toLowerCase()}` : ''}</Txt>
-        <Kv k="Grade · lot" v={[o.grade, o.lot ?? 'Any lot'].filter(Boolean).join(' · ')} />
+        <Kv k="Grade · lot" v={[o.grade, o.lot ?? t('Any lot')].filter(Boolean).join(' · ')} />
         <Kv k="Quantity" v={`${o.qty.toLocaleString('en-IN')} kg`} />
-        {o.stock ? <Kv k={o.stock.of === 'lot' ? 'Lot stock' : 'Grade stock'} v={`${Math.round(o.stock.free).toLocaleString('en-IN')} kg free · ${o.stock.enough ? 'enough' : 'short'}`} tone={o.stock.enough ? 'ok' : 'hot'} /> : null}
+        {o.stock ? <Kv k={o.stock.of === 'lot' ? 'Lot stock' : 'Grade stock'} v={`${t('{kg} kg free', { kg: Math.round(o.stock.free).toLocaleString('en-IN') })} · ${t(o.stock.enough ? 'enough' : 'short')}`} tone={o.stock.enough ? 'ok' : 'hot'} /> : null}
         <Kv k="Ship to" v={o.shipTo} />
         {o.note ? <View style={{ backgroundColor: c.s1, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 }}><Txt size={13} color="t2">Customer note: “{o.note}”</Txt></View> : null}
       </View>
 
       <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 10 }}>
-        <Txt size={12} w={600} color="t3">RATE · LIST ₹ {list.toFixed(2)} / KG</Txt>
+        <Txt size={12} w={600} color="t3">{t('RATE · LIST ₹ {rate} / KG', { rate: list.toFixed(2) })}</Txt>
         {moved !== null && o.todayRate ? (
           <Notice tone="orange" icon="info" text={`Rates changed after this sauda was sent: booked at ₹ ${list.toFixed(2)}, today ₹ ${o.todayRate.toFixed(2)} (${moved > 0 ? '+' : '−'}₹ ${Math.abs(moved).toFixed(2)}). Approve keeps ₹ ${list.toFixed(2)}; a counter offer sends today's rate for the customer to accept.`} />
         ) : null}
-        {o.offer !== null ? <Opt on={m === 'accept'} title="Accept offer" sub={`Customer asked ₹ ${(list - o.offer).toFixed(2)} less`} value={`₹ ${o.offer.toFixed(2)}`} onPress={() => setMode('accept')} /> : null}
-        <Opt on={m === 'counter'} title="Counter offer" sub="Customer must accept again" value={`₹ ${(cRate || 0).toFixed(2)}`} onPress={() => { setMode('counter'); if (!counter) setCounter(cRate.toFixed(2)); }} />
+        {o.offer !== null ? <Opt on={m === 'accept'} title={t('Accept offer')} sub={`Customer asked ₹ ${(list - o.offer).toFixed(2)} less`} value={`₹ ${o.offer.toFixed(2)}`} onPress={() => setMode('accept')} /> : null}
+        <Opt on={m === 'counter'} title={t('Counter offer')} sub={t('Customer must accept again')} value={`₹ ${(cRate || 0).toFixed(2)}`} onPress={() => { setMode('counter'); if (!counter) setCounter(cRate.toFixed(2)); }} />
         {m === 'counter' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>
-            <Txt size={13} color="t3">Your rate ₹</Txt>
-            <TextInput value={counter} onChangeText={(t) => setCounter(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" inputMode="decimal" accessibilityLabel="Counter rate per kg" autoFocus
+            <Txt size={13} color="t3">{t('Your rate ₹')}</Txt>
+            <TextInput value={counter} onChangeText={(t) => setCounter(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" inputMode="decimal" accessibilityLabel={t('Counter rate per kg')} autoFocus
               style={{ height: 40, width: 110, borderRadius: 9, borderWidth: 1, borderColor: c.t1, backgroundColor: c.bg, paddingHorizontal: 10, fontSize: 15, color: c.t1, fontFamily: weight(600), outlineStyle: 'none' } as object} />
-            <Txt size={13} color="t3">/kg</Txt>
+            <Txt size={13} color="t3">{t('/kg')}</Txt>
           </View>
         ) : null}
-        <Opt on={m === 'list'} title="Keep list rate" sub={o.offer !== null ? 'Customer must accept again' : 'The rate the customer booked at'} value={`₹ ${list.toFixed(2)}`} onPress={() => setMode('list')} />
+        <Opt on={m === 'list'} title={t('Keep list rate')} sub={o.offer !== null ? 'Customer must accept again' : 'The rate the customer booked at'} value={`₹ ${list.toFixed(2)}`} onPress={() => setMode('list')} />
       </View>
 
-      <ConfirmSheet visible={reject} title={`Reject ${o.number}?`} text={`${p.name} · ${o.item}. Tell them why — they see it in their app.`} confirm="Reject" danger reason reasonRequired
-        reasonPlaceholder="Reason (the customer sees it)" busy={busy} error={err} onConfirm={(r) => void decide('reject', r)} onClose={() => setReject(false)} />
+      <ConfirmSheet visible={reject} title={`Reject ${o.number}?`} text={`${p.name} · ${o.item}. Tell them why — they see it in their app.`} confirm={t('Reject')} danger reason reasonRequired
+        reasonPlaceholder={t('Reason (the customer sees it)')} busy={busy} error={err} onConfirm={(r) => void decide('reject', r)} onClose={() => setReject(false)} />
     </Page>
   );
 }
