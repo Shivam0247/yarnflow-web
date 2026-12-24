@@ -1,6 +1,6 @@
 /** What the ERP sends the apps (server/src/services/portal.ts, salesApp.ts, dailyRates.ts) */
 
-export type PortalAccount = { id: number; name: string; mcId: number; city: string | null; gstin: string | null; creditLimit: number; creditDays: number; status: string; companyName: string };
+export type PortalAccount = { id: number; name: string; mcId: number; city: string | null; gstin: string | null; creditLimit: number; creditDays: number; status: string; companyName: string; groupId?: number | null; groupName?: string | null };
 
 export type RateRow = {
   itemId: number; itemName: string; itemCode?: string | null; groupName?: string | null; brandId: number | null; brandName: string | null; grade: string | null;

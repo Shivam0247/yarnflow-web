@@ -243,14 +243,33 @@ export async function savePrefs(db: Tx, acc: PortalAccount, mobile: string, raw:
   return next;
 }
 
-/** where the party takes delivery: its own address and the delivery parties used on its orders and bills */
+/**
+ * Where a sauda can be delivered: the firm's own address, the other firms of its party group (one owner), and the
+ * delivery parties any of those firms has used on its orders and bills. Each carries the account id to send as
+ * shipToId (the billing firm's own address: none, it is the default).
+ */
 export async function addresses(db: Tx, acc: PortalAccount) {
-  const own = (await db.execute<Row>(sql`select name, address1, address2, area, city, pincode from accounts where id = ${acc.id}`)).rows[0];
-  const others = (await db.execute<Row>(sql`select distinct d.id, d.name, d.address1, d.address2, d.area, d.city, d.pincode from vouchers v join accounts d on d.id = v.delivery_party_id
-    where v.party_id = ${acc.id} and v.delivery_party_id is not null and v.delivery_party_id <> ${acc.id} and v.type in ('SALES_ORDER','SALE_BILL') order by d.name limit 20`)).rows;
+  const firms = await groupFirms(db, acc);
   const line = (r: Row) => [r.address1, r.address2, r.area, r.city].map(S).filter(Boolean).join(', ');
-  return [{ id: null as number | null, name: S(own?.name), address: line(own ?? {}) || S(own?.city) || 'Registered address', own: true },
-    ...others.map((r) => ({ id: Number(r.id), name: S(r.name), address: line(r), own: false }))];
+  const rows = (await db.execute<Row>(sql`select id, name, gstin, address1, address2, area, city, pincode from accounts where id in ${sql.raw('(' + firms.join(',') + ')')}`)).rows;
+  const others = (await db.execute<Row>(sql`select distinct d.id, d.name, d.address1, d.address2, d.area, d.city, d.pincode from vouchers v join accounts d on d.id = v.delivery_party_id
+    where v.party_id in ${sql.raw('(' + firms.join(',') + ')')} and v.delivery_party_id is not null and v.delivery_party_id not in ${sql.raw('(' + firms.join(',') + ')')}
+      and v.type in ('SALES_ORDER','SALE_BILL') order by d.name limit 40`)).rows;
+  const own = rows.find((r) => Number(r.id) === acc.id);
+  return [
+    { id: null as number | null, accountId: acc.id, name: S(own?.name), address: line(own ?? {}) || S(own?.city) || 'Registered address', own: true, firm: true },
+    ...rows.filter((r) => Number(r.id) !== acc.id).sort((x, y) => S(x.name).localeCompare(S(y.name)))
+      .map((r) => ({ id: Number(r.id), accountId: Number(r.id), name: S(r.name), address: line(r) || S(r.city), own: false, firm: true })),
+    ...others.map((r) => ({ id: Number(r.id), accountId: null as number | null, name: S(r.name), address: line(r), own: false, firm: false }))
+  ];
+}
+
+/** the firms of the party group a firm belongs to (one owner), itself first; a firm with no group: itself */
+export async function groupFirms(db: Tx, acc: PortalAccount) {
+  if (!acc.groupId) return [acc.id];
+  const r = (await db.execute<Row>(sql`select a.id from accounts a join persons g on g.id = a.party_group_id and is_app_group(g)
+    where a.party_group_id = ${acc.groupId} and a.kind = 'CUSTOMER' and a.status <> 'INACTIVE' order by a.name`)).rows.map((x) => Number(x.id));
+  return [acc.id, ...r.filter((id) => id !== acc.id)];
 }
 
 export async function profile(db: Tx, acc: PortalAccount, mobile: string) {

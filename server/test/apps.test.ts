@@ -491,6 +491,25 @@ describe('party groups: one owner, several firms', () => {
     expect((await w.api.ok(w.api.get('/sales-app/customers'))).groups.some((x: any) => x.id === gid)).toBe(false);
     await w.db.execute(sql`update persons set extra = extra - 'App_NotGroup' where id = ${gid}`);
   });
+  it('bills a sauda to any firm of the group and delivers to another firm of it, never outside the group', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    const code = (await anon.ok(anon.post('/portal/otp', { mobile: GMOB }))).devCode;
+    const g = new Client(app, (await anon.ok(anon.post('/portal/verify', { mobile: GMOB, code }))).token);
+    const ad = await g.ok(g.get('/portal/addresses?accountId=' + w.outCustomer.id));
+    expect(ad[0]).toMatchObject({ id: null, accountId: w.outCustomer.id, own: true, firm: true });
+    expect(ad.some((a: any) => a.accountId === w.customer.id && a.firm)).toBe(true);
+    const o = await g.ok(g.post('/portal/orders', { accountId: w.outCustomer.id, shipToId: w.customer.id, lines: [{ itemId: w.item.id, qty: 100 }], remark: 'group delivery' }));
+    const v = (await w.db.execute<any>(sql`select party_id, delivery_party_id from vouchers where id = ${o.id}`)).rows[0];
+    expect(v).toMatchObject({ party_id: w.outCustomer.id, delivery_party_id: w.customer.id });
+    // its own address: no delivery party
+    const own = await g.ok(g.post('/portal/orders', { accountId: w.outCustomer.id, shipToId: w.outCustomer.id, lines: [{ itemId: w.item.id, qty: 110 }] }));
+    expect((await w.db.execute<any>(sql`select delivery_party_id from vouchers where id = ${own.id}`)).rows[0].delivery_party_id).toBeNull();
+    // anyone else's address, or a firm outside the group, is refused
+    expect((await g.post('/portal/orders', { accountId: w.outCustomer.id, shipToId: w.supplier.id, lines: [{ itemId: w.item.id, qty: 120 }] })).status).toBe(400);
+    for (const id of [o.id, own.id]) await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${id}`);
+  });
   it('a number on another party group (even one with no firms) does not sign in; the master refuses a second group with it', async () => {
     const { app } = await getApp();
     const anon = new Client(app);

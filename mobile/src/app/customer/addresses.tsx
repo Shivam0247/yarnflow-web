@@ -1,4 +1,4 @@
-/** Customer app · Delivery addresses (Profile): the party's own address and the delivery parties it has used */
+/** Customer app · Delivery addresses (Profile): the firm's own address, the other firms of its group, and the delivery parties the group has used */
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { qs } from '@/lib/api';
@@ -11,7 +11,7 @@ import { Txt } from '@/ui/kit';
 import { ErrorView, Loading, Page } from '@/ui/layout';
 import { t } from '@/lib/i18n';
 
-type Addr = { id: number | null; name: string; address: string; own: boolean };
+type Addr = { id: number | null; accountId: number | null; name: string; address: string; own: boolean; firm: boolean };
 
 export default function Addresses() {
   const { c } = useTheme();
@@ -22,10 +22,10 @@ export default function Addresses() {
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : (
         <>
           {(data ?? []).map((a) => (
-            <View key={String(a.id)} style={{ flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
+            <View key={String(a.accountId ?? a.id)} style={{ flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
               <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}><Icon name="pin" size={16} color={c.t2} /></View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Txt w={600} style={{ flexShrink: 1 }}>{a.own ? t('Registered address') : a.name}</Txt>{a.own ? <T small tone="gray" label={t('Default')} /> : null}</View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Txt w={600} style={{ flexShrink: 1 }}>{a.own ? t('Registered address') : a.name}</Txt>{a.own ? <T small tone="gray" label={t('Default')} /> : a.firm ? <T small tone="gray" label={t('Firm of your group')} /> : null}</View>
                 <Txt size={13} color="t2">{a.address}</Txt>
               </View>
             </View>

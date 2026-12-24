@@ -1,7 +1,7 @@
 /** Customer app · Confirm sauda (design: Confirm) — priced by the ERP, then sent as a Sales Order waiting for approval */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, get, post, qs } from '@/lib/api';
 import { amt2, initials, rupees } from '@/lib/format';
@@ -16,7 +16,9 @@ import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 import { t, tYarn } from '@/lib/i18n';
 
 type Quote = { taxable: number; gst: number; total: number; cgst: number; sgst: number; igst: number; interState: boolean; gstRate: number | null; billTo: { name: string; gstin: string | null }; creditDays: number; reasons: string[]; outstanding: number; creditLimit: number; overdue: number };
-type Addr = { id: number | null; name: string; address: string; own: boolean };
+/** a delivery option: a firm of the group (accountId) or a delivery party the group has used */
+type Addr = { id: number | null; accountId: number | null; name: string; address: string; own: boolean; firm: boolean };
+const shipIdOf = (a: Addr) => a.accountId ?? a.id ?? 0;
 export type Placed = { id: number; number: string; status: string; total: number; reasons: string[] };
 
 function Ln({ icon, label, value, sub, onPress, right, last }: { icon: IconName; label: string; value: string; sub?: string; onPress?: () => void; right?: IconName; last?: boolean }) {
@@ -34,11 +36,42 @@ function Ln({ icon, label, value, sub, onPress, right, last }: { icon: IconName;
   );
 }
 
-export default function Confirm() {
+type Option = { key: string; title: string; sub?: string; on: boolean; disabled?: boolean; onPress: () => void };
+/** a bottom sheet of choices (one picked) */
+function Sheet({ visible, title, note, options, onClose }: { visible: boolean; title: string; note?: string; options: Option[]; onClose: () => void }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
-  const { account } = useSession();
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t('Close')} />
+        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 12, maxHeight: '80%' }}>
+          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
+          <View><Txt size={18} w={600}>{title}</Txt>{note ? <Txt size={12} color="t3">{note}</Txt> : null}</View>
+          <ScrollView contentContainerStyle={{ gap: 8 }}>
+            {options.map((o) => (
+              <Pressable key={o.key} disabled={o.disabled} onPress={o.onPress} accessibilityRole="radio" accessibilityState={{ checked: o.on, disabled: o.disabled }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: o.on ? c.t1 : c.bd, backgroundColor: o.on ? c.s1 : c.bg, opacity: o.disabled ? 0.5 : 1 }}>
+                <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: o.on ? 5 : 1.5, borderColor: o.on ? c.t1 : c.bd2 }} />
+                <View style={{ flex: 1 }}><Txt w={600}>{o.title}</Txt>{o.sub ? <Txt size={12} color="t3">{o.sub}</Txt> : null}</View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export default function Confirm() {
+  const { c } = useTheme();
+  const { account, customer, selectAccount } = useSession();
   const d = useSauda();
+  // bill to: any firm of the same party group (one owner); a firm with no group bills to itself
+  const firms = (customer?.accounts ?? []).filter((a) => (account?.groupId ? a.groupId === account.groupId : a.id === account?.id));
+  const [billToId, setBillToId] = useState<number | null>(null);
+  const billTo = firms.find((f) => f.id === (billToId ?? account?.id)) ?? account;
+  const [pickBill, setPickBill] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [qErr, setQErr] = useState<ApiError | null>(null);
   const [addrs, setAddrs] = useState<Addr[]>([]);
@@ -50,10 +83,11 @@ export default function Confirm() {
 
   const body = (extra: Record<string, unknown> = {}) => d && ({
     // the list rate the customer is looking at: if the office has published another since, nothing is booked
-    accountId: account?.id, lines: [{ itemId: d.itemId, brandId: d.brandId, grade: d.grade, lotNo: d.lot, qty: d.qty, rate: d.offer, seenRate: d.listRate }],
-    remark: d.note.trim() || null, shipToId: d.shipToId, ...extra
+    accountId: billTo?.id, lines: [{ itemId: d.itemId, brandId: d.brandId, grade: d.grade, lotNo: d.lot, qty: d.qty, rate: d.offer, seenRate: d.listRate }],
+    // the billing firm's own address is the default (none sent)
+    remark: d.note.trim() || null, shipToId: d.shipToId && d.shipToId !== billTo?.id ? d.shipToId : null, ...extra
   });
-  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}|${d.listRate}` : '';
+  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}|${d.listRate}|${billTo?.id}` : '';
   // the office published new rates while this was open: take the new rate, say what changed, price again
   const [changed, setChanged] = useState<string | null>(null);
   const rateChanged = (e: unknown) => {
@@ -79,13 +113,17 @@ export default function Confirm() {
 
   if (!d) return <Page header={<Hdr><IB icon="left" label={t('Back')} onPress={() => router.back()} /></Hdr>}><Txt color="t3">{t('Choose a yarn from Yarn rates first.')}</Txt></Page>;
   const rate = rateUsed(d);
-  const ship = addrs.find((a) => a.id === d.shipToId) ?? addrs[0];
+  const shipId = d.shipToId ?? billTo?.id ?? 0;
+  const ship = addrs.find((a) => shipIdOf(a) === shipId) ?? addrs.find((a) => a.accountId === billTo?.id) ?? addrs[0];
+  const kindOf = (a: Addr) => (a.accountId === billTo?.id ? t('Billing firm') : a.firm ? t('Firm of your group') : t('Delivery address'));
 
   const send = async (confirmDuplicate?: boolean) => {
     setBusy(true); setError(null);
     try {
       const r = await post<Placed>('/portal/orders', body(confirmDuplicate ? { confirmDuplicate: true } : {}));
       setDup(null);
+      // booked for another firm of the group: the app goes over to that firm, where the sauda is
+      if (billTo && billTo.id !== account?.id) await selectAccount(billTo.id);
       router.dismissAll();
       router.push({ pathname: '/customer/sent', params: { id: String(r.id), number: r.number, status: r.status, total: String(r.total) } });
     } catch (e) {
@@ -168,8 +206,10 @@ export default function Confirm() {
       </Box>
 
       <Box gap={0} pad={[4, 16]}>
-        <Ln icon="pin" label="Ship to" value={ship ? (ship.own ? ship.address : `${ship.name} · ${ship.address}`) : '…'} right={addrs.length > 1 ? 'right' : undefined} onPress={addrs.length > 1 ? () => setPick(true) : undefined} />
-        <Ln icon="file" label="Bill to" value={quote ? [quote.billTo.name, quote.billTo.gstin].filter(Boolean).join(' · ') : account?.name ?? ''} />
+        <Ln icon="file" label="Bill to" value={billTo?.name ?? ''} sub={quote?.billTo.gstin ? `GSTIN ${quote.billTo.gstin}` : undefined}
+          right={firms.length > 1 ? 'right' : undefined} onPress={firms.length > 1 ? () => setPickBill(true) : undefined} />
+        <Ln icon="pin" label="Deliver to" value={ship ? ship.name : '…'} sub={ship ? [kindOf(ship), ship.address].filter(Boolean).join(' · ') : undefined}
+          right={addrs.length > 1 ? 'right' : undefined} onPress={addrs.length > 1 ? () => setPick(true) : undefined} />
         <Ln icon="truck" label="Dispatch & transport" value={t('Arranged by {name}', { name: account?.companyName ?? t('us') })} sub="Transporter shows after e-way bill" right="lock" last />
       </Box>
 
@@ -190,25 +230,15 @@ export default function Confirm() {
           style={{ height: 44, borderRadius: 10, backgroundColor: c.s2, paddingHorizontal: 12, fontSize: 15, color: c.t1, fontFamily: weight(400), outlineStyle: 'none' } as object} />
       </View>
 
-      <Modal visible={pick} transparent animationType="fade" onRequestClose={() => setPick(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
-          <Pressable style={{ flex: 1 }} onPress={() => setPick(false)} accessibilityLabel={t('Close')} />
-          <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 12 }}>
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
-            <Txt size={18} w={600}>{t('Ship to')}</Txt>
-            {addrs.map((a) => {
-              const on = (d.shipToId ?? null) === a.id;
-              return (
-                <Pressable key={String(a.id)} onPress={() => { sauda.patch({ shipToId: a.id }); setPick(false); }}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.s1 : c.bg }}>
-                  <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: on ? 5 : 1.5, borderColor: on ? c.t1 : c.bd2 }} />
-                  <View style={{ flex: 1 }}><Txt w={600}>{a.own ? t('My address') : a.name}</Txt><Txt size={12} color="t3">{a.address}</Txt></View>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </Modal>
+      <Sheet visible={pickBill} title={t('Bill to')} note={t('Firms of {group}', { group: account?.groupName ?? '' })} onClose={() => setPickBill(false)}
+        options={firms.map((f) => {
+          const held = f.status === 'ON_HOLD';
+          return { key: String(f.id), title: f.name, sub: held ? t('On hold: no new saudas. Please call the office.') : [f.gstin ? `GSTIN ${f.gstin}` : null, f.city].filter(Boolean).join(' · '),
+            on: f.id === billTo?.id, disabled: held, onPress: () => { setBillToId(f.id); setPickBill(false); } };
+        })} />
+      <Sheet visible={pick} title={t('Deliver to')} onClose={() => setPick(false)}
+        options={[...addrs].sort((x, y) => Number(y.accountId === billTo?.id) - Number(x.accountId === billTo?.id) || Number(y.firm) - Number(x.firm)).map((a) => ({ key: String(shipIdOf(a)), title: a.name, sub: [kindOf(a), a.address].filter(Boolean).join(' · '),
+          on: shipIdOf(a) === shipId, onPress: () => { sauda.patch({ shipToId: shipIdOf(a) }); setPick(false); } }))} />
       <ConfirmSheet visible={!!dup} title={t('Send it again?')} text={dup ?? ''} confirm={t('Send again')} busy={busy} onConfirm={() => void send(true)} onClose={() => setDup(null)} />
     </Page>
   );

@@ -15,6 +15,7 @@ import { z } from 'zod';
 import type { Tx } from '../db/index.js';
 import { badRequest, conflict, forbidden, notFound, unauthorized, unprocessable, AppError } from '../lib/errors.js';
 import { periodOf, type Ctx } from './context.js';
+import * as custApp from './custApp.js';
 import * as docs from './documents.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
@@ -452,7 +453,7 @@ const OrderIn = z.object({
     seenRate: z.coerce.number().positive().max(100000).nullable().optional()
   })).min(1, 'Add at least one item').max(20),
   remark: z.string().trim().max(200).nullable().optional(),
-  /** ship to one of the party's delivery parties; empty = the party's own address */
+  /** deliver to another firm of the party group, or a delivery party the group has used; empty = the billing firm's own address */
   shipToId: z.coerce.number().int().positive().nullable().optional(),
   /** asked again after the duplicate warning */
   confirmDuplicate: z.boolean().optional()
@@ -531,10 +532,10 @@ export async function placeOrder(db: Tx, acc: PortalAccount, raw: unknown) {
     const dup = recent.find((r) => S(r.sig) === sig);
     if (dup) throw conflict(`DUPLICATE:You placed the same order (${S(dup.number)}) a few minutes ago. Place it again?`);
   }
-  // ship to: only the party's own delivery parties (those used on its orders and bills)
+  // deliver to: a firm of the same party group, or a delivery party one of them has used (never anyone else's address)
   let shipTo: number | null = null;
-  if (b.shipToId) {
-    const ok = (await db.execute(sql`select 1 from vouchers where party_id = ${acc.id} and delivery_party_id = ${b.shipToId} limit 1`)).rows.length;
+  if (b.shipToId && b.shipToId !== acc.id) {
+    const ok = (await custApp.addresses(db, acc)).some((a) => (a.accountId ?? a.id) === b.shipToId);
     if (!ok) throw badRequest('Choose one of your delivery addresses');
     shipTo = b.shipToId;
   }
