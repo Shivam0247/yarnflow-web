@@ -51,15 +51,17 @@ for (const [p, v] of [['customer-apk', 'customer'], ['customer', 'customer'], ['
 fs.writeFileSync('eas.json', JSON.stringify(e, null, 2) + '\n');
 " "$URL"
 
-# 4. both APKs, side by side in Expo's cloud
-say "Building the Customer app and the Sales app in Expo's cloud (about 15 minutes)…"
+# 4. both APKs in Expo's cloud, one after the other: the first time Expo asks to make each app's signing key
+#    ("Generate a new Android Keystore?" → Yes); after that it asks nothing
+say "Building the Customer app, then the Sales app, in Expo's cloud…"
 for v in customer sales; do
-  APP_VARIANT=$v EAS_PROJECT_ID=$(cat .eas-project-id-$v) eas build --profile $v-apk --platform android --non-interactive --no-wait > .build-$v.log 2>&1 &
+  say "The ${v} app — if Expo asks to generate a new Android Keystore, answer Yes"
+  APP_VARIANT=$v EAS_PROJECT_ID=$(cat .eas-project-id-$v) eas build --profile $v-apk --platform android --no-wait 2>&1 | tee .build-$v.log
 done
-wait
 for v in customer sales; do
   link=$(grep -Eo 'https://expo.dev/accounts/[^ ]+/builds/[0-9a-f-]+' .build-$v.log | head -1)
-  if [ -n "$link" ]; then echo "  $v app: $link"; else echo "✗ $v app did not start:"; tail -15 .build-$v.log; fi
+  if [ -n "$link" ]; then echo "  $v app: $link"; else echo "✗ the $v app did not start (see above)"; fi
 done
-say "When a build shows Finished, open its link on the phone and tap Install (allow installing from the browser once)."
+say "Each build takes about 15 minutes. When it shows Finished, open its link on the phone and tap Install"
+say "(allow installing from the browser once). Both are also on https://expo.dev → Projects → Builds."
 read "?Press Return to close."
