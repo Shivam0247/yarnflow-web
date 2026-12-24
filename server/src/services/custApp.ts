@@ -43,21 +43,48 @@ const billsOfOrder = (ids: number[]) => sql`
   where ol.voucher_id in ${sql.raw('(' + (ids.length ? ids.join(',') : '0') + ')')}
   group by ol.voucher_id, sv.id, t.name`;
 
-/** a dispatch schedule is made for the order: one made here points at the order line; the old software's names the order (orderCode) */
-export const scheduledOf = (v: SQL) => sql`(exists(select 1 from voucher_lines ol join voucher_lines dl on dl.order_line_id = ol.id join vouchers dv on dv.id = dl.voucher_id
-    where ol.voucher_id = ${v}.id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED')
-  or (${v}.legacy_code is not null and exists(select 1 from voucher_lines dl join vouchers dv on dv.id = dl.voucher_id
-    where dl.extra ? 'orderCode' and dl.extra->>'orderCode' = ${v}.legacy_code and dv.company_id = ${v}.company_id and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED')))`;
+/**
+ * Which of these orders have a dispatch schedule made for them: one made here points at the order line; the old
+ * software's names the order (orderCode). Asked for a page of orders at once (each an index lookup), never per row
+ * inside the orders' query, where Postgres would read every dispatch schedule.
+ */
+export async function scheduledOrders(db: Tx, ids: number[]) {
+  if (!ids.length) return new Set<number>();
+  const list = sql.raw('(' + ids.join(',') + ')');
+  const out = new Set<number>();
+  for (const r of (await db.execute<Row>(sql`select distinct ol.voucher_id as id from voucher_lines ol join voucher_lines dl on dl.order_line_id = ol.id join vouchers dv on dv.id = dl.voucher_id
+      where ol.voucher_id in ${list} and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED'`)).rows) out.add(Number(r.id));
+  // the old software's: the orders' codes first, then the schedule lines naming them (an index lookup per code)
+  const legacy = (await db.execute<Row>(sql`select id, legacy_code as code, company_id as co from vouchers where id in ${list} and legacy_code is not null`)).rows.filter((r) => !out.has(Number(r.id)));
+  if (legacy.length) {
+    // one index lookup per order (LATERAL … LIMIT 1): a join over all the codes at once makes Postgres read every line
+    const pairs = sql.join(legacy.map((r) => sql`(${Number(r.id)}::int, ${S(r.code)}::text, ${Number(r.co)}::int)`), sql`, `);
+    const hits = (await db.execute<Row>(sql`select c.id from (values ${pairs}) c(id, code, co)
+      cross join lateral (select 1 from voucher_lines dl join vouchers dv on dv.id = dl.voucher_id
+        where dl.extra ? 'orderCode' and dl.extra->>'orderCode' = c.code and dv.company_id = c.co and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED' limit 1) x`)).rows;
+    for (const h of hits) out.add(Number(h.id));
+  }
+  return out;
+}
 
-/** My saudas: Active (waiting, open, part dispatched) / Delivered / All, newest first */
-export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; limit?: string }) {
-  const rows = (await db.execute<Row>(sql`
-    select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark, v.extra->>'counterRate' as "counterRate",
-      exists(select 1 from voucher_lines l where l.voucher_id = v.id and l.extra->>'appOffer' = '1') as offer,
-      ${scheduledOf(sql`v`)} as scheduled,
-      (select reason from approval_logs where voucher_id = v.id and action in ('REJECTED','CANCELLED') order by id desc limit 1) as reason
-    from vouchers v where v.party_id = ${acc.id} and v.type = 'SALES_ORDER'
-    order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 100, 300)}`)).rows;
+const ACTIVE = ['PENDING_APPROVAL', 'OPEN', 'PARTIAL'];
+const DELIVERED = ['COMPLETED'];
+const inList = (xs: string[]) => sql.raw('(' + xs.map((x) => `'${x}'`).join(',') + ')');
+
+/** My saudas: Active (waiting, open, part dispatched) / Delivered / All, newest first; counts over every sauda of the firm */
+export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; limit?: string; id?: number }) {
+  const f = S(q.filter || 'active');
+  const which = q.id ? sql`and v.id = ${q.id}` : f === 'delivered' ? sql`and v.status in ${inList(DELIVERED)}` : f === 'all' ? sql`` : sql`and v.status in ${inList(ACTIVE)}`;
+  const [rows, cnt] = await Promise.all([
+    db.execute<Row>(sql`
+      select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark, v.extra->>'counterRate' as "counterRate",
+        exists(select 1 from voucher_lines l where l.voucher_id = v.id and l.extra->>'appOffer' = '1') as offer,
+        (select reason from approval_logs where voucher_id = v.id and action in ('REJECTED','CANCELLED') order by id desc limit 1) as reason
+      from vouchers v where v.party_id = ${acc.id} and v.type = 'SALES_ORDER' ${which}
+      order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 100, 300)}`).then((r) => r.rows),
+    db.execute<Row>(sql`select count(*) filter (where status in ${inList(ACTIVE)})::int as active, count(*) filter (where status in ${inList(DELIVERED)})::int as delivered, count(*)::int as "all"
+      from vouchers where party_id = ${acc.id} and type = 'SALES_ORDER'`).then((r) => r.rows[0])
+  ]);
   const ids = rows.map((r) => Number(r.id));
   const lines = ids.length ? (await db.execute<Row>(sql`
     select l.voucher_id as vid, l.item_id as "itemId", coalesce(lb.id, i.brand_id) as "brandId", coalesce(i.name, l.description) as item, b.name as company, l.brand, l.grade, l.lot_no as lot, l.qty, l.rate, l.extra->>'appListRate' as "listRate"
@@ -65,13 +92,14 @@ export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; l
       left join brands lb on lb.company_id = i.company_id and upper(btrim(lb.name)) = upper(btrim(l.brand))
     where l.voucher_id in ${sql.raw('(' + ids.join(',') + ')')} order by l.line_no`)).rows : [];
   const bills = ids.length ? (await db.execute<Row>(billsOfOrder(ids))).rows : [];
-  const all = rows.map((r) => {
+  const sched = await scheduledOrders(db, rows.map((r) => Number(r.id)));
+  const list = rows.map((r) => {
     const id = Number(r.id);
     const ls = lines.filter((l) => Number(l.vid) === id);
     const bs = bills.filter((b) => Number(b.orderId) === id);
     const sent = r2(bs.reduce((s, b) => s + N(b.qty), 0));
     const counter = r.status === 'PENDING_APPROVAL' && r.counterRate ? N(r.counterRate) : null;
-    const st = saudaStatus(S(r.status), !!r.offer, !!r.scheduled, sent, counter !== null);
+    const st = saudaStatus(S(r.status), !!r.offer, sched.has(id), sent, counter !== null);
     const first = ls[0];
     return {
       id, number: S(r.number), date: S(r.date), createdAt: r.createdAt, status: S(r.status), ...st,
@@ -83,16 +111,13 @@ export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; l
       lastBill: bs.length ? { number: S(bs.at(-1)!.number), date: S(bs.at(-1)!.date) } : null
     };
   });
-  const active = all.filter((s) => ['PENDING_APPROVAL', 'OPEN', 'PARTIAL'].includes(s.status));
-  const delivered = all.filter((s) => s.status === 'COMPLETED' || s.status === 'CLOSED');
-  const f = S(q.filter || 'active');
-  return { counts: { active: active.length, delivered: delivered.length, all: all.length }, rows: f === 'delivered' ? delivered : f === 'all' ? all : active };
+  return { counts: { active: N(cnt?.active), delivered: N(cnt?.delivered), all: N(cnt?.all) }, rows: list };
 }
 
 /** Track sauda: quantities, and each dispatch with its bill, e-way bill, transporter, LR and vehicle */
 export async function track(db: Tx, acc: PortalAccount, id: number) {
-  const list = await saudas(db, acc, { filter: 'all', limit: '300' });
-  const s = list.rows.find((r) => r.id === id);
+  // the sauda itself (however old), not a search through the latest ones
+  const s = (await saudas(db, acc, { id })).rows[0];
   if (!s) throw notFound('Sauda');
   const bills = (await db.execute<Row>(billsOfOrder([id]))).rows.sort((a, b) => S(b.date).localeCompare(S(a.date)) || Number(b.id) - Number(a.id));
   const appr = (await db.execute<Row>(sql`select action, at from approval_logs where voucher_id = ${id} order by id`)).rows;
