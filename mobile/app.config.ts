@@ -46,6 +46,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-image-picker', { photosPermission: 'Choose a photo of your KYC documents (GST certificate, PAN, Aadhaar, cheque).', cameraPermission: 'Take a photo of your KYC documents.', microphonePermission: false }],
     ['expo-notifications', { color: '#EA580C' }],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to open the app, so no one else with your phone sees your accounts.' }],
+    // Sales app visit log: where the phone was when a visit is logged (only then, never in the background)
+    ['expo-location', { locationWhenInUsePermission: 'Note where you are when you log a customer visit.', locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false, motionUsagePermission: false }],
     'expo-updates',
     ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/brand/splash.png', imageWidth: 96, dark: { backgroundColor: '#141414' } }]
   ],

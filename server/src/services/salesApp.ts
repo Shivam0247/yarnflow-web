@@ -10,7 +10,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { badRequest, notFound, unprocessable } from '../lib/errors.js';
-import type { Ctx } from './context.js';
+import { requireRole, type Ctx } from './context.js';
 import * as docs from './documents.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
@@ -265,20 +265,34 @@ export async function target(ctx: Ctx, q: { month?: string; all?: string }) {
 
 /** Sales Targets screen: every user of the company with a target and what they booked that month */
 export async function targets(ctx: Ctx, q: { month?: string }) {
+  requireRole(ctx, ['ADMIN', 'ACCOUNTANT'], 'see sales targets');
   const month = /^\d{4}-\d{2}$/.test(S(q.month)) ? S(q.month) : today().slice(0, 7);
-  return (await ctx.db.execute<Row>(sql`
+  const rows = (await ctx.db.execute<Row>(sql`
     select u.id as "userId", u.name, u.role, p.id as "personId", p.name as "personName", coalesce(t.target_kg, 0) as "targetKg",
       (select coalesce(sum(v.total_qty), 0) from vouchers v join accounts a on a.id = v.party_id where v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER'
         and to_char(v.date, 'YYYY-MM') = ${month} and v.status not in ('CANCELLED','REJECTED','PENDING_APPROVAL')
-        and p.id is not null and coalesce(v.sales_person_id, a.sales_person_id) = p.id) as "achievedKg"
+        and p.id is not null and coalesce(v.sales_person_id, a.sales_person_id) = p.id) as "achievedKg",
+      (select coalesce(sum(v.net_amount), 0) from vouchers v join accounts a on a.id = v.party_id where v.company_id = ${ctx.companyId} and v.type = 'SALES_ORDER'
+        and to_char(v.date, 'YYYY-MM') = ${month} and v.status not in ('CANCELLED','REJECTED','PENDING_APPROVAL')
+        and p.id is not null and coalesce(v.sales_person_id, a.sales_person_id) = p.id) as "achievedValue",
+      -- money received this month from the parties of this sales person
+      (select coalesce(sum(v.net_amount), 0) from vouchers v join accounts a on a.id = v.party_id where v.company_id = ${ctx.companyId} and v.type = 'RECEIPT'
+        and to_char(v.date, 'YYYY-MM') = ${month} and v.status <> 'CANCELLED' and p.id is not null and a.sales_person_id = p.id) as "collected",
+      (select count(*)::int from sales_visits s where s.company_id = ${ctx.mcId} and s.user_id = u.id and to_char(s.at at time zone 'Asia/Kolkata', 'YYYY-MM') = ${month}) as visits,
+      (select count(*)::int from payment_followups f where f.company_id = ${ctx.mcId} and f.user_id = u.id and to_char(f.date, 'YYYY-MM') = ${month}) as followups
     from users u join user_companies uc on uc.user_id = u.id and uc.company_id = ${ctx.companyId}
       left join persons p on p.company_id = ${ctx.mcId} and p.role = 'SALES_PERSON' and p.user_id = u.id
       left join sales_targets t on t.company_id = ${ctx.companyId} and t.user_id = u.id and t.month = ${month}
-    where u.is_active order by u.name`)).rows.map((r) => ({ ...r, targetKg: N(r.targetKg), achievedKg: N(r.achievedKg) }));
+    where u.is_active order by u.name`)).rows.map((r) => ({ ...r, targetKg: N(r.targetKg), achievedKg: N(r.achievedKg), achievedValue: N(r.achievedValue), collected: N(r.collected), visits: N(r.visits), followups: N(r.followups) }));
+  // the sales persons (Master › Persons) a user can be linked to
+  const persons = (await ctx.db.execute<Row>(sql`select id, name, user_id as "userId" from persons where company_id = ${ctx.mcId} and role = 'SALES_PERSON' order by name`)).rows
+    .map((r) => ({ id: Number(r.id), name: S(r.name), userId: r.userId === null ? null : Number(r.userId) }));
+  return { month, rows, persons };
 }
 
 /** set targets for a month (and, optionally, which sales person each user is) */
 export async function saveTargets(ctx: Ctx, raw: unknown) {
+  requireRole(ctx, ['ADMIN'], 'set sales targets');
   const b = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), rows: z.array(z.object({ userId: z.coerce.number().int().positive(), targetKg: z.coerce.number().min(0).max(100_000_000),
     personId: z.coerce.number().int().positive().nullable().optional() })).max(500) }).parse(raw);
   for (const r of b.rows) {

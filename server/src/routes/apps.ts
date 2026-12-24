@@ -18,6 +18,7 @@ import * as custApp from '../services/custApp.js';
 import * as dailyRates from '../services/dailyRates.js';
 import * as portal from '../services/portal.js';
 import * as push from '../services/push.js';
+import * as salesFollow from '../services/salesFollow.js';
 import * as salesScreens from '../services/salesScreens.js';
 import * as salesApp from '../services/salesApp.js';
 import { sendLoginCode } from '../services/waCloud.js';
@@ -187,6 +188,12 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/sales-app/groups/:id', read((ctx, req) => salesScreens.group(ctx, idOf(req), q(req))));
   app.post('/api/sales-app/groups/:id/remind', write((ctx, req) => salesScreens.groupRemind(ctx, idOf(req), req.body)));
   app.get('/api/sales-app/collect', read((ctx, req) => salesScreens.collections(ctx, q(req))));
+  // collection follow-ups (Payment Followup) and visits, from the phone
+  app.get('/api/sales-app/customers/:id/followups', read((ctx, req) => salesFollow.partyFollowups(ctx, idOf(req))));
+  app.post('/api/sales-app/customers/:id/followups', write((ctx, req) => salesFollow.logFollowup(ctx, idOf(req), req.body), 201));
+  app.get('/api/sales-app/followups/due', read((ctx, req) => salesFollow.dueFollowups(ctx, q(req))));
+  app.get('/api/sales-app/visits', read((ctx, req) => salesFollow.visits(ctx, q(req))));
+  app.post('/api/sales-app/visits', write((ctx, req) => salesFollow.logVisit(ctx, req.body), 201));
   app.get('/api/sales-app/stock-report', read((ctx) => salesScreens.stockReport(ctx)));
   app.post('/api/sales-app/push-token', read((ctx, req) => push.register(ctx.db, { app: 'sales', userId: ctx.userId }, req.body)));
   app.post('/api/sales-app/sign-out', read((ctx, req) => push.unregister(ctx.db, req.body)));

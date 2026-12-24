@@ -549,7 +549,11 @@ export async function placeOrder(db: Tx, acc: PortalAccount, raw: unknown) {
       extra: { appListRate: String(l.listRate), appOffer: l.offer ? '1' : '0' } }))
   }, { pendingApproval: ['Customer app order', ...qt.reasons].join('; ') })) as Row;
   // the sales person of the party and every approver hear of it at once
-  await notify(db, { staffOfCompany: co.id, partyId: acc.id }, { title: `New order from ${acc.name}`, body: `${S(v.number)} · ${qt.qty.toLocaleString('en-IN')} kg · ₹ ${qt.total.toLocaleString('en-IN')}${qt.reasons.length ? ' · ' + qt.reasons.join(', ') : ''}`, data: { kind: 'order', id: Number(v.id) } }).catch(() => null);
+  // an order with nothing to look at (today's listed rates, within the credit limit, nothing overdue) can be approved
+  // from the notification itself; any other is opened to review
+  const clean = !qt.reasons.length && qt.lines.every((l) => !l.offer);
+  await notify(db, { staffOfCompany: co.id, partyId: acc.id }, { title: `New order from ${acc.name}`, body: `${S(v.number)} · ${qt.qty.toLocaleString('en-IN')} kg · ₹ ${qt.total.toLocaleString('en-IN')}${qt.reasons.length ? ' · ' + qt.reasons.join(', ') : ''}`,
+    data: { kind: 'order', id: Number(v.id), quick: clean }, ...(clean ? { categoryId: 'order_quick' } : {}) }).catch(() => null);
   return { id: Number(v.id), number: v.number, status: v.status, statusLabel: statusLabel(S(v.status)), total: qt.total, reasons: qt.reasons };
 }
 

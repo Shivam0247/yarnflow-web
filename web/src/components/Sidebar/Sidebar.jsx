@@ -60,7 +60,7 @@ class Component extends DCLogic {
         ['m-narr', 'Narration Master', null, 'MasterForm#narrations', '', 12, '']]],
       ['&Transaction', 'tx', [
         ['ord', 'Order', [['Sales Order Entry', 'SalesOrderList', 'SalesOrderEntry', 'so', '', 86], ['Sales Order Apporval', 'SalesOrderList', '', 'soa', 'ordHold', 87],
-          ['Purchase Order Entry', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po', '', 88], ['Purchase Order Apporval', 'PurchaseOrderList', '', 'poa', 'ordHold', 89]]],
+          ['Purchase Order Entry', 'PurchaseOrderList', 'PurchaseOrderEntry', 'po', '', 88], ['Purchase Order Apporval', 'PurchaseOrderList', '', 'poa', 'ordHold', 89], ['Sales Targets', 'SalesTargets', '', 'stgt', '', 0]]],
         ['pur', 'Purchase', [['Purchase Bill', 'PurchaseBillList', 'PurchaseBill', 'pb', '', 16], ['Purchase Return Bill', 'PurchaseReturnList', 'PurchaseReturnEntry', 'pr', '', 17],
           ['General Purchase', 'GeneralPurchaseList', 'GeneralPurchaseEntry', 'gp', '', 51], ['General Purchase Return', 'GeneralPurchaseReturnList', 'GeneralPurchaseReturnEntry', 'gpr', '', 92], ['Purchase Bill Import (Excel Base)', 'ImportBills', '', 'ib', '', 286]]],
         ['sales', 'Sale', [['Sale Bill', 'SaleBillList', 'Dispatch', 'disp', '', 18], ['Sale Return Bill', 'SaleReturnList', 'SaleReturnEntry', 'sr', '', 19],
@@ -172,7 +172,7 @@ class Component extends DCLogic {
       Cash: Rr(2, 6, 20, 12) + Cc(12, 12, 2) + 'M6 12h.01M18 12h.01', 'On Account': 'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4',
       'Journal Entries': NOTE, 'Adjustment Module': 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
       'Pending Bill Adjustment': 'M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2',
-      'Sales Order Entry': CLIPL, 'Sales Order Apporval': CLIPC, 'Purchase Order Entry': CLIPL, 'Purchase Order Apporval': CLIPC,
+      'Sales Order Entry': CLIPL, 'Sales Order Apporval': CLIPC, 'Sales Targets': Cc(12, 12, 10) + Cc(12, 12, 6) + Cc(12, 12, 2), 'Purchase Order Entry': CLIPL, 'Purchase Order Apporval': CLIPC,
       'Purchase Bill': RECEIPT, 'Purchase Return Bill': UNDO, 'General Purchase': FILE + 'M10 9H8M16 13H8M16 17H8', 'General Purchase Return': FILE + 'M9 15l-2-2 2-2M7 13h6a2 2 0 0 0 0-4h-1', 'Purchase Bill Import (Excel Base)': 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
       'Sale Bill': RECEIPT, 'Sale Return Bill': UNDO, 'General Sale': FILE + 'M10 9H8M16 13H8M16 17H8', 'General Sale Return': FILE + 'M9 15l-2-2 2-2M7 13h6a2 2 0 0 0 0-4h-1', 'Dispatch Schedule (Trading)': 'M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5M16 2v4M8 2v4M3 10h5M17.5 17.5 16 16.3V14' + Cc(16, 16, 6),
       'Bank Receipt': IN, 'Bank Receipt Return': UNDO, 'Bank Receipt Reco Opening': FLAG, 'Bank Payment': OUT, 'Bank Payment Return': 'M15 14l5-5-5-5M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13', 'Bank Payment Reco Opening': FLAG,

@@ -386,6 +386,13 @@
       "when": 1798830007000,
       "tag": "0054_app_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798830008000,
+      "tag": "0055_sales_followups_visits",
+      "breakpoints": true
     }
   ]
 }

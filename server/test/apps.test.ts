@@ -623,9 +623,82 @@ describe('new customers and targets', () => {
   it('keeps a monthly kg target per user', async () => {
     const month = today.slice(0, 7);
     const t = await w.api.ok(w.api.put('/sales-targets', { month, rows: [{ userId: w.admin.id, targetKg: 60000 }] }));
-    expect(t.find((r: any) => r.userId === w.admin.id).targetKg).toBe(60000);
+    expect(t.rows.find((r: any) => r.userId === w.admin.id).targetKg).toBe(60000);
     const home = await w.api.ok(w.api.get('/sales-app/home'));
     expect(home.target.targetKg).toBe(60000);
     expect(home.target.daysLeft).toBeGreaterThan(0);
+  });
+});
+
+describe('Sales app follow-ups, visits, summary', () => {
+  it('logs a promise from the phone as a Payment Followup, one open at a time, and sees it kept by a receipt', async () => {
+    const pid = w.customer.id;
+    const next = new Date(Date.parse(today) + 3 * 86_400_000).toISOString().slice(0, 10);
+    expect((await w.api.post(`/sales-app/customers/${pid}/followups`, { note: '', nextDate: next })).status).toBe(422);
+    expect((await w.api.post(`/sales-app/customers/${pid}/followups`, { note: 'x', nextDate: '2000-01-01' })).status).toBe(422);
+    const a = await w.api.ok(w.api.post(`/sales-app/customers/${pid}/followups`, { channel: 'CALL', note: 'Will pay after Diwali', nextDate: next }));
+    const big = Math.round(a.paidSince) + 100_000;
+    const b = await w.api.ok(w.api.post(`/sales-app/customers/${pid}/followups`, { channel: 'WHATSAPP', note: 'Confirmed on WhatsApp', nextDate: next, amount: big }));
+    expect(b.amount).toBe(big);
+    expect(b.kept).toBe(false);
+    const list = await w.api.ok(w.api.get(`/sales-app/customers/${pid}/followups`));
+    expect(list.open.id).toBe(b.id);
+    expect(list.history.find((x: any) => x.id === a.id).status).toBe('CLOSE'); // the new one took its place
+    // the office sees it in Payment Followup
+    const erp = await w.api.ok(w.api.get(`/payment-followups/${b.id}`));
+    expect(erp.description).toContain('WhatsApp: Confirmed on WhatsApp');
+    expect(erp.status).toBe('OPEN');
+    // promised tab shows the amount; a receipt of it marks it kept
+    const pr = await w.api.ok(w.api.get('/sales-app/collect?tab=promised'));
+    expect(pr.rows.find((r: any) => r.partyId === pid).sub).toContain('promised');
+    await w.api.ok(w.api.post('/vouchers/receipts', { date: today, partyId: pid, bankAccountId: w.bank.id, mode: 'NEFT', instrumentNo: 'UTR-F' + Date.now(), amount: 100_000, allocations: [] }));
+    const after = await w.api.ok(w.api.get(`/sales-app/customers/${pid}/followups`));
+    expect(after.open.kept).toBe(true);
+    expect(after.open.paidSince).toBeGreaterThanOrEqual(big);
+    // due today: a date passed and unpaid shows; a kept one is not counted
+    await w.db.execute(sql`update payment_followups set next_date = ${today} where id = ${b.id}`);
+    const due = await w.api.ok(w.api.get('/sales-app/followups/due'));
+    expect(due.rows.some((r: any) => r.id === b.id)).toBe(false);
+    expect(due.kept.some((r: any) => r.id === b.id)).toBe(true);
+    expect((await w.api.post(`/sales-app/customers/${w.supplier.id}/followups`, { note: 'x', nextDate: next })).status).toBe(404);
+  });
+  it('logs visits; a payment visit with a date is also the follow-up', async () => {
+    const pid = w.customer.id;
+    const next = new Date(Date.parse(today) + 5 * 86_400_000).toISOString().slice(0, 10);
+    expect((await w.api.post('/sales-app/visits', { partyId: pid, purpose: 'OTHER', note: '' })).status).toBe(422);
+    const v = await w.api.ok(w.api.post('/sales-app/visits', { partyId: pid, purpose: 'PAYMENT', note: 'Met the owner', nextDate: next, amount: 25000, lat: 21.17, lng: 72.83 }));
+    expect(v.followup.channel).toBe('VISIT');
+    await w.api.ok(w.api.post('/sales-app/visits', { partyId: pid, purpose: 'ORDER', note: 'Showed new 150D' }));
+    const mine = await w.api.ok(w.api.get('/sales-app/visits'));
+    expect(mine.rows.filter((r: any) => r.partyId === pid).length).toBeGreaterThanOrEqual(2);
+    const pay = mine.rows.find((r: any) => r.id === v.id);
+    expect(pay.nextDate).toBe(next);
+    expect(pay.amount).toBe(25000);
+    expect(pay.lat).toBeCloseTo(21.17, 2);
+    const party = await w.api.ok(w.api.get('/sales-app/visits?partyId=' + pid));
+    expect(party.rows.every((r: any) => r.partyId === pid)).toBe(true);
+    const t = await w.api.ok(w.api.get('/sales-targets'));
+    expect(t.rows.find((r: any) => r.userId === w.admin.id).visits).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(t.persons)).toBe(true);
+  });
+  it('sends the morning summary once a day, and refuses a quick approve when the rate moved', async () => {
+    const { salesMorning, summaryOf } = await import('../src/services/salesNotices.js');
+    const s = await summaryOf(w.db as never, w.admin.id);
+    expect(s === null || typeof s.body === 'string').toBe(true);
+    await w.db.execute(sql`insert into push_tokens (token, app, user_id) values ('ExponentPushToken[sales-test]', 'sales', ${w.admin.id}) on conflict do nothing`);
+    await w.db.execute(sql`insert into app_notice_state (id, since) values (1, now()) on conflict (id) do nothing`);
+    await w.db.execute(sql`update app_notice_state set summary_day = null where id = 1`);
+    await salesMorning(w.db as never, { force: true });
+    const day = (await w.db.execute<{ d: string }>(sql`select summary_day::text as d from app_notice_state where id = 1`)).rows[0].d;
+    expect(day).toBe(new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10));
+    expect((await salesMorning(w.db as never)).sent).toBe(0); // claimed: not again today
+    await w.db.execute(sql`delete from push_tokens where token = 'ExponentPushToken[sales-test]'`);
+    // an order at today's list rate, then the rate moves: no approving it from the notification
+    await w.db.execute(sql`update vouchers set created_at = now() - interval '1 day' where party_id = ${w.customer.id} and type = 'SALES_ORDER'`);
+    const o = await cust.ok(cust.post('/portal/orders?accountId=' + w.customer.id, { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 40 }] }));
+    await w.db.execute(sql`update daily_rates set rate = rate + 2 where date = ${today} and item_id = ${w.item.id}`);
+    expect((await w.api.post(`/sales-app/review/${o.id}/decide`, { action: 'approve', quick: true })).status).toBe(409);
+    await w.db.execute(sql`update daily_rates set rate = rate - 2 where date = ${today} and item_id = ${w.item.id}`);
+    expect((await w.api.ok(w.api.post(`/sales-app/review/${o.id}/decide`, { action: 'approve', quick: true }))).status).toBe('OPEN');
   });
 });

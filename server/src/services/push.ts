@@ -14,7 +14,11 @@ import type { Tx } from '../db/index.js';
 
 type Row = Record<string, unknown>;
 const S = (v: unknown) => (v === null || v === undefined ? '' : String(v));
-export type PushMsg = { title: string; body: string; data?: Record<string, unknown> };
+export type PushMsg = {
+  title: string; body: string; data?: Record<string, unknown>;
+  /** the phone's action buttons for it (a category the app registers): 'order_quick' = Approve / Open */
+  categoryId?: string;
+};
 export type PushTarget = {
   /** staff of this company (approvers) */
   staffOfCompany?: number;
@@ -75,7 +79,7 @@ async function deliver(db: Tx, tokens: string[], msg: PushMsg) {
       const res = await fetch(ENDPOINT, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json', ...(process.env.EXPO_ACCESS_TOKEN ? { authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` } : {}) },
-        body: JSON.stringify(batch.map((to) => ({ to, title: msg.title, body: msg.body, data: msg.data ?? {}, sound: 'default', priority: 'high', channelId: 'default' }))),
+        body: JSON.stringify(batch.map((to) => ({ to, title: msg.title, body: msg.body, data: msg.data ?? {}, sound: 'default', priority: 'high', channelId: 'default', ...(msg.categoryId ? { categoryId: msg.categoryId } : {}) }))),
         signal: AbortSignal.timeout(15_000)
       });
       const j = (await res.json().catch(() => ({}))) as { data?: Row[]; errors?: Row[] };

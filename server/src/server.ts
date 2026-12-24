@@ -74,6 +74,16 @@ if (process.env.PUSH_SENDER !== 'off' && process.env.CUSTOMER_NOTICES !== 'off')
   }, 60_000).unref();
 }
 
+// Sales app morning summary at 9 AM IST, once a day
+if (process.env.PUSH_SENDER !== 'off' && process.env.SALES_SUMMARY !== 'off') {
+  const { salesMorning } = await import('./services/salesNotices.js');
+  let summing = false;
+  setInterval(() => {
+    if (summing) return; summing = true;
+    salesMorning(db).catch((e) => app.log.warn(e)).finally(() => { summing = false; });
+  }, 60_000).unref();
+}
+
 // official WhatsApp API sender: runs inside the server, sends queued messages every 5 seconds (only for companies set to "cloud")
 const webUrl = process.env.WEB_URL || `http://127.0.0.1:${config.port}`;
 const sessionFor = async (companyId: number) => {

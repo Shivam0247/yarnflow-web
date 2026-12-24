@@ -24,6 +24,7 @@ export default function SalesLayout() {
         <Stack.Screen name="group/[id]" />
         <Stack.Screen name="book" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="visits" />
       </Stack.Protected>
     </Stack>
   );

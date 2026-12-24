@@ -18,6 +18,7 @@ import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
 import { rightsOf } from './rights.js';
 import { noOrderIfBlocked, personOf } from './salesApp.js';
+import * as follow from './salesFollow.js';
 import * as share from './share.js';
 import { TYPES } from './types.js';
 
@@ -34,7 +35,7 @@ const bucketOf = (days: number) => BUCKETS.find(([lo, hi]) => days >= lo && days
 /** IST "today" for timestamps */
 const isToday = (col: string) => sql.raw(`(${col} at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date`);
 
-async function scope(ctx: Ctx, all?: unknown) {
+export async function scope(ctx: Ctx, all?: unknown) {
   const person = await personOf(ctx);
   const everything = !person || (ctx.role === 'ADMIN' && (all === '1' || all === true));
   return {
@@ -46,7 +47,7 @@ async function scope(ctx: Ctx, all?: unknown) {
 
 /** each party's position in this company's books: balance, overdue, oldest overdue bill, credit limit */
 async function positions(ctx: Ctx, partyIds?: number[]) {
-  const os = await rep.outstanding(ctx, 'receivable', partyIds?.length === 1 ? { partyId: partyIds[0] } : {});
+  const os = await rep.outstanding(ctx, 'receivable', partyIds?.length ? { partyIds } : {});
   const m = new Map<number, { net: number; overdue: number; overdueDays: number; maxDays: number; creditLimit: number; lastPayment: unknown }>();
   const odDays = new Map<number, number>();
   for (const b of os.bills as Row[]) if (N(b.pending) > 0.005 && N(b.overdueDays) > 0) odDays.set(Number(b.partyId), Math.max(odDays.get(Number(b.partyId)) ?? 0, N(b.ageDays)));
@@ -190,9 +191,12 @@ async function lastPayment(ctx: Ctx, partyId: number) {
  * waiting — for the customer now — and the customer accepts or declines it in the app).
  */
 export async function decide(ctx: Ctx, id: number, raw: unknown) {
-  const b = z.object({ action: z.enum(['approve', 'reject', 'counter']), reason: z.string().trim().max(240).optional(), rate: z.coerce.number().positive().max(100000).optional() }).parse(raw);
+  const b = z.object({ action: z.enum(['approve', 'reject', 'counter']), reason: z.string().trim().max(240).optional(), rate: z.coerce.number().positive().max(100000).optional(),
+    /** approved from the notification, without the review screen: only while nothing changed since the order came in */
+    quick: z.boolean().optional() }).parse(raw);
   const [card] = await orderCards(ctx, sql`and v.id = ${id}`, 1);
   if (!card) throw notFound('Order');
+  if (b.quick && b.action === 'approve' && card.rateMoved) throw conflict(`Today's rate changed since ${card.number} came in: open it to review`);
   if (card.status !== 'PENDING_APPROVAL') throw conflict(`${card.number} is not waiting for approval`);
   if (card.counterRate) throw conflict(`${card.number} has your rate of ₹ ${card.counterRate.toFixed(2)} with the customer`);
   if (b.action !== 'reject') await noOrderIfBlocked(ctx, id);
@@ -462,10 +466,12 @@ export async function collections(ctx: Ctx, q: { tab?: string; all?: string }) {
   const weekBills = bills.filter((b) => N(b.overdueDays) === 0 && due(b) && due(b) >= t && due(b) <= week);
   const got = (await ctx.db.execute<Row>(sql`select coalesce(sum(v.net_amount), 0) as s from vouchers v join accounts a on a.id = v.party_id
     where v.company_id = ${ctx.companyId} and v.type = 'RECEIPT' and v.status <> 'CANCELLED' and to_char(v.date, 'YYYY-MM') = ${t.slice(0, 7)} and a.kind = 'CUSTOMER' ${sc.party('a')}`)).rows[0];
-  const promises = (await ctx.db.execute<Row>(sql`select f.party_id as "partyId", f.date::text as date, f.next_date::text as "nextDate", f.description, a.name, a.mobile
+  const promises = (await ctx.db.execute<Row>(sql`select f.party_id as "partyId", f.date::text as date, f.next_date::text as "nextDate", f.description, a.name, a.mobile,
+      f.promised_amount as "promisedAmount",
+      (select coalesce(sum(v.net_amount), 0) from vouchers v where v.party_id = f.party_id and v.type = 'RECEIPT' and v.status <> 'CANCELLED' and v.date >= f.date) as "paidSince"
     from payment_followups f join accounts a on a.id = f.party_id
     where f.company_id = ${ctx.mcId} and f.status = 'OPEN' and f.next_date is not null and coalesce(f.side, 'Sale') <> 'Purchase' ${sc.party('a')}
-    order by f.next_date, f.id`)).rows;
+    order by f.next_date desc, f.id desc`)).rows; // a party's latest promise first (it is the one shown)
 
   const byParty = (list: Row[]) => {
     const m = new Map<number, Row[]>();
@@ -522,10 +528,22 @@ export async function collections(ctx: Ctx, q: { tab?: string; all?: string }) {
       seen.add(pid);
       const pend = bills.filter((b) => Number(b.partyId) === pid);
       const amount = r2((od.get(pid) ?? pend).reduce((s, b) => s + N(b.pending), 0));
-      const late = S(p.nextDate) < t;
-      rows.push({ partyId: pid, name: S(p.name), mobile: (p.mobile as string) || null, amount, sub: `Promised for ${dm(p.nextDate)}${late ? ' · not paid' : ''}`, hot: late,
-        note: `${S(p.description).slice(0, 60)}${p.date ? ` · ${dm(p.date)}` : ''}` });
+      // kept: the party paid what it promised (or anything, when no amount was named) since the promise
+      const promised = p.promisedAmount === null || p.promisedAmount === undefined ? null : N(p.promisedAmount);
+      const paid = N(p.paidSince);
+      const kept = promised !== null ? paid + 0.5 >= promised : paid > 0.5;
+      const late = !kept && S(p.nextDate) < t;
+      // a promise long past (often left open in the old software): shown last, for the office to close
+      const stale = late && S(p.nextDate) < new Date(Date.parse(t) - follow.DUE_DAYS * 86_400_000).toISOString().slice(0, 10);
+      const what = promised !== null ? `${inr(promised)} promised for ${dm(p.nextDate)}` : `Promised for ${dm(p.nextDate)}`;
+      const when = (d: unknown) => S(d).slice(0, 10).split('-').reverse().join('-');
+      rows.push({ partyId: pid, name: S(p.name), mobile: (p.mobile as string) || null, amount,
+        sub: stale ? `Old follow-up of ${when(p.nextDate)} · still open` : `${what}${kept ? ` · paid ${inr(paid)}` : late ? ' · not paid' : paid > 0.5 ? ` · ${inr(paid)} paid so far` : ''}`,
+        hot: late && !stale, kept, stale, note: `${S(p.description).slice(0, 60)}${p.date ? ` · ${dm(p.date)}` : ''}`, first: S(p.nextDate), promised });
     }
+    // still to come and late first (by date), then kept, then old ones still open
+    const rank = (r: Row) => (r.stale ? 2 : r.kept ? 1 : 0);
+    rows.sort((a, b) => rank(a) - rank(b) || (a.stale ? S(b.first).localeCompare(S(a.first)) : S(a.first).localeCompare(S(b.first))));
   }
   return {
     date: t, month: new Date(t + 'T00:00:00Z').toLocaleString('en-IN', { month: 'short', timeZone: 'UTC' }),

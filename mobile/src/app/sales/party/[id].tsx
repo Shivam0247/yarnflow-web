@@ -1,4 +1,4 @@
-/** Sales app · Customer 360 (design: Customer — Overview / Saudas / Ledger / Bills, Send statement / Payment reminder) */
+/** Sales app · Customer 360 (design: Customer — Overview / Saudas / Ledger / Bills, Send statement / Payment reminder; follow-ups and visits) */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, View } from 'react-native';
@@ -9,6 +9,7 @@ import { useTheme } from '@/theme';
 import { AGING } from '@/ui/cust';
 import { IB, T, type TagTone } from '@/ui/d';
 import { Button, Txt } from '@/ui/kit';
+import { FollowSheet, type Channel, type FollowUp } from '@/ui/followUp';
 import { Empty, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 
 type Tab = 'ov' | 'sa' | 'le' | 'bi';
@@ -42,6 +43,45 @@ const Stat = ({ k, v, tone, w = '48%' }: { k: string; v: string; tone?: 'ok' | '
 const DotL = ({ color, label }: { color: string; label: string }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} /><Txt size={13} color="t2" num>{label}</Txt></View>
 );
+
+type Follows = { open: FollowUp | null; history: FollowUp[] };
+type Visit = { id: number; at: string; purpose: string; note: string; by: string | null };
+const HOW: Record<string, string> = { CALL: 'Call', WHATSAPP: 'WhatsApp', VISIT: 'Visit' };
+
+/** the party's follow-ups (Payment Followup) and visits: the open promise, the last few, and Log call / Log visit */
+function FollowCard({ p, onDone }: { p: C360; onDone: (t: string) => void }) {
+  const { c, dark } = useTheme();
+  const f = useApi<Follows>(`/sales-app/customers/${p.id}/followups`);
+  const v = useApi<{ rows: Visit[] }>(`/sales-app/visits?partyId=${p.id}`);
+  const [log, setLog] = useState<Channel | null>(null);
+  const ok = dark ? '#4ADE80' : '#15803D', hot = dark ? '#F87171' : '#B91C1C';
+  const open = f.data?.open;
+  const past = (f.data?.history ?? []).filter((x) => x.id !== open?.id).slice(0, 3);
+  const lastVisit = v.data?.rows[0];
+  return (
+    <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, padding: 14, gap: 10 }}>
+      <Txt w={600}>Follow-ups</Txt>
+      {f.loading && !f.data ? <Txt size={13} color="t3">Loading…</Txt> : open ? (
+        <View style={{ gap: 2 }}>
+          <Txt size={13} w={600} style={{ color: open.kept ? ok : open.lateDays ? hot : c.t1 }}>
+            {open.amount ? `${inr(open.amount)} promised` : 'Next follow-up'} for {dm(open.nextDate)}
+            {open.kept ? ` · paid ${inr(open.paidSince)}` : open.lateDays ? ` · ${open.lateDays} ${open.lateDays === 1 ? 'day' : 'days'} late` : open.paidSince > 0.5 ? ` · ${inr(open.paidSince)} paid so far` : ''}
+          </Txt>
+          <Txt size={12} color="t3" numberOfLines={2}>{open.note}{open.by ? ` · ${open.by}` : ''} · {dm(open.date)}</Txt>
+        </View>
+      ) : <Txt size={13} color="t3">No follow-up open</Txt>}
+      {past.map((x) => (
+        <Txt key={x.id} size={12} color="t3" numberOfLines={1}>{dm(x.date)} · {x.channel ? HOW[x.channel] + ' · ' : ''}{x.note}</Txt>
+      ))}
+      {lastVisit ? <Txt size={12} color="t3" numberOfLines={1}>Last visit {dm(lastVisit.at.slice(0, 10))}{lastVisit.by ? ` by ${lastVisit.by}` : ''} · {lastVisit.note || lastVisit.purpose.toLowerCase()}</Txt> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button title="Log call" onPress={() => setLog('CALL')} style={{ flex: 1, height: 38 }} />
+        <Button title="Log visit" onPress={() => setLog('VISIT')} style={{ flex: 1, height: 38 }} />
+      </View>
+      {log ? <FollowSheet visible party={{ id: p.id, name: p.name }} channel={log} onClose={() => setLog(null)} onSaved={(t) => { onDone(t); f.reload(); v.reload(); }} /> : null}
+    </View>
+  );
+}
 
 function Overview({ p }: { p: C360 }) {
   const { c } = useTheme();
@@ -253,7 +293,7 @@ export default function Customer() {
       }
       style={{ paddingTop: 14 }} gap={12} refreshing={refreshing} onRefresh={reload}>
       {loading && !p ? <Loading /> : error && !p ? <ErrorView error={error} onRetry={reload} /> : p ? (
-        tab === 'ov' ? <Overview p={p} /> : tab === 'sa' ? <Saudas id={pid} /> : tab === 'le' ? <LedgerTab id={pid} /> : <BillsTab id={pid} />
+        tab === 'ov' ? <><Overview p={p} /><FollowCard p={p} onDone={(t) => setMsg({ tone: 'green', text: t })} /></> : tab === 'sa' ? <Saudas id={pid} /> : tab === 'le' ? <LedgerTab id={pid} /> : <BillsTab id={pid} />
       ) : null}
     </Page>
   );

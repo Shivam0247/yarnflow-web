@@ -3,12 +3,13 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { basket } from '@/lib/basket';
-import { greeting, kg, lakhs, num, plural } from '@/lib/format';
+import { dm, greeting, initials, kg, lakhs, num, plural } from '@/lib/format';
 import { setPendingCount } from '@/lib/pending';
 import { useSession } from '@/lib/session';
 import type { SalesHome } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
-import { Button, Card, IconButton, Logo, Progress, SectionHead, Tag, Txt } from '@/ui/kit';
+import type { FollowUp } from '@/ui/followUp';
+import { Button, Card, IconButton, Initials, Logo, Progress, Row, SectionHead, Tag, Txt } from '@/ui/kit';
 import { Empty, ErrorView, Loading, Page } from '@/ui/layout';
 import { FollowLine, QueueLine } from '@/ui/salesRows';
 import { Tile } from '@/ui/bits';
@@ -35,11 +36,13 @@ function Header({ name, company, count }: { name: string; company: string; count
 export default function SalesHomeScreen() {
   const { sales, company } = useSession();
   const { data, error, loading, refreshing, reload } = useApi<SalesHome>('/sales-app/home');
+  const due = useApi<{ rows: FollowUp[] }>('/sales-app/followups/due');
+  const visits = useApi<{ rows: unknown[] }>('/sales-app/visits');
   useEffect(() => { if (data) setPendingCount(data.approvals.count); }, [data]);
   const first = (data?.personName || data?.userName || sales?.user.name || '').split(' ')[0];
 
   return (
-    <Page header={<Header name={first} company={data?.companyName ?? company?.name ?? ''} count={data?.approvals.count ?? 0} />} refreshing={refreshing} onRefresh={reload}>
+    <Page header={<Header name={first} company={data?.companyName ?? company?.name ?? ''} count={data?.approvals.count ?? 0} />} refreshing={refreshing} onRefresh={() => { reload(); due.reload(); visits.reload(); }}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
         <>
           <Card filled>
@@ -77,6 +80,11 @@ export default function SalesHomeScreen() {
                   : 'No target set for this month (ERP › Sales Targets)'}
               </Txt>
             </Card>
+            <Pressable accessibilityRole="link" onPress={() => router.push('/sales/visits')}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
+              <Txt size={13} color="t2">Visits today · {visits.data ? visits.data.rows.length : '–'}</Txt>
+              <Txt size={13} w={600}>Visit log ›</Txt>
+            </Pressable>
           </View>
 
           <View>
@@ -88,6 +96,17 @@ export default function SalesHomeScreen() {
 
           <View>
             <SectionHead title="Follow up today" link="Collections" onLink={() => router.navigate('/sales/collections')} />
+            {/* promises and calls due today first (from Payment Followup), then the oldest overdue */}
+            {(due.data?.rows ?? []).slice(0, 3).map((f, i, a) => (
+              <Row key={'f' + f.id} last={i === a.length - 1 && !data.overdue.top.length} onPress={() => router.push(`/sales/party/${f.partyId}`)}>
+                <Initials text={initials(f.party)} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt w={500} numberOfLines={1}>{f.party}</Txt>
+                  <Txt size={12} color={f.lateDays ? 'hot' : 't3'} numberOfLines={1}>{f.amount ? `${lakhs(f.amount)} promised` : 'Call back'} for {dm(f.nextDate)}{f.lateDays ? ` · ${plural(f.lateDays, 'day')} late` : ''}</Txt>
+                </View>
+                <Tag tone={f.lateDays ? 'red' : 'orange'} label={f.lateDays ? 'Late' : 'Today'} />
+              </Row>
+            ))}
             {data.overdue.top.length ? data.overdue.top.map((f, i) => (
               <FollowLine key={f.partyId} f={f} last={i === data.overdue.top.length - 1} onPress={() => router.push(`/sales/party/${f.partyId}`)} />
             )) : <Txt size={13} color="t3" style={{ paddingVertical: 10 }}>No overdue payments. </Txt>}

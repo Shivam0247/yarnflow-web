@@ -7,7 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { routeOf } from '@/lib/push';
+import { VARIANT } from '@/lib/config';
+import { quickApprove, routeOf } from '@/lib/push';
 import { installErrorReporting, reportError, setScreen } from '@/lib/report';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useTheme } from '@/theme';
@@ -79,9 +80,21 @@ function Root() {
       if (pid && customer && customer.accountId !== pid && customer.accounts.some((a) => a.id === pid)) await selectAccount(pid).catch(() => null);
       router.push(to as never);
     };
+    const respond = async (r: Notifications.NotificationResponse) => {
+      // handled once: the app opened later must not act on the same tap again
+      Notifications.clearLastNotificationResponse();
+      const data = r.notification.request.content.data;
+      // Sales app: the Approve button of a new order
+      if (VARIANT === 'sales' && r.actionIdentifier === 'approve' && data?.kind === 'order' && Number(data.id)) {
+        const q = await quickApprove(Number(data.id));
+        router.push({ pathname: q.to as never, params: q.params });
+        return;
+      }
+      await open(data);
+    };
     const last = Notifications.getLastNotificationResponse();
-    if (last) void open(last.notification.request.content.data);
-    const sub = Notifications.addNotificationResponseReceivedListener((r) => { void open(r.notification.request.content.data); });
+    if (last) void respond(last);
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => { void respond(r); });
     return () => sub.remove();
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 

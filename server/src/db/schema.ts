@@ -198,6 +198,10 @@ export const paymentFollowups = pgTable(
     /** OPEN | CLOSE */
     status: varchar('status', { length: 10 }).notNull().default('OPEN'),
     closeDate: date('close_date', { mode: 'string' }),
+    /** what the party promised to pay by next_date (Sales app); empty = a call with no amount promised */
+    promisedAmount: numeric('promised_amount', { precision: 14, scale: 2 }),
+    /** how the party was reached (Sales app): CALL | VISIT | WHATSAPP; empty = entered in the ERP */
+    channel: varchar('channel', { length: 10 }),
     /** Sale | Purchase (old Fl_FType / IsSales) */
     side: varchar('side', { length: 10 }),
     costCenterId: integer('cost_center_id'),

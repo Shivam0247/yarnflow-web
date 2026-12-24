@@ -47,12 +47,13 @@ function Opt({ on, title, sub, value, onPress }: { on: boolean; title: string; s
 
 export default function ReviewScreen() {
   const { c } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // notice: why the notification's Approve button could not approve it (the rate moved, already decided …)
+  const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
   const { data: o, error, loading, reload } = useApi<Review>(/^\d+$/.test(String(id ?? '')) ? `/sales-app/review/${id}` : null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [counter, setCounter] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(notice ? String(notice) : null);
   const [reject, setReject] = useState(false);
 
   if (!o) {
