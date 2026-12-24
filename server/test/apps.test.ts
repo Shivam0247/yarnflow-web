@@ -61,6 +61,23 @@ describe('Rates from saudas, rate changes, valid till', () => {
   });
 });
 
+describe('App errors', () => {
+  it('keeps what a phone reports, one row a day per error with a count, and shows it to the office', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    const msg = 'Cannot read properties of undefined (reading ' + Date.now() + ')';
+    const body = { app: 'customer', version: '1.0.0', platform: 'android 14', screen: '/customer/home', message: msg, stack: 'TypeError: x\n  at Home (home.js:10:5)', fatal: true };
+    await anon.ok(anon.post('/app-errors', body));
+    await anon.ok(anon.post('/app-errors', { ...body, stack: 'TypeError: x\n  at Home (home.js:11:7)' }));
+    const l = await w.api.ok(w.api.get('/app-errors?days=1'));
+    const r = l.rows.filter((x: any) => x.message.startsWith('Cannot read properties of undefined (reading '));
+    expect(r.length).toBe(1);
+    expect(r[0]).toMatchObject({ app: 'customer', times: 2, fatal: true, screen: '/customer/home' });
+    expect((await anon.post('/app-errors', { app: 'other', message: 'x' })).status).toBe(422);
+    expect((await anon.get('/app-errors')).status).toBe(401);
+  });
+});
+
 describe('Customer app sign-in', () => {
   it('refuses a mobile that is not on any party', async () => {
     expect((await w.api.req('POST', '/portal/otp', { mobile: '9000000001' }, { authorization: '' })).status).toBe(404);

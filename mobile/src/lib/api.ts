@@ -12,6 +12,8 @@ export class ApiError extends Error {
 
 type Auth = { token: string | null; companyId?: number | null; fyId?: number | null };
 let auth: Auth = { token: null };
+/** the signed-in token (for reports sent outside the normal calls) */
+export const authToken = () => auth.token;
 let onUnauthorized: ((reason?: string) => void) | null = null;
 /** the server's answers that end a customer's sign-in for good: the firm / party group is blocked, or the number is shared */
 const SIGN_OUT_CODES = ['APP_ACCESS_OFF', 'SHARED_NUMBER'];

@@ -89,7 +89,7 @@ class Component extends DCLogic {
         ['ir-trd', 'Trading Report', [['Purchase Pending Stock', 'PurchaseStock', '', 'pstk', '', 312]]]]],
       ['Tool&s', 'tools', [
         ['o-set', 'Setting', null, 'Settings', 'set:co', 0, ''], ['o-lock', 'Transaction Lock', null, 'TransactionLock', '', 0, 'tlock'], ['o-sms', 'SMS Template', null, 'WhatsApp', '', 339, ''],
-        ['o-yend', 'Year End Process', null, 'YearEnd', '', 361, 'yend']]]
+        ['o-yend', 'Year End Process', null, 'YearEnd', '', 361, 'yend'], ['o-aerr', 'App errors', null, 'AppErrors', '', 0, 'aerr']]]
     ];
     // old user rights (FormPermission Show): a user with rights set sees only the menus given
     const rts = (() => { try { const a = window.YF_API; return a && a.session && a.user ? a.user.rights || null : null; } catch (e) { return null; } })();

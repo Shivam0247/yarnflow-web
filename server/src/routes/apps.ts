@@ -12,6 +12,7 @@ import { bump, bumpChan } from '../lib/cache.js';
 import { badRequest, conflict, unauthorized } from '../lib/errors.js';
 import { pdfMakerOf } from '../lib/pdf.js';
 import * as admin from '../services/admin.js';
+import * as appErrors from '../services/appErrors.js';
 import * as catalog from '../services/catalog.js';
 import * as custApp from '../services/custApp.js';
 import * as dailyRates from '../services/dailyRates.js';
@@ -51,6 +52,14 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/portal/brokers', async (req) => portal.kycBrokers(db, req.query));
   app.post('/api/portal/gstin', async (req) => portal.gstinForKyc(db, req.body, req.ip));
   app.post('/api/portal/lookup', async (req) => portal.lookupFirm(db, req.body, req.ip));
+
+  /* ------------------------------------------------------------- both apps: errors met on a phone */
+  app.post('/api/app-errors', { bodyLimit: 64 * 1024 }, async (req) => {
+    let who: string | null = null;
+    try { await req.jwtVerify(); who = req.user.kind === 'customer' ? 'party ' + req.user.mobile : 'user ' + req.user.sub; } catch { /* reported before sign-in */ }
+    return appErrors.report(db, req.body, req.ip, who);
+  });
+  app.get('/api/app-errors', read((ctx, req) => appErrors.list(ctx, q(req))));
 
   /** the signed-in customer's mobile (a staff token is refused here) */
   const customer = async (req: FastifyRequest) => {

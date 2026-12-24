@@ -1,21 +1,70 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
 import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
+import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AppState, Platform, Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { routeOf } from '@/lib/push';
+import { installErrorReporting, reportError, setScreen } from '@/lib/report';
 import { SessionProvider, useSession } from '@/lib/session';
 import { useTheme } from '@/theme';
+import { Button, Txt } from '@/ui/kit';
 
 void SplashScreen.preventAutoHideAsync();
+installErrorReporting();
+
+/** a screen that failed to draw: reported to the office, and the user can try again instead of a blank app */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const { c } = useTheme();
+  useEffect(() => { reportError(error, true); }, [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+      <Txt size={18} w={600} center>Something went wrong</Txt>
+      <Txt color="t3" center>We have told our team. Please try again.</Txt>
+      <Button primary title="Try again" onPress={() => { void retry(); }} />
+    </View>
+  );
+}
+
+/**
+ * Updates sent with `eas update` download in the background when the app opens or comes back after half an hour;
+ * once one is ready a bar offers to restart into it (otherwise it starts with the next launch).
+ */
+function UpdateBar() {
+  const { c } = useTheme();
+  const { isUpdatePending } = Updates.useUpdates();
+  const last = useRef(0);
+  useEffect(() => {
+    if (!Updates.isEnabled) return;
+    const check = () => {
+      if (Date.now() - last.current < 30 * 60_000) return;
+      last.current = Date.now();
+      Updates.checkForUpdateAsync().then((r) => (r.isAvailable ? Updates.fetchUpdateAsync() : null)).catch(() => null);
+    };
+    check();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(); });
+    return () => sub.remove();
+  }, []);
+  if (!Updates.isEnabled || !isUpdatePending) return null;
+  return (
+    <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.ib }}>
+      <Txt size={14} w={500} style={{ flex: 1, color: c.it }}>A new version is ready</Txt>
+      <Pressable accessibilityRole="button" onPress={() => { void Updates.reloadAsync(); }} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: c.it }}>
+        <Txt size={14} w={600} style={{ color: c.ib }}>Restart</Txt>
+      </Pressable>
+    </View>
+  );
+}
 
 function Root() {
   const { ready } = useSession();
   const { c, dark } = useTheme();
   const [fonts] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const path = usePathname();
+  useEffect(() => { setScreen(path); }, [path]);
 
   useEffect(() => { if (ready && fonts) void SplashScreen.hideAsync(); }, [ready, fonts]);
 
@@ -34,6 +83,7 @@ function Root() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }} />
+      <UpdateBar />
     </>
   );
 }
