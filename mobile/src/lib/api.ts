@@ -5,7 +5,7 @@
 import { API_URL } from './config';
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public code?: string) { super(message); }
+  constructor(public status: number, message: string, public code?: string, public details?: unknown) { super(message); }
   /** no connection to the server (not an answer from it) */
   get offline() { return this.status === 0; }
 }
@@ -49,12 +49,12 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
   if (!res.ok) {
-    const err = (data as { error?: { code?: string; message?: string; fields?: { message: string }[] } } | null)?.error;
+    const err = (data as { error?: { code?: string; message?: string; details?: unknown; fields?: { message: string }[] } } | null)?.error;
     // validation: the field's own message reads better than "lines.0.qty: …"
     const msg = err?.fields?.[0]?.message || err?.message || (res.status >= 500 ? 'Something went wrong on the server. Please try again.' : `Request failed (${res.status})`);
     if (res.status === 401 && auth.token) onUnauthorized?.();
     else if (res.status === 403 && auth.token && err?.code && SIGN_OUT_CODES.includes(err.code)) onUnauthorized?.(msg);
-    throw new ApiError(res.status, msg, err?.code);
+    throw new ApiError(res.status, msg, err?.code, err?.details);
   }
   return data as T;
 }

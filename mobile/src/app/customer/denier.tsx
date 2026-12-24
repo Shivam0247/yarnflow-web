@@ -2,7 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { findDenier, useCatalog } from '@/lib/catalog';
+import { findDenier, useCatalog, brandParam, denierParams } from '@/lib/catalog';
 import { rupees } from '@/lib/format';
 import { sauda } from '@/lib/sauda';
 import { useTheme, weight } from '@/theme';
@@ -43,9 +43,11 @@ function Opt({ on, title, sub, tag, onPress }: { on: boolean; title: string; sub
 
 export default function DenierScreen() {
   const { c } = useTheme();
-  const p = useLocalSearchParams<{ itemId: string; grade?: string }>();
+  const p = useLocalSearchParams<{ itemId: string; brandId?: string; grade?: string }>();
   const cat = useCatalog();
-  const hit = findDenier(cat.data, Number(p.itemId));
+  // the list's "valid till" has passed: no saudas until the office publishes the next
+  const closed = !!cat.data?.date && !cat.data.open;
+  const hit = findDenier(cat.data, Number(p.itemId), brandParam(p.brandId));
   const grades = hit ? (cat.data!.grades.filter((g) => hit.d.grades[g])) : [];
   const [grade, setGrade] = useState<string | null>(null);
   const [lot, setLot] = useState<string | null>(null);
@@ -66,11 +68,11 @@ export default function DenierScreen() {
   const rate = offerOn && offerNum > 0 ? offerNum : list;
   const ch = d.grades[g].change;
   const den = denOf(d.name);
-  const cmp = (cat.data?.companies ?? []).flatMap((x) => x.deniers.filter((y) => denOf(y.name) === den).map((y) => ({ co: x.name, me: y.itemId === d.itemId, t: y.lustre ?? y.type.split(' · ')[0], cell: y.grades[g] })));
+  const cmp = (cat.data?.companies ?? []).flatMap((x) => x.deniers.filter((y) => denOf(y.name) === den).map((y) => ({ co: x.name, me: y.itemId === d.itemId && y.brandId === d.brandId, itemId: y.itemId, brandId: y.brandId, t: y.lustre ?? y.type.split(' · ')[0], cell: y.grades[g] })));
   const offerBad = offerOn && (!(offerNum > 0) || offerNum >= list);
 
   const review = () => {
-    sauda.set({ itemId: d.itemId, company: co.name, denier: d.name, type: d.type, grade: g, lot: lotSel === 'ANY' ? null : lotSel, qty: kg, listRate: list,
+    sauda.set({ itemId: d.itemId, brandId: d.brandId, company: co.name, denier: d.name, type: d.type, grade: g, lot: lotSel === 'ANY' ? null : lotSel, qty: kg, listRate: list,
       offer: offerOn && offerNum > 0 && offerNum < list ? offerNum : null, gstRate: d.gstRate, note: '', shipToId: null });
     router.push('/customer/confirm');
   };
@@ -93,7 +95,7 @@ export default function DenierScreen() {
             <Txt size={12} color="t3" numberOfLines={1}>{inr(kg)} kg × ₹ {rate.toFixed(2)} + GST</Txt>
             <Txt size={20} lh={26} w={600} num>{rupees(kg * rate)}</Txt>
           </View>
-          <Button large primary title="Review sauda" disabled={kg <= 0 || offerBad} onPress={review} style={{ flex: 1.2 }} />
+          <Button large primary title={closed ? 'Rates updating' : 'Review sauda'} disabled={kg <= 0 || offerBad || closed} onPress={review} style={{ flex: 1.2 }} />
         </Bar>
       }
       gap={22}>
@@ -173,7 +175,7 @@ export default function DenierScreen() {
           <Sec title={`${den} at all companies`} note={`${g} rate`} />
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, overflow: 'hidden' }}>
             {cmp.map((r, i) => (
-              <Pressable key={r.co + i} disabled={r.me || !r.cell} onPress={() => router.replace({ pathname: '/customer/denier', params: { itemId: String(cat.data!.companies.find((x) => x.name === r.co)!.deniers.find((y) => denOf(y.name) === den)!.itemId), grade: g } })}
+              <Pressable key={r.co + i} disabled={r.me || !r.cell} onPress={() => router.replace({ pathname: '/customer/denier', params: denierParams(r, g) })}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.bd }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt size={15} lh={20} w={r.me ? 700 : 600} numberOfLines={1}>{r.co}</Txt>

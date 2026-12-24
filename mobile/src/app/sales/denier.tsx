@@ -2,7 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Share, View } from 'react-native';
-import { findDenier, useCatalog } from '@/lib/catalog';
+import { findDenier, useCatalog, brandParam } from '@/lib/catalog';
 import { dmy } from '@/lib/format';
 import { useTheme } from '@/theme';
 import { Hdr, IB, T } from '@/ui/d';
@@ -15,9 +15,9 @@ const FRESH_DAYS = 10;
 
 export default function DenierStock() {
   const { c, dark } = useTheme();
-  const p = useLocalSearchParams<{ itemId: string; grade?: string }>();
+  const p = useLocalSearchParams<{ itemId: string; brandId?: string; grade?: string }>();
   const cat = useCatalog();
-  const hit = findDenier(cat.data, Number(p.itemId));
+  const hit = findDenier(cat.data, Number(p.itemId), brandParam(p.brandId));
   const [grade, setGrade] = useState<string | null>(null);
   const ok = dark ? '#4ADE80' : '#15803D', warn = dark ? '#FB923C' : '#C2410C';
   const tabs = useSalesTabs();

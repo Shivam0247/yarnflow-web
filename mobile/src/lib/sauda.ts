@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 
 export type SaudaDraft = {
-  itemId: number; company: string; denier: string; type: string; grade: string; lot: string | null; qty: number;
+  itemId: number; brandId: number | null; company: string; denier: string; type: string; grade: string; lot: string | null; qty: number;
   listRate: number; offer: number | null; gstRate: number; note: string; shipToId: number | null;
 };
 let draft: SaudaDraft | null = null;

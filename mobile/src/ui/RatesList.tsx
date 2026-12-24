@@ -3,13 +3,13 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCatalog, type Denier, mainGrade } from '@/lib/catalog';
-import { dmy, r2s } from '@/lib/format';
+import { useCatalog, type Denier, mainGrade, denierParams } from '@/lib/catalog';
+import { dmy, hm, r2s } from '@/lib/format';
 import { useTheme, weight } from '@/theme';
 import { Hdr, IB, Pills, GradePills } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
-import { ErrorView, Loading } from '@/ui/layout';
+import { ErrorView, Loading, Notice } from '@/ui/layout';
 
 const kindOf = (name: string) => (/\bFDY\b/i.test(name) ? 'FDY' : /\bDTY\b/i.test(name) ? 'DTY' : /\bTEX\b/i.test(name) ? 'TEX' : 'Other');
 
@@ -40,7 +40,7 @@ export function RatesList({ staff }: { staff?: boolean }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View>
             <Txt size={22} lh={28} w={600} accessibilityRole="header">{staff ? 'Rates' : 'Yarn rates'}</Txt>
-            <Txt size={13} color="t3">{cat.data?.date ? `${staff ? '' : 'Today, '}${dmy(cat.data.date)} · ₹ per kg + GST` : '₹ per kg + GST'}</Txt>
+            <Txt size={13} color="t3">{cat.data?.date ? `${staff ? '' : 'Today, '}${dmy(cat.data.date)} · ₹ per kg + GST${cat.data.validTill && cat.data.open ? ` · till ${hm(cat.data.validTill)}` : ''}` : '₹ per kg + GST'}</Txt>
           </View>
           <IB icon="filter" label="Filters" badge={active.length || undefined} onPress={() => setOpen(true)} />
         </View>
@@ -49,6 +49,9 @@ export function RatesList({ staff }: { staff?: boolean }) {
           <TextInput value={q} onChangeText={setQ} placeholder="Search denier, e.g. 80/72" placeholderTextColor={c.t3} accessibilityLabel="Search denier"
             style={{ flex: 1, minWidth: 0, fontSize: 15, color: c.t1, fontFamily: weight(400), height: 42, outlineStyle: 'none' } as object} />
         </View>
+        {cat.data?.date && !cat.data.open ? (
+          <Notice tone="orange" icon="info" text={staff ? 'This rate list has ended — publish the next one in the ERP (Daily Rate List). Customers cannot book until then.' : 'Today’s rates are being updated. You can book as soon as the new rates are out.'} />
+        ) : null}
         {companies.length > 0 && (
           <Pills value={company?.name ?? ''} onChange={setCo} items={companies.map((x) => ({ key: x.name, label: x.name, n: x.deniers.length }))} />
         )}
@@ -83,7 +86,7 @@ export function RatesList({ staff }: { staff?: boolean }) {
           {rows.map((d) => {
             const cell = g ? d.grades[g] : undefined;
             return (
-              <Pressable key={d.itemId} onPress={() => router.push({ pathname: staff ? '/sales/denier' : '/customer/denier', params: { itemId: String(d.itemId), grade: cell ? g : Object.keys(d.grades)[0] } })}
+              <Pressable key={`${d.itemId}:${d.brandId ?? 0}`} onPress={() => router.push({ pathname: staff ? '/sales/denier' : '/customer/denier', params: denierParams(d, cell ? g : Object.keys(d.grades)[0]) })}
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: pressed ? c.s1 : 'transparent' })}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt size={15} w={600} numberOfLines={1}>{d.name}</Txt>

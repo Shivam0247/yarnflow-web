@@ -20,9 +20,9 @@ const LUSTRE: Record<string, string> = { SD: 'Semi dull', FD: 'Full dull', BR: '
 export const lustreWords = (code: unknown) => { const c = S(code).trim(); return LUSTRE[c.toUpperCase()] ?? c; };
 
 export type Hold = { so: string; party: string; qty: number };
-export type Lot = { no: string; made: string | null; ageDays: number; total: number; boxes: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
+export type Lot = { no: string; brand: string | null; made: string | null; ageDays: number; total: number; boxes: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
 export type GradeCell = { rate: number; minRate: number | null; change: number | null; lots: Lot[]; free: number; reserved: number; pending: number };
-export type Denier = { itemId: number; name: string; type: string; lustre: string | null; description: string | null; gstRate: number; change: number | null; grades: Record<string, GradeCell> };
+export type Denier = { itemId: number; brandId: number | null; name: string; type: string; lustre: string | null; description: string | null; gstRate: number; change: number | null; grades: Record<string, GradeCell> };
 export type Company = { name: string; brandId: number | null; deniers: Denier[] };
 
 /** the grade order of the Grade master (A+, A1, A2 … as kept in the ERP) */
@@ -38,54 +38,62 @@ export const gradeKey = (g: unknown) => S(g).trim().replace(/\s+/g, ' ').toUpper
 export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
   const pub = await rates.published(db, mcId);
   const items = (await db.execute<Row>(sql`
-    select i.id, i.name, i.description, i.lustre, i.extra, i.gst_rate as "gstRate", i.brand_id as "brandId", b.name as brand
-    from items i left join brands b on b.id = i.brand_id where i.company_id = ${mcId} and i.is_active and i.type <> 'SERVICE'`)).rows;
+    select i.id, i.name, i.description, i.lustre, i.extra, i.gst_rate as "gstRate", i.brand_id as "brandId", b.name as brand, g.name as "groupName"
+    from items i left join brands b on b.id = i.brand_id left join item_groups g on g.id = i.group_id
+    where i.company_id = ${mcId} and i.is_active and i.type <> 'SERVICE'`)).rows;
   const itemById = new Map(items.map((i) => [Number(i.id), i]));
   const { lotsOf, lotless } = await stockByLot(db, mcId);
   const grades = await gradeOrder(db, mcId);
 
-  // rates: the most exact published line for item / grade (brand lines count when the brand is the item's own)
+  // A yarn is offered per brand: the brand of its rate line (the old software kept the yarn's company / brand on each
+  // sauda line, not on the item), else the item's own brand. Rates: the most exact published line for brand / grade.
   type R = { rate: number; minRate: number | null; change: number | null };
-  const rateOf = new Map<string, R>();
-  const anyGrade = new Map<number, R>();
+  const rateOf = new Map<string, R>(); // item|brand|grade
+  const anyGrade = new Map<string, R>(); // item|brand
+  const brandName = new Map<number, string>();
+  const offers = new Map<string, { id: number; bk: number }>(); // item|brand
   for (const r of pub.rows) {
     const it = itemById.get(r.itemId);
     if (!it) continue;
-    if (r.brandId && Number(it.brandId) !== r.brandId) continue;
+    const bk = r.brandId ?? (it.brandId ? Number(it.brandId) : 0);
+    if (r.brandId && r.brandName) brandName.set(r.brandId, r.brandName);
+    offers.set(`${r.itemId}|${bk}`, { id: r.itemId, bk });
     const v = { rate: r.rate, minRate: r.minRate || null, change: r.change };
-    if (r.grade) {
-      const k = `${r.itemId}|${gradeKey(r.grade)}`;
-      if (!rateOf.has(k) || r.brandId) rateOf.set(k, v);
-    } else if (!anyGrade.has(r.itemId) || r.brandId) anyGrade.set(r.itemId, v);
+    if (r.grade) rateOf.set(`${r.itemId}|${bk}|${gradeKey(r.grade)}`, v);
+    else anyGrade.set(`${r.itemId}|${bk}`, v);
   }
 
-
   const byCo = new Map<string, Company>();
-  for (const it of items) {
-    const id = Number(it.id);
+  for (const { id, bk } of offers.values()) {
+    const it = itemById.get(id)!;
+    const bname = bk ? brandName.get(bk) ?? (Number(it.brandId) === bk ? S(it.brand) : '') : '';
+    // a brand's entry shows its own lots (and lots with no brand); a yarn with no brand, all its lots
+    const mineLot = (l: Lot) => !bname || !l.brand || l.brand.trim().toUpperCase() === bname.trim().toUpperCase();
     const cells: Record<string, GradeCell> = {};
-    const gradesHere = new Set<string>([...rateOf.keys()].filter((k) => k.startsWith(id + '|')).map((k) => k.split('|')[1]));
-    for (const k of lotsOf.keys()) if (k.startsWith(id + '|') && k.split('|')[1]) gradesHere.add(k.split('|')[1]);
+    const pre = `${id}|${bk}|`;
+    const gradesHere = new Set<string>([...rateOf.keys()].filter((k) => k.startsWith(pre)).map((k) => k.slice(pre.length)));
+    for (const [k, ls] of lotsOf) if (k.startsWith(id + '|') && k.split('|')[1] && ls.some(mineLot)) gradesHere.add(k.split('|')[1]);
     for (const g of gradesHere) {
-      const r = rateOf.get(`${id}|${g}`) ?? anyGrade.get(id);
+      const r = rateOf.get(pre + g) ?? anyGrade.get(`${id}|${bk}`);
       if (!r) continue; // a grade with stock but no rate today is not offered
-      const ls = lotsOf.get(`${id}|${g}`) ?? [];
+      const ls = (lotsOf.get(`${id}|${g}`) ?? []).filter(mineLot);
       // orders with no lot named hold the grade, not a lot
       const nl = lotless.get(`${id}|${g}`) ?? { reserved: 0, pending: 0 };
       const reserved = r2(ls.reduce((s, x) => s + x.reserved, 0) + nl.reserved), pending = r2(ls.reduce((s, x) => s + x.pending, 0) + nl.pending);
       cells[g] = { rate: r.rate, minRate: r.minRate, change: r.change, lots: ls, free: r2(Math.max(0, ls.reduce((s, x) => s + x.free, 0) - nl.reserved - nl.pending)), reserved, pending };
     }
     // a rate for all grades and no stock in any grade: offered as the first grade of the master
-    if (!Object.keys(cells).length && anyGrade.has(id)) {
-      const r = anyGrade.get(id)!;
+    if (!Object.keys(cells).length && anyGrade.has(`${id}|${bk}`)) {
+      const r = anyGrade.get(`${id}|${bk}`)!;
       cells[grades[0] ?? 'A+'] = { rate: r.rate, minRate: r.minRate, change: r.change, lots: [], free: 0, reserved: 0, pending: 0 };
     }
     if (!Object.keys(cells).length) continue;
-    const coName = S(it.brand) || 'Other';
-    const co = byCo.get(coName) ?? { name: coName, brandId: it.brandId ? Number(it.brandId) : null, deniers: [] };
+    // the company the customer knows the yarn by: its brand, else the item group, else "Other"
+    const coName = bname || S(it.brand) || S(it.groupName) || 'Other';
+    const co = byCo.get(coName) ?? { name: coName, brandId: bk || null, deniers: [] };
     const first = Object.values(cells)[0];
     co.deniers.push({
-      itemId: id, name: S(it.name), type: [lustreWords(it.lustre), it.extra && (it.extra as Row).shade ? S((it.extra as Row).shade) : 'raw white'].filter(Boolean).join(' · '), lustre: it.lustre ? lustreWords(it.lustre) : null,
+      itemId: id, brandId: bk || null, name: S(it.name), type: [lustreWords(it.lustre), it.extra && (it.extra as Row).shade ? S((it.extra as Row).shade) : 'raw white'].filter(Boolean).join(' · '), lustre: it.lustre ? lustreWords(it.lustre) : null,
       description: (it.description as string) || null,
       gstRate: N(it.gstRate), change: first.change, grades: cells
     });
@@ -101,10 +109,10 @@ export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
     // customers: rates and lot numbers only
     for (const c of companies) for (const d of c.deniers) for (const g of Object.values(d.grades)) {
       g.minRate = null; g.free = 0; g.reserved = 0; g.pending = 0;
-      g.lots = g.lots.filter((l) => l.free > 0.5).map((l) => ({ no: l.no, made: l.made, ageDays: l.ageDays, total: 0, boxes: 0, reserved: 0, pending: 0, free: 0, res: [], pend: [] }));
+      g.lots = g.lots.filter((l) => l.free > 0.5).map((l) => ({ no: l.no, brand: l.brand, made: l.made, ageDays: l.ageDays, total: 0, boxes: 0, reserved: 0, pending: 0, free: 0, res: [], pend: [] }));
     }
   }
-  return { date: pub.date, publishedAt: pub.publishedAt, grades: gradeList, companies };
+  return { date: pub.date, publishedAt: pub.publishedAt, validTill: pub.validTill ?? null, open: pub.open, grades: gradeList, companies };
 }
 
 /** stock of the whole group by item / grade / lot, with what each lot holds for orders and schedules (and the holds with no lot) */
@@ -115,7 +123,8 @@ export async function stockByLot(db: Tx, mcId: number) {
   // stock by lot (all companies of the group)
   const lots = (await db.execute<Row>(sql`
     select s.item_id as "itemId", upper(regexp_replace(btrim(coalesce(s.grade, '')), '\s+', ' ', 'g')) as grade, coalesce(nullif(s.lot_no, ''), '—') as lot,
-      sum(s.qty_in - s.qty_out) as qty, sum(s.pcs_in - s.pcs_out) as pcs, min(s.date) filter (where s.qty_in > 0) as made
+      sum(s.qty_in - s.qty_out) as qty, sum(s.pcs_in - s.pcs_out) as pcs, min(s.date) filter (where s.qty_in > 0) as made,
+      max(nullif(btrim(s.brand), '')) as brand
     from stock_entries s where s.company_id in ${coList}
     group by 1, 2, 3 having sum(s.qty_in - s.qty_out) > 0.5`)).rows;
 
@@ -152,7 +161,7 @@ export async function stockByLot(db: Tx, mcId: number) {
     const res = mine.filter((h) => h.status !== 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
     const pend = mine.filter((h) => h.status === 'PENDING_APPROVAL').map((h) => ({ so: S(h.number), party: S(h.party), qty: r2(N(h.qty)) }));
     const total = r2(N(l.qty)), reserved = r2(res.reduce((s, x) => s + x.qty, 0)), pending = r2(pend.reduce((s, x) => s + x.qty, 0));
-    const lot: Lot = { no: S(l.lot), made: l.made ? S(l.made).slice(0, 10) : null, ageDays: age(l.made), total, boxes: Math.max(0, Math.round(N(l.pcs))), reserved, pending, free: r2(Math.max(0, total - reserved - pending)), res, pend };
+    const lot: Lot = { no: S(l.lot), brand: (l.brand as string) || null, made: l.made ? S(l.made).slice(0, 10) : null, ageDays: age(l.made), total, boxes: Math.max(0, Math.round(N(l.pcs))), reserved, pending, free: r2(Math.max(0, total - reserved - pending)), res, pend };
     lotsOf.set(k, [...(lotsOf.get(k) ?? []), lot]);
   }
   for (const v of lotsOf.values()) v.sort((a, b) => a.ageDays - b.ageDays || a.no.localeCompare(b.no));

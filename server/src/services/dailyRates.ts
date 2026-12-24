@@ -41,7 +41,7 @@ export async function getList(ctx: Ctx, q: { date?: string }) {
   const [cur, old, head, items, brands, grades] = await Promise.all([
     ratesOn(ctx.db, ctx.mcId, date),
     ratesOn(ctx.db, ctx.mcId, prev),
-    ctx.db.execute<Row>(sql`select l.note, l.published_at as "publishedAt", u.name as "publishedBy" from daily_rate_lists l left join users u on u.id = l.published_by_id
+    ctx.db.execute<Row>(sql`select l.note, l.published_at as "publishedAt", l.valid_till as "validTill", u.name as "publishedBy" from daily_rate_lists l left join users u on u.id = l.published_by_id
       where l.company_id = ${ctx.mcId} and l.date = ${date}`),
     ctx.db.execute<Row>(sql`select i.id, i.name, i.code, i.type, i.brand_id as "brandId", i.rate, g.name as "groupName"
       from items i left join item_groups g on g.id = i.group_id
@@ -76,7 +76,7 @@ export async function getList(ctx: Ctx, q: { date?: string }) {
   return {
     date, prevDate: prev, today: today(),
     status: h?.publishedAt ? 'PUBLISHED' : cur.length ? 'DRAFT' : 'EMPTY',
-    publishedAt: h?.publishedAt ?? null, publishedBy: h?.publishedBy ?? null, note: (h?.note as string) ?? null,
+    publishedAt: h?.publishedAt ?? null, publishedBy: h?.publishedBy ?? null, note: (h?.note as string) ?? null, validTill: h?.validTill ?? null,
     rated: rows.filter((r) => r.rate !== null).length, rows,
     items: items.rows.map((i) => ({ id: Number(i.id), name: i.name, groupName: i.groupName, brandId: N(i.brandId) })),
     brands: brands.rows.map((b) => ({ id: Number(b.id), name: b.name })),
@@ -142,17 +142,53 @@ export async function copy(ctx: Ctx, raw: unknown) {
   return { from, to: b.to, copied: r.rowCount ?? 0 };
 }
 
+/**
+ * Fill a date's list from the saudas: every yarn / grade (/ brand) booked in the last `days` days before that date gets
+ * the rate of its latest booked sauda (approved: open, part delivered or completed — not one waiting, whose rate may
+ * be an offer), so the office only changes what moved and publishes.
+ * Rates already on the date are kept unless `overwrite`; the minimum rate is kept, or the floor of the day before.
+ */
+export async function fromOrders(ctx: Ctx, raw: unknown) {
+  requireRole(ctx, MASTER_WRITE, 'change the daily rates');
+  const b = z.object({ date: DATE, days: z.coerce.number().int().min(1).max(365).default(30), overwrite: z.boolean().default(false) }).parse(raw);
+  const prev = await prevDate(ctx.db, ctx.mcId, b.date);
+  const r = await ctx.db.execute<Row>(sql`
+    with latest as (
+      select distinct on (l.item_id, coalesce(br.id, 0), upper(regexp_replace(btrim(coalesce(l.grade, '')), '\s+', ' ', 'g')))
+        l.item_id, br.id as brand_id, nullif(upper(regexp_replace(btrim(coalesce(l.grade, '')), '\s+', ' ', 'g')), '') as grade, l.rate, v.number, v.date
+      from voucher_lines l join vouchers v on v.id = l.voucher_id
+        join items i on i.id = l.item_id and i.company_id = ${ctx.mcId} and i.is_active
+        left join brands br on br.company_id = ${ctx.mcId} and upper(btrim(br.name)) = upper(btrim(l.brand))
+      where v.type = 'SALES_ORDER' and v.status in ('OPEN', 'PARTIAL', 'COMPLETED') and l.rate > 0
+        and v.company_id in (select id from companies where id = ${ctx.mcId} or master_company_id = ${ctx.mcId})
+        and v.date <= ${b.date} and v.date > ${b.date}::date - ${b.days}::int
+      order by l.item_id, coalesce(br.id, 0), upper(regexp_replace(btrim(coalesce(l.grade, '')), '\s+', ' ', 'g')), v.date desc, v.id desc)
+    insert into daily_rates (company_id, date, item_id, brand_id, grade, rate, min_rate, remark, updated_by_id, updated_at)
+    select ${ctx.mcId}, ${b.date}::date, x.item_id, x.brand_id, x.grade, x.rate,
+      (select p.min_rate from daily_rates p where p.company_id = ${ctx.mcId} and p.date = ${prev} and p.item_id = x.item_id
+         and coalesce(p.brand_id, 0) = coalesce(x.brand_id, 0) and coalesce(p.grade, '') = coalesce(x.grade, '') and p.min_rate <= x.rate),
+      'Sauda ' || x.number || ' of ' || to_char(x.date, 'DD-MM'), ${ctx.userId}, now()
+    from latest x
+    on conflict (company_id, date, item_id, coalesce(brand_id, 0), coalesce(grade, ''))
+    do ${b.overwrite ? sql`update set rate = excluded.rate, remark = excluded.remark, updated_by_id = excluded.updated_by_id, updated_at = now()` : sql`nothing`}`);
+  return { date: b.date, days: b.days, filled: r.rowCount ?? 0 };
+}
+
 /** publish a date's list: the apps show it from now on; returns how many rates went live */
 export async function publish(ctx: Ctx, raw: unknown) {
   requireRole(ctx, MASTER_WRITE, 'publish the daily rates');
-  const b = z.object({ date: DATE, note: z.string().trim().max(500).nullable().optional(), notify: z.boolean().optional() }).parse(raw);
+  const b = z.object({ date: DATE, note: z.string().trim().max(500).nullable().optional(), notify: z.boolean().optional(),
+    /** until when the list holds, on its own date: "18:00" (India time); null = until the next list */
+    validTill: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time as HH:MM').nullable().optional() }).parse(raw);
+  const till = b.validTill ? `${b.date}T${b.validTill}:00+05:30` : null;
   const n = Number((await ctx.db.execute<{ n: number }>(sql`select count(*)::int as n from daily_rates where company_id = ${ctx.mcId} and date = ${b.date}`)).rows[0].n);
   if (!n) throw unprocessable('There are no rates on ' + b.date + ' to publish');
-  await ctx.db.execute(sql`insert into daily_rate_lists (company_id, date, note, published_at, published_by_id) values (${ctx.mcId}, ${b.date}, ${b.note ?? null}, now(), ${ctx.userId})
-    on conflict (company_id, date) do update set published_at = now(), published_by_id = excluded.published_by_id, note = coalesce(excluded.note, daily_rate_lists.note)`);
+  await ctx.db.execute(sql`insert into daily_rate_lists (company_id, date, note, published_at, published_by_id, valid_till) values (${ctx.mcId}, ${b.date}, ${b.note ?? null}, now(), ${ctx.userId}, ${till}::timestamptz)
+    on conflict (company_id, date) do update set published_at = now(), published_by_id = excluded.published_by_id, note = coalesce(excluded.note, daily_rate_lists.note),
+      valid_till = ${b.validTill === undefined ? sql`daily_rate_lists.valid_till` : sql`excluded.valid_till`}`);
   // customers with the app hear that today's rates are out (only for today's list, and only if asked to)
   const sent = b.notify !== false && b.date === today() ? (await ratesPublished(ctx.db, ctx.mcId, n).catch(() => ({ sent: 0 }))).sent : 0;
-  return { date: b.date, rates: n, notified: sent };
+  return { date: b.date, rates: n, notified: sent, validTill: till };
 }
 
 /** take a published list back to draft (the apps go back to the list published before it) */
@@ -192,10 +228,10 @@ export async function dates(ctx: Ctx) {
 
 /** the latest published list on or before `on`, with each rate's change against the list before it */
 export async function published(db: Tx, mcId: number, on = today()) {
-  const d = (await db.execute<{ d: string | null; note: string | null; at: unknown }>(sql`
-    select l.date::text as d, l.note, l.published_at as at from daily_rate_lists l
+  const d = (await db.execute<{ d: string | null; note: string | null; at: unknown; till: unknown; open: boolean }>(sql`
+    select l.date::text as d, l.note, l.published_at as at, l.valid_till as till, (l.valid_till is null or l.valid_till > now()) as open from daily_rate_lists l
     where l.company_id = ${mcId} and l.published_at is not null and l.date <= ${on} order by l.date desc limit 1`)).rows[0];
-  if (!d?.d) return { date: null, note: null, publishedAt: null, rows: [] as PublishedRate[] };
+  if (!d?.d) return { date: null, note: null, publishedAt: null, validTill: null, open: false, rows: [] as PublishedRate[] };
   const prevPub = (await db.execute<{ d: string | null }>(sql`select max(date)::text as d from daily_rate_lists where company_id = ${mcId} and published_at is not null and date < ${d.d}`)).rows[0]?.d ?? null;
   const rows = (await db.execute<Row>(sql`
     select r.item_id as "itemId", i.name as "itemName", i.type as "itemType", g.name as "groupName", i.gst_rate as "gstRate",
@@ -207,7 +243,7 @@ export async function published(db: Tx, mcId: number, on = today()) {
     where r.company_id = ${mcId} and r.date = ${d.d} and i.is_active
     order by g.name nulls last, i.name, b.name nulls first, r.grade nulls first`)).rows;
   return {
-    date: d.d, note: d.note, publishedAt: d.at,
+    date: d.d, note: d.note, publishedAt: d.at, validTill: d.till ?? null, open: !!d.open,
     rows: rows.map((r) => {
       const rate = Number(r.rate), prev = N(r.prevRate);
       return { itemId: Number(r.itemId), itemName: String(r.itemName), itemType: (r.itemType as string) ?? null, groupName: (r.groupName as string) ?? null, gstRate: Number(r.gstRate),
@@ -223,16 +259,20 @@ export type PublishedRate = { itemId: number; itemName: string; itemType: string
  * brand + grade, then brand, then grade, then the item alone), else the old Item+Brand+Grade Wise Rate master, else
  * the item's own rate. `minRate` is the floor below which the sauda waits for approval (the rate itself when no floor).
  */
-export async function rateFor(db: Tx, mcId: number, p: { itemId: number; brandId?: number | null; grade?: string | null; on?: string }) {
+export async function rateFor(db: Tx, mcId: number, p: { itemId: number; brandId?: number | null; grade?: string | null; on?: string; current?: boolean }) {
   const on = p.on ?? today();
-  const grade = String(p.grade ?? '').trim().toUpperCase();
+  const grade = String(p.grade ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+  // current: only the list the apps show now (the latest published) — what a customer sees is what a sauda takes
+  const cur = p.current ? (await published(db, mcId, on)).date : null;
   const r = (await db.execute<Row>(sql`
     select r.rate, r.min_rate as "minRate", r.date::text as date from daily_rates r
     join daily_rate_lists l on l.company_id = r.company_id and l.date = r.date and l.published_at is not null
-    where r.company_id = ${mcId} and r.item_id = ${p.itemId} and r.date <= ${on}
-      and (r.brand_id is null or r.brand_id = ${p.brandId ?? 0}) and (r.grade is null or r.grade = ${grade})
+    where r.company_id = ${mcId} and r.item_id = ${p.itemId} and r.date <= ${on} ${p.current ? sql`and r.date = ${cur ?? '1900-01-01'}` : sql``}
+      and (r.brand_id is null or r.brand_id = ${p.brandId ?? 0})
+      and (r.grade is null or upper(regexp_replace(btrim(r.grade), '\s+', ' ', 'g')) = ${grade})
     order by r.date desc, (r.brand_id is not null) desc, (r.grade is not null) desc limit 1`)).rows[0];
   if (r) return { rate: Number(r.rate), minRate: N(r.minRate) ?? Number(r.rate), source: 'daily' as const, date: String(r.date) };
+  if (p.current) return { rate: 0, minRate: 0, source: 'none' as const, date: null };
   const m = (await db.execute<Row>(sql`
     select (extra->>'rate')::numeric as rate from master_values where company_id = ${mcId} and kind = 'ITEM_RATE'
       and (extra->>'itemId')::int = ${p.itemId} and coalesce((extra->>'brandId')::int, 0) in (0, ${p.brandId ?? 0})

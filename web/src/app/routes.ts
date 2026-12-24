@@ -83,7 +83,8 @@ export const ROUTES: Record<string, string> = {
   "GroupMaster": "/masters/groups",
   "MasterForm": "/masters/form",
   "YarnMaster": "/masters/yarn",
-  "TransporterMaster": "/masters/transporters"
+  "TransporterMaster": "/masters/transporters",
+  "DailyRates": "/masters/daily-rates"
 };
 
 export const PAGES: { path: string; Component: React.LazyExoticComponent<React.ComponentType> }[] = [
@@ -98,6 +99,7 @@ export const PAGES: { path: string; Component: React.LazyExoticComponent<React.C
   { path: ROUTES.DebitNoteEntry, Component: lazy(() => import('@/screens/DebitNoteEntry/DebitNoteEntry')) },
   { path: ROUTES.DebitNoteList, Component: lazy(() => import('@/screens/DebitNoteList/DebitNoteList')) },
   { path: ROUTES.DebitNoteView, Component: lazy(() => import('@/screens/DebitNoteView/DebitNoteView')) },
+  { path: ROUTES.DailyRates, Component: lazy(() => import('@/screens/DailyRates/DailyRates')) },
   { path: ROUTES.Dispatch, Component: lazy(() => import('@/screens/Dispatch/Dispatch')) },
   { path: ROUTES.DispatchScheduleEntry, Component: lazy(() => import('@/screens/DispatchScheduleEntry/DispatchScheduleEntry')) },
   { path: ROUTES.DispatchScheduleList, Component: lazy(() => import('@/screens/DispatchScheduleList/DispatchScheduleList')) },

@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { qs } from '@/lib/api';
-import { useCatalog, mainGrade } from '@/lib/catalog';
+import { useCatalog, mainGrade, denierParams } from '@/lib/catalog';
 import { initials, rupees, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -27,7 +27,7 @@ export default function HomeScreen() {
   const grade = mainGrade(cat.data);
   const rates = grade ? (cat.data?.companies ?? []).flatMap((co) => {
     const d = co.deniers.find((x) => x.grades[grade]);
-    return d ? [{ co: co.name, d: d.name, itemId: d.itemId, rate: d.grades[grade].rate, change: d.grades[grade].change }] : [];
+    return d ? [{ co: co.name, d: d.name, itemId: d.itemId, brandId: d.brandId, rate: d.grades[grade].rate, change: d.grades[grade].change }] : [];
   }).slice(0, 3) : [];
   const total = o ? o.aging.reduce((a, b) => a + b, 0) : 0;
   const many = (customer?.accounts.length ?? 0) > 1;
@@ -95,7 +95,7 @@ export default function HomeScreen() {
       <View style={{ gap: 4 }}>
         <Hh title={`Today's ${grade ?? ''} rates`} sub="₹/kg + GST" link="All grades" onLink={() => router.navigate('/customer/rates')} />
         {cat.loading && !cat.data ? <Loading /> : rates.length ? rates.map((r, i) => (
-          <Pressable key={r.itemId} onPress={() => router.push({ pathname: '/customer/denier', params: { itemId: String(r.itemId), grade } })}
+          <Pressable key={`${r.itemId}:${r.brandId ?? 0}`} onPress={() => router.push({ pathname: '/customer/denier', params: denierParams(r, grade) })}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: i === rates.length - 1 ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
             <Lg text={initials(r.co)} />
             <View style={{ flex: 1, minWidth: 0 }}>

@@ -5,6 +5,7 @@ import { Modal, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, get, post, qs } from '@/lib/api';
 import { amt2, initials, rupees } from '@/lib/format';
+import { loadCatalog } from '@/lib/catalog';
 import { rateUsed, sauda, useSauda } from '@/lib/sauda';
 import { useSession } from '@/lib/session';
 import { useTheme, weight } from '@/theme';
@@ -47,14 +48,25 @@ export default function Confirm() {
   const [attempt, setAttempt] = useState(0);
 
   const body = (extra: Record<string, unknown> = {}) => d && ({
-    accountId: account?.id, lines: [{ itemId: d.itemId, grade: d.grade, lotNo: d.lot, qty: d.qty, rate: d.offer }],
+    // the list rate the customer is looking at: if the office has published another since, nothing is booked
+    accountId: account?.id, lines: [{ itemId: d.itemId, brandId: d.brandId, grade: d.grade, lotNo: d.lot, qty: d.qty, rate: d.offer, seenRate: d.listRate }],
     remark: d.note.trim() || null, shipToId: d.shipToId, ...extra
   });
-  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}` : '';
+  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}|${d.listRate}` : '';
+  // the office published new rates while this was open: take the new rate, say what changed, price again
+  const [changed, setChanged] = useState<string | null>(null);
+  const rateChanged = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.code !== 'RATE_CHANGED') return false;
+    const ch = (e.details as { changed?: { itemId: number; now: number }[] } | undefined)?.changed?.find((x) => x.itemId === d?.itemId);
+    if (ch) sauda.patch({ listRate: ch.now });
+    setChanged(e.message);
+    void loadCatalog(true);
+    return true;
+  };
   useEffect(() => {
     if (!d) return;
     let alive = true;
-    post<Quote>('/portal/quote', body()).then((q) => { if (alive) { setQuote(q); setQErr(null); } }, (e) => { if (alive) setQErr(e instanceof ApiError ? e : new ApiError(0, String(e))); });
+    post<Quote>('/portal/quote', body()).then((q) => { if (alive) { setQuote(q); setQErr(null); } }, (e) => { if (alive && !rateChanged(e)) setQErr(e instanceof ApiError ? e : new ApiError(0, String(e))); });
     return () => { alive = false; };
   }, [key, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -75,6 +87,7 @@ export default function Confirm() {
       router.push({ pathname: '/customer/sent', params: { id: String(r.id), number: r.number, status: r.status, total: String(r.total) } });
     } catch (e) {
       const m = e instanceof ApiError ? e.message : 'Could not send the sauda. Please try again.';
+      if (rateChanged(e)) return;
       if (m.startsWith('DUPLICATE:')) setDup(m.slice(10)); else setError(m);
     } finally { setBusy(false); }
   };
@@ -89,6 +102,7 @@ export default function Confirm() {
       }
       footer={
         <>
+          {changed ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><Notice tone="orange" icon="alert" text={`${changed}. The total below is at the new rate — send again to book.`} /></View> : null}
           {error ? <View style={{ paddingHorizontal: 16, paddingTop: 8 }}><Notice tone="red" icon="alert" text={error} /></View> : null}
           <Bar>
             <View style={{ flex: 1 }}>

@@ -407,7 +407,9 @@ const OrderIn = z.object({
     lotNo: z.string().trim().max(40).nullable().optional(),
     qty: z.coerce.number().positive('Enter the quantity').max(1_000_000),
     /** the customer's offer; empty = the listed rate */
-    rate: z.coerce.number().positive().max(100000).nullable().optional()
+    rate: z.coerce.number().positive().max(100000).nullable().optional(),
+    /** the list rate the customer was shown: if the office has published another since, the sauda is not sent */
+    seenRate: z.coerce.number().positive().max(100000).nullable().optional()
   })).min(1, 'Add at least one item').max(20),
   remark: z.string().trim().max(200).nullable().optional(),
   /** ship to one of the party's delivery parties; empty = the party's own address */
@@ -443,17 +445,24 @@ export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
   const interState = !!(st?.co && st?.party && S(st.co) !== S(st.party));
   const brandNames = new Map((await db.execute<Row>(sql`select id, name from brands where company_id = ${acc.mcId}`)).rows.map((r) => [Number(r.id), S(r.name)]));
   const lines = [];
+  // a list past its "valid till" takes no saudas until the office publishes the next
+  const list = await rates.published(db, acc.mcId);
+  if (list.date && !list.open) throw new AppError(422, 'RATES_CLOSED', 'Today’s rates are being updated. Please book after the new rates are out');
+  const changed: { itemId: number; item: string; grade: string | null; was: number; now: number }[] = [];
   for (const l of b.lines) {
     const it = its.find((x) => Number(x.id) === l.itemId);
     if (!it || Number(it.cid) !== acc.mcId) throw badRequest('Unknown item');
-    const lr = await rates.rateFor(db, acc.mcId, { itemId: l.itemId, brandId: l.brandId ?? null, grade: l.grade ?? null });
+    const lr = await rates.rateFor(db, acc.mcId, { itemId: l.itemId, brandId: l.brandId ?? null, grade: l.grade ?? null, current: true });
     if (!lr.rate) throw unprocessable(`${S(it.name)} has no rate today. Please call us for a rate`);
+    if (l.seenRate && Math.abs(l.seenRate - lr.rate) > 0.004) changed.push({ itemId: l.itemId, item: S(it.name), grade: l.grade?.toUpperCase() || null, was: l.seenRate, now: lr.rate });
     const rate = l.rate ?? lr.rate;
     const taxable = r2(rate * l.qty);
     const gst = r2((taxable * N(it.gstRate)) / 100);
     lines.push({ itemId: l.itemId, itemName: S(it.name), company: (it.company as string) || null, lustre: (it.lustre as string) || null, brandId: l.brandId ?? null, brandName: l.brandId ? brandNames.get(l.brandId) ?? null : null, grade: l.grade?.toUpperCase() || null,
       lotNo: l.lotNo || null, qty: l.qty, listRate: lr.rate, rate, offer: rate < lr.rate, belowFloor: rate < lr.minRate, gstRate: N(it.gstRate), taxable, gst, amount: r2(taxable + gst) });
   }
+  // the office published new rates since the customer saw these: nothing is booked at a rate they did not see
+  if (changed.length) throw new AppError(409, 'RATE_CHANGED', 'Rates changed: ' + changed.map((c) => `${c.item}${c.grade ? ' ' + c.grade : ''} was ₹ ${c.was.toFixed(2)}, now ₹ ${c.now.toFixed(2)}`).join('; ') + '. Please check the new total', { changed });
   const total = r2(lines.reduce((s, l) => s + l.amount, 0));
   const os = await outstanding(db, acc);
   const reasons: string[] = [];

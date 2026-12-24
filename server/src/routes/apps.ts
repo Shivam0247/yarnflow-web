@@ -187,6 +187,7 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/daily-rates/history', read((ctx, req) => dailyRates.history(ctx, q(req))));
   app.put('/api/daily-rates', write((ctx, req) => dailyRates.save(ctx, req.body)));
   app.post('/api/daily-rates/copy', write((ctx, req) => dailyRates.copy(ctx, req.body)));
+  app.post('/api/daily-rates/from-orders', write((ctx, req) => dailyRates.fromOrders(ctx, req.body)));
   app.post('/api/daily-rates/publish', write((ctx, req) => dailyRates.publish(ctx, req.body)));
   app.post('/api/daily-rates/unpublish', write((ctx, req) => dailyRates.unpublish(ctx, req.body)));
 

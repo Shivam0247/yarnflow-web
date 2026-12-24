@@ -83,6 +83,12 @@ async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
       if (lr && listRate === null) listRate = lr;
       if (lr && N(l.rate) < lr - 0.001 && (offer === null || N(l.rate) < offer)) { offer = N(l.rate); listRate = lr; }
     }
+    // a sauda still waiting: today's list rate of its yarn, so sales sees when rates moved after it was sent
+    let todayRate: number | null = null;
+    if (r.status === 'PENDING_APPROVAL' && first?.itemId) {
+      const t = await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(first.itemId), brandId: first.brandId ? Number(first.brandId) : null, grade: (first.grade as string) ?? null, current: true });
+      todayRate = t.rate || null;
+    }
     const p = pos.get(Number(r.partyId));
     const net = p?.net ?? 0, limit = N(r.creditLimit);
     // a waiting order counts against the limit; a decided one already is in the books (or never will be)
@@ -94,6 +100,8 @@ async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
       detail: first ? [first.grade, first.lot, kgs(N(r.qty))].filter(Boolean).join(' · ') : kgs(N(r.qty)),
       grade: (first?.grade as string) || null, lot: (first?.lot as string) || null, rate: first ? N(first.rate) : 0,
       offer, listRate, counterRate: r.counterRate ? N(r.counterRate) : null,
+      // the list rate the customer booked against, and today's: moved = today − booked list (null when not moved)
+      todayRate, rateMoved: todayRate !== null && listRate !== null && Math.abs(todayRate - listRate) > 0.004 ? r2(todayRate - listRate) : null,
       creditLimit: limit, overLimit: limit > 0 && after > limit + 0.5, overBy: limit > 0 ? r2(Math.max(0, after - limit)) : 0, limitLeft: limit > 0 ? r2(limit - after) : null,
       overdue: p?.overdue ?? 0, overdueDays: p?.overdueDays ?? 0, overdueBucket: p && p.overdue > 0 ? bucketOf(p.overdueDays) : null
     });

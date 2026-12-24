@@ -38,6 +38,29 @@ describe('Daily Rate List', () => {
   });
 });
 
+describe('Rates from saudas, rate changes, valid till', () => {
+  it('fills a list from the latest booked sauda of each yarn and grade', async () => {
+    const o = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item2.id, grade: 'a ', qty: 100, rate: 131.5 }] }));
+    expect(o.status === 'OPEN' || o.status === 'PENDING_APPROVAL').toBe(true);
+    if (o.status !== 'OPEN') await w.db.execute(sql`update vouchers set status = 'OPEN' where id = ${o.id}`);
+    const next = new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10);
+    const f = await w.api.ok(w.api.post('/daily-rates/from-orders', { date: next, days: 30 }));
+    expect(f.filled).toBeGreaterThan(0);
+    const l = await w.api.ok(w.api.get('/daily-rates?date=' + next));
+    const r = l.rows.find((x: any) => x.itemId === w.item2.id && x.grade === 'A');
+    expect(r.rate).toBe(131.5);
+    expect(r.remark).toContain(o.number);
+    // kept on a second fill; replaced only when asked
+    await w.api.ok(w.api.put('/daily-rates', { date: next, rows: [{ itemId: w.item2.id, grade: 'A', rate: 133 }] }));
+    await w.api.ok(w.api.post('/daily-rates/from-orders', { date: next, days: 30 }));
+    expect((await w.api.ok(w.api.get('/daily-rates?date=' + next))).rows.find((x: any) => x.itemId === w.item2.id && x.grade === 'A').rate).toBe(133);
+    await w.api.ok(w.api.post('/daily-rates/from-orders', { date: next, days: 30, overwrite: true }));
+    expect((await w.api.ok(w.api.get('/daily-rates?date=' + next))).rows.find((x: any) => x.itemId === w.item2.id && x.grade === 'A').rate).toBe(131.5);
+    await w.db.execute(sql`delete from daily_rates where date = ${next}`);
+    await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${o.id}`);
+  });
+});
+
 describe('Customer app sign-in', () => {
   it('refuses a mobile that is not on any party', async () => {
     expect((await w.api.req('POST', '/portal/otp', { mobile: '9000000001' }, { authorization: '' })).status).toBe(404);
@@ -110,6 +133,39 @@ describe('Customer app ordering', () => {
     const c = await cust.ok(cust.post(`/portal/orders/${again.id}/cancel`, { accountId: w.customer.id, reason: 'placed twice' }));
     expect(c.status).toBe('CANCELLED');
     expect((await cust.post(`/portal/orders/${again.id}/cancel`, { accountId: w.customer.id })).status).toBe(409);
+  });
+  it('lists a yarn under the brand of its rate line, and books it at that brand\'s rate', async () => {
+    const br = await w.api.ok(w.api.post('/masters/brands', { name: 'Garden ' + String(Date.now()).slice(-5) }));
+    await w.api.ok(w.api.put('/daily-rates', { date: today, rows: [{ itemId: w.item.id, brandId: br.id, grade: 'A+', rate: 161.25 }] }));
+    await w.api.ok(w.api.post('/daily-rates/publish', { date: today, notify: false }));
+    const cat = await cust.ok(cust.get('/portal/catalog?accountId=' + w.customer.id));
+    const co = cat.companies.find((c: any) => c.name === br.name);
+    expect(co.deniers[0]).toMatchObject({ itemId: w.item.id, brandId: br.id });
+    expect(co.deniers[0].grades['A+'].rate).toBe(161.25);
+    // the same yarn without that brand keeps its own rate
+    expect(cat.companies.some((c: any) => c.name !== br.name && c.deniers.some((d: any) => d.itemId === w.item.id && d.brandId !== br.id))).toBe(true);
+    const q = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ itemId: w.item.id, brandId: br.id, grade: 'A+', qty: 100, seenRate: 161.25 }] }));
+    expect(q.lines[0]).toMatchObject({ rate: 161.25, brandName: br.name });
+    await w.api.ok(w.api.put('/daily-rates', { date: today, rows: [{ itemId: w.item.id, brandId: br.id, grade: 'A+', rate: null }] }));
+  });
+  it('refuses a sauda at a rate the customer did not see, and takes none after the list closes', async () => {
+    const line = { itemId: w.item.id, qty: 500 };
+    // the app shows ₹ 150; the customer saw ₹ 148 (an older list): nothing is booked, the new rate is told
+    const ch = await cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ ...line, seenRate: 148 }] });
+    expect(ch.status).toBe(409);
+    expect(ch.body.error.code).toBe('RATE_CHANGED');
+    expect(ch.body.error.details.changed[0]).toMatchObject({ itemId: w.item.id, was: 148, now: 150 });
+    expect((await cust.post('/portal/orders', { accountId: w.customer.id, lines: [{ ...line, seenRate: 148 }] })).status).toBe(409);
+    expect((await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ ...line, seenRate: 150 }] }))).lines[0].rate).toBe(150);
+    // the list said "valid till" a time already past: no saudas until the next is published
+    await w.api.ok(w.api.post('/daily-rates/publish', { date: today, validTill: '00:00', notify: false }));
+    const cat = await cust.ok(cust.get('/portal/rates?accountId=' + w.customer.id));
+    expect(cat.open).toBe(false);
+    const cl = await cust.post('/portal/quote', { accountId: w.customer.id, lines: [line] });
+    expect(cl.status).toBe(422);
+    expect(cl.body.error.code).toBe('RATES_CLOSED');
+    await w.api.ok(w.api.post('/daily-rates/publish', { date: today, validTill: null, notify: false }));
+    expect((await cust.ok(cust.get('/portal/rates?accountId=' + w.customer.id))).open).toBe(true);
   });
   it('shows in the Sales app with its tags; approving it tells the customer', async () => {
     const qu = await w.api.ok(w.api.get('/sales-app/queue'));

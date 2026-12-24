@@ -14,6 +14,8 @@ import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 export type OrderCard = {
   id: number; number: string; date: string; status: string; createdAt: string; partyId: number; partyName: string; amount: number; qty: number;
   item: string; detail: string; grade: string | null; lot: string | null; rate: number; offer: number | null; listRate: number | null; counterRate: number | null;
+  /** today's list rate of a waiting sauda, and how far it moved from the rate it was sent at */
+  todayRate?: number | null; rateMoved?: number | null;
   creditLimit: number; overLimit: boolean; overBy: number; limitLeft: number | null; overdue: number; overdueDays: number; overdueBucket: string | null;
   decision?: { action: string; reason: string | null; at: string; by: string | null } | null;
 };

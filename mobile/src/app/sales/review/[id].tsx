@@ -60,7 +60,9 @@ export default function ReviewScreen() {
   }
   const list = o.listRate ?? o.rate;
   const m: Mode = mode ?? (o.offer !== null ? 'accept' : 'list');
-  const cRate = parseFloat(counter || (o.offer !== null && o.listRate ? ((o.offer + o.listRate) / 2).toFixed(2) : list.toFixed(2)));
+  // rates moved since it was sent: today's rate is the counter on offer
+  const moved = o.rateMoved ?? null;
+  const cRate = parseFloat(counter || (moved !== null && o.todayRate ? o.todayRate.toFixed(2) : o.offer !== null && o.listRate ? ((o.offer + o.listRate) / 2).toFixed(2) : list.toFixed(2)));
   const rate = m === 'accept' ? o.rate : m === 'list' ? list : cRate;
   const taxable = o.qty * (rate || 0);
   const value = taxable * (1 + o.gstRate / 100);
@@ -159,6 +161,9 @@ export default function ReviewScreen() {
 
       <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 10 }}>
         <Txt size={12} w={600} color="t3">RATE · LIST ₹ {list.toFixed(2)} / KG</Txt>
+        {moved !== null && o.todayRate ? (
+          <Notice tone="orange" icon="info" text={`Rates changed after this sauda was sent: booked at ₹ ${list.toFixed(2)}, today ₹ ${o.todayRate.toFixed(2)} (${moved > 0 ? '+' : '−'}₹ ${Math.abs(moved).toFixed(2)}). Approve keeps ₹ ${list.toFixed(2)}; a counter offer sends today's rate for the customer to accept.`} />
+        ) : null}
         {o.offer !== null ? <Opt on={m === 'accept'} title="Accept offer" sub={`Customer asked ₹ ${(list - o.offer).toFixed(2)} less`} value={`₹ ${o.offer.toFixed(2)}`} onPress={() => setMode('accept')} /> : null}
         <Opt on={m === 'counter'} title="Counter offer" sub="Customer must accept again" value={`₹ ${(cRate || 0).toFixed(2)}`} onPress={() => { setMode('counter'); if (!counter) setCounter(cRate.toFixed(2)); }} />
         {m === 'counter' ? (
