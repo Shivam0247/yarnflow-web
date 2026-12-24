@@ -3,6 +3,7 @@
  * timeouts and turning the server's errors into plain sentences.
  */
 import { API_URL } from './config';
+import { markOnline } from './offline';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public details?: unknown) { super(message); }
@@ -43,10 +44,12 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path
     });
   } catch (e) {
     if (opts.signal?.aborted) throw e;
+    markOnline(false);
     throw new ApiError(0, ctl.signal.aborted ? 'The server is taking too long. Please try again.' : 'No internet connection. Please check your network and try again.');
   } finally {
     clearTimeout(timer);
   }
+  markOnline(true);
   const text = await res.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }

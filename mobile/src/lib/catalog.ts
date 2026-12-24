@@ -1,10 +1,12 @@
 /**
  * The yarn catalogue (company → denier → grade → rate, lots), fetched once and shared by Home, Yarn rates and the
- * denier screen; refreshed when it is more than a minute old.
+ * denier screen; refreshed when it is more than a minute old. The last one is kept on the phone (lib/offline): shown at
+ * once on opening, and with no connection (a sauda still needs the server, which checks the rate is today's).
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { ApiError, get } from './api';
 import { VARIANT } from './config';
+import { readCache, writeCache } from './offline';
 
 export type Hold = { so: string; party: string; qty: number };
 export type Lot = { no: string; made: string | null; ageDays: number; total: number; boxes: number; reserved: number; pending: number; free: number; res: Hold[]; pend: Hold[] };
@@ -27,11 +29,18 @@ export async function loadCatalog(force = false) {
   if (state.loading || (!force && state.data && Date.now() - state.at < 60_000)) return;
   const mine = gen;
   set({ loading: true });
+  const path = VARIANT === 'sales' ? '/sales-app/catalog' : '/portal/catalog' + accountQs();
+  // the one kept from last time, at once, while the fresh one loads
+  if (!state.data) void readCache<Catalog>(path).then((c) => { if (c && mine === gen && !state.data) set({ data: c.data }); });
   try {
-    const data = await get<Catalog>(VARIANT === 'sales' ? '/sales-app/catalog' : '/portal/catalog' + accountQs());
+    const data = await get<Catalog>(path);
     if (mine === gen) set({ data, error: null, at: Date.now(), loading: false });
+    void writeCache(path, data);
   } catch (e) {
-    if (mine === gen) set({ error: e instanceof ApiError ? e : new ApiError(0, String(e)), loading: false });
+    if (mine === gen) {
+      const kept = state.data ?? (await readCache<Catalog>(path))?.data ?? null;
+      set({ data: kept, error: e instanceof ApiError ? e : new ApiError(0, String(e)), loading: false });
+    }
   } finally {
     // the firm changed while this was out: fetch the new firm's for the screens showing it
     if (mine !== gen) {

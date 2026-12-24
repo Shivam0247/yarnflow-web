@@ -4,9 +4,12 @@ import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState, Platform, Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { get } from '@/lib/api';
+import { AppLock } from '@/lib/appLock';
+import { netState, subscribeNet } from '@/lib/offline';
 import { VARIANT } from '@/lib/config';
 import { quickApprove, routeOf } from '@/lib/push';
 import { installErrorReporting, reportError, setScreen } from '@/lib/report';
@@ -60,8 +63,33 @@ function UpdateBar() {
   );
 }
 
+/** no connection: says so, and from when the figures on screen are; checks every 15 seconds until it is back */
+function OfflineBar() {
+  const { c } = useTheme();
+  const net = useSyncExternalStore(subscribeNet, netKey, netKey);
+  const { online, staleSince } = netState();
+  useEffect(() => {
+    if (online) return;
+    const t = setInterval(() => { get('/ping').catch(() => null); }, 15_000);
+    return () => clearInterval(t);
+  }, [online]);
+  if (online || !net) return null;
+  const at = staleSince ? new Date(staleSince) : null;
+  const when = at ? at.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : null;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 148, alignItems: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="No connection. Try again" onPress={() => { get('/ping').catch(() => null); }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, backgroundColor: c.ib }}>
+        <Txt size={13} w={500} style={{ color: c.it }}>No connection{when ? ` · figures from ${when}` : ''}</Txt>
+        <Txt size={13} w={600} style={{ color: c.it, opacity: 0.7 }}>Retry</Txt>
+      </Pressable>
+    </View>
+  );
+}
+const netKey = () => { const n = netState(); return `${n.online ? 1 : 0}:${n.staleSince ?? ''}`; };
+
 function Root() {
-  const { ready, customer, selectAccount } = useSession();
+  const { ready, customer, sales, selectAccount } = useSession();
   const { c, dark } = useTheme();
   const [fonts] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const path = usePathname();
@@ -104,6 +132,8 @@ function Root() {
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'slide_from_right' }} />
       <UpdateBar />
+      {customer || sales ? <OfflineBar /> : null}
+      <AppLock active={!!(customer || sales)} />
     </>
   );
 }

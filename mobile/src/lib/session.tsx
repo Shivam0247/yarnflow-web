@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { ApiError, get, setAuth, setOnUnauthorized } from './api';
 import { VARIANT } from './config';
 import { registerForPush, unregisterPush } from './push';
+import { clearCache, setCacheScope } from './offline';
 import { getJson, setJson } from './storage';
 import type { Company, PortalAccount, StaffUser } from './types';
 import { todayIso } from './format';
@@ -50,12 +51,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setCustomer(c);
     setSales(s);
     setAuth(c ? { token: c.token } : s ? { token: s.token, companyId: s.companyId, fyId: s.fyId } : { token: null });
+    // the answers kept on the phone for a weak network are this user's (and company's) own
+    setCacheScope(c ? `c:${c.mobile}` : s?.companyId ? `s:${s.user.id}:${s.companyId}:${s.fyId ?? 0}` : '');
   }, []);
 
   const signOut = useCallback(async (reason?: string) => {
     setSignedOutReason(reason ?? null);
     await unregisterPush();
     apply(null, null);
+    clearCache();
     await setJson(KEY, null);
   }, [apply]);
 
@@ -67,6 +71,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (saved?.token) {
         if (VARIANT === 'customer' && saved.mobile) {
           apply(saved, null);
+          setReady(true);
           try {
             const me = await get<{ mobile: string; accounts: PortalAccount[] }>('/portal/me');
             const accountId = me.accounts.some((a) => a.id === saved.accountId) ? saved.accountId : me.accounts[0]?.id;
@@ -79,6 +84,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           }
         } else if (VARIANT === 'sales' && saved.user) {
           apply(null, saved);
+          setReady(true);
           try {
             const user = await get<StaffUser>('/auth/me');
             const companyId = user.companies.some((c) => c.id === saved.companyId) ? saved.companyId : null;

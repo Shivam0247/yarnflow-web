@@ -50,6 +50,8 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   });
   app.post('/api/portal/kyc', async (req) => portal.kyc(db, req.body));
   app.post('/api/portal/kyc/:id/files', { bodyLimit: 9 * 1024 * 1024 }, async (req) => portal.kycFile(db, idOf(req), req.body));
+  // the apps check the connection is back (no sign-in, no data)
+  app.get('/api/ping', async () => ({ ok: true }));
   app.get('/api/portal/brokers', async (req) => portal.kycBrokers(db, req.query));
   app.post('/api/portal/gstin', async (req) => portal.gstinForKyc(db, req.body, req.ip));
   app.post('/api/portal/lookup', async (req) => portal.lookupFirm(db, req.body, req.ip));

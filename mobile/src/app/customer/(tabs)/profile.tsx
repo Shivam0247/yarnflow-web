@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { ApiError, put, qs } from '@/lib/api';
+import { useLockSetting } from '@/lib/appLock';
 import { mobile, rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -41,6 +42,7 @@ export default function ProfileTab() {
   const { account, customer, signOut } = useSession();
   const { data: p, error, loading, reload } = useApi<Profile>(account ? `/portal/profile${qs({ accountId: account.id })}` : null);
   const [alerts, setAlerts] = useState<boolean | null>(null);
+  const lock = useLockSetting();
   const [sheet, setSheet] = useState<'lang' | 'help' | 'out' | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const on = alerts ?? p?.prefs.alerts ?? true;
@@ -94,6 +96,7 @@ export default function ProfileTab() {
           ) : null}
 
           {msg ? <Notice tone="red" icon="alert" text={msg} /> : null}
+          {lock.msg ? <Notice tone="orange" icon="lock" text={lock.msg} /> : null}
 
           <SecH t="ACCOUNT" />
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12 }}>
@@ -105,6 +108,7 @@ export default function ProfileTab() {
           <SecH t="SETTINGS" />
           <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12 }}>
             <Li icon="bell" label="WhatsApp & SMS alerts" onPress={() => void toggleAlerts()} value={on ? 'On' : 'Off'} />
+            {lock.shown ? <Li icon="lock" label="App lock" value={lock.on ? 'On' : 'Off'} onPress={() => void lock.toggle()} /> : null}
             <Li icon="language" label="Language" value={p.prefs.language || 'English'} onPress={() => setSheet('lang')} />
             <Li icon="help" label="Help & support" onPress={() => setSheet('help')} />
             {(customer?.accounts.length ?? 0) > 1 ? <Li icon="building" label="Switch firm" value={String(customer!.accounts.length)} onPress={() => router.push('/customer/firm')} /> : null}
