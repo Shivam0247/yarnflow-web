@@ -28,8 +28,11 @@ export type Company = { name: string; brandId: number | null; deniers: Denier[] 
 /** the grade order of the Grade master (A+, A1, A2 … as kept in the ERP) */
 async function gradeOrder(db: Tx, mcId: number) {
   const r = await db.execute<{ name: string }>(sql`select name from master_values where company_id = ${mcId} and kind = 'GRADE' and is_active order by id`);
-  return r.rows.map((x) => S(x.name).toUpperCase());
+  // the old grade master holds the same grade more than once (spaces, case): each grade once, in master order
+  return [...new Set(r.rows.map((x) => gradeKey(x.name)).filter(Boolean))];
 }
+/** a grade as the apps compare it: capitals, single spaces */
+export const gradeKey = (g: unknown) => S(g).trim().replace(/\s+/g, ' ').toUpperCase();
 
 /** every company / denier / grade with today's rate and its lots */
 export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
@@ -51,7 +54,7 @@ export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
     if (r.brandId && Number(it.brandId) !== r.brandId) continue;
     const v = { rate: r.rate, minRate: r.minRate || null, change: r.change };
     if (r.grade) {
-      const k = `${r.itemId}|${r.grade.toUpperCase()}`;
+      const k = `${r.itemId}|${gradeKey(r.grade)}`;
       if (!rateOf.has(k) || r.brandId) rateOf.set(k, v);
     } else if (!anyGrade.has(r.itemId) || r.brandId) anyGrade.set(r.itemId, v);
   }
@@ -111,7 +114,7 @@ export async function stockByLot(db: Tx, mcId: number) {
 
   // stock by lot (all companies of the group)
   const lots = (await db.execute<Row>(sql`
-    select s.item_id as "itemId", upper(coalesce(nullif(s.grade, ''), '')) as grade, coalesce(nullif(s.lot_no, ''), '—') as lot,
+    select s.item_id as "itemId", upper(regexp_replace(btrim(coalesce(s.grade, '')), '\s+', ' ', 'g')) as grade, coalesce(nullif(s.lot_no, ''), '—') as lot,
       sum(s.qty_in - s.qty_out) as qty, sum(s.pcs_in - s.pcs_out) as pcs, min(s.date) filter (where s.qty_in > 0) as made
     from stock_entries s where s.company_id in ${coList}
     group by 1, 2, 3 having sum(s.qty_in - s.qty_out) > 0.5`)).rows;
@@ -127,7 +130,7 @@ export async function stockByLot(db: Tx, mcId: number) {
           where c.source_line_id = d.id and cv.type = 'SALE_BILL' and cv.status <> 'CANCELLED'), 0), 0) as open
       from voucher_lines d join vouchers dv on dv.id = d.voucher_id
       where dv.company_id in ${coList} and dv.type = 'DISPATCH_SCHEDULE' and dv.status in ('OPEN','PARTIAL') and coalesce(d.line_status, '') <> 'CLOSED')
-    select l.item_id as "itemId", upper(coalesce(l.grade, '')) as grade, coalesce(nullif(l.lot_no, ''), '') as lot, v.id as "voucherId", v.type, v.status, v.number, a.name as party,
+    select l.item_id as "itemId", upper(regexp_replace(btrim(coalesce(l.grade, '')), '\s+', ' ', 'g')) as grade, coalesce(nullif(l.lot_no, ''), '') as lot, v.id as "voucherId", v.type, v.status, v.number, a.name as party,
       case when v.type = 'DISPATCH_SCHEDULE' then (select open from sched where sched.id = l.id)
       else greatest(l.qty
         - coalesce((select sum(c.qty) from voucher_lines c join vouchers cv on cv.id = c.voucher_id

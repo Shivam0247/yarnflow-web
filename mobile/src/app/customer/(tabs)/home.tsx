@@ -2,7 +2,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { qs } from '@/lib/api';
-import { useCatalog } from '@/lib/catalog';
+import { useCatalog, mainGrade } from '@/lib/catalog';
 import { initials, rupees, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -23,8 +23,8 @@ export default function HomeScreen() {
   const cat = useCatalog();
   const o = home.data?.outstanding;
 
-  // Today's A+ rates: A+ when sold (else the first grade), one denier from each company
-  const grade = cat.data?.grades.includes('A+') ? 'A+' : cat.data?.grades[0];
+  // Today's rates in the main grade (A+ when sold), one denier from each company
+  const grade = mainGrade(cat.data);
   const rates = grade ? (cat.data?.companies ?? []).flatMap((co) => {
     const d = co.deniers.find((x) => x.grades[grade]);
     return d ? [{ co: co.name, d: d.name, itemId: d.itemId, rate: d.grades[grade].rate, change: d.grades[grade].change }] : [];

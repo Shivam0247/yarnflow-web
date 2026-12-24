@@ -22,6 +22,11 @@ UPDATE public.voucher_lines SET qty = weight WHERE weight IS NOT NULL AND weight
 UPDATE public.vouchers SET extra = coalesce(extra, '{}'::jsonb) || jsonb_build_object('_oldQty', total_qty), total_qty = total_weight
 WHERE total_weight IS NOT NULL AND total_weight <> 0 AND total_qty IS DISTINCT FROM total_weight AND total_qty <> 0 AND NOT coalesce(extra ? '_oldQty', false);
 UPDATE public.vouchers SET total_qty = total_weight WHERE total_weight IS NOT NULL AND total_weight <> 0 AND total_qty = 0;
+-- orders (and a few purchase bills) of the old software kept no total quantity / boxes in the header: as a document made
+-- here, the header is the sum of its lines
+UPDATE public.vouchers v SET total_qty = t.q, total_pcs = CASE WHEN coalesce(v.total_pcs, 0) = 0 THEN t.p ELSE v.total_pcs END
+FROM (SELECT voucher_id, sum(qty) q, sum(coalesce(pcs, 0)) p FROM public.voucher_lines GROUP BY voucher_id) t
+WHERE t.voucher_id = v.id AND v.type IN ('SALES_ORDER', 'PURCHASE_ORDER', 'PURCHASE_BILL') AND coalesce(v.total_qty, 0) = 0 AND t.q <> 0;
 SELECT mig.note('tidy: quantities');
 
 -- 3. bills the old software copied into UMIYA24 (linked copies) are outstanding in the UMIYA24 books too

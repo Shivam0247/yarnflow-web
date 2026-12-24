@@ -97,9 +97,12 @@ export async function track(db: Tx, acc: PortalAccount, id: number) {
   const appr = (await db.execute<Row>(sql`select action, at from approval_logs where voucher_id = ${id} order by id`)).rows;
   const approvedAt = appr.find((a) => a.action === 'APPROVED')?.at ?? null;
   const now = Date.now();
+  // a sauda completed / closed is delivered: its bills were (the old software's carry no delivered mark), and what it
+  // was closed short by is no longer coming
+  const closed = s.status === 'COMPLETED' || s.status === 'CLOSED';
   const dispatches = bills.map((b, i) => {
     const valid = b.ewbValidTill ? Date.parse(S(b.ewbValidTill)) : 0;
-    const status = b.deliveredAt ? { label: 'Delivered', tone: 'green' as Tone } : valid > now ? { label: 'In transit', tone: 'blue' as Tone } : { label: 'Dispatched', tone: 'gray' as Tone };
+    const status = b.deliveredAt || closed ? { label: 'Delivered', tone: 'green' as Tone } : valid > now ? { label: 'In transit', tone: 'blue' as Tone } : { label: 'Dispatched', tone: 'gray' as Tone };
     return {
       no: bills.length - i, billId: Number(b.id), billNo: S(b.number), date: S(b.date), createdAt: b.createdAt, amount: N(b.amount), boxes: N(b.boxes), qty: r2(N(b.qty)),
       ewbNo: (b.ewbNo as string) || null, ewbValidTill: b.ewbValidTill ?? null, transporter: (b.transporter as string) || null, lrNo: (b.lrNo as string) || null,
@@ -109,13 +112,16 @@ export async function track(db: Tx, acc: PortalAccount, id: number) {
   const delivered = r2(dispatches.filter((d) => d.label === 'Delivered').reduce((t, d) => t + d.qty, 0));
   const inTransit = r2(dispatches.filter((d) => d.label !== 'Delivered').reduce((t, d) => t + d.qty, 0));
   const billed = r2(dispatches.reduce((t, d) => t + d.amount, 0));
-  return { ...s, approvedAt, delivered, inTransit, pending: r2(Math.max(0, s.qty - s.dispatched)), billed, dispatches };
+  return { ...s, approvedAt, delivered, inTransit, pending: closed ? 0 : r2(Math.max(0, s.qty - s.dispatched)), billed, dispatches };
 }
 
 /** Dr / Cr notes of the party, with the bill each is against */
 export async function notes(db: Tx, acc: PortalAccount) {
   const rows = (await db.execute<Row>(sql`
-    select v.id, v.type, v.number, v.date::text as date, v.net_amount as amount, coalesce(nullif(v.reason, ''), nullif(v.narration, ''), nullif(v.remark, '')) as reason,
+    select v.id, v.type, v.number, v.date::text as date,
+      -- a note's value: its net amount; an old one kept it as the amount (its party's posting when neither), as the ERP reads it
+      abs(coalesce(nullif(v.net_amount, 0), nullif(v.amount, 0), (select sum(e.debit - e.credit) from ledger_entries e where e.voucher_id = v.id and e.account_id = v.party_id), 0)) as amount,
+      coalesce(nullif(v.reason, ''), nullif(v.narration, ''), nullif(v.remark, '')) as reason,
       v.ref_no as "refNo", (select string_agg(distinct coalesce(i.name, l.description) || coalesce(' · lot ' || nullif(l.lot_no, ''), ''), ', ') from voucher_lines l left join items i on i.id = l.item_id where l.voucher_id = v.id) as detail,
       v.fy_id as "fyId", f.label as fy
     from vouchers v left join financial_years f on f.id = v.fy_id

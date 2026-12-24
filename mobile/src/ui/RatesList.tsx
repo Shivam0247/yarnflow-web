@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCatalog, type Denier } from '@/lib/catalog';
+import { useCatalog, type Denier, mainGrade } from '@/lib/catalog';
 import { dmy, r2s } from '@/lib/format';
 import { useTheme, weight } from '@/theme';
 import { Hdr, IB, Pills, GradePills } from '@/ui/d';
@@ -27,10 +27,10 @@ export function RatesList({ staff }: { staff?: boolean }) {
   const companies = cat.data?.companies ?? [];
   const company = companies.find((x) => x.name === co) ?? companies[0];
   const grades = cat.data?.grades ?? [];
-  const g = grade && grades.includes(grade) ? grade : grades.includes('A+') ? 'A+' : grades[0];
+  const g = grade && grades.includes(grade) ? grade : mainGrade(cat.data);
   const types = useMemo(() => ['All', ...[...new Set((cat.data?.companies ?? []).flatMap((x) => x.deniers.map((d) => kindOf(d.name))))].sort()], [cat.data]);
   const ok = (d: Denier) => (type === 'All' || kindOf(d.name) === type) && (!q.trim() || d.name.toLowerCase().includes(q.trim().toLowerCase()))
-    && (!inStock || (d.grades[g]?.free ?? 0) > 0);
+    && (!inStock || ((g ? d.grades[g]?.free : 0) ?? 0) > 0);
   const rows = (company?.deniers ?? []).filter(ok);
   const active = [...(type !== 'All' ? [{ l: type, clear: () => setType('All') }] : []), ...(inStock ? [{ l: 'In stock', clear: () => setInStock(false) }] : [])];
 
