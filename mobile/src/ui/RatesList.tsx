@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalog, type Denier, mainGradeOf, denierParams } from '@/lib/catalog';
 import { dmy, hm, r2s } from '@/lib/format';
+import { sheetPanel } from './frame';
 import { useTheme, weight } from '@/theme';
 import { Hdr, IB, Pills, GradePills } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
@@ -46,7 +47,8 @@ export function RatesList({ staff }: { staff?: boolean }) {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Hdr border={false} column gap={10}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <View>
+          {/* the date line wraps on a narrow phone; the filter button stays */}
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Txt size={22} lh={28} w={600} accessibilityRole="header">{t(staff ? 'Rates' : 'Yarn rates')}</Txt>
             <Txt size={13} color="t3">{cat.data?.date ? `${staff ? '' : t('Today') + ', '}${dmy(cat.data.date)} · ${t('₹ per kg + GST')}${cat.data.validTill && cat.data.open ? ` · ${t('till {time}', { time: hm(cat.data.validTill) })}` : ''}` : t('₹ per kg + GST')}</Txt>
           </View>
@@ -115,10 +117,10 @@ export function RatesList({ staff }: { staff?: boolean }) {
         </ScrollView>
       )}
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
           <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} accessibilityLabel={t('Close filters')} />
-          <View accessibilityRole="none" style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 20 }}>
+          <View accessibilityRole="none" style={{ ...sheetPanel, backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 20 }}>
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Txt size={18} w={600}>{t('Filters')}</Txt>

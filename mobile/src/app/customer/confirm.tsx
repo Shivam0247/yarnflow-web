@@ -8,6 +8,7 @@ import { amt2, initials, rupees } from '@/lib/format';
 import { loadCatalog } from '@/lib/catalog';
 import { rateUsed, sauda, useSauda } from '@/lib/sauda';
 import { useSession } from '@/lib/session';
+import { sheetPanel } from '@/ui/frame';
 import { useTheme, weight } from '@/theme';
 import { Bar, Box, Hdr, IB, KV, Lg, T } from '@/ui/d';
 import { Icon, type IconName } from '@/ui/Icon';
@@ -42,10 +43,10 @@ function Sheet({ visible, title, note, options, onClose }: { visible: boolean; t
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t('Close')} />
-        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 12, maxHeight: '80%' }}>
+        <View style={{ ...sheetPanel, backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 12, maxHeight: '80%' }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
           <View><Txt size={18} w={600}>{title}</Txt>{note ? <Txt size={12} color="t3">{note}</Txt> : null}</View>
           <ScrollView contentContainerStyle={{ gap: 8 }}>

@@ -2,6 +2,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, put, qs } from '@/lib/api';
 import { useLockSetting } from '@/lib/appLock';
 import { mobile, rupees } from '@/lib/format';
@@ -39,6 +40,7 @@ function Li({ icon, label, value, onPress, right, hot, last }: { icon: IconName;
 const SecH = ({ title }: { title: string }) => <Txt size={11} lh={16} w={600} color="t3" style={{ letterSpacing: 0.66, paddingHorizontal: 2 }}>{t(title)}</Txt>;
 
 export default function ProfileTab() {
+  const ins = useSafeAreaInsets();
   const { c } = useTheme();
   const { account, customer, signOut } = useSession();
   const { data: p, error, loading, reload } = useApi<Profile>(account ? `/portal/profile${qs({ accountId: account.id })}` : null);
@@ -65,7 +67,7 @@ export default function ProfileTab() {
   ] : [];
 
   return (
-    <Page header={<View />} style={{ paddingTop: 44 }} gap={14}>
+    <Page header={<View />} style={{ paddingTop: Math.max(44, ins.top + 8) }} gap={14}>
       {loading && !p ? <Loading /> : error && !p ? <ErrorView error={error} onRetry={reload} /> : p ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>

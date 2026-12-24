@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '../db/index.js';
+import { demoCodeFor } from './demoLogin.js';
 import { AppError, conflict, notFound, unauthorized, unprocessable } from '../lib/errors.js';
 
 type Row = Record<string, unknown>;
@@ -50,9 +51,11 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
     select count(*)::int as n, max(created_at)::text as last from portal_otps where app = 'sales' and mobile = ${mobile} and created_at > now() - interval '1 hour'`)).rows[0];
   if (N(recent.n) >= 5) throw conflict('Too many codes asked for. Please try again after an hour');
   if (recent.last && Date.now() - new Date(recent.last).getTime() < 30_000) throw conflict('Please wait 30 seconds before asking for another code');
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  // a demo number (APP_DEMO_LOGINS, for testing): its fixed code, nothing sent
+  const demo = demoCodeFor(mobile);
+  const code = demo ?? String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   await db.execute(sql`insert into portal_otps (app, mobile, code_hash, expires_at, ip) values ('sales', ${mobile}, ${hash(mobile, code)}, now() + interval '10 minutes', ${ip.slice(0, 60)})`);
-  const went = await send(who.mcId, mobile, code);
+  const went = demo ? 'whatsapp' : await send(who.mcId, mobile, code);
   return { sent: true, mobile, channel: went, maskedTo: '+91 ••••• ' + mobile.slice(-5), expiresInSec: 600,
     ...(process.env.PORTAL_OTP_DEV === '1' && process.env.NODE_ENV !== 'production' ? { devCode: code } : {}) };
 }

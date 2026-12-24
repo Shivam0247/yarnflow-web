@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { sheetPanel, useSide } from './frame';
 import { useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './kit';
@@ -15,8 +16,9 @@ import { t, tp } from '@/lib/i18n';
 export function Hdr({ children, border = true, gap = 12, column, style }: { children: ReactNode; border?: boolean; gap?: number; column?: boolean; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const side = useSide(16);
   return (
-    <View style={[{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: 16, paddingBottom: 12, gap, backgroundColor: c.bg },
+    <View style={[{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: side, paddingBottom: 12, gap, backgroundColor: c.bg },
       column ? { flexDirection: 'column' } : { flexDirection: 'row', alignItems: 'center' },
       border && { borderBottomWidth: 1, borderBottomColor: c.bd }, style]}>
       {children}
@@ -162,8 +164,9 @@ export function KV({ k, v, bold, strike, tone, size = 14 }: { k: ReactNode; v: R
 export function Bar({ children, gap = 14 }: { children: ReactNode; gap?: number }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const side = useSide(16);
   return (
-    <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), borderTopWidth: 1, borderTopColor: c.bd, flexDirection: 'row', alignItems: 'center', gap, backgroundColor: c.bg }}>
+    <View style={{ paddingTop: 12, paddingHorizontal: side, paddingBottom: Math.max(28, ins.bottom + 12), borderTopWidth: 1, borderTopColor: c.bd, flexDirection: 'row', alignItems: 'center', gap, backgroundColor: c.bg }}>
       {children}
     </View>
   );
@@ -215,10 +218,10 @@ export function ChoiceSheet<K extends string | number>({ visible, title, items, 
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={t('Close')} />
-        <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 12, maxHeight: '80%' }}>
+        <View style={{ ...sheetPanel, backgroundColor: c.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 10, paddingHorizontal: 16, paddingBottom: Math.max(28, ins.bottom + 12), gap: 12, maxHeight: '80%' }}>
           <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.bd2, alignSelf: 'center' }} />
           <Txt size={18} w={600}>{t(title)}</Txt>
           <ScrollView contentContainerStyle={{ gap: 8 }}>

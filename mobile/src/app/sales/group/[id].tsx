@@ -2,9 +2,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
 import { dm, lakhs } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { useSide } from '@/ui/frame';
 import { useTheme } from '@/theme';
 import { AGING } from '@/ui/cust';
 import { Hdr, IB, T, type TagTone } from '@/ui/d';
@@ -21,6 +23,8 @@ const inr = (n: number) => `₹ ${Math.round(n).toLocaleString('en-IN')}`;
 const ten = (m: string) => (m.replace(/\D/g, '').match(/[6-9]\d{9}/) ?? [''])[0];
 
 export default function GroupScreen() {
+  const ins = useSafeAreaInsets();
+  const side = useSide(16);
   const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: g, error, loading, refreshing, reload } = useApi<G>(`/sales-app/groups/${id}`);
@@ -54,7 +58,7 @@ export default function GroupScreen() {
         </Hdr>
       }
       footer={
-        <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
+        <View style={{ paddingTop: 12, paddingHorizontal: side, paddingBottom: Math.max(28, ins.bottom + 12), borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
           {msg ? <Notice tone={msg.tone} icon={msg.tone === 'red' ? 'alert' : 'check'} text={msg.text} /> : null}
           {!phone && g ? <Txt size={12} color="t3">{t('No mobile on this party group. Add it in Master › Persons (Party Group) to send one statement for all firms and to let the owner log in once for all of them.')}</Txt> : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>

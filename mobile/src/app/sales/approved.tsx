@@ -2,6 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hm } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
@@ -29,6 +30,7 @@ function Kv({ k, v, bold }: { k: string; v: string; bold?: boolean }) {
 }
 
 export default function Approved() {
+  const ins = useSafeAreaInsets();
   const { c, dark } = useTheme();
   const p = useLocalSearchParams<{ id: string; action?: string; by?: string; at?: string; rate?: string; next?: string; left?: string; app?: string }>();
   const ok = /^\d+$/.test(String(p.id ?? ''));
@@ -40,7 +42,7 @@ export default function Approved() {
   const rate = counter ? Number(p.rate) : o?.rate ?? 0;
   const value = counter && o ? o.qty * rate * (1 + o.gstRate / 100) : o?.amount ?? 0;
   return (
-    <Page header={<View />} pad={20} gap={24} style={{ paddingTop: 80, paddingBottom: 32, flexGrow: 1 }}>
+    <Page header={<View />} pad={20} gap={24} style={{ paddingTop: Math.max(80, ins.top + 36), paddingBottom: Math.max(32, ins.bottom + 16), flexGrow: 1 }}>
       <View style={{ alignItems: 'center', gap: 12 }}>
         <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: counter ? 'rgba(249,115,22,0.15)' : 'rgba(34,197,94,0.15)', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={counter ? 'whatsapp' : 'check'} size={34} color={counter ? (dark ? '#FB923C' : '#C2410C') : dark ? '#4ADE80' : '#15803D'} stroke={2.5} />

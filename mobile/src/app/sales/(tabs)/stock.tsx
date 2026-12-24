@@ -2,8 +2,10 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Share, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dmyAt, hm, plural } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { useSide } from '@/ui/frame';
 import { useTheme } from '@/theme';
 import { IB, Pills, T } from '@/ui/d';
 import { Txt } from '@/ui/kit';
@@ -39,6 +41,8 @@ function Row({ onPress, children, last }: { onPress?: () => void; children: Reac
 }
 
 export default function StockReport() {
+  const ins = useSafeAreaInsets();
+  const side = useSide(16);
   const { c, dark } = useTheme();
   const [tab, setTab] = useState<Tab>('sum');
   const [co, setCo] = useState<string | null>(null);
@@ -180,7 +184,7 @@ export default function StockReport() {
   return (
     <Page
       header={
-        <View style={{ paddingTop: 44, paddingHorizontal: 16, gap: 10, backgroundColor: c.bg }}>
+        <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: side, gap: 10, backgroundColor: c.bg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <View><Txt size={22} lh={28} w={600} accessibilityRole="header">{t('Stock')}</Txt><Txt size={13} color="t3">{data ? `${dmyAt(data.at)} · ${hm(data.at)}` : ' '}</Txt></View>
             <IB icon="share" label={t('Share stock report')} dim onPress={share} />

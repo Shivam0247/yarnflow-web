@@ -2,9 +2,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
 import { amt2, dm, dmy, lakhs, mobile } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { useSide } from '@/ui/frame';
 import { useTheme } from '@/theme';
 import { AGING } from '@/ui/cust';
 import { IB, T, type TagTone } from '@/ui/d';
@@ -239,6 +241,8 @@ function BillsTab({ id }: { id: number }) {
 }
 
 export default function Customer() {
+  const ins = useSafeAreaInsets();
+  const side = useSide(16);
   const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const pid = Number(id);
@@ -257,7 +261,7 @@ export default function Customer() {
     <Page
       header={
         <View style={{ backgroundColor: c.bg }}>
-          <View style={{ paddingTop: 44, paddingHorizontal: 16, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: side, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <IB icon="left" label={t('Back')} dim onPress={() => (router.canGoBack() ? router.back() : router.replace('/sales/customers'))} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt size={17} w={600} numberOfLines={1}>{p?.name ?? ''}</Txt>
@@ -284,7 +288,7 @@ export default function Customer() {
         </View>
       }
       footer={
-        <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
+        <View style={{ paddingTop: 12, paddingHorizontal: side, paddingBottom: Math.max(28, ins.bottom + 12), borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
           {msg ? <Notice tone={msg.tone} icon={msg.tone === 'red' ? 'alert' : 'check'} text={msg.text} /> : null}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button title={t('Send statement')} loading={busy === 'statement'} disabled={!!busy} onPress={() => void send('statement')} style={{ flex: 1, height: 44 }} />

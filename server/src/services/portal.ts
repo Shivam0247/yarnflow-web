@@ -20,6 +20,7 @@ import * as docs from './documents.js';
 import * as rep from './reports.js';
 import * as rates from './dailyRates.js';
 import { TYPES } from './types.js';
+import { demoCodeFor } from './demoLogin.js';
 import { notify } from './push.js';
 
 type Row = Record<string, unknown>;
@@ -160,9 +161,11 @@ export async function requestOtp(db: Tx, raw: unknown, ip: string, send: Sender)
     select count(*)::int as n, max(created_at)::text as last from portal_otps where app = 'customer' and mobile = ${mobile} and created_at > now() - interval '1 hour'`)).rows[0];
   if (N(recent.n) >= 5) throw conflict('Too many codes asked for. Please try again after an hour');
   if (recent.last && Date.now() - new Date(recent.last).getTime() < 30_000) throw conflict('Please wait 30 seconds before asking for another code');
-  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  // a demo number (APP_DEMO_LOGINS, for testing): its fixed code, nothing sent
+  const demo = demoCodeFor(mobile);
+  const code = demo ?? String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
   await db.execute(sql`insert into portal_otps (mobile, code_hash, expires_at, ip) values (${mobile}, ${hash(mobile, code)}, now() + interval '10 minutes', ${ip.slice(0, 60)})`);
-  const went = await send(list[0].mcId, mobile, code, channel);
+  const went = demo ? channel : await send(list[0].mcId, mobile, code, channel);
   // only on a test server (PORTAL_OTP_DEV=1) the code comes back in the answer, never in production
   return { sent: true, mobile, channel: went, maskedTo: '+91 ••••• ' + mobile.slice(-5), expiresInSec: 600, ...(process.env.PORTAL_OTP_DEV === '1' && process.env.NODE_ENV !== 'production' ? { devCode: code } : {}) };
 }

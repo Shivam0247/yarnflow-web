@@ -1,11 +1,12 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
 import * as Notifications from 'expo-notifications';
 import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AppState, Platform, Pressable, View } from 'react-native';
+import { AppState, Dimensions, Platform, Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { get } from '@/lib/api';
 import { AppLock } from '@/lib/appLock';
@@ -97,6 +98,12 @@ function Root() {
   const lang = useLang();
   const [langReady, setLangReady] = useState(false);
   useEffect(() => { void loadLang().finally(() => setLangReady(true)); }, []);
+  // a phone is kept upright (the screens are laid out for it); a tablet turns either way
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const { width, height } = Dimensions.get('screen');
+    if (Math.min(width, height) < 600) void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined);
+  }, []);
   const path = usePathname();
   useEffect(() => { setScreen(path); }, [path]);
 

@@ -157,3 +157,28 @@ describe('staying signed in', () => {
     expect((await anon.post('/app/refresh', { refreshToken: r.refreshToken })).status).toBe(401);
   });
 });
+
+describe('demo sign-in (testing before codes are sent)', () => {
+  it('takes the fixed code for a listed number without sending anything, and only until the date set', async () => {
+    const { app, db } = await getApp();
+    const mob = '98' + uniq().slice(-8);
+    await w.api.ok(w.api.post('/masters/accounts', { name: 'Demo Firm ' + uniq(), kind: 'CUSTOMER', groupId: w.g('Sundry Debtors'), mobile: mob, city: 'Surat', stateCode: '24' }));
+    const anon = new Client(app);
+    const before = Number((await db.execute<any>(sql`select count(*) n from whatsapp_messages where mobile = ${'91' + mob}`)).rows[0].n);
+    Object.assign(process.env, { APP_DEMO_LOGINS: '90000 11111, ' + mob, APP_DEMO_CODE: '482913', APP_DEMO_UNTIL: '2099-12-31', PORTAL_OTP_DEV: '0' });
+    try {
+      const r = await anon.ok(anon.post('/portal/otp', { mobile: mob }));
+      expect(r.devCode).toBeUndefined();
+      expect(Number((await db.execute<any>(sql`select count(*) n from whatsapp_messages where mobile = ${'91' + mob}`)).rows[0].n)).toBe(before);
+      expect((await anon.ok(anon.post('/portal/verify', { mobile: mob, code: '482913' }))).refreshToken).toBeTruthy();
+      // past its date: a real code again
+      process.env.APP_DEMO_UNTIL = '2020-01-01';
+      await db.execute(sql`delete from portal_otps where mobile = ${mob}`);
+      await anon.ok(anon.post('/portal/otp', { mobile: mob }));
+      expect((await anon.post('/portal/verify', { mobile: mob, code: '482913' })).status).toBe(422);
+    } finally {
+      for (const k of ['APP_DEMO_LOGINS', 'APP_DEMO_CODE', 'APP_DEMO_UNTIL']) delete process.env[k];
+      process.env.PORTAL_OTP_DEV = '1';
+    }
+  });
+});

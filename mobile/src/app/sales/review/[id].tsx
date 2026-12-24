@@ -2,9 +2,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
 import { dmy, hm, initials } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
+import { useSide } from '@/ui/frame';
 import { useTheme, weight } from '@/theme';
 import { Hdr, IB, T } from '@/ui/d';
 import { Button, Txt } from '@/ui/kit';
@@ -47,6 +49,8 @@ function Opt({ on, title, sub, value, onPress }: { on: boolean; title: string; s
 }
 
 export default function ReviewScreen() {
+  const ins = useSafeAreaInsets();
+  const side = useSide(16);
   const { c } = useTheme();
   // notice: why the notification's Approve button could not approve it (the rate moved, already decided …)
   const { id, notice } = useLocalSearchParams<{ id: string; notice?: string }>();
@@ -98,7 +102,7 @@ export default function ReviewScreen() {
         </Hdr>
       }
       footer={
-        <View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
+        <View style={{ paddingTop: 12, paddingHorizontal: side, paddingBottom: Math.max(28, ins.bottom + 12), borderTopWidth: 1, borderTopColor: c.bd, gap: 10, backgroundColor: c.bg }}>
           {err && !reject ? <Notice tone="red" icon="alert" text={err} /> : null}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
             <Txt color="t3">{o.qty.toLocaleString('en-IN')} kg × ₹ {(rate || 0).toFixed(2)} + {o.gstRate}% GST</Txt>

@@ -15,13 +15,15 @@ import { FollowLine, QueueLine } from '@/ui/salesRows';
 import { Tile } from '@/ui/bits';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
+import { useSide } from '@/ui/frame';
 import { t } from '@/lib/i18n';
 
 function Header({ name, count }: { name: string; count: number }) {
   const { c } = useTheme();
   const ins = useSafeAreaInsets();
+  const side = useSide(16);
   return (
-    <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+    <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: side, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: c.bd }}>
       <Pressable onPress={() => router.push('/sales/profile')} accessibilityRole="button" accessibilityLabel={t('Profile and settings')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
         <Logo size={36} />
         <View style={{ flex: 1, minWidth: 0 }}>

@@ -10,6 +10,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, post } from '@/lib/api';
 import { here } from '@/lib/location';
+import { sheetPanel } from './frame';
 import { useTheme } from '@/theme';
 import { Seg } from './d';
 import { Button, Field, Input, Txt } from './kit';
@@ -30,7 +31,7 @@ type Props = { visible: boolean; party: { id: number; name: string }; channel?: 
 
 export function FollowSheet(props: Props) {
   return (
-    <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose}>
+    <Modal visible={props.visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={props.onClose}>
       {/* mounted each time it opens: nothing typed earlier carries over */}
       {props.visible ? <Body {...props} /> : null}
     </Modal>
@@ -72,9 +73,9 @@ function Body({ party, channel: first = 'CALL', onClose, onSaved }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={busy ? undefined : onClose} accessibilityLabel={t('Close')} />
-      <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '88%' }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }}>
+      <Pressable style={{ flex: 1 }} onPress={busy ? undefined : onClose} accessibilityLabel={t('Close')} />
+      <View style={{ ...sheetPanel, backgroundColor: c.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, maxHeight: '88%' }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: Math.max(ins.bottom, 16) + 4, gap: 14 }}>
           <View>
             <Txt size={18} w={600}>{t(visit ? 'Log a visit' : 'Log a follow-up')}</Txt>

@@ -42,3 +42,7 @@ example
 /ios
 /android
 .claude/
+.api-url
+.eas-project-id-*
+.eas-init-*.log
+.build-*.log

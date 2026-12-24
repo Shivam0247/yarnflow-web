@@ -53,6 +53,12 @@ Use your computer's IP address, not `localhost`, because the phone must be able 
 
 ## Build the apps
 
+Easiest, on the Mac: double-click **`Build phone apps.command`** in the YarnFlow folder. It asks for the ERP's
+address, signs in to Expo (your own account, once), and builds both Android test apps (APK) in Expo's cloud,
+about 15 minutes. It prints a link for each; open it on the phone to install.
+
+By hand:
+
 You need an Expo account (free) and `npx eas-cli@latest login`. Builds run in Expo's cloud, so no Mac is needed for the iPhone build.
 
 1. In `eas.json`, set `API_URL` to the ERP's address, e.g. `https://erp.shreeumiyayarn.com`.
@@ -84,6 +90,7 @@ You need an Expo account (free) and `npx eas-cli@latest login`. Builds run in Ex
 | WhatsApp settings in the ERP | Codes on WhatsApp. With the official API, press **Submit templates** once so Meta approves the login-code template `yf_login_otp`. |
 | `EXPO_ACCESS_TOKEN` | Only if "enhanced push security" is turned on in Expo. |
 | `PORTAL_COMPANY_ID` | The company group new-customer requests go to. |
+| `APP_DEMO_LOGINS`, `APP_DEMO_CODE`, `APP_DEMO_UNTIL` | Testing before codes are sent: the listed numbers (comma-separated) sign in with the 6-digit code, nothing is sent, until the date (YYYY-MM-DD). All three are needed. Remove them once real codes go out. |
 
 Never set `PORTAL_OTP_DEV` on the real server: it is for test servers only, and is ignored in production.
 

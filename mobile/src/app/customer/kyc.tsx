@@ -6,10 +6,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, get, post, qs } from '@/lib/api';
 import { COMPANY_NAME, PORTAL_COMPANY_ID } from '@/lib/config';
 import { getJson, setJson } from '@/lib/storage';
 import { KINDS, PickError, pickDocument, type Kind, type Picked, type Source } from '@/lib/upload';
+import { useSide } from '@/ui/frame';
 import { useTheme, weight } from '@/theme';
 import { UploadTile } from '@/ui/cust';
 import { Bar, IB, Sel } from '@/ui/d';
@@ -75,6 +77,8 @@ function Inp({ value, onChange, bad, kb, ph, caps, max, onBlur, raised, label }:
 const Row = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', gap: 10 }}>{children}</View>;
 
 export default function Kyc() {
+  const ins = useSafeAreaInsets();
+  const side20 = useSide(20);
   const { c, dark } = useTheme();
   const p = useLocalSearchParams<{ mobile?: string }>();
   const [f, setF] = useState<Form>({ ...EMPTY, mobile: p.mobile ? mob10(p.mobile) : '' });
@@ -181,7 +185,7 @@ export default function Kyc() {
 
   if (done) {
     return (
-      <Page header={<View />} pad={20} gap={24} style={{ paddingTop: 80, paddingBottom: 32, flexGrow: 1 }}>
+      <Page header={<View />} pad={20} gap={24} style={{ paddingTop: Math.max(80, ins.top + 36), paddingBottom: Math.max(32, ins.bottom + 16), flexGrow: 1 }}>
         <View style={{ alignItems: 'center', gap: 14 }}>
           <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: 'rgba(34,197,94,0.15)', alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={34} color={ok} stroke={2.5} /></View>
           <Txt size={26} lh={32} w={600} center>{t('KYC sent')}</Txt>
@@ -200,7 +204,7 @@ export default function Kyc() {
   return (
     <Page
       header={
-        <View style={{ paddingTop: 44, paddingHorizontal: 20, paddingBottom: 14, gap: 14, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
+        <View style={{ paddingTop: Math.max(ins.top, 36) + 8, paddingHorizontal: side20, paddingBottom: 14, gap: 14, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.bg }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <IB icon="left" label={t('Back')} onPress={() => router.back()} />
             <View style={{ flex: 1 }}><Txt size={17} w={600}>{t('Open an account')}</Txt><Txt size={13} color="t3">{t('KYC · takes about 5 minutes')}</Txt></View>

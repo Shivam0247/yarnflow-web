@@ -24,12 +24,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // a JS update from `eas update` reaches only builds of the same app version (a native change needs a store build)
   runtimeVersion: { policy: 'appVersion' },
   updates: projectId ? { url: `https://u.expo.dev/${projectId}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0 } : { enabled: false },
-  orientation: 'portrait',
+  // a tablet turns either way (the content keeps to a column in the middle); a phone is kept upright at start (app/_layout)
+  orientation: 'default',
   icon: isSales ? './assets/brand/icon-sales.png' : './assets/brand/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: isSales ? 'in.shreeumiyayarn.sales' : 'in.shreeumiyayarn.customer',
-    supportsTablet: false,
+    supportsTablet: true,
     infoPlist: { ITSAppUsesNonExemptEncryption: false }
   },
   android: {

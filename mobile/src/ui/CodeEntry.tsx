@@ -2,6 +2,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '@/lib/api';
 import { useTheme, weight } from '@/theme';
 import { mobile } from '@/lib/format';
@@ -26,6 +27,7 @@ export function CodeEntry({ p, verifyCode, sendAgain, sms = true }: {
   sms?: boolean;
 }) {
   const { c } = useTheme();
+  const ins = useSafeAreaInsets();
   const [code, setCode] = useState('');
   const [to, setTo] = useState(p.to ?? '');
   const [channel, setChannel] = useState(p.channel === 'sms' ? 'sms' : 'whatsapp');
@@ -67,7 +69,7 @@ export function CodeEntry({ p, verifyCode, sendAgain, sms = true }: {
 
   const full = `+91 ${mobile(p.mobile)}`;
   return (
-    <Page header={<View />} pad={24} gap={28} style={{ paddingTop: 48, paddingBottom: 32, flexGrow: 1 }}>
+    <Page header={<View />} pad={24} gap={28} style={{ paddingTop: Math.max(48, ins.top + 16), paddingBottom: Math.max(32, ins.bottom + 16), flexGrow: 1 }}>
       <IB icon="left" label={t('Back')} onPress={() => router.back()} />
       <View style={{ gap: 8 }}>
         <Txt size={28} lh={34} w={600} style={{ letterSpacing: -0.56 }} accessibilityRole="header">{t('Enter OTP')}</Txt>

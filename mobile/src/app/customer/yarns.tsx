@@ -5,11 +5,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, put, qs } from '@/lib/api';
 import { denierParams, findDenier, useCatalog } from '@/lib/catalog';
 import { initials, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { useSide } from '@/ui/frame';
 import { useTheme } from '@/theme';
 import { Hh } from '@/ui/cust';
 import { ChoiceSheet, Hdr, IB, Lg } from '@/ui/d';
@@ -24,6 +26,8 @@ type Saved = Prefs['savedYarns'][number];
 const keyOf = (x: { itemId: number; brandId?: number | null }) => `${x.itemId}:${x.brandId ?? 0}`;
 
 export default function Yarns() {
+  const ins = useSafeAreaInsets();
+  const side = useSide(16);
   const { c } = useTheme();
   const { account } = useSession();
   const cat = useCatalog();
@@ -78,7 +82,7 @@ export default function Yarns() {
   return (
     <Page
       header={<Hdr><IB icon="left" label={t('Back')} onPress={() => router.back()} /><View style={{ flex: 1 }}><Txt size={17} w={600}>{t('Saved yarns')}</Txt><Txt size={12} color="t3">{t('Today\'s rate · tap to book')}</Txt></View></Hdr>}
-      footer={<View style={{ paddingTop: 12, paddingHorizontal: 16, paddingBottom: 28, borderTopWidth: 1, borderTopColor: c.bd }}><Button large primary icon="plus" title={t('Add a yarn')} disabled={!choices.length} onPress={() => setAdd(true)} /></View>}
+      footer={<View style={{ paddingTop: 12, paddingHorizontal: side, paddingBottom: Math.max(28, ins.bottom + 12), borderTopWidth: 1, borderTopColor: c.bd }}><Button large primary icon="plus" title={t('Add a yarn')} disabled={!choices.length} onPress={() => setAdd(true)} /></View>}
       gap={16}>
       {msg ? <Notice tone="red" icon="alert" text={msg} /> : null}
       {busy ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : (
