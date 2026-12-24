@@ -5,7 +5,14 @@ cd "$(dirname "$0")/mobile"
 [ -s "$HOME/.nvm/nvm.sh" ] && source "$HOME/.nvm/nvm.sh"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 say() { print -P "%F{cyan}›%f $1"; }
-command -v node >/dev/null || { echo "Node.js 20+ is needed: https://nodejs.org"; read; exit 1; }
+# the apps' tools need Node 22 or newer: with nvm, it is installed / used here (the Mac's default stays as it is)
+if command -v nvm >/dev/null; then
+  nvm install 22 >/dev/null 2>&1 || true
+  nvm use 22 >/dev/null || { echo "✗ Could not switch to Node 22 with nvm"; read; exit 1; }
+fi
+command -v node >/dev/null || { echo "Node.js 22 or newer is needed: https://nodejs.org"; read; exit 1; }
+[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || { echo "✗ Node $(node -v) is too old: install Node 22 or newer from https://nodejs.org, then run this again"; read; exit 1; }
+say "Using Node $(node -v)"
 
 # 1. the ERP the apps talk to (kept for next time)
 SAVED=$([ -s .api-url ] && cat .api-url || node -p "require('./eas.json').build.base.env.API_URL" 2>/dev/null)
@@ -18,16 +25,17 @@ export API_URL="$URL"
 
 # 2. packages, Expo sign-in (once)
 say "Installing app packages…"; npm install --no-audit --no-fund >/dev/null || { read; exit 1; }
-EAS="npx --yes eas-cli@latest"
-$EAS whoami >/dev/null 2>&1 || { say "Sign in to your Expo account:"; $EAS login || { read; exit 1; }; }
-OWNER=$($EAS whoami 2>/dev/null | head -1)
+# Expo's build tool (a function: zsh does not split a command kept in a variable)
+eas() { npx --yes eas-cli@latest "$@"; }
+eas whoami >/dev/null 2>&1 || { say "Sign in to your Expo account:"; eas login || { read; exit 1; }; }
+OWNER=$(eas whoami 2>/dev/null | head -1)
 
 # 3. each app is its own Expo project (once): its id, then the address and id go into eas.json, which the cloud build reads
 for v in customer sales; do
   f=.eas-project-id-$v
   if [ ! -s $f ]; then
     say "Creating the Expo project of the $v app (once)…"
-    APP_VARIANT=$v $EAS init --non-interactive --force 2>&1 | tee .eas-init-$v.log
+    APP_VARIANT=$v eas init --non-interactive --force 2>&1 | tee .eas-init-$v.log
     grep -Eo '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' .eas-init-$v.log | head -1 > $f
     if [ ! -s $f ]; then
       echo "Open https://expo.dev → Projects → umiya-$v (create it if missing) and copy its ID."
@@ -46,7 +54,7 @@ fs.writeFileSync('eas.json', JSON.stringify(e, null, 2) + '\n');
 # 4. both APKs, side by side in Expo's cloud
 say "Building the Customer app and the Sales app in Expo's cloud (about 15 minutes)…"
 for v in customer sales; do
-  APP_VARIANT=$v EAS_PROJECT_ID=$(cat .eas-project-id-$v) $EAS build --profile $v-apk --platform android --non-interactive --no-wait > .build-$v.log 2>&1 &
+  APP_VARIANT=$v EAS_PROJECT_ID=$(cat .eas-project-id-$v) eas build --profile $v-apk --platform android --non-interactive --no-wait > .build-$v.log 2>&1 &
 done
 wait
 for v in customer sales; do
