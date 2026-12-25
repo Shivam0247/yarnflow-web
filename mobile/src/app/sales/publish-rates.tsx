@@ -18,7 +18,10 @@ import { t } from '@/lib/i18n';
 
 type Line = { key: string; itemId: number; itemName: string; brandId: number | null; brandName: string | null; grade: string | null; rate: number; prevRate: number | null; change: number | null };
 type Draft = { date: string; status: 'EMPTY' | 'DRAFT' | 'PUBLISHED'; publishedAt: string | null; validTill: string | null; prevDate: string | null;
-  live: { date: string | null; open: boolean; validTill: string | null; count: number }; canPublish: boolean; rows: Line[]; unrated: number };
+  live: { date: string | null; open: boolean; validTill: string | null; count: number }; canPublish: boolean; rows: Line[]; unrated: number;
+  /** the rates are VND (pay in 1 day); Dhara (15 days) = rate + this */ dharaExtra?: number; terms?: { vndDays: number; dharaDays: number } };
+/** Dhara is usually ₹1 a kg more than VND, sometimes ₹1.50 */
+const EXTRAS = [1, 1.5];
 
 const TILL = [{ k: null, l: 'Until the next list' }, { k: '18:00', l: '6:00 PM' }, { k: '20:00', l: '8:00 PM' }] as const;
 const r2s = (n: number) => n.toFixed(2);
@@ -30,6 +33,10 @@ export default function PublishRates() {
   const [q, setQ] = useState('');
   const [till, setTill] = useState<string | null>(null);
   const [notify, setNotify] = useState(true);
+  // the Dhara difference: the list's own (carried from the last list) unless changed here
+  const [extraIn, setExtraIn] = useState<string | null>(null);
+  const extra = extraIn !== null ? Number(extraIn) : data?.dharaExtra ?? 1;
+  const extraBad = !(extra >= 0 && extra <= 20);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: 'red' | 'green'; text: string } | null>(null);
 
@@ -57,7 +64,8 @@ export default function PublishRates() {
     // the changed rates first, then the list goes live
     if (changed.length && !(await run('save', () => put<Draft>('/sales-app/rates/today', { rows: changed.map((r) => ({ itemId: r.itemId, brandId: r.brandId, grade: r.grade, rate: Number(edits[r.key]) })) })))) return;
     setEdits({});
-    if (await run('publish', () => post<Draft>('/sales-app/rates/today/publish', { validTill: till, notify }))) {
+    if (await run('publish', () => post<Draft>('/sales-app/rates/today/publish', { validTill: till, notify, dharaExtra: Math.round(extra * 100) / 100 }))) {
+      setExtraIn(null);
       setMsg({ tone: 'green', text: t('Published. Customers can see the rates and book now.') });
     }
   };
@@ -69,6 +77,24 @@ export default function PublishRates() {
     <Page header={<BackHeader title={t('Today\'s rates')} subtitle={data ? `${dm(data.date)} · ${status}` : undefined} />}
       footer={data?.canPublish && rows.length ? (
         <Bar gap={10}>
+          {/* the bar lays its children in a row: the choices stack in one column */}
+          <View style={{ flex: 1, minWidth: 0, gap: 10 }}>
+          {/* Dhara (15 days) = each rate + this */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <Txt size={13} w={600} style={{ marginRight: 2 }}>{t('Dhara')} +₹</Txt>
+            {EXTRAS.map((x) => {
+              const on = extraIn === null ? Math.abs(extra - x) < 0.001 : Number(extraIn) === x;
+              return (
+                <Pressable key={x} onPress={() => setExtraIn(String(x))} accessibilityRole="radio" accessibilityState={{ checked: on }}
+                  style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, justifyContent: 'center', borderWidth: 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.t1 : 'transparent' }}>
+                  <Txt size={12} w={600} num style={{ color: on ? c.bg : c.t2 }}>{x.toFixed(2)}</Txt>
+                </Pressable>
+              );
+            })}
+            <TextInput value={extraIn ?? (EXTRAS.some((x) => Math.abs(extra - x) < 0.001) ? '' : extra.toFixed(2))} onChangeText={(v) => setExtraIn(v.replace(/[^0-9.]/g, '') || null)}
+              placeholder={t('Other')} placeholderTextColor={c.t3} keyboardType="decimal-pad" inputMode="decimal" accessibilityLabel={t('Dhara difference per kg')}
+              style={{ width: 72, height: 32, borderRadius: 16, borderWidth: 1, borderColor: extraBad ? c.hot : c.bd, paddingHorizontal: 12, fontSize: 13, color: c.t1, fontFamily: weight(500), outlineStyle: 'none' } as object} />
+          </View>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             {TILL.map((o) => {
               const on = till === o.k;
@@ -87,7 +113,8 @@ export default function PublishRates() {
             <Txt size={13} color="t2">{t('Tell customers on the app')}</Txt>
           </Pressable>
           <Button large primary title={data.status === 'PUBLISHED' && !changed.length ? t('Publish again') : changed.length ? t('Save {n} changes and publish', { n: changed.length }) : t('Publish {n} rates', { n: rows.length })}
-            loading={busy === 'save' || busy === 'publish'} disabled={!!busy || bad} onPress={() => void publish()} />
+            loading={busy === 'save' || busy === 'publish'} disabled={!!busy || bad || extraBad} onPress={() => void publish()} />
+          </View>
         </Bar>
       ) : undefined}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
@@ -113,7 +140,7 @@ export default function PublishRates() {
               <Box onPress={busy ? undefined : () => void start('saudas')} gap={4}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <Icon name="yarn" size={20} />
-                  <View style={{ flex: 1 }}><Txt w={600}>{t('From the latest saudas')}</Txt><Txt size={12} color="t3">{t('Each yarn and grade at the rate of its last sauda (30 days)')}</Txt></View>
+                  <View style={{ flex: 1 }}><Txt w={600}>{t('From the latest saudas')}</Txt><Txt size={12} color="t3">{t('Each yarn and grade at its last sauda\'s VND rate (30 days)')}</Txt></View>
                   {busy === 'saudas' ? <Txt size={12} color="t3">…</Txt> : <Icon name="right" size={18} />}
                 </View>
               </Box>
@@ -123,6 +150,7 @@ export default function PublishRates() {
           {rows.length ? (
             <>
               <SearchBox value={q} onChangeText={setQ} placeholder={t('Search denier, brand or grade')} />
+              <Txt size={12} lh={17} color="t3">{t('These are VND rates (pay in {a} day). Dhara ({b} days) is each rate + ₹ {x}.', { a: data.terms?.vndDays ?? 1, b: data.terms?.dharaDays ?? 15, x: (extraBad ? data.dharaExtra ?? 1 : extra).toFixed(2) })}</Txt>
               {groups.map(([brand, list]) => (
                 <View key={brand} style={{ gap: 2 }}>
                   <Txt size={11} w={600} color="t3" style={{ letterSpacing: 0.4, textTransform: 'uppercase' }}>{brand} · {list.length}</Txt>

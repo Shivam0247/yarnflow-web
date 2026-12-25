@@ -30,7 +30,7 @@ class DailyRates extends DCLogic {
   async load(date) {
     const api = this.api(); if (!api) return;
     const d = date || this.state.date;
-    try { const data = await api.get('/daily-rates', { date: d }); this.setState({ data, date: d, edits: {}, added: [], only: data.rated > 0, pub: { till: data.validTill ? hm(data.validTill) && new Date(data.validTill).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '', notify: true, note: data.note || '' } }); }
+    try { const data = await api.get('/daily-rates', { date: d }); this.setState({ data, date: d, edits: {}, added: [], only: data.rated > 0, pub: { till: data.validTill ? hm(data.validTill) && new Date(data.validTill).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '', notify: true, note: data.note || '', dhara: f2(data.dharaExtra ?? 1) } }); }
     catch (e) { this.say(api.message(e), false); }
   }
   setDate(d) {
@@ -85,8 +85,10 @@ class DailyRates extends DCLogic {
     const api = this.api(); const st = this.state; if (!api) return;
     if (this.dirty() && !(await this.save(true))) return;
     this.setState({ busy: true });
-    try { const r = await api.post('/daily-rates/publish', { date: st.date, note: st.pub.note.trim() || null, notify: st.pub.notify, validTill: st.pub.till || null }); await this.load(); this.setState({ pop: null });
-      this.say('✓ Published ' + r.rates + ' rates for ' + dmy(st.date) + ' · the apps show them now' + (r.validTill ? ' till ' + hm(r.validTill) : '') + (r.notified ? ' · ' + r.notified + ' customers told' : '')); }
+    const dhara = num(st.pub.dhara);
+    if (dhara === null || Number.isNaN(dhara) || dhara < 0 || dhara > 20) { this.say('Dhara difference: enter ₹ 0 to 20 a kg (usually 1.00)', false); return; }
+    try { const r = await api.post('/daily-rates/publish', { date: st.date, note: st.pub.note.trim() || null, notify: st.pub.notify, validTill: st.pub.till || null, dharaExtra: Math.round(dhara * 100) / 100 }); await this.load(); this.setState({ pop: null });
+      this.say('✓ Published ' + r.rates + ' rates for ' + dmy(st.date) + ' · Dhara +₹ ' + f2(r.dharaExtra) + ' · the apps show them now' + (r.validTill ? ' till ' + hm(r.validTill) : '') + (r.notified ? ' · ' + r.notified + ' customers told' : '')); }
     catch (e) { this.say(api.message(e), false); } finally { this.setState({ busy: false }); }
   }
   async unpublish() {
@@ -146,6 +148,7 @@ class DailyRates extends DCLogic {
               {status ? <span className="drl-st" style={{ '--c': status.c }}>{status.t}</span> : null}
               {d && d.status === 'PUBLISHED' ? <button className="btn gh sm" type="button" onClick={() => this.unpublish()}>Back to draft</button> : null}
               <div style={{ flex: 1 }} />
+              {d ? <span className="drl-st" style={{ '--c': '#3B82F6' }} title="Rates here are VND (pay in 1 day). Dhara (15 days) is each rate plus this, set when publishing.">VND {d.terms?.vndDays ?? 1} day · Dhara {d.terms?.dharaDays ?? 15} days +₹ {f2(d.dharaExtra ?? 1)}</span> : null}
               <span className="muted">{d ? rated + ' rated' + (d.prevDate ? ' · compared with ' + dmy(d.prevDate) : '') : ''}</span>
             </div>
             {st.msg ? <div className={'drl-msg ' + (st.msg.ok ? 'ok' : 'err')} role="status">{st.msg.text}</div> : null}
@@ -160,7 +163,7 @@ class DailyRates extends DCLogic {
             </div>
             <div className="tw">
               <table>
-                <thead><tr><th>Yarn</th><th>Brand</th><th>Grade</th><th className="r">Previous</th><th className="r">Rate ₹/kg</th><th className="r">Change</th><th className="r">Minimum ₹/kg</th><th>Remark</th><th>Updated</th></tr></thead>
+                <thead><tr><th>Yarn</th><th>Brand</th><th>Grade</th><th className="r">Previous</th><th className="r">VND ₹/kg</th><th className="r">Dhara ₹/kg</th><th className="r">Change</th><th className="r">Minimum ₹/kg</th><th>Remark</th><th>Updated</th></tr></thead>
                 <tbody>
                   {vis.map((r) => {
                     const g = r.groupName || 'Other'; const head = g !== lastGroup; lastGroup = g;
@@ -168,7 +171,7 @@ class DailyRates extends DCLogic {
                     const ch = rate !== null && !Number.isNaN(rate) && r.prevRate !== null ? Math.round((rate - r.prevRate) * 100) / 100 : null;
                     return (
                       <Fragment key={r.key}>
-                        {head ? <tr className="drl-grp"><td colSpan={9}>{g}</td></tr> : null}
+                        {head ? <tr className="drl-grp"><td colSpan={10}>{g}</td></tr> : null}
                         <tr>
                           <td>{r.itemName}{r.isNew ? <span className="tag" style={{ marginLeft: 8 }}>new</span> : null}</td>
                           <td className="t2">{r.brandName || '—'}</td>
@@ -176,6 +179,7 @@ class DailyRates extends DCLogic {
                           <td className="r t2">{r.prevRate !== null ? f2(r.prevRate) : '—'}</td>
                           <td className="r"><input className={'drl-num' + (e && 'rate' in e ? ' ch' : '') + (c.err ? ' bad' : '')} inputMode="decimal" data-col="rate" data-key={r.key} aria-label={'Rate of ' + r.itemName + (r.grade ? ' ' + r.grade : '')}
                             value={this.val(r, 'rate')} placeholder="—" onChange={(ev) => this.edit(r, 'rate', ev.target.value)} onKeyDown={(ev) => this.next(ev)} onFocus={(ev) => ev.target.select()} /></td>
+                          <td className="r t2">{rate !== null && !Number.isNaN(rate) ? f2(rate + (d.dharaExtra ?? 1)) : '—'}</td>
                           <td className={'r ' + (ch > 0 ? 'up' : ch < 0 ? 'dn' : 'muted')}>{ch === null ? '' : ch === 0 ? '0.00' : (ch > 0 ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(2)}</td>
                           <td className="r"><input className={'drl-num' + (e && 'minRate' in e ? ' ch' : '')} inputMode="decimal" data-col="min" aria-label={'Minimum rate of ' + r.itemName}
                             value={this.val(r, 'minRate')} placeholder="—" onChange={(ev) => this.edit(r, 'minRate', ev.target.value)} onKeyDown={(ev) => this.next(ev)} onFocus={(ev) => ev.target.select()} /></td>
@@ -185,7 +189,7 @@ class DailyRates extends DCLogic {
                       </Fragment>
                     );
                   })}
-                  {d && !vis.length ? <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', height: 80 }}>No yarns match. Clear the search, or add a yarn / grade.</td></tr> : null}
+                  {d && !vis.length ? <tr><td colSpan={10} className="muted" style={{ textAlign: 'center', height: 80 }}>No yarns match. Clear the search, or add a yarn / grade.</td></tr> : null}
                 </tbody>
               </table>
             </div>
@@ -213,6 +217,11 @@ class DailyRates extends DCLogic {
             <div className="drl-card" role="dialog" aria-label="Publish rates">
               <h2>Publish rates of {d ? dmy(d.date) : ''}</h2>
               <span className="muted">The Customer and Sales apps show this list from now on.{nEdit ? ' Unsaved changes are saved first.' : ''} A sauda the customer is about to send at an older rate is stopped and shown the new rate.</span>
+              <label>Dhara difference (₹ a kg)
+                <div className="row"><input className="inp" inputMode="decimal" aria-label="Dhara difference" value={st.pub.dhara} onChange={(e) => this.setState({ pub: { ...st.pub, dhara: e.target.value } })} style={{ maxWidth: 100 }} />
+                  {['1.00', '1.50'].map((x) => <button key={x} className={'btn sm' + (st.pub.dhara === x ? ' pr' : '')} type="button" onClick={() => this.setState({ pub: { ...st.pub, dhara: x } })}>+₹ {x}</button>)}</div>
+                <span className="muted" style={{ fontSize: 12 }}>The rates here are VND (pay in 1 day). Dhara (15 days) is each rate plus this.</span>
+              </label>
               <label>Valid till (optional)
                 <div className="row"><input className="inp" type="time" value={st.pub.till} onChange={(e) => this.setState({ pub: { ...st.pub, till: e.target.value } })} style={{ maxWidth: 140 }} />
                   {st.pub.till ? <button className="btn gh sm" type="button" onClick={() => this.setState({ pub: { ...st.pub, till: '' } })}>Clear</button> : <span className="muted">Until the next list</span>}</div>

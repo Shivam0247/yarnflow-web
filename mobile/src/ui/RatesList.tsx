@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCatalog, type Denier, mainGradeOf, denierParams } from '@/lib/catalog';
+import { useCatalog, type Denier, mainGradeOf, denierParams, rateForDays, termsOf, dharaExtraOf } from '@/lib/catalog';
 import { dmy, hm, r2s } from '@/lib/format';
 import { sheetPanel } from './frame';
 import { useTheme, weight } from '@/theme';
@@ -14,6 +14,8 @@ import { ErrorView, Loading, Notice } from '@/ui/layout';
 import { t, tYarn } from '@/lib/i18n';
 
 const kindOf = (name: string) => (/\bFDY\b/i.test(name) ? 'FDY' : /\bDTY\b/i.test(name) ? 'DTY' : /\bTEX\b/i.test(name) ? 'TEX' : 'Other');
+/** width of each rate column (VND, Dhara) */
+const COL = 76;
 
 export function RatesList({ staff }: { staff?: boolean }) {
   const { c } = useTheme();
@@ -98,8 +100,13 @@ export function RatesList({ staff }: { staff?: boolean }) {
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 10, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.bd }}>
             <Txt size={11} lh={14} w={600} color="t3" style={{ letterSpacing: 0.22 }}>{company?.name} · {t(rows.length === 1 ? '{n} denier' : '{n} deniers', { n: rows.length })}</Txt>
-            <Txt size={11} lh={14} w={600} color="t3" style={{ letterSpacing: 0.22 }}>₹/kg · {g}</Txt>
+            {/* two payment terms: VND (pay in 1 day) at the list rate, Dhara (15 days) at the rate + the day's difference */}
+            <View style={{ flexDirection: 'row', marginRight: 26 }}>
+              <Txt size={11} lh={14} w={600} color="t3" style={{ width: COL, textAlign: 'right', letterSpacing: 0.22 }}>{t('VND')} · {g}</Txt>
+              <Txt size={11} lh={14} w={600} color="t3" style={{ width: COL, textAlign: 'right', letterSpacing: 0.22 }}>{t('Dhara')}</Txt>
+            </View>
           </View>
+          <Txt size={11} lh={15} color="t3" style={{ paddingTop: 6 }}>{t('VND: pay in {a} day · Dhara: {b} days, ₹ {x} more a kg', { a: termsOf(cat.data).vndDays, b: termsOf(cat.data).dharaDays, x: dharaExtraOf(cat.data).toFixed(2) })}</Txt>
           {rows.map((d) => {
             const cell = g ? d.grades[g] : undefined;
             return (
@@ -112,9 +119,12 @@ export function RatesList({ staff }: { staff?: boolean }) {
                     {cell?.change ? <Txt size={12} lh={16} w={500} color={cell.change > 0 ? 'ok' : 'hot'}>{' '}{cell.change > 0 ? '▲' : '▼'} {Math.abs(cell.change).toFixed(2)}</Txt> : null}
                   </Txt>
                 </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  {cell ? <Txt size={16} lh={22} w={600} num>{r2s(cell.rate)}</Txt> : <Txt size={13} color="t3">{t('Not in {g}', { g: g ?? '' })}</Txt>}
-                </View>
+                {cell ? (
+                  <View style={{ flexDirection: 'row' }}>
+                    <Txt size={16} lh={22} w={600} num style={{ width: COL, textAlign: 'right' }}>{r2s(cell.rate)}</Txt>
+                    <Txt size={14} lh={22} w={500} color="t2" num style={{ width: COL, textAlign: 'right' }}>{r2s(rateForDays(cell.rate, termsOf(cat.data).dharaDays, cat.data))}</Txt>
+                  </View>
+                ) : <Txt size={13} color="t3">{t('Not in {g}', { g: g ?? '' })}</Txt>}
                 <Icon name="right" size={16} color={c.t3} />
               </Pressable>
             );

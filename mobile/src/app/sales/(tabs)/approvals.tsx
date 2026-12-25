@@ -13,6 +13,7 @@ import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 import { t } from '@/lib/i18n';
 
 export type OrderCard = {
+  /** payment term: VND (1 day) or Dhara (15 days) */ creditDays?: number; term?: 'VND' | 'DHARA';
   id: number; number: string; date: string; status: string; createdAt: string; partyId: number; partyName: string; amount: number; qty: number;
   item: string; detail: string; grade: string | null; lot: string | null; rate: number; offer: number | null; listRate: number | null; counterRate: number | null;
   /** today's list rate of a waiting sauda, and how far it moved from the rate it was sent at */

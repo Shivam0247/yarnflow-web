@@ -5,6 +5,8 @@
  *   2. otherwise it starts from the last list (its rates kept), or, when there is none, from the latest saudas
  *      (each yarn / grade / brand at the rate of its latest approved sauda: last 30 days, else 90, else 365);
  *   3. it is published until the next list (no "valid till"), as the office's admin, without notifying customers.
+ * The list holds VND rates (a Dhara sauda counts at its rate less the Dhara difference); Dhara = rate + that difference
+ * (the last list's, else ₹1).
  * A list already published today is left as it is. Run on the server:
  *   docker compose exec -T app sh -c "cd server && npx tsx src/db/publish-rates.ts"
  */

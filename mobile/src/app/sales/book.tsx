@@ -15,6 +15,7 @@ import { Icon } from '@/ui/Icon';
 import { Button, Field, Initials, Input, Row, SearchBox, Txt } from '@/ui/kit';
 import { BackHeader, Empty, Footer, Loading, Notice, Page } from '@/ui/layout';
 import { basketTotals, OrderLineEditor } from '@/ui/OrderBuilder';
+import { Seg } from '@/ui/d';
 import { t } from '@/lib/i18n';
 
 function PartyPicker({ onPicked }: { onPicked: () => void }) {
@@ -41,9 +42,8 @@ function PartyPicker({ onPicked }: { onPicked: () => void }) {
   );
 }
 
-function ItemPicker({ onDone }: { onDone: () => void }) {
+function ItemPicker({ onDone, data, loading }: { onDone: () => void; data: RateList | null; loading: boolean }) {
   const { c } = useTheme();
-  const { data, loading } = useApi<RateList>('/sales-app/rates');
   const b = useBasket();
   const [q, setQ] = useState('');
   const rows = useMemo(() => (data?.rows ?? []).filter((r) => !q.trim() || [r.itemName, r.brandName, r.grade].some((x) => String(x ?? '').toLowerCase().includes(q.trim().toLowerCase()))), [data, q]);
@@ -63,7 +63,10 @@ function ItemPicker({ onDone }: { onDone: () => void }) {
               <Row key={lineKey(r)} last={i === rows.length - 1} onPress={() => (on ? basket.remove(lineKey(r)) : basket.add({ itemId: r.itemId, itemName: r.itemName, brandId: r.brandId, brandName: r.brandName, grade: r.grade, listRate: r.rate, gstRate: r.gstRate }))}>
                 {r.brandName ? <Initials text={initials(r.brandName)} /> : <Initials icon="yarn" />}
                 <View style={{ flex: 1, minWidth: 0 }}><Txt w={500} numberOfLines={1}>{r.itemName}</Txt><Txt size={12} color="t3">{[r.brandName, r.grade].filter(Boolean).join(' · ') || 'All brands'}</Txt></View>
-                <Txt w={600} num>{rate(r.rate)}</Txt>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Txt w={600} num>{rate(r.rate)}</Txt>
+                  <Txt size={11} color="t3" num>{t('Dhara')} {rate(r.rate + (data?.dharaExtra ?? 1))}</Txt>
+                </View>
                 <Icon name={on ? 'check' : 'plus'} size={18} color={on ? c.ok : c.t1} />
               </Row>
             );
@@ -81,12 +84,19 @@ export default function Book() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tot = basketTotals(b.lines);
+  // today's list: the rates are VND (pay in 1 day); Dhara (15 days) = rate + the day's difference
+  const { data, loading } = useApi<RateList>('/sales-app/rates');
+  const terms = data?.terms ?? { vndDays: 1, dharaDays: 15 };
+  const extra = data?.dharaExtra ?? 1;
+  useEffect(() => { basket.setTerm({ dharaExtra: extra, vndDays: terms.vndDays }); }, [extra, terms.vndDays]);
+  const days = b.term.creditDays ?? terms.vndDays;
+  const dhara = days > terms.vndDays;
 
   const submit = async () => {
     if (!b.partyId || !tot.ready) return;
     setBusy(true); setError(null);
     try {
-      const o = await post<{ id: number; number: string; status: string }>('/sales-app/book', { partyId: b.partyId, lines: basket.payload(), remark: b.remark.trim() || null });
+      const o = await post<{ id: number; number: string; status: string }>('/sales-app/book', { partyId: b.partyId, lines: basket.payload(), remark: b.remark.trim() || null, creditDays: days });
       basket.clear();
       router.replace(o.status === 'PENDING_APPROVAL' ? `/sales/review/${o.id}` : `/sales/home`);
     } catch (e) { setError(e instanceof ApiError ? e.message : t('Could not book. Please try again.')); } finally { setBusy(false); }
@@ -113,8 +123,15 @@ export default function Book() {
             <View style={{ flex: 1 }}><Txt w={600}>{b.partyName}</Txt><Txt size={12} color="t3">{t('Tap to change party')}</Txt></View>
             <Icon name="x" size={18} />
           </Row>
-          {picking ? <ItemPicker onDone={() => setPicking(false)} /> : (
+          {picking ? <ItemPicker onDone={() => setPicking(false)} data={data} loading={loading} /> : (
             <>
+              {/* payment term: every line takes its rate */}
+              <View style={{ gap: 6 }}>
+                <Txt size={15} w={600}>{t('Payment')}</Txt>
+                <Seg fill value={dhara ? 'dhara' : 'vnd'} onChange={(k) => basket.setTerm({ creditDays: k === 'dhara' ? terms.dharaDays : terms.vndDays })}
+                  items={[{ key: 'vnd', label: `${t('VND')} · ${t('{n} day', { n: terms.vndDays })}` }, { key: 'dhara', label: `${t('Dhara')} · ${t('{n} days', { n: terms.dharaDays })}` }]} />
+                <Txt size={12} color="t3">{t('Dhara is ₹ {x} a kg more than VND today.', { x: extra.toFixed(2) })}</Txt>
+              </View>
               {b.lines.map((l) => <OrderLineEditor key={l.key} l={l} offerLabel="Different rate" anyRate />)}
               <Button title={b.lines.length ? 'Add another item' : 'Add items'} icon="plus" onPress={() => setPicking(true)} />
               {b.lines.length > 0 && !tot.ready && <Notice text={t('Enter the quantity (kg) for every item.')} />}

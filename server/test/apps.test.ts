@@ -40,7 +40,7 @@ describe('Daily Rate List', () => {
 
 describe('Rates from saudas, rate changes, valid till', () => {
   it('fills a list from the latest booked sauda of each yarn and grade', async () => {
-    const o = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item2.id, grade: 'a ', qty: 100, rate: 131.5 }] }));
+    const o = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item2.id, grade: 'a ', qty: 100, rate: 131.5 }] }));
     expect(o.status === 'OPEN' || o.status === 'PENDING_APPROVAL').toBe(true);
     if (o.status !== 'OPEN') await w.db.execute(sql`update vouchers set status = 'OPEN' where id = ${o.id}`);
     const next = new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10);
@@ -153,7 +153,7 @@ describe('Customer app ordering', () => {
     expect((await w.api.ok(w.api.get('/sales-app/rates'))).rows[0].minRate).toBe(145);
   });
   it('prices an offer and says it needs approval', async () => {
-    const qt = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }] }));
+    const qt = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }] }));
     expect(qt.lines[0].listRate).toBe(150);
     expect(qt.lines[0].offer).toBe(true);
     expect(qt.taxable).toBe(70000);
@@ -161,7 +161,7 @@ describe('Customer app ordering', () => {
     expect(JSON.stringify(qt)).not.toMatch(/belowFloor|minRate/);
   });
   it('places it in the APP ORDER series, waiting for approval', async () => {
-    const o = await cust.ok(cust.post('/portal/orders', { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }], remark: 'urgent' }));
+    const o = await cust.ok(cust.post('/portal/orders', { accountId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item.id, qty: 500, rate: 140 }], remark: 'urgent' }));
     expect(o.number).toMatch(/^APP\d{5}/);
     expect(o.status).toBe('PENDING_APPROVAL');
     orderId = o.id;
@@ -189,19 +189,20 @@ describe('Customer app ordering', () => {
     expect(co.deniers[0].grades['A+'].rate).toBe(161.25);
     // the same yarn without that brand keeps its own rate
     expect(cat.companies.some((c: any) => c.name !== br.name && c.deniers.some((d: any) => d.itemId === w.item.id && d.brandId !== br.id))).toBe(true);
-    const q = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ itemId: w.item.id, brandId: br.id, grade: 'A+', qty: 100, seenRate: 161.25 }] }));
+    const q = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item.id, brandId: br.id, grade: 'A+', qty: 100, seenRate: 161.25 }] }));
     expect(q.lines[0]).toMatchObject({ rate: 161.25, brandName: br.name });
     await w.api.ok(w.api.put('/daily-rates', { date: today, rows: [{ itemId: w.item.id, brandId: br.id, grade: 'A+', rate: null }] }));
   });
   it('refuses a sauda at a rate the customer did not see, and takes none after the list closes', async () => {
     const line = { itemId: w.item.id, qty: 500 };
+    const vnd = { accountId: w.customer.id, creditDays: 1 };
     // the app shows ₹ 150; the customer saw ₹ 148 (an older list): nothing is booked, the new rate is told
-    const ch = await cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ ...line, seenRate: 148 }] });
+    const ch = await cust.post('/portal/quote', { ...vnd, lines: [{ ...line, seenRate: 148 }] });
     expect(ch.status).toBe(409);
     expect(ch.body.error.code).toBe('RATE_CHANGED');
     expect(ch.body.error.details.changed[0]).toMatchObject({ itemId: w.item.id, was: 148, now: 150 });
-    expect((await cust.post('/portal/orders', { accountId: w.customer.id, lines: [{ ...line, seenRate: 148 }] })).status).toBe(409);
-    expect((await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, lines: [{ ...line, seenRate: 150 }] }))).lines[0].rate).toBe(150);
+    expect((await cust.post('/portal/orders', { ...vnd, lines: [{ ...line, seenRate: 148 }] })).status).toBe(409);
+    expect((await cust.ok(cust.post('/portal/quote', { ...vnd, lines: [{ ...line, seenRate: 150 }] }))).lines[0].rate).toBe(150);
     // the list said "valid till" a time already past: no saudas until the next is published
     await w.api.ok(w.api.post('/daily-rates/publish', { date: today, validTill: '00:00', notify: false }));
     const cat = await cust.ok(cust.get('/portal/rates?accountId=' + w.customer.id));
@@ -211,6 +212,43 @@ describe('Customer app ordering', () => {
     expect(cl.body.error.code).toBe('RATES_CLOSED');
     await w.api.ok(w.api.post('/daily-rates/publish', { date: today, validTill: null, notify: false }));
     expect((await cust.ok(cust.get('/portal/rates?accountId=' + w.customer.id))).open).toBe(true);
+  });
+  it('prices VND (1 day) at the list rate and Dhara (15 days) at the rate + the day\'s Dhara difference', async () => {
+    const line = { itemId: w.item.id, qty: 100 };
+    // VND: ₹ 150; Dhara: ₹ 151 (the usual ₹ 1), nothing to approve for the days
+    const v = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, creditDays: 1, lines: [line] }));
+    expect(v).toMatchObject({ term: 'VND', creditDays: 1, dharaExtra: 1, terms: { vndDays: 1, dharaDays: 15 } });
+    expect(v.lines[0].rate).toBe(150);
+    const d = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, creditDays: 15, lines: [{ ...line, seenRate: 151 }] }));
+    expect(d).toMatchObject({ term: 'DHARA', creditDays: 15 });
+    expect(d.lines[0]).toMatchObject({ rate: 151, listRate: 151, offer: false });
+    expect(d.reasons.join()).not.toMatch(/days credit/);
+    // more days than Dhara: the Dhara rate, and it waits for approval
+    const long = await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, creditDays: 45, lines: [line] }));
+    expect(long.lines[0].rate).toBe(151);
+    expect(long.reasons.join()).toMatch(/45 days credit/);
+    // the office makes it ₹ 1.50 with today's list: the apps and the sauda take it at once
+    await w.api.ok(w.api.post('/daily-rates/publish', { date: today, dharaExtra: 1.5, notify: false }));
+    expect((await cust.ok(cust.get('/portal/rates?accountId=' + w.customer.id))).dharaExtra).toBe(1.5);
+    expect((await cust.ok(cust.get('/portal/catalog?accountId=' + w.customer.id))).dharaExtra).toBe(1.5);
+    expect((await cust.ok(cust.post('/portal/quote', { accountId: w.customer.id, creditDays: 15, lines: [line] }))).lines[0].rate).toBe(151.5);
+    // a Sales app sauda on Dhara too
+    const b = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, creditDays: 15, lines: [{ itemId: w.item.id, qty: 50 }] }));
+    const so = await w.api.ok(w.api.get('/vouchers/sales-orders/' + b.id));
+    expect(so.lines[0].rate).toBe(151.5);
+    expect(so.creditDays).toBe(15);
+    // a list filled from saudas keeps VND rates: a Dhara sauda gives its rate less the difference
+    const next = new Date(Date.parse(today) + 864e5).toISOString().slice(0, 10);
+    await w.db.execute(sql`update vouchers set status = 'OPEN' where id = ${b.id}`);
+    await w.api.ok(w.api.post('/daily-rates/from-orders', { date: next, days: 30, overwrite: true }));
+    const nl = await w.api.ok(w.api.get('/daily-rates?date=' + next));
+    expect(nl.dharaExtra).toBe(1.5);
+    const r = nl.rows.find((x: any) => x.itemId === w.item.id && x.remark?.includes(b.number));
+    expect(r.rate).toBe(150);
+    expect(r.remark).toMatch(/Dhara/);
+    await w.db.execute(sql`delete from daily_rates where company_id = ${w.company.id} and date = ${next}`);
+    await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${b.id}`);
+    await w.api.ok(w.api.post('/daily-rates/publish', { date: today, dharaExtra: 1, notify: false }));
   });
   it('shows in the Sales app with its tags; approving it tells the customer', async () => {
     const qu = await w.api.ok(w.api.get('/sales-app/queue'));
@@ -341,9 +379,9 @@ describe('Sales app', () => {
     expect((await cust.req('GET', '/sales-app/home', undefined, { 'x-company-id': String(w.company.id) })).status).toBe(401);
   });
   it('books a sauda below the minimum rate: it waits for approval', async () => {
-    const o = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 200, rate: 140 }] }));
+    const o = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item.id, qty: 200, rate: 140 }] }));
     expect(o.status).toBe('PENDING_APPROVAL');
-    const ok = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, lines: [{ itemId: w.item.id, qty: 200 }] }));
+    const ok = await w.api.ok(w.api.post('/sales-app/book', { partyId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item.id, qty: 200 }] }));
     expect(ok.status).not.toBe('PENDING_APPROVAL');
     const d = await w.api.ok(w.api.get('/vouchers/sales-orders/' + ok.id));
     expect(d.lines[0].rate).toBe(150); // today's rate when none is given
@@ -367,7 +405,7 @@ describe('Sales app screens', () => {
   let id = 0;
   it('puts a customer\'s offer under Pending and Rate offers, and reviews it in full', async () => {
     await w.db.execute(sql`update vouchers set created_at = now() - interval '1 day' where party_id = ${w.customer.id} and type = 'SALES_ORDER'`);
-    const o = await cust.ok(cust.post('/portal/orders?' + q(), { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 300, rate: 141 }], remark: 'Agreed on call' }));
+    const o = await cust.ok(cust.post('/portal/orders?' + q(), { accountId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item.id, qty: 300, rate: 141 }], remark: 'Agreed on call' }));
     id = o.id;
     const a = await w.api.ok(w.api.get('/sales-app/approvals'));
     const card = a.rows.find((r: any) => r.id === id);

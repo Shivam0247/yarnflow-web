@@ -12,7 +12,7 @@ describe('today’s rates from the Sales app', () => {
   it('prepares from the saudas, changes a rate, publishes; customers see it; a sales person may not', async () => {
     const { app, db } = await getApp();
     // a sauda of this group with a rate (the list is filled from it), no list for today yet
-    const so = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.customer.id, lines: [{ itemId: w.item.id, grade: 'A+', qty: 100, rate: 171 }] }));
+    const so = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: today, partyId: w.customer.id, creditDays: 1, lines: [{ itemId: w.item.id, grade: 'A+', qty: 100, rate: 171 }] }));
     await db.execute(sql`update vouchers set status = 'OPEN' where id = ${so.id}`);
     await db.execute(sql`delete from daily_rates where company_id = ${w.company.id} and date = ${today}`);
     await db.execute(sql`delete from daily_rate_lists where company_id = ${w.company.id} and date = ${today}`);

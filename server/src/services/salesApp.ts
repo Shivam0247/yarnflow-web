@@ -53,7 +53,7 @@ const balances = group.balances;
 export async function queue(ctx: Ctx, q: { all?: string; limit?: string } = {}) {
   const sc = await scopeOf(ctx, q.all);
   const rows = (await ctx.db.execute<Row>(sql`
-    select v.id, v.number, v.date::text as date, v.net_amount as amount, v.total_qty as qty, v.party_id as "partyId", a.name as "partyName", a.city,
+    select v.id, v.number, v.date::text as date, v.net_amount as amount, v.total_qty as qty, v.party_id as "partyId", a.name as "partyName", a.city, v.credit_days as "creditDays",
       a.mobile, a.credit_limit as "creditLimit", (b.name = 'APP ORDER') as "fromApp", v.created_at as "createdAt",
       (select reason from approval_logs l where l.voucher_id = v.id and l.action = 'SUBMITTED' order by l.id desc limit 1) as reasons
     from vouchers v join accounts a on a.id = v.party_id left join books b on b.id = v.book_id
@@ -75,7 +75,7 @@ export async function queue(ctx: Ctx, q: { all?: string; limit?: string } = {}) 
     // a rate offer: a line below today's rate for that item / brand / grade
     let offer: number | null = null, listRate: number | null = null;
     for (const l of ls) {
-      const lr = N(l.listRate) || (l.itemId ? (await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(l.itemId), brandId: l.brandId ? Number(l.brandId) : null, grade: (l.grade as string) ?? null, on: S(r.date) })).rate : 0);
+      const lr = N(l.listRate) || (l.itemId ? (await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(l.itemId), brandId: l.brandId ? Number(l.brandId) : null, grade: (l.grade as string) ?? null, on: S(r.date), creditDays: N(r.creditDays) })).rate : 0);
       if (lr && N(l.rate) < lr - 0.001 && (offer === null || N(l.rate) < offer)) { offer = N(l.rate); listRate = lr; }
     }
     const balance = bal.get(Number(r.partyId)) ?? 0;
@@ -150,7 +150,7 @@ export async function review(ctx0: Ctx, id: number) {
   const lines = [];
   for (const l of d.lines) {
     const brand = l.brand ? (await ctx.db.execute<Row>(sql`select id from brands where company_id = ${ctx.mcId} and name = ${S(l.brand)} limit 1`)).rows[0] : null;
-    const lr = l.itemId ? await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(l.itemId), brandId: brand ? Number(brand.id) : null, grade: (l.grade as string) ?? null, on: S(d.date) }) : null;
+    const lr = l.itemId ? await rates.rateFor(ctx.db, ctx.mcId, { itemId: Number(l.itemId), brandId: brand ? Number(brand.id) : null, grade: (l.grade as string) ?? null, on: S(d.date), creditDays: N(d.creditDays) }) : null;
     const listRate = N((l.extra as Row | null)?.appListRate) || lr?.rate || null;
     lines.push({ itemId: l.itemId, itemName: l.itemName ?? l.description, brand: l.brand ?? null, grade: l.grade ?? null, qty: N(l.qty), rate: N(l.rate), amount: r2(N(l.taxableAmount ?? N(l.qty) * N(l.rate))),
       listRate, minRate: lr?.minRate ?? null, offer: listRate ? N(l.rate) < listRate - 0.001 : false, belowFloor: lr?.minRate ? N(l.rate) < lr.minRate - 0.001 : false });
@@ -241,7 +241,9 @@ export async function book(ctx: Ctx, raw: unknown) {
     partyId: z.coerce.number().int().positive(),
     lines: z.array(z.object({ itemId: z.coerce.number().int().positive(), brandId: z.coerce.number().int().positive().nullable().optional(), grade: z.string().trim().max(40).nullable().optional(),
       qty: z.coerce.number().positive().max(1_000_000), rate: z.coerce.number().positive().max(100000).nullable().optional() })).min(1).max(20),
-    remark: z.string().trim().max(200).nullable().optional()
+    remark: z.string().trim().max(200).nullable().optional(),
+    /** VND (1 day) or Dhara (15 days; more waits for approval); empty = the party's usual days when Dhara, else VND */
+    creditDays: z.coerce.number().int().min(0).max(180).nullable().optional()
   }).parse(raw);
   const acc = (await ctx.db.execute<Row>(sql`select id, credit_days, kind from accounts where id = ${b.partyId} and company_id = ${ctx.mcId}`)).rows[0];
   if (!acc) throw notFound('Party');
@@ -249,24 +251,29 @@ export async function book(ctx: Ctx, raw: unknown) {
   const stop = await orderBlock(ctx.db as never, b.partyId);
   if (stop) throw unprocessable(stop);
   const person = await personOf(ctx);
+  const usual = N(acc.credit_days);
+  const days = b.creditDays ?? (rates.isDhara(usual) ? usual : rates.VND_DAYS);
   const lines = [];
   let belowFloor = false;
   for (const l of b.lines) {
     const brand = l.brandId ? (await ctx.db.execute<Row>(sql`select name from brands where id = ${l.brandId} and company_id = ${ctx.mcId}`)).rows[0] : null;
-    const lr = await rates.rateFor(ctx.db, ctx.mcId, { itemId: l.itemId, brandId: l.brandId ?? null, grade: l.grade ?? null });
+    const lr = await rates.rateFor(ctx.db, ctx.mcId, { itemId: l.itemId, brandId: l.brandId ?? null, grade: l.grade ?? null, creditDays: days });
     const rate = l.rate ?? lr.rate;
     if (!rate) throw unprocessable('Enter the rate: this item has no rate today');
     if (lr.minRate && rate < lr.minRate - 0.001) belowFloor = true;
-    lines.push({ itemId: l.itemId, brand: brand ? S(brand.name) : null, grade: l.grade?.toUpperCase() || null, qty: l.qty, rate, extra: { appListRate: String(lr.rate || ''), appOffer: lr.rate && rate < lr.rate ? '1' : '0' } });
+    lines.push({ itemId: l.itemId, brand: brand ? S(brand.name) : null, grade: l.grade?.toUpperCase() || null, qty: l.qty, rate, extra: { appListRate: String(lr.rate || ''), appOffer: lr.rate && rate < lr.rate ? '1' : '0', appTerm: rates.isDhara(days) ? 'DHARA' : 'VND' } });
   }
   // booked in the company the firm last dealt with, as the Customer app does (the main company when that one is not the user's)
   const co = await orderCompany(ctx.db, { id: b.partyId, mcId: ctx.mcId });
   const mineCos = await group.cosOf(ctx);
   const bc = await group.ctxOn(ctx, (mineCos.find((c) => c.id === co?.id) ?? mineCos[0] ?? { id: ctx.companyId }).id);
   const v = (await docs.createDoc(bc, TYPES.SALES_ORDER, {
-    date: today(), partyId: b.partyId, creditDays: N(acc.credit_days) || undefined, salesPersonId: person?.id ?? undefined,
+    date: today(), partyId: b.partyId, creditDays: days, salesPersonId: person?.id ?? undefined,
     remark: ('Sales app' + (b.remark ? ': ' + b.remark : '')).slice(0, 240), lines
-  }, belowFloor ? { pendingApproval: 'Rate below the minimum rate' } : {})) as Row;
+  }, (() => {
+    const why = [belowFloor ? 'Rate below the minimum rate' : '', days > Math.max(rates.DHARA_DAYS, usual) ? `Asked for ${days} days credit (Dhara is ${rates.DHARA_DAYS})` : ''].filter(Boolean);
+    return why.length ? { pendingApproval: why.join('; ') } : {};
+  })())) as Row;
   return { id: Number(v.id), number: v.number, status: v.status };
 }
 

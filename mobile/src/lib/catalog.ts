@@ -15,7 +15,16 @@ export type GradeCell = { rate: number; minRate: number | null; change: number |
 export type Denier = { itemId: number; brandId: number | null; name: string; type: string; lustre: string | null; description: string | null; gstRate: number; change: number | null; grades: Record<string, GradeCell> };
 export type Company = { name: string; brandId: number | null; deniers: Denier[] };
 /** open: false when the list's "valid till" has passed — no saudas until the office publishes the next */
-export type Catalog = { date: string | null; publishedAt: string | null; validTill: string | null; open: boolean; grades: string[]; companies: Company[] };
+export type Terms = { vndDays: number; dharaDays: number };
+/** every rate is the VND rate (pay in 1 day); Dhara (15 days) = rate + dharaExtra (usually ₹1, set by the office daily) */
+export type Catalog = { date: string | null; publishedAt: string | null; validTill: string | null; open: boolean; dharaExtra?: number; terms?: Terms; grades: string[]; companies: Company[] };
+
+export const DEFAULT_TERMS: Terms = { vndDays: 1, dharaDays: 15 };
+export const termsOf = (cat: Pick<Catalog, 'terms'> | null | undefined): Terms => cat?.terms ?? DEFAULT_TERMS;
+export const dharaExtraOf = (cat: Pick<Catalog, 'dharaExtra'> | null | undefined) => cat?.dharaExtra ?? 1;
+/** the rate for these credit days: VND up to its day, Dhara (rate + the difference) beyond */
+export const rateForDays = (vnd: number, days: number, cat: Pick<Catalog, 'dharaExtra' | 'terms'> | null | undefined) =>
+  days > termsOf(cat).vndDays ? Math.round((vnd + dharaExtraOf(cat)) * 100) / 100 : vnd;
 
 let state: { data: Catalog | null; error: ApiError | null; at: number; loading: boolean } = { data: null, error: null, at: 0, loading: false };
 const subs = new Set<() => void>();

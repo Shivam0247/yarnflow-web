@@ -5,8 +5,8 @@ import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, get, post, qs } from '@/lib/api';
 import { amt2, initials, rupees } from '@/lib/format';
-import { loadCatalog } from '@/lib/catalog';
-import { rateUsed, sauda, useSauda } from '@/lib/sauda';
+import { loadCatalog, rateForDays, termsOf, useCatalog, dharaExtraOf } from '@/lib/catalog';
+import { sauda, useSauda } from '@/lib/sauda';
 import { useSession } from '@/lib/session';
 import { sheetPanel } from '@/ui/frame';
 import { useTheme, weight } from '@/theme';
@@ -16,7 +16,7 @@ import { Button, Txt } from '@/ui/kit';
 import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 import { t, tYarn } from '@/lib/i18n';
 
-type Quote = { taxable: number; gst: number; total: number; cgst: number; sgst: number; igst: number; interState: boolean; gstRate: number | null; billTo: { name: string; gstin: string | null }; creditDays: number; usualCreditDays?: number; reasons: string[]; outstanding: number; creditLimit: number; overdue: number };
+type Quote = { taxable: number; gst: number; total: number; cgst: number; sgst: number; igst: number; interState: boolean; gstRate: number | null; billTo: { name: string; gstin: string | null }; creditDays: number; usualCreditDays?: number; term?: 'VND' | 'DHARA'; dharaExtra?: number; reasons: string[]; outstanding: number; creditLimit: number; overdue: number };
 /** a delivery option: a firm of the group (accountId) or a delivery party the group has used */
 type Addr = { id: number | null; accountId: number | null; name: string; address: string; own: boolean; firm: boolean };
 const shipIdOf = (a: Addr) => a.accountId ?? a.id ?? 0;
@@ -73,11 +73,16 @@ export default function Confirm() {
   const [billToId, setBillToId] = useState<number | null>(null);
   const billTo = firms.find((f) => f.id === (billToId ?? account?.id)) ?? account;
   const [pickBill, setPickBill] = useState(false);
-  // credit days ("dharo") asked for this sauda: the firm's usual days unless changed (more than usual waits for approval)
+  // payment terms: VND (pay in 1 day) at the list rate, Dhara (15 days) at the rate + the day's difference; longer
+  // credit takes the Dhara rate and waits for approval. Not chosen: the firm's usual days when Dhara, else VND
+  const cat = useCatalog().data;
+  const terms = termsOf(cat);
   const usual = billTo?.creditDays ?? 0;
   const [days, setDays] = useState<number | null>(null);
+  const curDays = days ?? (usual > terms.vndDays ? usual : terms.vndDays);
+  const allowed = Math.max(terms.dharaDays, usual);
   const [pickDays, setPickDays] = useState(false);
-  const dayChoices = [...new Set([usual, 0, 15, 30, 45, 60, 90])].sort((a, b) => a - b);
+  const longer = [...new Set([usual, 30, 45, 60, 90])].filter((n) => n > terms.dharaDays).sort((a, b) => a - b);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [qErr, setQErr] = useState<ApiError | null>(null);
   const [addrs, setAddrs] = useState<Addr[]>([]);
@@ -89,19 +94,20 @@ export default function Confirm() {
 
   const body = (extra: Record<string, unknown> = {}) => d && ({
     // the list rate the customer is looking at: if the office has published another since, nothing is booked
-    accountId: billTo?.id, lines: [{ itemId: d.itemId, brandId: d.brandId, grade: d.grade, lotNo: d.lot, qty: d.qty, rate: d.offer, seenRate: d.listRate }],
+    accountId: billTo?.id, lines: [{ itemId: d.itemId, brandId: d.brandId, grade: d.grade, lotNo: d.lot, qty: d.qty, rate: d.offer, seenRate: rateForDays(d.listRate, curDays, cat) }],
     // the billing firm's own address is the default (none sent)
     remark: d.note.trim() || null, shipToId: d.shipToId && d.shipToId !== billTo?.id ? d.shipToId : null,
-    creditDays: days !== null && days !== usual ? days : null, ...extra
+    creditDays: curDays, ...extra
   });
-  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}|${d.listRate}|${billTo?.id}|${days}` : '';
+  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}|${d.listRate}|${billTo?.id}|${curDays}|${dharaExtraOf(cat)}` : '';
   // the office published new rates while this was open: take the new rate, say what changed, price again
   const [changed, setChanged] = useState<string | null>(null);
   const rateChanged = (e: unknown) => {
     if (!(e instanceof ApiError) || e.code !== 'RATE_CHANGED') return false;
     const all = (e.details as { changed?: { itemId: number; item: string; grade: string | null; was: number; now: number }[] } | undefined)?.changed ?? [];
     const ch = all.find((x) => x.itemId === d?.itemId);
-    if (ch) sauda.patch({ listRate: ch.now });
+    // the server says the rate of the chosen term: the draft keeps the VND rate
+    if (ch) sauda.patch({ listRate: curDays > terms.vndDays ? Math.round((ch.now - dharaExtraOf(cat)) * 100) / 100 : ch.now });
     // said in the chosen language, from the figures the server sent
     setChanged(all.length ? all.map((x) => t('Rate of {item} changed from ₹ {was} to ₹ {now}', { item: [x.item, x.grade].filter(Boolean).join(' '), was: x.was.toFixed(2), now: x.now.toFixed(2) })).join('; ') : e.message);
     void loadCatalog(true);
@@ -119,7 +125,11 @@ export default function Confirm() {
   }, [account]);
 
   if (!d) return <Page header={<Hdr><IB icon="left" label={t('Back')} onPress={() => router.back()} /></Hdr>}><Txt color="t3">{t('Choose a yarn from Yarn rates first.')}</Txt></Page>;
-  const rate = rateUsed(d);
+  const termRate = rateForDays(d.listRate, curDays, cat);
+  const rate = d.offer && d.offer > 0 ? d.offer : termRate;
+  const isDhara = curDays > terms.vndDays;
+  const vndRate = d.listRate, dharaRate = rateForDays(d.listRate, terms.dharaDays, cat);
+  const termName = (n: number) => (n <= terms.vndDays ? t('VND · {n} day', { n }) : n === terms.dharaDays ? t('Dhara · {n} days', { n }) : t('{n} days · Dhara rate', { n }));
   const shipId = d.shipToId ?? billTo?.id ?? 0;
   const ship = addrs.find((a) => shipIdOf(a) === shipId) ?? addrs.find((a) => a.accountId === billTo?.id) ?? addrs[0];
   const kindOf = (a: Addr) => (a.accountId === billTo?.id ? t('Billing firm') : a.firm ? t('Firm of your group') : t('Delivery address'));
@@ -194,9 +204,28 @@ export default function Confirm() {
       </Box>
 
       <Box gap={10}>
+        {/* payment term: the rate goes with it */}
+        <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="radiogroup">
+          {[{ n: terms.vndDays, name: t('VND'), sub: t('Pay in {n} day', { n: terms.vndDays }), r: vndRate }, { n: terms.dharaDays, name: t('Dhara'), sub: t('{n} days', { n: terms.dharaDays }), r: dharaRate }].map((o) => {
+            // longer credit is still the Dhara rate: the Dhara card stays chosen, the days shown under the cards
+            const on = o.n === terms.vndDays ? !isDhara : isDhara;
+            return (
+              <Pressable key={o.n} onPress={() => setDays(o.n)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={`${o.name}, ${o.sub}, ₹ ${o.r.toFixed(2)}`}
+                style={{ flex: 1, borderWidth: on ? 2 : 1, borderColor: on ? c.t1 : c.bd, borderRadius: 12, paddingVertical: on ? 9 : 10, paddingHorizontal: on ? 11 : 12, gap: 2, backgroundColor: on ? c.s1 : c.bg }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Txt size={13} w={600}>{o.name}</Txt>
+                  <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: on ? 5 : 1.5, borderColor: on ? c.t1 : c.bd2 }} />
+                </View>
+                <Txt size={11} color="t3">{o.sub}</Txt>
+                <Txt size={16} w={600} num>₹ {o.r.toFixed(2)}<Txt size={11} color="t3">/kg</Txt></Txt>
+              </Pressable>
+            );
+          })}
+        </View>
+        {isDhara && curDays !== terms.dharaDays ? <Txt size={12} color={curDays > allowed ? 'hot' : 't2'}>{t('{n} days credit at the Dhara rate', { n: curDays })}{curDays > allowed ? ` · ${t('sales will confirm')}` : ''}</Txt> : null}
         {d.offer ? (
           <>
-            <KV k={`${t('List rate')} · ${d.grade}`} v={`₹ ${d.listRate.toFixed(2)}/kg`} strike tone="t3" />
+            <KV k={`${t('List rate')} · ${d.grade}`} v={`₹ ${termRate.toFixed(2)}/kg`} strike tone="t3" />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Txt w={600}>{t('Your counter offer')}</Txt><Txt size={17} w={600} num>₹ {d.offer.toFixed(2)}/kg</Txt>
             </View>
@@ -207,7 +236,7 @@ export default function Confirm() {
           </>
         ) : (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Txt w={600}>{t('Rate')} · {d.grade}</Txt><Txt size={17} w={600} num>₹ {d.listRate.toFixed(2)}/kg</Txt>
+            <Txt w={600}>{t('Rate')} · {d.grade} · {t(isDhara ? 'Dhara' : 'VND')}</Txt><Txt size={17} w={600} num>₹ {termRate.toFixed(2)}/kg</Txt>
           </View>
         )}
       </Box>
@@ -217,8 +246,8 @@ export default function Confirm() {
           right={firms.length > 1 ? 'right' : undefined} onPress={firms.length > 1 ? () => setPickBill(true) : undefined} />
         <Ln icon="pin" label="Deliver to" value={ship ? ship.name : '…'} sub={ship ? [kindOf(ship), ship.address].filter(Boolean).join(' · ') : undefined}
           right={addrs.length > 1 ? 'right' : undefined} onPress={addrs.length > 1 ? () => setPick(true) : undefined} />
-        <Ln icon="wallet" label="Credit days" value={(days ?? usual) === 0 ? t('Cash / immediate') : t('{n} days', { n: days ?? usual })}
-          sub={(days ?? usual) === usual ? 'Your usual credit' : (days ?? usual) > usual ? t('More than your usual {n} days · sales will confirm', { n: usual }) : t('Usual: {n} days', { n: usual })}
+        <Ln icon="wallet" label="Payment" value={termName(curDays)}
+          sub={curDays > allowed ? t('More than {n} days · sales will confirm', { n: allowed }) : t('Days to pay after the bill')}
           right="right" onPress={() => setPickDays(true)} />
         <Ln icon="truck" label="Dispatch & transport" value={t('Arranged by {name}', { name: account?.companyName ?? t('us') })} sub="Transporter shows after e-way bill" right="lock" last />
       </Box>
@@ -246,9 +275,10 @@ export default function Confirm() {
           return { key: String(f.id), title: f.name, sub: held ? t('On hold: no new saudas. Please call the office.') : [f.gstin ? `GSTIN ${f.gstin}` : null, f.city].filter(Boolean).join(' · '),
             on: f.id === billTo?.id, disabled: held, onPress: () => { setBillToId(f.id); setPickBill(false); } };
         })} />
-      <Sheet visible={pickDays} title={t('Credit days')} note={t('Days to pay after the bill (dharo)')} onClose={() => setPickDays(false)}
-        options={dayChoices.map((n) => ({ key: String(n), title: n === 0 ? t('Cash / immediate') : t('{n} days', { n }), sub: n === usual ? t('Your usual credit') : n > usual ? t('Sales will confirm') : undefined,
-          on: (days ?? usual) === n, onPress: () => { setDays(n); setPickDays(false); } }))} />
+      <Sheet visible={pickDays} title={t('Payment')} note={t('VND: pay in {a} day · Dhara: {b} days, ₹ {x} more a kg', { a: terms.vndDays, b: terms.dharaDays, x: dharaExtraOf(cat).toFixed(2) })} onClose={() => setPickDays(false)}
+        options={[terms.vndDays, terms.dharaDays, ...longer].map((n) => ({ key: String(n), title: termName(n),
+          sub: `₹ ${rateForDays(d.listRate, n, cat).toFixed(2)}/kg${n > allowed ? ` · ${t('sales will confirm')}` : n === usual && n > terms.vndDays ? ` · ${t('Your usual credit')}` : ''}`,
+          on: curDays === n, onPress: () => { setDays(n); setPickDays(false); } }))} />
       <Sheet visible={pick} title={t('Deliver to')} onClose={() => setPick(false)}
         options={[...addrs].sort((x, y) => Number(y.accountId === billTo?.id) - Number(x.accountId === billTo?.id) || Number(y.firm) - Number(x.firm)).map((a) => ({ key: String(shipIdOf(a)), title: a.name, sub: [kindOf(a), a.address].filter(Boolean).join(' · '),
           on: shipIdOf(a) === shipId, onPress: () => { sauda.patch({ shipToId: shipIdOf(a) }); setPick(false); } }))} />

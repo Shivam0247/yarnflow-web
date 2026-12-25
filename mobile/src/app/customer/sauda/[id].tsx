@@ -109,7 +109,7 @@ export default function TrackScreen() {
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{t('Rate')}</Txt><Txt size={16} w={600} num>₹ {(l?.rate ?? 0).toFixed(2)}<Txt size={11} color="t3">/kg</Txt></Txt></View>
               <View style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{t('Value')}</Txt><Txt size={16} w={600} num>{rupees(s.amount)}</Txt></View>
-              <View style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{t('Credit days')}</Txt><Txt size={16} w={600} num>{s.creditDays ? t(s.creditDays === 1 ? '{n} day' : '{n} days', { n: s.creditDays }) : t('Cash')}</Txt></View>
+              <View style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{t('Payment')}</Txt><Txt size={16} w={600} num>{(s.creditDays ?? 0) > 1 ? t('Dhara') : t('VND')}</Txt><Txt size={11} color="t3" num>{s.creditDays ? t(s.creditDays === 1 ? '{n} day' : '{n} days', { n: s.creditDays }) : t('Cash')}</Txt></View>
             </View>
             {s.billTo ? (
               <View style={{ flexDirection: 'row', gap: 10, borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>

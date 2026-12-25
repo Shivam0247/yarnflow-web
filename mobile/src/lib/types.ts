@@ -8,7 +8,7 @@ export type RateRow = {
   /** staff only (Sales app): the floor below which a sauda needs approval */
   minRate?: number | null;
 };
-export type RateList = { date: string | null; publishedAt?: string | null; note?: string | null; rows: RateRow[] };
+export type RateList = { date: string | null; publishedAt?: string | null; note?: string | null; dharaExtra?: number; terms?: { vndDays: number; dharaDays: number }; rows: RateRow[] };
 
 export type OsBill = { companyId?: number; companyName?: string; id: number; number: string; date: string; dueDate: string | null; amount?: number; pending: number; ageDays?: number; overdueDays: number; type?: string };
 

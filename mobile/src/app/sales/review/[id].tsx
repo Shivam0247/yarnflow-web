@@ -160,6 +160,7 @@ export default function ReviewScreen() {
         <Txt size={16} w={600}>{o.item}{o.lustre ? ` · ${o.lustre.toLowerCase()}` : ''}</Txt>
         <Kv k="Grade · lot" v={[o.grade, o.lot ?? t('Any lot')].filter(Boolean).join(' · ')} />
         <Kv k="Quantity" v={`${o.qty.toLocaleString('en-IN')} kg`} />
+        <Kv k="Payment" v={`${t(o.term === 'DHARA' ? 'Dhara' : 'VND')} · ${t(o.creditDays === 1 ? '{n} day' : '{n} days', { n: o.creditDays ?? 0 })}`} />
         {o.stock ? <Kv k={o.stock.of === 'lot' ? 'Lot stock' : 'Grade stock'} v={`${t('{kg} kg free', { kg: Math.round(o.stock.free).toLocaleString('en-IN') })} · ${t(o.stock.enough ? 'enough' : 'short')}`} tone={o.stock.enough ? 'ok' : 'hot'} /> : null}
         <Kv k="Ship to" v={o.shipTo} />
         {o.note ? <View style={{ backgroundColor: c.s1, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 }}><Txt size={13} color="t2">Customer note: “{o.note}”</Txt></View> : null}

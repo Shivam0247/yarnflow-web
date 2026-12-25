@@ -68,7 +68,7 @@ async function positions(ctx: Ctx, partyIds?: number[]) {
 /** the cards of the Approvals screen for some sales orders (any status) */
 async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
   const rows = (await ctx.db.execute<Row>(sql`
-    select v.id, v.company_id as "companyId", v.number, v.date::text as date, v.status, v.net_amount as amount, v.taxable_amount as taxable, v.total_qty as qty, v.party_id as "partyId", a.name as "partyName",
+    select v.id, v.company_id as "companyId", v.number, v.date::text as date, v.status, v.credit_days as "creditDays", v.net_amount as amount, v.taxable_amount as taxable, v.total_qty as qty, v.party_id as "partyId", a.name as "partyName",
       a.credit_limit as "creditLimit", v.created_at as "createdAt", v.extra->>'counterRate' as "counterRate", (b.name = 'APP ORDER') as "fromApp"
     from vouchers v join accounts a on a.id = v.party_id left join books b on b.id = v.book_id
     where ${await grp.inCos(ctx, 'v.company_id')} and v.type = 'SALES_ORDER' ${where}
@@ -94,14 +94,14 @@ async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
     const first = ls[0];
     let offer: number | null = null, listRate: number | null = null;
     for (const l of ls) {
-      const lr = N(l.listRate) || (l.itemId ? (await rateOf({ itemId: Number(l.itemId), brandId: l.brandId ? Number(l.brandId) : null, grade: (l.grade as string) ?? null, on: S(r.date) })).rate : 0);
+      const lr = N(l.listRate) || (l.itemId ? (await rateOf({ itemId: Number(l.itemId), brandId: l.brandId ? Number(l.brandId) : null, grade: (l.grade as string) ?? null, on: S(r.date), creditDays: N(r.creditDays) })).rate : 0);
       if (lr && listRate === null) listRate = lr;
       if (lr && N(l.rate) < lr - 0.001 && (offer === null || N(l.rate) < offer)) { offer = N(l.rate); listRate = lr; }
     }
     // a sauda still waiting: today's list rate of its yarn, so sales sees when rates moved after it was sent
     let todayRate: number | null = null;
     if (r.status === 'PENDING_APPROVAL' && first?.itemId) {
-      const t = await rateOf({ itemId: Number(first.itemId), brandId: first.brandId ? Number(first.brandId) : null, grade: (first.grade as string) ?? null, current: true });
+      const t = await rateOf({ itemId: Number(first.itemId), brandId: first.brandId ? Number(first.brandId) : null, grade: (first.grade as string) ?? null, current: true, creditDays: N(r.creditDays) });
       todayRate = t.rate || null;
     }
     const p = pos.get(Number(r.partyId));
@@ -116,6 +116,8 @@ async function orderCards(ctx: Ctx, where: SQL, limit = 200) {
       grade: (first?.grade as string) || null, lot: (first?.lot as string) || null, rate: first ? N(first.rate) : 0,
       offer, listRate, counterRate: r.counterRate ? N(r.counterRate) : null,
       // the list rate the customer booked against, and today's: moved = today − booked list (null when not moved)
+      // payment term of the sauda: VND (1 day) or Dhara (15 days, at the rate + the day's difference)
+      creditDays: N(r.creditDays), term: rates.isDhara(N(r.creditDays)) ? 'DHARA' : 'VND',
       todayRate, rateMoved: todayRate !== null && listRate !== null && Math.abs(todayRate - listRate) > 0.004 ? r2(todayRate - listRate) : null,
       creditLimit: limit, overLimit: limit > 0 && after > limit + 0.5, overBy: limit > 0 ? r2(Math.max(0, after - limit)) : 0, limitLeft: limit > 0 ? r2(limit - after) : null,
       overdue: p?.overdue ?? 0, overdueDays: p?.overdueDays ?? 0, overdueBucket: p && p.overdue > 0 ? bucketOf(p.overdueDays) : null

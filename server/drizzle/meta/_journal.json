@@ -407,6 +407,13 @@
       "when": 1799002808000,
       "tag": "0057_app_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1799002868000,
+      "tag": "0058_dhara_rate",
+      "breakpoints": true
     }
   ]
 }

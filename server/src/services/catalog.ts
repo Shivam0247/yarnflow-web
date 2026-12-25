@@ -112,7 +112,8 @@ export async function build(db: Tx, mcId: number, opts: { staff: boolean }) {
       g.lots = g.lots.filter((l) => l.free > 0.5).map((l) => ({ no: l.no, brand: l.brand, made: l.made, ageDays: l.ageDays, total: 0, boxes: 0, reserved: 0, pending: 0, free: 0, res: [], pend: [] }));
     }
   }
-  return { date: pub.date, publishedAt: pub.publishedAt, validTill: pub.validTill ?? null, open: pub.open, grades: gradeList, companies };
+  // every rate here is VND (pay in 1 day); Dhara (15 days) = rate + dharaExtra
+  return { date: pub.date, publishedAt: pub.publishedAt, validTill: pub.validTill ?? null, open: pub.open, dharaExtra: pub.dharaExtra, terms: pub.terms, grades: gradeList, companies };
 }
 
 /** stock of the whole group by item / grade / lot, with what each lot holds for orders and schedules (and the holds with no lot) */

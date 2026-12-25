@@ -535,10 +535,13 @@ export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
   const list = await rates.published(db, acc.mcId);
   if (list.date && !list.open) throw new AppError(422, 'RATES_CLOSED', 'Today’s rates are being updated. Please book after the new rates are out');
   const changed: { itemId: number; item: string; grade: string | null; was: number; now: number }[] = [];
+  // payment terms: VND (1 day) at the list rate, Dhara (15 days, or more with approval) at the list rate + the Dhara
+  // difference. Not chosen: the firm's usual credit days when they are Dhara, else VND
+  const days = b.creditDays ?? (rates.isDhara(acc.creditDays) ? acc.creditDays : rates.VND_DAYS);
   for (const l of b.lines) {
     const it = its.find((x) => Number(x.id) === l.itemId);
     if (!it || Number(it.cid) !== acc.mcId) throw badRequest('Unknown item');
-    const lr = await rates.rateFor(db, acc.mcId, { itemId: l.itemId, brandId: l.brandId ?? null, grade: l.grade ?? null, current: true });
+    const lr = await rates.rateFor(db, acc.mcId, { itemId: l.itemId, brandId: l.brandId ?? null, grade: l.grade ?? null, current: true, creditDays: days });
     if (!lr.rate) throw unprocessable(`${S(it.name)} has no rate today. Please call us for a rate`);
     if (l.seenRate && Math.abs(l.seenRate - lr.rate) > 0.004) changed.push({ itemId: l.itemId, item: S(it.name), grade: l.grade?.toUpperCase() || null, was: l.seenRate, now: lr.rate });
     const rate = l.rate ?? lr.rate;
@@ -555,13 +558,15 @@ export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
   if (lines.some((l) => l.belowFloor)) reasons.push('Rate offer below today’s rate');
   if (acc.creditLimit > 0 && os.net + total > acc.creditLimit) reasons.push('Over credit limit');
   if (os.overdue > 0) reasons.push('Overdue bills');
-  const days = b.creditDays ?? acc.creditDays;
-  if (b.creditDays != null && b.creditDays > acc.creditDays) reasons.push(`Asked for ${b.creditDays} days credit (usual ${acc.creditDays})`);
+  // up to Dhara's 15 days (or the firm's own longer credit) goes as it is; more waits for approval
+  const allowed = Math.max(rates.DHARA_DAYS, acc.creditDays);
+  if (days > allowed) reasons.push(`Asked for ${days} days credit (Dhara is ${rates.DHARA_DAYS}${acc.creditDays > rates.DHARA_DAYS ? `, usual ${acc.creditDays}` : ''})`);
   const gst = r2(lines.reduce((s, l) => s + l.gst, 0));
   const gstRates = [...new Set(lines.map((l) => l.gstRate))];
   return { lines: lines.map(({ belowFloor: _f, ...l }) => l), qty: r2(lines.reduce((s, l) => s + l.qty, 0)), taxable: r2(lines.reduce((s, l) => s + l.taxable, 0)), gst, total,
     interState, gstRate: gstRates.length === 1 ? gstRates[0] : null, cgst: interState ? 0 : r2(gst / 2), sgst: interState ? 0 : r2(gst - r2(gst / 2)), igst: interState ? gst : 0,
     billTo: { name: S(st?.name), gstin: (st?.gstin as string) || null }, creditDays: days, usualCreditDays: acc.creditDays,
+    term: rates.isDhara(days) ? 'DHARA' : 'VND', terms: rates.TERMS, dharaExtra: list.dharaExtra,
     outstanding: os.net, creditLimit: acc.creditLimit, overdue: os.overdue, reasons };
 }
 
@@ -591,10 +596,10 @@ export async function placeOrder(db: Tx, acc: PortalAccount, raw: unknown) {
   ctx.role = 'ADMIN';
   const bookId = await ensureAppOrderBook(db, co.id);
   const v = (await docs.createDoc(ctx, TYPES.SALES_ORDER, {
-    date: today(), partyId: acc.id, bookId, creditDays: (b.creditDays ?? acc.creditDays) || undefined, deliveryPartyId: shipTo ?? undefined,
+    date: today(), partyId: acc.id, bookId, creditDays: qt.creditDays || undefined, deliveryPartyId: shipTo ?? undefined,
     remark: ('Customer app' + (b.remark ? ': ' + b.remark : '')).slice(0, 240),
     lines: qt.lines.map((l) => ({ itemId: l.itemId, brand: l.brandName ?? l.company, grade: l.grade, lotNo: l.lotNo ?? undefined, qty: l.qty, rate: l.rate,
-      extra: { appListRate: String(l.listRate), appOffer: l.offer ? '1' : '0' } }))
+      extra: { appListRate: String(l.listRate), appOffer: l.offer ? '1' : '0', appTerm: qt.term } }))
   }, { pendingApproval: ['Customer app order', ...qt.reasons].join('; ') })) as Row;
   // the sales person of the party and every approver hear of it at once
   // an order with nothing to look at (today's listed rates, within the credit limit, nothing overdue) can be approved

@@ -17,6 +17,8 @@ export async function draft(ctx: Ctx) {
   const live = await dr.published(ctx.db, ctx.mcId);
   return {
     date: l.date, status: l.status, publishedAt: l.publishedAt, validTill: l.validTill, prevDate: l.prevDate,
+    // each rate is VND (1 day); Dhara (15 days) = rate + dharaExtra
+    dharaExtra: l.dharaExtra, terms: l.terms,
     // what the apps show now: the list and whether it still holds
     live: { date: live.date, open: live.open, validTill: live.validTill, count: live.rows.length },
     canPublish: PUBLISHERS.includes(ctx.role),
@@ -47,7 +49,8 @@ export async function change(ctx: Ctx, raw: unknown) {
 /** publish today's list: the apps show it at once; until a time today, or until the next list */
 export async function publish(ctx: Ctx, raw: unknown) {
   requireRole(ctx, PUBLISHERS, 'publish the rates');
-  const b = z.object({ validTill: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), notify: z.boolean().default(true) }).parse(raw);
-  const r = await dr.publish(ctx, { date: today(), validTill: b.validTill, notify: b.notify });
+  const b = z.object({ validTill: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(), notify: z.boolean().default(true),
+    dharaExtra: z.number().min(0).max(20).optional() }).parse(raw);
+  const r = await dr.publish(ctx, { date: today(), validTill: b.validTill, notify: b.notify, dharaExtra: b.dharaExtra });
   return { ...r, ...(await draft(ctx)) };
 }

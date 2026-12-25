@@ -2,7 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { findDenier, useCatalog, brandParam, denierParams } from '@/lib/catalog';
+import { findDenier, useCatalog, brandParam, denierParams, rateForDays, termsOf } from '@/lib/catalog';
 import { rupees } from '@/lib/format';
 import { sauda } from '@/lib/sauda';
 import { useTheme, weight } from '@/theme';
@@ -111,7 +111,7 @@ export default function DenierScreen() {
                 style={{ width: 86, gap: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.s1 : c.bg }}>
                 <Txt size={13} w={600}>{x}</Txt>
                 <Txt size={14} w={600} num>₹ {d.grades[x].rate.toFixed(2)}</Txt>
-                <Txt size={11} w={500} color="t3">{t('per kg')}</Txt>
+                <Txt size={11} w={500} color="t3" num numberOfLines={1}>{t('Dhara')} {rateForDays(d.grades[x].rate, termsOf(cat.data).dharaDays, cat.data).toFixed(2)}</Txt>
               </Pressable>
             );
           })}
@@ -146,7 +146,8 @@ export default function DenierScreen() {
       </View>
 
       <View style={{ gap: 8 }}>
-        <Sec n={4} title="Rate" note={t('List rate {g} · ₹ {rate}/kg', { g: g ?? '', rate: list.toFixed(2) })} />
+        <Sec n={4} title="Rate" note={t('VND ₹ {a} · Dhara ₹ {b} /kg', { a: list.toFixed(2), b: rateForDays(list, termsOf(cat.data).dharaDays, cat.data).toFixed(2) })} />
+        <Txt size={12} lh={17} color="t3">{t('VND: pay in {a} day · Dhara: {b} days. You choose on the next screen.', { a: termsOf(cat.data).vndDays, b: termsOf(cat.data).dharaDays })}</Txt>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: offerOn }} onPress={() => { if (!offerOn && !offer) setOffer((list - 0.5).toFixed(2)); setOfferOn(!offerOn); }}
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.bd }}>
           <View><Txt w={500}>{t('Make a counter offer')}</Txt><Txt size={12} color="t3">{t('Agreed a lower rate on call? Enter it here')}</Txt></View>
