@@ -16,7 +16,7 @@ import { Button, Txt } from '@/ui/kit';
 import { ConfirmSheet, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 import { t, tYarn } from '@/lib/i18n';
 
-type Quote = { taxable: number; gst: number; total: number; cgst: number; sgst: number; igst: number; interState: boolean; gstRate: number | null; billTo: { name: string; gstin: string | null }; creditDays: number; reasons: string[]; outstanding: number; creditLimit: number; overdue: number };
+type Quote = { taxable: number; gst: number; total: number; cgst: number; sgst: number; igst: number; interState: boolean; gstRate: number | null; billTo: { name: string; gstin: string | null }; creditDays: number; usualCreditDays?: number; reasons: string[]; outstanding: number; creditLimit: number; overdue: number };
 /** a delivery option: a firm of the group (accountId) or a delivery party the group has used */
 type Addr = { id: number | null; accountId: number | null; name: string; address: string; own: boolean; firm: boolean };
 const shipIdOf = (a: Addr) => a.accountId ?? a.id ?? 0;
@@ -73,6 +73,11 @@ export default function Confirm() {
   const [billToId, setBillToId] = useState<number | null>(null);
   const billTo = firms.find((f) => f.id === (billToId ?? account?.id)) ?? account;
   const [pickBill, setPickBill] = useState(false);
+  // credit days ("dharo") asked for this sauda: the firm's usual days unless changed (more than usual waits for approval)
+  const usual = billTo?.creditDays ?? 0;
+  const [days, setDays] = useState<number | null>(null);
+  const [pickDays, setPickDays] = useState(false);
+  const dayChoices = [...new Set([usual, 0, 15, 30, 45, 60, 90])].sort((a, b) => a - b);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [qErr, setQErr] = useState<ApiError | null>(null);
   const [addrs, setAddrs] = useState<Addr[]>([]);
@@ -86,9 +91,10 @@ export default function Confirm() {
     // the list rate the customer is looking at: if the office has published another since, nothing is booked
     accountId: billTo?.id, lines: [{ itemId: d.itemId, brandId: d.brandId, grade: d.grade, lotNo: d.lot, qty: d.qty, rate: d.offer, seenRate: d.listRate }],
     // the billing firm's own address is the default (none sent)
-    remark: d.note.trim() || null, shipToId: d.shipToId && d.shipToId !== billTo?.id ? d.shipToId : null, ...extra
+    remark: d.note.trim() || null, shipToId: d.shipToId && d.shipToId !== billTo?.id ? d.shipToId : null,
+    creditDays: days !== null && days !== usual ? days : null, ...extra
   });
-  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}|${d.listRate}|${billTo?.id}` : '';
+  const key = d ? `${d.itemId}|${d.grade}|${d.lot}|${d.qty}|${d.offer}|${d.listRate}|${billTo?.id}|${days}` : '';
   // the office published new rates while this was open: take the new rate, say what changed, price again
   const [changed, setChanged] = useState<string | null>(null);
   const rateChanged = (e: unknown) => {
@@ -211,6 +217,9 @@ export default function Confirm() {
           right={firms.length > 1 ? 'right' : undefined} onPress={firms.length > 1 ? () => setPickBill(true) : undefined} />
         <Ln icon="pin" label="Deliver to" value={ship ? ship.name : '…'} sub={ship ? [kindOf(ship), ship.address].filter(Boolean).join(' · ') : undefined}
           right={addrs.length > 1 ? 'right' : undefined} onPress={addrs.length > 1 ? () => setPick(true) : undefined} />
+        <Ln icon="wallet" label="Credit days" value={(days ?? usual) === 0 ? t('Cash / immediate') : t('{n} days', { n: days ?? usual })}
+          sub={(days ?? usual) === usual ? 'Your usual credit' : (days ?? usual) > usual ? t('More than your usual {n} days · sales will confirm', { n: usual }) : t('Usual: {n} days', { n: usual })}
+          right="right" onPress={() => setPickDays(true)} />
         <Ln icon="truck" label="Dispatch & transport" value={t('Arranged by {name}', { name: account?.companyName ?? t('us') })} sub="Transporter shows after e-way bill" right="lock" last />
       </Box>
 
@@ -237,6 +246,9 @@ export default function Confirm() {
           return { key: String(f.id), title: f.name, sub: held ? t('On hold: no new saudas. Please call the office.') : [f.gstin ? `GSTIN ${f.gstin}` : null, f.city].filter(Boolean).join(' · '),
             on: f.id === billTo?.id, disabled: held, onPress: () => { setBillToId(f.id); setPickBill(false); } };
         })} />
+      <Sheet visible={pickDays} title={t('Credit days')} note={t('Days to pay after the bill (dharo)')} onClose={() => setPickDays(false)}
+        options={dayChoices.map((n) => ({ key: String(n), title: n === 0 ? t('Cash / immediate') : t('{n} days', { n }), sub: n === usual ? t('Your usual credit') : n > usual ? t('Sales will confirm') : undefined,
+          on: (days ?? usual) === n, onPress: () => { setDays(n); setPickDays(false); } }))} />
       <Sheet visible={pick} title={t('Deliver to')} onClose={() => setPick(false)}
         options={[...addrs].sort((x, y) => Number(y.accountId === billTo?.id) - Number(x.accountId === billTo?.id) || Number(y.firm) - Number(x.firm)).map((a) => ({ key: String(shipIdOf(a)), title: a.name, sub: [kindOf(a), a.address].filter(Boolean).join(' · '),
           on: shipIdOf(a) === shipId, onPress: () => { sauda.patch({ shipToId: shipIdOf(a) }); setPick(false); } }))} />

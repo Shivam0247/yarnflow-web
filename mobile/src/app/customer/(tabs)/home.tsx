@@ -1,4 +1,4 @@
-/** Customer app · Home (design: Customer App › Home) */
+/** Customer app · Home: the whole party group's outstanding and latest saudas (every firm of the number), booking, usual yarns */
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { qs } from '@/lib/api';
@@ -9,7 +9,6 @@ import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
 import { AGING, FirmRows, Hh, SaudaRowView, type Firms, type SaudaRow } from '@/ui/cust';
 import { Box, Chg, Dot, Hdr, IB, Lg, T } from '@/ui/d';
-import { Icon } from '@/ui/Icon';
 import { Button, Logo, Txt } from '@/ui/kit';
 import { ErrorView, Loading, Page } from '@/ui/layout';
 import { t } from '@/lib/i18n';
@@ -24,7 +23,7 @@ export default function HomeScreen() {
   const { c } = useTheme();
   const { account, customer, selectAccount } = useSession();
   const home = useApi<Home>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
-  const sd = useApi<{ rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: 'all', limit: 6 })}` : null);
+  const sd = useApi<{ rows: SaudaRow[] }>(customer ? `/portal/group/saudas${qs({ filter: 'all', limit: 6 })}` : null);
   // the latest saudas that still mean something (a cancelled one is in My saudas › All)
   const recent = (sd.data?.rows ?? []).filter((s) => s.status !== 'CANCELLED').slice(0, 3);
   const cat = useCatalog();
@@ -35,7 +34,7 @@ export default function HomeScreen() {
     const g = u.grade && hit?.d.grades[u.grade] ? u.grade : hit ? Object.keys(hit.d.grades)[0] : null;
     return { ...u, co: hit?.co.name ?? u.brand ?? '', cell: hit && g ? hit.d.grades[g] : null, g };
   });
-  const o = home.data?.outstanding;
+  const one = home.data?.outstanding;
 
   // Today's rates in the main grade (A+ when sold), one denier from each company
   const grade = mainGrade(cat.data);
@@ -43,34 +42,33 @@ export default function HomeScreen() {
     const d = co.deniers.find((x) => x.grades[grade]);
     return d ? [{ co: co.name, d: d.name, itemId: d.itemId, brandId: d.brandId, rate: d.grades[grade].rate, change: d.grades[grade].change }] : [];
   }).slice(0, 3) : [];
-  const total = o ? o.aging.reduce((a, b) => a + b, 0) : 0;
   const many = (customer?.accounts.length ?? 0) > 1;
   const all = useApi<Firms>(many ? '/portal/firms' : null);
   const group = all.data?.groups.length === 1 && all.data.firms.every((f) => f.groupId === all.data!.groups[0].id) ? all.data.groups[0].name : null;
+  // the figures on top: the whole group when the number has several firms, else the firm
+  const o = many ? (all.data ? { net: all.data.net, overdue: all.data.overdue, aging: all.data.aging, creditLimit: 0, creditDays: 0, creditLeft: null as number | null } : undefined) : one;
+  const total = o ? o.aging.reduce((a, b) => a + b, 0) : 0;
 
   return (
     <Page
       header={
         <Hdr>
-          <Pressable onPress={many ? () => router.push('/customer/firm') : undefined} disabled={!many} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
             <Logo size={36} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Txt size={15} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{account?.name}</Txt>
-                {many ? <Icon name="down" size={14} color={c.t3} /> : null}
-              </View>
-              <Txt size={12} color="t3" numberOfLines={1}>{[home.data?.company ?? account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
+              <Txt size={15} w={600} numberOfLines={1}>{many ? group ?? account?.groupName ?? account?.name : account?.name}</Txt>
+              <Txt size={12} color="t3" numberOfLines={1}>{many ? [t('{n} firms', { n: customer?.accounts.length ?? 0 }), account?.city].filter(Boolean).join(' · ') : [home.data?.company ?? account?.companyName, account?.city].filter(Boolean).join(' · ')}</Txt>
             </View>
-          </Pressable>
+          </View>
           <IB icon="bell" label={t('Notifications')} dim onPress={() => router.navigate('/customer/saudas')} />
         </Hdr>
       }
       gap={20} refreshing={home.refreshing} onRefresh={() => { void home.reload(); void sd.reload(); void cat.reload(); if (many) void all.reload(); }}>
-      {home.loading && !home.data ? <Loading /> : home.error && !home.data ? <ErrorView error={home.error} onRetry={home.reload} /> : o ? (
+      {(many ? all.loading && !all.data : home.loading && !home.data) ? <Loading /> : (many ? all.error && !all.data : home.error && !home.data) ? <ErrorView error={(many ? all.error : home.error)!} onRetry={many ? all.reload : home.reload} /> : o ? (
         <Box>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
             <View>
-              <Txt size={13} color="t3">{t(o.net < 0 ? 'Advance' : 'Outstanding')}</Txt>
+              <Txt size={13} color="t3">{t(o.net < 0 ? 'Advance' : 'Outstanding')}{many ? ` · ${t('all firms')}` : ''}</Txt>
               <Txt size={26} lh={34} w={600} num style={{ letterSpacing: -0.26 }}>{rupees(Math.abs(o.net))} <Txt size={15} w={500} color="t3">{t(o.net < 0 ? 'Cr' : 'Dr')}</Txt></Txt>
             </View>
             {o.overdue > 0 && <T tone="red" label={t('{amount} overdue', { amount: rupees(o.overdue) })} />}
@@ -86,7 +84,7 @@ export default function HomeScreen() {
             </>
           )}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button flex title={t('View bills')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
+            <Button flex title={t('View bills')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'bills' } })} />
             <Button flex title={t('View ledger')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'ledger' } })} />
           </View>
           {o.creditLimit > 0 && (
@@ -103,8 +101,8 @@ export default function HomeScreen() {
 
       {many && all.data ? (
         <View style={{ gap: 4 }}>
-          <Hh title={group ?? t('All your firms')} sub={`${t('{n} firms', { n: all.data.firms.length })} · ${rupees(Math.abs(all.data.net))}${all.data.net < -0.5 ? ' ' + t('Cr') : ''}${all.data.overdue > 0.5 ? ` · ${t('{amount} overdue', { amount: rupees(all.data.overdue) })}` : ''}`}
-            link={t('All firms')} onLink={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding', all: '1' } })} />
+          <Hh title={t('Your firms')} sub={t('{n} firms', { n: all.data.firms.length })}
+            link={t('Outstanding')} onLink={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
           <FirmRows firms={all.data.firms} current={account?.id ?? null} onPick={(id) => { if (id !== account?.id) void selectAccount(id); }} />
         </View>
       ) : null}

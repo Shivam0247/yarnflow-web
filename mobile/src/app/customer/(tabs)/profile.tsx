@@ -9,6 +9,7 @@ import { mobile, rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
+import { setMode, useMode, type Mode } from '@/theme/mode';
 import { ChoiceSheet, IB, T } from '@/ui/d';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Txt } from '@/ui/kit';
@@ -46,7 +47,8 @@ export default function ProfileTab() {
   const { data: p, error, loading, reload } = useApi<Profile>(account ? `/portal/profile${qs({ accountId: account.id })}` : null);
   const [alerts, setAlerts] = useState<boolean | null>(null);
   const lock = useLockSetting();
-  const [sheet, setSheet] = useState<'lang' | 'help' | 'out' | null>(null);
+  const [sheet, setSheet] = useState<'lang' | 'theme' | 'help' | 'out' | null>(null);
+  const mode = useMode();
   const [msg, setMsg] = useState<string | null>(null);
   const on = alerts ?? p?.prefs.alerts ?? true;
 
@@ -116,6 +118,7 @@ export default function ProfileTab() {
             <Li icon="bell" label="WhatsApp & SMS alerts" onPress={() => void toggleAlerts()} value={on ? 'On' : 'Off'} />
             {lock.shown ? <Li icon="lock" label="App lock" value={lock.on ? 'On' : 'Off'} onPress={() => void lock.toggle()} /> : null}
             <Li icon="language" label="Language" value={LANGS.find((x) => x.key === lang)?.label ?? 'English'} onPress={() => setSheet('lang')} />
+            <Li icon="theme" label="Appearance" value={mode === 'dark' ? 'Dark' : mode === 'light' ? 'Light' : 'System'} onPress={() => setSheet('theme')} />
             <Li icon="help" label="Help & support" onPress={() => setSheet('help')} />
             {(customer?.accounts.length ?? 0) > 1 ? <Li icon="building" label="Switch firm" value={String(customer!.accounts.length)} onPress={() => router.push('/customer/firm')} /> : null}
             <Li icon="logout" label="Log out" hot onPress={() => setSheet('out')} last />
@@ -123,6 +126,8 @@ export default function ProfileTab() {
         </>
       ) : null}
 
+      <ChoiceSheet<Mode> visible={sheet === 'theme'} title={t('Appearance')} value={mode} onClose={() => setSheet(null)} onPick={(m) => { void setMode(m); setSheet(null); }}
+        items={[{ key: 'system', label: t('Same as the phone') }, { key: 'light', label: t('Light') }, { key: 'dark', label: t('Dark') }]} />
       <ChoiceSheet<Lang> visible={sheet === 'lang'} title="Language" items={LANGS.map((l) => ({ key: l.key, label: l.label }))} value={lang} onPick={pickLang} onClose={() => setSheet(null)} />
       <ChoiceSheet visible={sheet === 'help'} title="Help & support" items={helpItems} value={null} onClose={() => setSheet(null)}
         onPick={(k) => { if (!p) return; void Linking.openURL(k === 'call' ? `tel:${tel(p.office.phone!)}` : k === 'wa' ? wa(p.office.whatsapp!) : `mailto:${p.office.email}`); }} />

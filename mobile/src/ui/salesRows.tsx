@@ -14,7 +14,7 @@ export function QueueLine({ q, last, onPress, allTags }: { q: QueueRow; last?: b
       <Initials text={initials(q.partyName)} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt w={500} numberOfLines={1}>{q.partyName}</Txt>
-        <Txt size={12} color="t3" numberOfLines={1}>{q.summary} · {kg(q.qty)}</Txt>
+        <Txt size={12} color="t3" numberOfLines={1}>{q.summary} · {kg(q.qty)}{q.rate ? ` @ ₹ ${q.rate.toFixed(2)}` : ''}</Txt>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
         <Txt w={600} num>{rupees(q.amount)}</Txt>

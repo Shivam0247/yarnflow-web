@@ -377,9 +377,10 @@ export async function customerSaudas(ctx: Ctx, id: number) {
     const s = sentOf.get(r.id) ?? 0;
     const [label, tone] = r.status === 'PENDING_APPROVAL' ? (r.counterRate ? ['Counter sent', 'orange'] : r.offer !== null ? ['Rate offered', 'orange'] : ['Waiting approval', 'orange'])
       : r.status === 'REJECTED' ? ['Not approved', 'red'] : s >= r.qty - 0.5 && s > 0 ? ['Delivered', 'green'] : s > 0 ? ['Part dispatched', 'blue'] : ['Confirmed', 'green'];
-    const qtyLine = s > 0 && s < r.qty - 0.5 ? `${Math.round(s).toLocaleString('en-IN')} of ${kgs(r.qty)} sent`
+    // the quantity (and what was sent) always with the rate per kg
+    const qtyLine = s > 0 && s < r.qty - 0.5 ? `${Math.round(s).toLocaleString('en-IN')} of ${kgs(r.qty)} sent @ ₹ ${r.rate.toFixed(2)}`
       : `${kgs(r.qty)} @ ₹ ${r.rate.toFixed(2)}${r.offer !== null && r.status === 'PENDING_APPROVAL' ? ' offered' : ''}`;
-    return { id: r.id, number: r.number, date: r.date, status: r.status, label, tone, yarn: [r.item, r.grade, r.lot].filter(Boolean).join(' · '), qtyLine, amount: r.amount, canReview: r.status === 'PENDING_APPROVAL' && !r.counterRate };
+    return { id: r.id, number: r.number, date: r.date, status: r.status, label, tone, yarn: [r.item, r.grade, r.lot].filter(Boolean).join(' · '), qtyLine, rate: r.rate, amount: r.amount, canReview: r.status === 'PENDING_APPROVAL' && !r.counterRate };
   });
 }
 

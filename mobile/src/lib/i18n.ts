@@ -80,6 +80,8 @@ const PATTERNS: [RegExp, string, string[]][] = [
   [/^(\d+)–(\d+) days$/, '{a}–{b} days', ['a', 'b']],
   [/^(\d+) days?$/, '{n} days', ['n']],
   [/^([\d,]+) of ([\d,]+ kg) sent$/, '{a} of {b} sent', ['a', 'b']],
+  [/^([\d,]+) of ([\d,]+ kg) sent @ (₹ [\d.]+)$/, '{a} of {b} sent @ {rate}', ['a', 'b', 'rate']],
+  [/^([\d,]+ kg) @ (₹ [\d.]+) offered$/, '{qty} @ {rate} offered', ['qty', 'rate']],
   [/^Customer accepted (₹ [\d.]+\/kg)$/, 'Customer accepted {rate}', ['rate']],
   [/^Customer declined (₹ [\d.]+\/kg)$/, 'Customer declined {rate}', ['rate']],
   [/^Offer (₹ [\d,.]+)$/, 'Offer {rate}', ['rate']]

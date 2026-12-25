@@ -52,6 +52,8 @@ export function RatesList({ staff }: { staff?: boolean }) {
             <Txt size={22} lh={28} w={600} accessibilityRole="header">{t(staff ? 'Rates' : 'Yarn rates')}</Txt>
             <Txt size={13} color="t3">{cat.data?.date ? `${staff ? '' : t('Today') + ', '}${dmy(cat.data.date)} · ${t('₹ per kg + GST')}${cat.data.validTill && cat.data.open ? ` · ${t('till {time}', { time: hm(cat.data.validTill) })}` : ''}` : t('₹ per kg + GST')}</Txt>
           </View>
+          {/* staff: today's list (an admin publishes it from here) */}
+          {staff ? <IB icon="refresh" label={t('Today\'s rates')} onPress={() => router.push('/sales/publish-rates')} /> : null}
           <IB icon="filter" label={t('Filters')} badge={active.length || undefined} onPress={() => setOpen(true)} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 42, paddingHorizontal: 12, borderRadius: 10, backgroundColor: c.s2 }}>
@@ -60,7 +62,11 @@ export function RatesList({ staff }: { staff?: boolean }) {
             style={{ flex: 1, minWidth: 0, fontSize: 15, color: c.t1, fontFamily: weight(400), height: 42, outlineStyle: 'none' } as object} />
         </View>
         {cat.data?.date && !cat.data.open ? (
-          <Notice tone="orange" icon="info" text={t(staff ? 'This rate list has ended — publish the next one in the ERP (Daily Rate List). Customers cannot book until then.' : 'Today’s rates are being updated. You can book as soon as the new rates are out.')} />
+          staff ? (
+            <Pressable onPress={() => router.push('/sales/publish-rates')} accessibilityRole="button">
+              <Notice tone="orange" icon="info" text={t('These rates have ended, so customers cannot book. Tap to publish today\'s rates.')} />
+            </Pressable>
+          ) : <Notice tone="orange" icon="info" text={t('Today’s rates are being updated. You can book as soon as the new rates are out.')} />
         ) : null}
         {companies.length > 0 && (
           <Pills value={company?.name ?? ''} onChange={setCo} items={companies.map((x) => ({ key: x.name, label: x.name, n: x.deniers.length }))} />
@@ -81,7 +87,8 @@ export function RatesList({ staff }: { staff?: boolean }) {
         <View style={{ padding: 40, alignItems: 'center', gap: 8 }}>
           <Icon name="yarn" size={28} />
           <Txt size={15} w={600} center>{t('Today\'s rates are not out yet')}</Txt>
-          <Txt size={13} color="t2" center>{t('You\'ll get a notification as soon as we publish them.')}</Txt>
+          <Txt size={13} color="t2" center>{t(staff ? 'Customers can book once today\'s rates are published.' : 'You\'ll get a notification as soon as we publish them.')}</Txt>
+          {staff ? <Button primary title={t('Publish today\'s rates')} onPress={() => router.push('/sales/publish-rates')} style={{ marginTop: 8 }} /> : null}
         </View>
       ) : (
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16 }} stickyHeaderIndices={[0]} keyboardShouldPersistTaps="handled">

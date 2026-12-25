@@ -10,7 +10,7 @@ import type { SalesHome } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
 import type { FollowUp } from '@/ui/followUp';
 import { Button, Card, IconButton, Initials, Logo, Progress, Row, SectionHead, Tag, Txt } from '@/ui/kit';
-import { Empty, ErrorView, Loading, Page } from '@/ui/layout';
+import { Empty, ErrorView, Loading, Notice, Page } from '@/ui/layout';
 import { FollowLine, QueueLine } from '@/ui/salesRows';
 import { Tile } from '@/ui/bits';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,6 +48,12 @@ export default function SalesHomeScreen() {
     <Page header={<Header name={first} count={data?.approvals.count ?? 0} />} refreshing={refreshing} onRefresh={() => { reload(); due.reload(); visits.reload(); }}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : data ? (
         <>
+          {/* customers cannot book until today's rates are out: an admin / accountant publishes them from here */}
+          {data.ratesLive === false && (sales?.user.role === 'ADMIN' || sales?.user.role === 'ACCOUNTANT') ? (
+            <Pressable onPress={() => router.push('/sales/publish-rates')} accessibilityRole="button">
+              <Notice tone="orange" icon="alert" text={t('Today\'s rates are not published, so customers cannot book. Tap to publish them.')} />
+            </Pressable>
+          ) : null}
           <Card filled>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
               <View style={{ flex: 1 }}>

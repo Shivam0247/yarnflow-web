@@ -21,6 +21,8 @@ export type SaudaRow = {
   id: number; number: string; date: string; createdAt: string; status: string; label: string; tone: TagTone; amount: number; qty: number; dispatched: number; progress: number;
   lines: { itemId: number | null; brandId: number | null; company: string; item: string; grade: string | null; lot: string | null; qty: number; rate: number; listRate: number | null }[];
   offerNote: { rate: number; list: number } | null; counter: { rate: number; value: number } | null; reason: string | null; remark: string | null; lastBill: { number: string; date: string } | null;
+  /** the firm it is booked for (lists of every firm of the number) */
+  firmId?: number; firm?: string;
 };
 
 /** "Reliance 80/72 DTY · A+ · 1,000 kg" or "Durga 300/96 DTY · 2,040 of 3,000 kg sent" */
@@ -33,17 +35,19 @@ export function saudaLine(s: SaudaRow) {
 }
 
 /** a sauda in a list (Home › Recent saudas) */
-export function SaudaRowView({ s, last }: { s: SaudaRow; last?: boolean }) {
+export function SaudaRowView({ s, last, showFirm = true }: { s: SaudaRow; last?: boolean; showFirm?: boolean }) {
   const { c } = useTheme();
+  const l = s.lines[0];
   return (
-    <Pressable onPress={() => router.push(`/customer/sauda/${s.id}`)}
+    <Pressable onPress={() => router.push({ pathname: '/customer/sauda/[id]', params: { id: String(s.id), acc: String(s.firmId ?? '') } })}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.bd, opacity: pressed ? 0.7 : 1 })}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Txt w={500}>{s.number}</Txt>
           <Txt size={12} color="t3">{dmy(s.date)}</Txt>
         </View>
-        <Txt size={13} color="t2">{saudaLine(s)}</Txt>
+        <Txt size={13} color="t2" numberOfLines={1}>{saudaLine(s)}</Txt>
+        <Txt size={12} color="t3" numberOfLines={1}>{[l ? `₹ ${l.rate.toFixed(2)}/kg` : null, showFirm ? s.firm : null].filter(Boolean).join(' · ')}</Txt>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
         <Txt w={500} num>{rupees(s.amount)}</Txt>

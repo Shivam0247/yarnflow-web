@@ -1,4 +1,4 @@
-/** Customer app · My saudas (design: Saudas — Active / Delivered / All) */
+/** Customer app · My saudas: every firm of the number together (a firm chip narrows to one) — Active / Delivered / All */
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -9,7 +9,7 @@ import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { useTheme, weight } from '@/theme';
 import type { SaudaRow } from '@/ui/cust';
-import { Hdr, IB, Lg, Seg, T } from '@/ui/d';
+import { Hdr, IB, Lg, Pills, Seg, T } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
 import { Empty, ErrorView, Loading, Page } from '@/ui/layout';
@@ -31,55 +31,93 @@ function note(s: SaudaRow) {
   return '';
 }
 
-function Card({ s }: { s: SaudaRow }) {
-  const { c } = useTheme();
+/** where a sauda is: sent → approved → packed → dispatched (part or all) */
+const STEPS = ['Sent', 'Approved', 'Packed', 'Dispatched'] as const;
+const rate2 = (n: number) => `₹ ${n.toFixed(2)}`;
+
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <Txt size={11} w={500} color="t3" numberOfLines={1}>{t(label)}</Txt>
+      <Txt size={15} w={600} num numberOfLines={1}>{value}{sub ? <Txt size={11} w={500} color="t3">{sub}</Txt> : null}</Txt>
+    </View>
+  );
+}
+
+function Card({ s, showFirm }: { s: SaudaRow; showFirm: boolean }) {
+  const { c, dark } = useTheme();
   const l = s.lines[0];
   const moving = s.label === 'Part dispatched' || s.label === 'Delivered' || !!s.counter;
   const stage = STAGE[s.label] ?? 0;
+  const ended = s.status === 'REJECTED' || s.status === 'CANCELLED';
+  const done = (i: number) => !ended && stage >= [1, 2, 3, 4][i] + (i === 0 ? 0 : 0);
+  const open = () => router.push({ pathname: '/customer/sauda/[id]', params: { id: String(s.id), acc: String(s.firmId ?? '') } });
+  const ok = dark ? '#4ADE80' : '#15803D';
   return (
-    <View style={{ borderWidth: 1, borderColor: c.bd, borderRadius: 12, padding: 14, gap: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View><Txt size={15} w={600}>{s.number}</Txt><Txt size={12} color="t3">{dmy(s.date)}{s.createdAt ? ` · ${hm(s.createdAt)}` : ''}</Txt></View>
+    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${s.number}, ${t(s.label)}`}
+      style={({ pressed }) => ({ borderWidth: 1, borderColor: c.bd, borderRadius: 14, padding: 14, gap: 12, backgroundColor: pressed ? c.s1 : c.bg })}>
+      {/* the yarn, and where the sauda is */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Lg text={initials(l?.company || l?.item || s.number)} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt size={15} w={600} numberOfLines={1}>{l ? [l.company, l.item].filter(Boolean).join(' ') : s.number}{s.lines.length > 1 ? ` +${s.lines.length - 1}` : ''}</Txt>
+          <Txt size={12} color="t3" numberOfLines={1}>{[l?.grade, l?.lot ? t('Lot {lot}', { lot: l.lot }) : null].filter(Boolean).join(' · ') || t('Lot allotted by office')}</Txt>
+        </View>
         <T label={s.label} tone={s.tone} />
       </View>
-      {l && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Lg text={initials(l.company || l.item)} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt w={500} numberOfLines={1}>{[l.company, l.item].filter(Boolean).join(' ')}{s.lines.length > 1 ? ` +${s.lines.length - 1}` : ''}</Txt>
-            <Txt size={12} color="t3" numberOfLines={1}>{[l.grade, l.lot, kg(l.qty)].filter(Boolean).join(' · ')}</Txt>
-          </View>
-        </View>
-      )}
-      <View style={{ height: 4, borderRadius: 2, backgroundColor: c.s3, overflow: 'hidden' }}>
-        <View style={{ height: 4, width: `${stage * 20}%`, backgroundColor: c.t1 }} />
+
+      {/* quantity · rate · value */}
+      <View style={{ flexDirection: 'row', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: c.s1 }}>
+        <Stat label="Quantity" value={kg(s.qty)} />
+        <Stat label="Rate" value={l ? rate2(s.counter?.rate ?? l.rate) : '—'} sub="/kg" />
+        <Stat label="Value" value={rupees(s.counter?.value ?? s.amount)} />
       </View>
-      {note(s) ? <Txt size={13} color="t2">{note(s)}</Txt> : null}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
-        <Txt size={16} w={600} num>{rupees(s.amount)}</Txt>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-        {l?.itemId && (s.label === 'Delivered' || s.tone === 'red' || s.label === 'Cancelled') ? (
+
+      {/* progress: four steps (a rejected / cancelled sauda shows none) */}
+      {!ended ? (
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {STEPS.map((x, i) => <View key={x} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: done(i) ? (stage >= 5 ? ok : c.t1) : c.s3 }} />)}
+          </View>
+          <View style={{ flexDirection: 'row' }}>
+            {STEPS.map((x, i) => <Txt key={x} size={10} w={done(i) ? 600 : 400} color={done(i) ? 't2' : 't3'} numberOfLines={1} style={{ flex: 1 }}>{t(x)}</Txt>)}
+          </View>
+          {s.label === 'Part dispatched' ? <Txt size={12} color="t2">{t('{a} of {b} kg sent', { a: Math.round(s.dispatched).toLocaleString('en-IN'), b: Math.round(s.qty).toLocaleString('en-IN') })}</Txt> : null}
+        </View>
+      ) : null}
+      {note(s) && s.label !== 'Part dispatched' ? <Txt size={13} color={ended ? 'hot' : 't2'}>{note(s)}</Txt> : null}
+
+      {/* sauda no., when, which firm · actions */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt size={12} w={600} numberOfLines={1}>{s.number}</Txt>
+          <Txt size={11} color="t3" numberOfLines={1}>{dmy(s.date)}{s.createdAt ? ` · ${hm(s.createdAt)}` : ''}{showFirm && s.firm ? ` · ${s.firm}` : ''}</Txt>
+        </View>
+        {l?.itemId && (s.label === 'Delivered' || ended) ? (
           <Pressable onPress={() => router.push({ pathname: '/customer/denier', params: { ...denierParams({ itemId: l.itemId ?? 0, brandId: l.brandId }, l.grade), qty: String(l.qty) } })} accessibilityRole="button"
             style={({ pressed }) => ({ height: 34, paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.s2, justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
             <Txt size={13} w={500}>{t('Book again')}</Txt>
           </Pressable>
         ) : null}
-        <Pressable onPress={() => router.push(`/customer/sauda/${s.id}`)} accessibilityRole="button"
+        <Pressable onPress={open} accessibilityRole="button"
           style={({ pressed }) => ({ height: 34, paddingHorizontal: 12, borderRadius: 8, backgroundColor: moving ? c.ib : c.s2, justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
           <Txt size={13} w={500} style={{ color: moving ? c.it : c.t1 }}>{t(s.counter ? 'Answer' : moving ? 'Track' : 'Details')}</Txt>
         </Pressable>
-        </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 export default function Saudas() {
   const { c } = useTheme();
-  const { account } = useSession();
+  const { customer } = useSession();
   const [f, setF] = useState<F>('active');
+  const [firm, setFirm] = useState<number | null>(null);
   const [search, setSearch] = useState<string | null>(null);
-  const { data, error, loading, refreshing, reload } = useApi<{ counts: Record<F, number>; rows: SaudaRow[] }>(account ? `/portal/saudas${qs({ accountId: account.id, filter: f })}` : null);
+  // every firm of the number together (a party group); a firm chip narrows to one
+  const firms = customer?.accounts ?? [];
+  const many = firms.length > 1;
+  const { data, error, loading, refreshing, reload } = useApi<{ counts: Record<F, number>; rows: SaudaRow[] }>(customer ? `/portal/group/saudas${qs({ filter: f, firm: firm ?? undefined })}` : null);
   const n = (search ?? '').trim().toLowerCase();
   const rows = (data?.rows ?? []).filter((s) => !n || [s.number, ...s.lines.map((l) => `${l.company} ${l.item} ${l.lot ?? ''}`)].join(' ').toLowerCase().includes(n));
 
@@ -98,6 +136,8 @@ export default function Saudas() {
                 style={{ flex: 1, fontSize: 15, color: c.t1, fontFamily: weight(400), height: 42, outlineStyle: 'none' } as object} />
             </View>
           )}
+          {many ? <Pills value={String(firm ?? 0)} onChange={(k) => setFirm(Number(k) || null)}
+            items={[{ key: '0', label: t('All firms'), n: firms.length }, ...firms.map((a) => ({ key: String(a.id), label: a.name }))]} /> : null}
           <Seg<F> fill value={f} onChange={setF} items={[
             { key: 'active', label: t('Active'), count: data?.counts.active ?? '–' },
             { key: 'delivered', label: t('Delivered'), count: data?.counts.delivered ?? '–' },
@@ -109,7 +149,7 @@ export default function Saudas() {
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : !rows.length ? (
         <Empty icon="stock" title={t(n ? 'Nothing matches' : f === 'active' ? 'No active saudas' : 'No saudas here')} text={n ? undefined : t('Pick a yarn and grade on Yarn rates, then send the sauda.')}
           action={n ? undefined : <Button primary icon="plus" title={t('Book a sauda')} onPress={() => router.navigate('/customer/rates')} style={{ marginTop: 8 }} />} />
-      ) : rows.map((s) => <Card key={s.id} s={s} />)}
+      ) : rows.map((s) => <Card key={s.id} s={s} showFirm={many && !firm} />)}
     </Page>
   );
 }

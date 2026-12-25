@@ -26,6 +26,7 @@ export default function SalesLayout() {
         <Stack.Screen name="book" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="visits" />
+        <Stack.Screen name="publish-rates" />
       </Stack.Protected>
     </Stack>
   );

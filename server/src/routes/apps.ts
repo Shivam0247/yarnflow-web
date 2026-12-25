@@ -21,6 +21,7 @@ import * as portal from '../services/portal.js';
 import * as push from '../services/push.js';
 import * as salesAuth from '../services/salesAuth.js';
 import * as salesFollow from '../services/salesFollow.js';
+import * as salesRates from '../services/salesRates.js';
 import * as salesScreens from '../services/salesScreens.js';
 import * as salesApp from '../services/salesApp.js';
 import { sendLoginCode } from '../services/waCloud.js';
@@ -144,6 +145,9 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
     return reply.send(pdf);
   });
   app.get('/api/portal/firms', async (req) => portal.firms(db, await customer(req)));
+  // every firm of the number together (the party group): saudas and bills; the ledger stays firm by firm
+  app.get('/api/portal/group/saudas', async (req) => custApp.groupSaudas(db, await portal.accountsOf(db, await customer(req)), q(req)));
+  app.get('/api/portal/group/bills', async (req) => portal.groupBills(db, await portal.accountsOf(db, await customer(req)), q(req)));
   // all firms' outstanding in one statement: the ERP's party-wise outstanding print, with only these firms
   app.get('/api/portal/firms/statement/pdf', async (req: FastifyRequest, reply: FastifyReply) => {
     const all = await portal.accountsOf(db, await customer(req));
@@ -205,6 +209,11 @@ export async function registerAppRoutes(app: FastifyInstance, kit: RouteKit) {
   app.get('/api/sales-app/stock', read((ctx, req) => salesApp.stock(ctx, q(req))));
   app.get('/api/sales-app/catalog', read((ctx) => catalog.build(ctx.db, ctx.mcId, { staff: true })));
   app.get('/api/sales-app/rates', read((ctx) => dailyRates.published(ctx.db, ctx.mcId)));
+  // today's rates from the phone (admin / accountant): prepare, change, publish
+  app.get('/api/sales-app/rates/today', read((ctx) => salesRates.draft(ctx)));
+  app.post('/api/sales-app/rates/today/prepare', write((ctx, req) => salesRates.prepare(ctx, req.body)));
+  app.put('/api/sales-app/rates/today', write((ctx, req) => salesRates.change(ctx, req.body)));
+  app.post('/api/sales-app/rates/today/publish', write((ctx, req) => salesRates.publish(ctx, req.body)));
   app.post('/api/sales-app/book', write((ctx, req) => salesApp.book(ctx, req.body), 201));
   app.get('/api/sales-app/target', read((ctx, req) => salesApp.target(ctx, q(req))));
   // the screens of the Sales app as designed (Approvals, Review, My customers, Customer 360, Collections, Stock report)

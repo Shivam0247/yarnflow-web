@@ -11,6 +11,7 @@ import { Card, Initials, KV, Row, Txt } from '@/ui/kit';
 import { BackHeader, ConfirmSheet, Notice, Page } from '@/ui/layout';
 import { t } from '@/lib/i18n';
 import { LangSwitch } from '@/ui/LangSwitch';
+import { ThemeSwitch } from '@/ui/ThemeSwitch';
 
 export default function Profile() {
   const { sales, signOut } = useSession();
@@ -44,6 +45,9 @@ export default function Profile() {
         ) : null}
         <Row>
           <Initials icon="language" /><View style={{ flex: 1, gap: 8 }}><Txt w={500}>{t('Language')}</Txt><LangSwitch /></View>
+        </Row>
+        <Row>
+          <Initials icon="theme" /><View style={{ flex: 1 }}><ThemeSwitch /></View>
         </Row>
         <Row onPress={() => setOut(true)} last>
           <Initials icon="logout" /><View style={{ flex: 1 }}><Txt w={500}>{t('Sign out')}</Txt></View>

@@ -510,6 +510,55 @@ describe('party groups: one owner, several firms', () => {
     expect((await g.post('/portal/orders', { accountId: w.outCustomer.id, shipToId: w.supplier.id, lines: [{ itemId: w.item.id, qty: 120 }] })).status).toBe(400);
     for (const id of [o.id, own.id]) await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${id}`);
   });
+  it('takes the credit days asked (more than usual waits for approval) and shows bill-to, delivery, broker and days on the sauda', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    const code = (await anon.ok(anon.post('/portal/otp', { mobile: GMOB }))).devCode;
+    const g = new Client(app, (await anon.ok(anon.post('/portal/verify', { mobile: GMOB, code }))).token);
+    const usual = Number((await w.db.execute<any>(sql`select credit_days d from accounts where id = ${w.outCustomer.id}`)).rows[0].d) || 0;
+    const ask = usual + 15;
+    const q1 = await g.ok(g.post('/portal/quote', { accountId: w.outCustomer.id, creditDays: ask, lines: [{ itemId: w.item.id, qty: 100 }] }));
+    expect(q1.creditDays).toBe(ask);
+    expect(q1.reasons.some((r: string) => r.includes(`${ask} days credit`))).toBe(true);
+    const o = await g.ok(g.post('/portal/orders', { accountId: w.outCustomer.id, creditDays: ask, shipToId: w.customer.id, lines: [{ itemId: w.item.id, qty: 150 }] }));
+    expect(Number((await w.db.execute<any>(sql`select credit_days d from vouchers where id = ${o.id}`)).rows[0].d)).toBe(ask);
+    const tr = await g.ok(g.get(`/portal/saudas/${o.id}?accountId=${w.outCustomer.id}`));
+    expect(tr.billTo.name).toBe(w.outCustomer.name);
+    expect(tr.deliverTo).toMatchObject({ name: w.customer.name, same: false });
+    expect(tr.creditDays).toBe(ask);
+    expect('broker' in tr).toBe(true);
+    expect((await g.post('/portal/quote', { accountId: w.outCustomer.id, creditDays: 500, lines: [{ itemId: w.item.id, qty: 100 }] })).status).toBe(422);
+    await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${o.id}`);
+  });
+  it('shows the saudas and bills of every firm of the group together, each with its firm', async () => {
+    const { app } = await getApp();
+    const anon = new Client(app);
+    await w.db.execute(sql`delete from portal_otps where mobile = ${GMOB}`);
+    const code = (await anon.ok(anon.post('/portal/otp', { mobile: GMOB }))).devCode;
+    const g = new Client(app, (await anon.ok(anon.post('/portal/verify', { mobile: GMOB, code }))).token);
+    const a = await g.ok(g.post('/portal/orders', { accountId: w.customer.id, lines: [{ itemId: w.item.id, qty: 130 }] }));
+    const b = await g.ok(g.post('/portal/orders', { accountId: w.outCustomer.id, lines: [{ itemId: w.item.id, qty: 140 }] }));
+    const sd = await g.ok(g.get('/portal/group/saudas?filter=all'));
+    const mine = sd.rows.filter((r: any) => [a.id, b.id].includes(r.id));
+    expect(mine.map((r: any) => r.firmId).sort()).toEqual([w.customer.id, w.outCustomer.id].sort());
+    expect(mine.every((r: any) => r.firm)).toBe(true);
+    // one firm only
+    const one = await g.ok(g.get('/portal/group/saudas?filter=all&firm=' + w.outCustomer.id));
+    expect(one.rows.every((r: any) => r.firmId === w.outCustomer.id)).toBe(true);
+    // bills: every firm's, pending and paid counted
+    const bill = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: today, partyId: w.outCustomer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 5, rate: 150 }] }));
+    const bl = await g.ok(g.get('/portal/group/bills'));
+    const row = bl.rows.find((r: any) => r.id === bill.id);
+    expect(row).toMatchObject({ firmId: w.outCustomer.id, paid: false });
+    expect(row.pending).toBeGreaterThan(0);
+    expect(bl.counts.all).toBe(bl.counts.pending + bl.counts.paid);
+    expect((await g.ok(g.get('/portal/group/bills?status=paid'))).rows.some((r: any) => r.id === bill.id)).toBe(false);
+    expect((await g.ok(g.get('/portal/group/bills?q=' + encodeURIComponent(bill.number)))).rows.map((r: any) => r.id)).toEqual([bill.id]);
+    // its own invoice opens with its firm
+    expect((await g.get(`/portal/invoice/${bill.id}?accountId=${w.outCustomer.id}`)).status).toBe(200);
+    for (const id of [a.id, b.id]) await w.db.execute(sql`update vouchers set status = 'CANCELLED' where id = ${id}`);
+  });
   it('a number on another party group (even one with no firms) does not sign in; the master refuses a second group with it', async () => {
     const { app } = await getApp();
     const anon = new Client(app);

@@ -35,7 +35,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: isSales ? 'in.shreeumiyayarn.sales' : 'in.shreeumiyayarn.customer',
-    adaptiveIcon: { backgroundColor: '#EA580C', foregroundImage: './assets/brand/adaptive.png' },
+    // the company's yarn-wheel mark: on white for the Customer app, on dark for the Sales app (told apart on the phone)
+    adaptiveIcon: { backgroundColor: isSales ? '#1C1917' : '#FFFFFF', foregroundImage: './assets/brand/adaptive.png' },
     permissions: ['android.permission.POST_NOTIFICATIONS'],
     predictiveBackGestureEnabled: false
   },

@@ -87,6 +87,8 @@ export async function queue(ctx: Ctx, q: { all?: string; limit?: string } = {}) 
       qty: N(r.qty), amount: N(r.amount), fromApp: !!r.fromApp, createdAt: r.createdAt,
       // as the design: "Reliance 80/72 DTY · A+" (brand, item, grade)
       summary: first ? [[first.brand, S(first.itemName)].filter(Boolean).join(' '), first.grade].filter(Boolean).join(' · ') + (ls.length > 1 ? ` +${ls.length - 1} more` : '') : '',
+      // the rate of the sauda (its first line): what the customer will pay per kg
+      rate: first ? N(first.rate) : null,
       offer, listRate, overLimit, creditLimit: N(r.creditLimit), balance, overdue: odue?.amount ?? 0, overdueDays: odue?.days ?? 0,
       tags: [
         ...(offer !== null ? [{ kind: 'offer', label: `Offer ₹ ${offer.toLocaleString('en-IN', { minimumFractionDigits: 2 })}` }] : []),
@@ -122,6 +124,9 @@ export async function home(ctx: Ctx, q: { all?: string } = {}) {
   const achieved = N(mon.rows[0].qty);
   return {
     userName: S(user.rows[0]?.name), personName: sc.person?.name ?? null, mine: !sc.everything, date: t,
+    // can customers book now: today's rates published and still holding (an admin is reminded to publish them)
+    ratesLive: !!(await ctx.db.execute<Row>(sql`select 1 from daily_rate_lists where company_id = ${ctx.mcId} and published_at is not null and date = ${t}
+      and (valid_till is null or valid_till > now())`)).rows.length,
     approvals: {
       count: waiting.length, qty: r2(waiting.reduce((s, w) => s + w.qty, 0)), amount: r2(waiting.reduce((s, w) => s + w.amount, 0)),
       offers: waiting.filter((w) => w.offer !== null).length, overLimit: waiting.filter((w) => w.overLimit).length, overdue: waiting.filter((w) => w.overdue > 0).length,

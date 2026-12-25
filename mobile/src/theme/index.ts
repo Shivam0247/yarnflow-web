@@ -3,6 +3,7 @@
  *   --bg --s1 --s2 --s3 (surfaces) --bd --bd2 (borders) --t1 --t2 --t3 (text) --ib/--it (primary button)
  */
 import { useColorScheme } from 'react-native';
+import { useMode } from './mode';
 
 export const palettes = {
   light: {
@@ -33,6 +34,8 @@ export const weight = (w: 400 | 500 | 600 | 700) => (w === 700 ? font.bold : w =
 
 export function useTheme() {
   const scheme = useColorScheme();
-  const dark = scheme === 'dark';
+  // Profile › Appearance: the phone's setting, or always light / dark
+  const mode = useMode();
+  const dark = mode === 'system' ? scheme === 'dark' : mode === 'dark';
   return { c: dark ? palettes.dark : palettes.light, dark };
 }

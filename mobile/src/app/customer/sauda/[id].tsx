@@ -16,7 +16,9 @@ import { t } from '@/lib/i18n';
 
 type Dispatch = { no: number; billId: number; billNo: string; date: string; createdAt: string; amount: number; boxes: number; qty: number; ewbNo: string | null; ewbValidTill: string | null;
   transporter: string | null; lrNo: string | null; vehicleNo: string | null; driverName: string | null; driverMobile: string | null; label: string; tone: TagTone };
-type Track = SaudaRow & { approvedAt: string | null; delivered: number; inTransit: number; pending: number; billed: number; dispatches: Dispatch[] };
+type Track = SaudaRow & { approvedAt: string | null; delivered: number; inTransit: number; pending: number; billed: number; dispatches: Dispatch[];
+  billTo?: { name: string; gstin: string | null; address: string | null }; deliverTo?: { name: string; address: string | null; same: boolean };
+  broker?: string | null; creditDays?: number | null; dueDate?: string | null };
 
 const kgs = (n: number) => Math.round(n).toLocaleString('en-IN');
 
@@ -43,22 +45,24 @@ const LegendDot = ({ color, label }: { color: string; label: string }) => (
 
 export default function TrackScreen() {
   const { c } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, acc } = useLocalSearchParams<{ id: string; acc?: string }>();
   const { account } = useSession();
-  const { data: s, error, loading, refreshing, reload } = useApi<Track>(account ? `/portal/saudas/${id}${qs({ accountId: account.id })}` : null);
+  // the firm it is booked for (lists show every firm of the number); else the firm open in the app
+  const accId = Number(acc) || account?.id || 0;
+  const { data: s, error, loading, refreshing, reload } = useApi<Track>(accId ? `/portal/saudas/${id}${qs({ accountId: accId })}` : null);
   const l = s?.lines[0];
   const sub = l ? [[l.company, l.item].filter(Boolean).join(' '), l.grade, l.lot ? t('lot {no}', { no: l.lot }) : null].filter(Boolean).join(' · ') : '';
   const card = { borderWidth: 1, borderColor: c.bd, borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, gap: 10 } as const;
-  const openBill = (billId: number) => router.push(`/customer/invoice/${billId}`);
+  const openBill = (billId: number) => router.push({ pathname: '/customer/invoice/[id]', params: { id: String(billId), acc: String(accId) } });
   const [busy, setBusy] = useState<'accept' | 'decline' | 'cancel' | null>(null);
   const [ask, setAsk] = useState<'decline' | 'cancel' | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const act = async (what: 'accept' | 'decline' | 'cancel', reason?: string) => {
-    if (!account || !s) return;
+    if (!accId || !s) return;
     setBusy(what); setErr(null);
     try {
-      if (what === 'cancel') await post(`/portal/orders/${s.id}/cancel${qs({ accountId: account.id })}`, { accountId: account.id, reason: reason || undefined });
-      else await post(`/portal/orders/${s.id}/counter${qs({ accountId: account.id })}`, { accept: what === 'accept' });
+      if (what === 'cancel') await post(`/portal/orders/${s.id}/cancel${qs({ accountId: accId })}`, { accountId: accId, reason: reason || undefined });
+      else await post(`/portal/orders/${s.id}/counter${qs({ accountId: accId })}`, { accept: what === 'accept' });
       setAsk(null);
       reload();
     } catch (e) { setErr(e instanceof ApiError ? e.message : t('Could not save. Please try again.')); } finally { setBusy(null); }
@@ -94,8 +98,43 @@ export default function TrackScreen() {
               <LegendDot color={c.bd2} label={`${t('Pending')} ${kgs(s.pending)}`} />
             </View>
             <View style={{ borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10, gap: 6 }}>
-              <Kv k={s.approvedAt ? 'Booked · rate approved' : 'Booked'}>{`${dmy(s.date)} · ₹ ${(l?.rate ?? 0).toFixed(2)}/kg`}</Kv>
+              <Kv k={s.approvedAt ? 'Booked · rate approved' : 'Booked'}>{dmy(s.date)}</Kv>
               <Kv k="Billed so far"><Txt size={13} w={600} num>{t('{a} of {b}', { a: rupees(s.billed), b: rupees(s.amount) })}</Txt></Kv>
+            </View>
+          </View>
+
+          {/* the sauda: rate and value, who it is billed to, where it goes, the broker, the credit asked */}
+          <View style={card}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{t('Rate')}</Txt><Txt size={16} w={600} num>₹ {(l?.rate ?? 0).toFixed(2)}<Txt size={11} color="t3">/kg</Txt></Txt></View>
+              <View style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{t('Value')}</Txt><Txt size={16} w={600} num>{rupees(s.amount)}</Txt></View>
+              <View style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{t('Credit days')}</Txt><Txt size={16} w={600} num>{s.creditDays ? t(s.creditDays === 1 ? '{n} day' : '{n} days', { n: s.creditDays }) : t('Cash')}</Txt></View>
+            </View>
+            {s.billTo ? (
+              <View style={{ flexDirection: 'row', gap: 10, borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
+                <Icon name="file" size={16} color={c.t3} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt size={12} color="t3">{t('Bill to')}</Txt>
+                  <Txt w={600}>{s.billTo.name}</Txt>
+                  <Txt size={12} color="t3">{[s.billTo.gstin ? `GSTIN ${s.billTo.gstin}` : null, s.billTo.address].filter(Boolean).join(' · ')}</Txt>
+                </View>
+              </View>
+            ) : null}
+            {s.deliverTo ? (
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <Icon name="pin" size={16} color={c.t3} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt size={12} color="t3">{t('Deliver to')}</Txt>
+                  <Txt w={600}>{s.deliverTo.same ? t('Same as billing address') : s.deliverTo.name}</Txt>
+                  {s.deliverTo.address && !s.deliverTo.same ? <Txt size={12} color="t3">{s.deliverTo.address}</Txt> : null}
+                </View>
+              </View>
+            ) : null}
+            <View style={{ borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10, gap: 6 }}>
+              <Kv k="Broker (dalal)">{s.broker ?? t('Direct')}</Kv>
+              {s.dueDate ? <Kv k="Payment due">{dmy(s.dueDate)}</Kv> : null}
+              {s.firm ? <Kv k="Firm">{s.firm}</Kv> : null}
+              {s.remark ? <Kv k="Your note">{s.remark}</Kv> : null}
             </View>
           </View>
 

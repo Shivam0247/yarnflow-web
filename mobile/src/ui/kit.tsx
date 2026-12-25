@@ -5,13 +5,14 @@
  *   .ib (40 px icon button), .hh (section head with a link), logo (orange gradient, yarn mark).
  */
 import * as Haptics from 'expo-haptics';
-import { forwardRef, useId, useState, type ReactNode } from 'react';
+import { forwardRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Platform, Pressable, ScrollView, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type TextStyle, type ViewStyle
 } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { BRAND, useTheme, weight, type Tone } from '@/theme';
+import { SvgXml } from 'react-native-svg';
+import { MARK_XML } from './brandMark';
+import { useTheme, weight, type Tone } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { t, tp } from '@/lib/i18n';
 
@@ -28,19 +29,14 @@ export function Txt({ size = 14, w = 400, color = 't1', lh, num, center, style, 
 }
 
 /* ------------------------------------------------------------------ logo */
+/** the company logo's yarn-wheel mark on a white tile (white in dark mode too, so its colours stay true) */
 export function Logo({ size = 44 }: { size?: number }) {
+  const { c } = useTheme();
   const r = Math.round(size / 4);
-  // each logo its own gradient id: on web, screens kept alive in other tabs would otherwise share (and hide) it
-  const gid = 'brand' + useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
-    <View style={{ width: size, height: size }}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={BRAND[0]} /><Stop offset="1" stopColor={BRAND[1]} /></LinearGradient></Defs>
-        <Rect width={size} height={size} rx={r} fill={`url(#${gid})`} />
-      </Svg>
-      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-        <Icon name="yarn" size={Math.round(size * 0.55)} color="#fff" stroke={2} />
-      </View>
+    <View style={{ width: size, height: size, borderRadius: r, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: c.bd, alignItems: 'center', justifyContent: 'center' }}
+      accessibilityRole="image" accessibilityLabel="Shree Umiya Yarn">
+      <SvgXml xml={MARK_XML} width={Math.round(size * 0.8)} height={Math.round(size * 0.8)} />
     </View>
   );
 }

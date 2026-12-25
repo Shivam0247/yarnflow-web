@@ -388,6 +388,46 @@ export async function bills(db: Tx, acc: PortalAccount, q: { limit?: string }) {
   return rows.map((r) => ({ ...r, id: Number(r.id), status: S(r.status), amount: N(r.amount), qty: N(r.qty), pending: pend.get(Number(r.id)) ?? 0, paid: !pend.has(Number(r.id)) }));
 }
 
+/**
+ * Every bill of every firm of the signed-in number (the party group), newest first: paid and pending, with what is
+ * still due on each and its firm. Filters: one firm, pending / paid, a bill number; in pages of 50.
+ */
+export async function groupBills(db: Tx, accs: PortalAccount[], q: { firm?: string; status?: string; q?: string; offset?: string; limit?: string }) {
+  const one = Number(q.firm) || 0;
+  const list = one ? accs.filter((a) => a.id === one) : accs;
+  if (!list.length) return { rows: [], total: 0, counts: { all: 0, pending: 0, paid: 0 }, pendingAmount: 0 };
+  const firmOf = new Map(list.map((a) => [a.id, a.name]));
+  const osOf = await outstandingOf(db, list);
+  const pend = new Map<number, Row>();
+  for (const a of list) for (const b of osOf.get(a.id)?.bills ?? []) pend.set(Number(b.id), b);
+  const st = S(q.status || 'all');
+  const pendIds = [...pend.keys()];
+  const filt = st === 'pending' ? sql`and v.id in ${sql.raw('(' + [0, ...pendIds].join(',') + ')')}` : st === 'paid' ? sql`and v.id not in ${sql.raw('(' + [0, ...pendIds].join(',') + ')')}` : sql``;
+  const search = S(q.q).trim() ? sql`and v.number ilike ${'%' + S(q.q).trim() + '%'}` : sql``;
+  const lim = Math.min(Number(q.limit) || 50, 100), off = Math.max(0, Number(q.offset) || 0);
+  const ids = sql.raw('(' + list.map((a) => a.id).join(',') + ')');
+  const [rows, cnt] = await Promise.all([
+    db.execute<Row>(sql`select v.id, v.party_id as "firmId", v.number, v.date::text as date, v.net_amount as amount, v.total_qty as qty, c.name as "companyName",
+        v.ewb_no as "ewbNo", v.lr_no as "lrNo", t.name as transporter
+      from vouchers v join companies c on c.id = v.company_id left join transporters t on t.id = v.transporter_id
+      where v.party_id in ${ids} and v.type = 'SALE_BILL' and v.status <> 'CANCELLED' ${filt} ${search}
+      order by v.date desc, v.id desc limit ${lim} offset ${off}`).then((r) => r.rows),
+    db.execute<Row>(sql`select count(*)::int as n from vouchers v where v.party_id in ${ids} and v.type = 'SALE_BILL' and v.status <> 'CANCELLED'`).then((r) => r.rows[0])
+  ]);
+  const all = N(cnt?.n);
+  return {
+    rows: rows.map((r) => {
+      const b = pend.get(Number(r.id));
+      return { id: Number(r.id), firmId: Number(r.firmId), firm: firmOf.get(Number(r.firmId)) ?? '', number: S(r.number), date: S(r.date), amount: N(r.amount), qty: N(r.qty),
+        companyName: S(r.companyName), transporter: (r.transporter as string) ?? null, lrNo: (r.lrNo as string) ?? null,
+        pending: b ? N(b.pending) : 0, paid: !b, dueDate: b ? ((b.dueDate as string) || null) : null, overdueDays: b ? N(b.overdueDays) : 0 };
+    }),
+    total: st === 'pending' ? pend.size : st === 'paid' ? all - pend.size : all,
+    counts: { all, pending: pend.size, paid: all - pend.size },
+    pendingAmount: Math.round([...pend.values()].reduce((s2, b) => s2 + N(b.pending), 0) * 100) / 100
+  };
+}
+
 /** a sale bill of the party (for its PDF): the company it is in, else refused */
 /** the ERP print page of one of the party's own bills or Dr / Cr notes */
 const PRINT_SLUG: Record<string, string> = { SALE_BILL: 'sale-bills', CREDIT_NOTE: 'credit-notes', DEBIT_NOTE: 'debit-notes' };
@@ -458,6 +498,8 @@ const OrderIn = z.object({
   remark: z.string().trim().max(200).nullable().optional(),
   /** deliver to another firm of the party group, or a delivery party the group has used; empty = the billing firm's own address */
   shipToId: z.coerce.number().int().positive().nullable().optional(),
+  /** credit days ("dharo") the customer asks for; empty = the firm's usual days. More than usual waits for approval */
+  creditDays: z.coerce.number().int().min(0, 'Credit days cannot be negative').max(180, 'At most 180 days').nullable().optional(),
   /** asked again after the duplicate warning */
   confirmDuplicate: z.boolean().optional()
 });
@@ -513,11 +555,13 @@ export async function quote(db: Tx, acc: PortalAccount, raw: unknown) {
   if (lines.some((l) => l.belowFloor)) reasons.push('Rate offer below today’s rate');
   if (acc.creditLimit > 0 && os.net + total > acc.creditLimit) reasons.push('Over credit limit');
   if (os.overdue > 0) reasons.push('Overdue bills');
+  const days = b.creditDays ?? acc.creditDays;
+  if (b.creditDays != null && b.creditDays > acc.creditDays) reasons.push(`Asked for ${b.creditDays} days credit (usual ${acc.creditDays})`);
   const gst = r2(lines.reduce((s, l) => s + l.gst, 0));
   const gstRates = [...new Set(lines.map((l) => l.gstRate))];
   return { lines: lines.map(({ belowFloor: _f, ...l }) => l), qty: r2(lines.reduce((s, l) => s + l.qty, 0)), taxable: r2(lines.reduce((s, l) => s + l.taxable, 0)), gst, total,
     interState, gstRate: gstRates.length === 1 ? gstRates[0] : null, cgst: interState ? 0 : r2(gst / 2), sgst: interState ? 0 : r2(gst - r2(gst / 2)), igst: interState ? gst : 0,
-    billTo: { name: S(st?.name), gstin: (st?.gstin as string) || null }, creditDays: acc.creditDays,
+    billTo: { name: S(st?.name), gstin: (st?.gstin as string) || null }, creditDays: days, usualCreditDays: acc.creditDays,
     outstanding: os.net, creditLimit: acc.creditLimit, overdue: os.overdue, reasons };
 }
 
@@ -547,7 +591,7 @@ export async function placeOrder(db: Tx, acc: PortalAccount, raw: unknown) {
   ctx.role = 'ADMIN';
   const bookId = await ensureAppOrderBook(db, co.id);
   const v = (await docs.createDoc(ctx, TYPES.SALES_ORDER, {
-    date: today(), partyId: acc.id, bookId, creditDays: acc.creditDays || undefined, deliveryPartyId: shipTo ?? undefined,
+    date: today(), partyId: acc.id, bookId, creditDays: (b.creditDays ?? acc.creditDays) || undefined, deliveryPartyId: shipTo ?? undefined,
     remark: ('Customer app' + (b.remark ? ': ' + b.remark : '')).slice(0, 240),
     lines: qt.lines.map((l) => ({ itemId: l.itemId, brand: l.brandName ?? l.company, grade: l.grade, lotNo: l.lotNo ?? undefined, qty: l.qty, rate: l.rate,
       extra: { appListRate: String(l.listRate), appOffer: l.offer ? '1' : '0' } }))

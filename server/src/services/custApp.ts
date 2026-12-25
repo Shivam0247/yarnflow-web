@@ -73,6 +73,22 @@ const inList = (xs: string[]) => sql.raw('(' + xs.map((x) => `'${x}'`).join(',')
 
 /** My saudas: Active (waiting, open, part dispatched) / Delivered / All, newest first; counts over every sauda of the firm */
 export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; limit?: string; id?: number }) {
+  return saudasOf(db, [acc], q);
+}
+
+/**
+ * Every firm of the signed-in number together (the party group): its saudas newest first, each with its firm, and the
+ * counts; `firm` narrows to one of them.
+ */
+export async function groupSaudas(db: Tx, accs: PortalAccount[], q: { filter?: string; limit?: string; firm?: string }) {
+  const one = Number(q.firm) || 0;
+  return saudasOf(db, one ? accs.filter((a) => a.id === one) : accs, q);
+}
+
+async function saudasOf(db: Tx, accs: PortalAccount[], q: { filter?: string; limit?: string; id?: number }) {
+  if (!accs.length) return { counts: { active: 0, delivered: 0, all: 0 }, rows: [] };
+  const ids = sql.raw('(' + accs.map((a) => a.id).join(',') + ')');
+  const firmOf = new Map(accs.map((a) => [a.id, a.name]));
   const f = S(q.filter || 'active');
   const which = q.id ? sql`and v.id = ${q.id}` : f === 'delivered' ? sql`and v.status in ${inList(DELIVERED)}` : f === 'all' ? sql`` : sql`and v.status in ${inList(ACTIVE)}`;
   const [rows, cnt] = await Promise.all([
@@ -80,18 +96,18 @@ export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; l
       select v.id, v.number, v.date::text as date, v.created_at as "createdAt", v.status, v.net_amount as amount, v.total_qty as qty, v.remark, v.extra->>'counterRate' as "counterRate",
         exists(select 1 from voucher_lines l where l.voucher_id = v.id and l.extra->>'appOffer' = '1') as offer,
         (select reason from approval_logs where voucher_id = v.id and action in ('REJECTED','CANCELLED') order by id desc limit 1) as reason
-      from vouchers v where v.party_id = ${acc.id} and v.type = 'SALES_ORDER' ${which}
+      , v.party_id as "partyId" from vouchers v where v.party_id in ${ids} and v.type = 'SALES_ORDER' ${which}
       order by v.date desc, v.id desc limit ${Math.min(Number(q.limit) || 100, 300)}`).then((r) => r.rows),
     db.execute<Row>(sql`select count(*) filter (where status in ${inList(ACTIVE)})::int as active, count(*) filter (where status in ${inList(DELIVERED)})::int as delivered, count(*)::int as "all"
-      from vouchers where party_id = ${acc.id} and type = 'SALES_ORDER'`).then((r) => r.rows[0])
+      from vouchers where party_id in ${ids} and type = 'SALES_ORDER'`).then((r) => r.rows[0])
   ]);
-  const ids = rows.map((r) => Number(r.id));
-  const lines = ids.length ? (await db.execute<Row>(sql`
+  const vids = rows.map((r) => Number(r.id));
+  const lines = vids.length ? (await db.execute<Row>(sql`
     select l.voucher_id as vid, l.item_id as "itemId", coalesce(lb.id, i.brand_id) as "brandId", coalesce(i.name, l.description) as item, b.name as company, l.brand, l.grade, l.lot_no as lot, l.qty, l.rate, l.extra->>'appListRate' as "listRate"
     from voucher_lines l left join items i on i.id = l.item_id left join brands b on b.id = i.brand_id
       left join brands lb on lb.company_id = i.company_id and upper(btrim(lb.name)) = upper(btrim(l.brand))
-    where l.voucher_id in ${sql.raw('(' + ids.join(',') + ')')} order by l.line_no`)).rows : [];
-  const bills = ids.length ? (await db.execute<Row>(billsOfOrder(ids))).rows : [];
+    where l.voucher_id in ${sql.raw('(' + vids.join(',') + ')')} order by l.line_no`)).rows : [];
+  const bills = vids.length ? (await db.execute<Row>(billsOfOrder(vids))).rows : [];
   const sched = await scheduledOrders(db, rows.map((r) => Number(r.id)));
   const list = rows.map((r) => {
     const id = Number(r.id);
@@ -103,6 +119,7 @@ export async function saudas(db: Tx, acc: PortalAccount, q: { filter?: string; l
     const first = ls[0];
     return {
       id, number: S(r.number), date: S(r.date), createdAt: r.createdAt, status: S(r.status), ...st,
+      firmId: Number(r.partyId), firm: firmOf.get(Number(r.partyId)) ?? '',
       amount: N(r.amount), qty: N(r.qty), dispatched: sent, progress: N(r.qty) ? Math.min(1, sent / N(r.qty)) : 0,
       lines: ls.map((l) => ({ itemId: l.itemId ? Number(l.itemId) : null, brandId: l.brandId ? Number(l.brandId) : null, company: S(l.brand || l.company), item: S(l.item), grade: (l.grade as string) || null, lot: (l.lot as string) || null, qty: N(l.qty), rate: N(l.rate), listRate: N(l.listRate) || null })),
       offerNote: first && N(first.listRate) && N(first.rate) < N(first.listRate) ? { rate: N(first.rate), list: N(first.listRate) } : null,
@@ -138,7 +155,18 @@ export async function track(db: Tx, acc: PortalAccount, id: number) {
   const delivered = r2(dispatches.filter((d) => d.label === 'Delivered').reduce((t, d) => t + d.qty, 0));
   const inTransit = r2(dispatches.filter((d) => d.label !== 'Delivered').reduce((t, d) => t + d.qty, 0));
   const billed = r2(dispatches.reduce((t, d) => t + d.amount, 0));
-  return { ...s, approvedAt, delivered, inTransit, pending: closed ? 0 : r2(Math.max(0, s.qty - s.dispatched)), billed, dispatches };
+  // who it is billed to, where it goes, the broker and the credit days asked
+  const h = (await db.execute<Row>(sql`select p.name as "billName", p.gstin as "billGstin", concat_ws(', ', nullif(p.address1, ''), nullif(p.address2, ''), nullif(p.area, ''), nullif(p.city, '')) as "billAddress",
+      d.name as "shipName", concat_ws(', ', nullif(d.address1, ''), nullif(d.address2, ''), nullif(d.area, ''), nullif(d.city, '')) as "shipAddress", nullif(v.delivery_address, '') as "shipText",
+      coalesce(bv.name, bp.name) as broker, v.credit_days as "creditDays", v.due_date::text as "dueDate"
+    from vouchers v join accounts p on p.id = v.party_id left join accounts d on d.id = v.delivery_party_id
+      left join persons bv on bv.id = v.broker_id left join persons bp on bp.id = p.broker_id
+    where v.id = ${id}`)).rows[0] ?? {};
+  const billTo = { name: S(h.billName), gstin: (h.billGstin as string) || null, address: (h.billAddress as string) || null };
+  const deliverTo = h.shipName ? { name: S(h.shipName), address: (h.shipAddress as string) || null, same: false }
+    : { name: S(h.billName), address: (h.shipText as string) || (h.billAddress as string) || null, same: true };
+  return { ...s, approvedAt, delivered, inTransit, pending: closed ? 0 : r2(Math.max(0, s.qty - s.dispatched)), billed, dispatches,
+    billTo, deliverTo, broker: (h.broker as string) || null, creditDays: h.creditDays === null || h.creditDays === undefined ? null : N(h.creditDays), dueDate: (h.dueDate as string) || null };
 }
 
 /** Dr / Cr notes of the party, with the bill each is against */

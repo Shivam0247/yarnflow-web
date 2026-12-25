@@ -2,6 +2,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, us
 import * as Notifications from 'expo-notifications';
 import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { loadMode } from '@/theme/mode';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
@@ -97,7 +98,7 @@ function Root() {
   // the language chosen on this phone: read before the app shows, and the whole app redrawn when it changes
   const lang = useLang();
   const [langReady, setLangReady] = useState(false);
-  useEffect(() => { void loadLang().finally(() => setLangReady(true)); }, []);
+  useEffect(() => { void Promise.all([loadLang(), loadMode()]).finally(() => setLangReady(true)); }, []);
   // a phone is kept upright (the screens are laid out for it); a tablet turns either way
   useEffect(() => {
     if (Platform.OS === 'web') return;

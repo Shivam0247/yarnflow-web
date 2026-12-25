@@ -59,16 +59,18 @@ function G2({ items }: { items: [string, string][] }) {
 
 export default function InvoiceScreen() {
   const { c } = useTheme();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, acc } = useLocalSearchParams<{ id: string; acc?: string }>();
   const { account } = useSession();
+  // the firm the bill is of (lists show every firm of the number); else the firm open in the app
+  const accId = Number(acc) || account?.id || 0;
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { data: v, error, loading, reload } = useApi<Inv>(account ? `/portal/invoice/${id}${qs({ accountId: account.id })}` : null);
+  const { data: v, error, loading, reload } = useApi<Inv>(accId ? `/portal/invoice/${id}${qs({ accountId: accId })}` : null);
 
   const pdf = async () => {
     if (!v || !account) return;
     setBusy(true); setMsg(null);
-    try { await openPdf(`/portal/bills/${v.id}/pdf${qs({ accountId: account.id })}`, `${v.number}.pdf`); }
+    try { await openPdf(`/portal/bills/${v.id}/pdf${qs({ accountId: accId })}`, `${v.number}.pdf`); }
     catch (e) { setMsg(e instanceof ApiError ? e.message : t('Could not open the bill.')); } finally { setBusy(false); }
   };
 

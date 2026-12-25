@@ -43,12 +43,14 @@ export type Company = { id: number; name: string; masterCompanyId: number | null
 export type StaffUser = { id: number; name: string; email: string; mobile: string | null; role: string; companies: Company[] };
 export type Tag = { kind: 'offer' | 'limit' | 'overdue'; label: string };
 export type QueueRow = {
+  /** the rate per kg of the sauda (its first line) */
+  rate?: number | null;
   id: number; number: string; date: string; partyId: number; partyName: string; city: string | null; mobile: string | null; qty: number; amount: number; fromApp: boolean; createdAt: string;
   summary: string; offer: number | null; listRate: number | null; overLimit: boolean; creditLimit: number; balance: number; overdue: number; overdueDays: number; tags: Tag[]; reasons: string | null;
 };
 export type FollowRow = { partyId: number; partyName: string; city: string | null; mobile: string | null; overdue: number; total: number; net: number; oldestDays: number; bills: number; lastPayment: unknown };
 export type SalesHome = {
-  userName: string; personName: string | null; mine: boolean; date: string;
+  userName: string; personName: string | null; mine: boolean; date: string; ratesLive?: boolean;
   approvals: { count: number; qty: number; amount: number; offers: number; overLimit: number; overdue: number; top: QueueRow[] };
   bookedToday: { count: number; qty: number; amount: number };
   overdue: { amount: number; parties: number; top: FollowRow[] };
