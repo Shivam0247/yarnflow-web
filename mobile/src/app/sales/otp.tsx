@@ -1,7 +1,7 @@
 /** Sales app · Enter the 6-digit code sent on WhatsApp */
 import { router, useLocalSearchParams } from 'expo-router';
 import { post, type Tokens } from '@/lib/api';
-import { groupsOf, useSession } from '@/lib/session';
+import { useSession } from '@/lib/session';
 import type { StaffUser } from '@/lib/types';
 import { CodeEntry, type OtpSent } from '@/ui/CodeEntry';
 
@@ -13,7 +13,7 @@ export default function SalesOtp() {
       verifyCode={async (code) => {
         const r = await post<Tokens & { user: StaffUser }>('/sales-app/verify', { mobile: p.mobile, code });
         await signInSales(r, r.user);
-        router.replace(groupsOf(r.user).length > 1 ? '/sales/company' : '/sales/home');
+        router.replace('/sales/home');
       }}
       sendAgain={() => post<OtpSent>('/sales-app/otp', { mobile: p.mobile })} />
   );

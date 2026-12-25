@@ -74,7 +74,8 @@ export function groupsOf(u: StaffUser) {
 const homeOf = (u: StaffUser, companyId: number | null | undefined) => {
   const gs = groupsOf(u);
   const co = u.companies.find((c) => c.id === companyId);
-  const g = co ? gs.find((x) => x.mcId === (co.masterCompanyId ?? co.id)) : gs.length === 1 ? gs[0] : undefined;
+  // no company yet: the group with the most companies (the main business); another group is a switch in Profile
+  const g = co ? gs.find((x) => x.mcId === (co.masterCompanyId ?? co.id)) : [...gs].sort((a, b) => b.count - a.count)[0];
   return g ? g.homeId : null;
 };
 
@@ -184,7 +185,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signInSales = useCallback(async (tk: Tokens, user: StaffUser) => {
     setSignedOutReason(null);
-    // one group of companies (the usual): straight in; several groups: the user picks one
+    // straight to Home: the main group of companies (a user of several groups switches in Profile)
     const home = homeOf(user, null);
     const s = { ...tk, user, companyId: home, fyId: fyOf(user.companies.find((c) => c.id === home)) };
     apply(null, s);

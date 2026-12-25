@@ -13,7 +13,8 @@ export default function Otp() {
       verifyCode={async (code) => {
         const r = await post<Tokens & { mobile: string; accounts: PortalAccount[] }>('/portal/verify', { mobile: p.mobile, code });
         await signInCustomer(r, r.mobile, r.accounts);
-        router.replace(r.accounts.length > 1 ? '/customer/firm' : '/customer/home');
+        // straight to Home: it shows every firm of the number together (a firm is picked where it matters: booking, ledger)
+        router.replace('/customer/home');
       }}
       sendAgain={(channel) => post<OtpSent>('/portal/otp', { mobile: p.mobile, channel })} />
   );
