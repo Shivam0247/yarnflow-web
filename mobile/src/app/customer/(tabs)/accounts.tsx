@@ -215,7 +215,7 @@ function BillsView({ firms }: { firms: { id: number; name: string }[] }) {
         { key: 'pending', label: t('Unpaid'), count: data?.counts.pending ?? '–' },
         { key: 'paid', label: t('Paid'), count: data?.counts.paid ?? '–' }
       ]} />
-      {data && data.pendingAmount > 0.5 && st !== 'paid' ? <Txt size={12} color="t3">{t('Still to pay on {n} bills: ₹ {amount}', { n: data.counts.pending, amount: inr0(data.pendingAmount) })}</Txt> : null}
+      {data && data.pendingAmount > 0.5 && st !== 'paid' ? <Txt size={12} color="t3">{t(data.counts.pending === 1 ? 'Still to pay on 1 bill: ₹ {amount}' : 'Still to pay on {n} bills: ₹ {amount}', { n: data.counts.pending, amount: inr0(data.pendingAmount) })}</Txt> : null}
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} /> : !data?.rows.length ? (
         <Empty icon="file" title={t(q.trim() ? 'Nothing matches' : 'No bills here')} />
       ) : (
@@ -310,7 +310,7 @@ function AllFirms() {
           {Math.abs(f.onAccount) > 0.5 ? <Txt size={12} color="t3">{f.onAccount > 0 ? t('Opening balance ₹ {amount} Dr (not against a bill)', { amount: inr0(f.onAccount) }) : t('Advance ₹ {amount} Cr', { amount: inr0(-f.onAccount) })}</Txt> : null}
         </View>
       ))}
-      {!owing.length ? <Empty icon="check" title={t('Nothing pending')} text={t('None of your firms owes anything.')} /> : null}
+      {!owing.length ? <Empty icon="check" title={t('No unpaid bills')} text={t('None of your firms owes anything.')} /> : null}
     </>
   );
 }

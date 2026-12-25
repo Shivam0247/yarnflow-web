@@ -215,7 +215,7 @@ function BillsTab({ id }: { id: number }) {
   const { data, error, loading, reload } = useApi<Bills>(`/sales-app/customers/${id}/bills`);
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorView error={error} onRetry={reload} />;
-  if (!data?.bills.length) return <Empty icon="check" title={t('No pending bills')} />;
+  if (!data?.bills.length) return <Empty icon="check" title={t('No unpaid bills')} />;
   const hot = dark ? '#F87171' : '#B91C1C';
   return (
     <View>
@@ -235,7 +235,7 @@ function BillsTab({ id }: { id: number }) {
           </View>
         );
       })}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 }}><Txt w={600}>{t('Total pending')}</Txt><Txt w={600} num>{inr(data.total)}</Txt></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 4 }}><Txt w={600}>{t('Total unpaid')}</Txt><Txt w={600} num>{inr(data.total)}</Txt></View>
     </View>
   );
 }
