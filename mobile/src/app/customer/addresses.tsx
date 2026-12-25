@@ -18,7 +18,7 @@ export default function Addresses() {
   const { account } = useSession();
   const { data, error, loading, reload } = useApi<Addr[]>(account ? `/portal/addresses${qs({ accountId: account.id })}` : null);
   return (
-    <Page header={<Hdr><IB icon="left" label={t('Back')} onPress={() => router.back()} /><View style={{ flex: 1 }}><Txt size={17} w={600}>{t('Delivery addresses')}</Txt><Txt size={12} color="t3">{t('Choose one on Confirm sauda')}</Txt></View></Hdr>} gap={10}>
+    <Page header={<Hdr><IB icon="left" label={t('Back')} onPress={() => router.back()} /><View style={{ flex: 1 }}><Txt size={17} w={600}>{t('Delivery addresses')}</Txt><Txt size={12} color="t3">{t('Choose one when booking a sauda')}</Txt></View></Hdr>} gap={10}>
       {loading && !data ? <Loading /> : error && !data ? <ErrorView error={error} onRetry={reload} /> : (
         <>
           {(data ?? []).map((a) => (

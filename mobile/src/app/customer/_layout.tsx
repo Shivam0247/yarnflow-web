@@ -25,7 +25,6 @@ export default function CustomerLayout() {
       <Stack.Protected guard={!!customer}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="denier" />
-        <Stack.Screen name="confirm" />
         <Stack.Screen name="sent" options={{ gestureEnabled: false }} />
         <Stack.Screen name="sauda/[id]" />
         <Stack.Screen name="invoice/[id]" />

@@ -45,7 +45,9 @@ export default function Sent() {
         {d && <KV k="Yarn" v={`${d.company} ${d.denier}`} />}
         {d && <KV k="Grade · lot" v={`${d.grade} · ${d.lot ?? t('Any lot')}`} />}
         {d && <KV k="Quantity" v={`${d.qty.toLocaleString('en-IN')} kg`} />}
-        {d && <KV k="Rate" v={d.offer ? t('₹ {rate} offered · list ₹ {list}', { rate: d.offer.toFixed(2), list: d.listRate.toFixed(2) }) : `₹ ${d.listRate.toFixed(2)}`} />}
+        {d && <KV k="Payment" v={`${t(d.term === 'DHARA' ? 'Dhara' : 'VND')} · ${t(d.creditDays === 1 ? '{n} day' : '{n} days', { n: d.creditDays })}`} />}
+        {d && <KV k="Rate" v={d.offer ? t('₹ {rate} offered · list ₹ {list}', { rate: d.offer.toFixed(2), list: d.rate.toFixed(2) }) : `₹ ${d.rate.toFixed(2)}`} />}
+        {d?.billTo ? <KV k="Bill to" v={d.billTo} /> : null}
         <KV k="Transport" v={t('Arranged by us')} />
         <KV k="Sauda value" v={rupees(Number(p.total))} bold />
       </View>
