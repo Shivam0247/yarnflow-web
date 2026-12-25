@@ -46,3 +46,4 @@ example
 .eas-project-id-*
 .eas-init-*.log
 .build-*.log
+.last-build-commit

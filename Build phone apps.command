@@ -58,10 +58,13 @@ for v in customer sales; do
   say "The ${v} app — if Expo asks to generate a new Android Keystore, answer Yes"
   APP_VARIANT=$v EAS_PROJECT_ID=$(cat .eas-project-id-$v) eas build --profile $v-apk --platform android --no-wait 2>&1 | tee .build-$v.log
 done
+started=0
 for v in customer sales; do
   link=$(grep -Eo 'https://expo.dev/accounts/[^ ]+/builds/[0-9a-f-]+' .build-$v.log | head -1)
-  if [ -n "$link" ]; then echo "  $v app: $link"; else echo "✗ the $v app did not start (see above)"; fi
+  if [ -n "$link" ]; then echo "  $v app: $link"; started=$((started+1)); else echo "✗ the $v app did not start (see above)"; fi
 done
+# the code these APKs are built from: Send app update.command checks nothing native changed since
+[ $started = 2 ] && git -C .. rev-parse HEAD > .last-build-commit
 say "Each build takes about 15 minutes. When it shows Finished, open its link on the phone and tap Install"
 say "(allow installing from the browser once). Both are also on https://expo.dev → Projects → Builds."
 read "?Press Return to close."
