@@ -212,7 +212,7 @@ function BillsView({ firms }: { firms: { id: number; name: string }[] }) {
         items={[{ key: '0', label: t('All firms'), n: firms.length }, ...firms.map((a) => ({ key: String(a.id), label: a.name }))]} /> : null}
       <Seg<BSt> fill value={st} onChange={(k) => { setSt(k); setPages(1); }} items={[
         { key: 'all', label: t('All'), count: data?.counts.all ?? '–' },
-        { key: 'pending', label: t('Pending'), count: data?.counts.pending ?? '–' },
+        { key: 'pending', label: t('Unpaid'), count: data?.counts.pending ?? '–' },
         { key: 'paid', label: t('Paid'), count: data?.counts.paid ?? '–' }
       ]} />
       {data && data.pendingAmount > 0.5 && st !== 'paid' ? <Txt size={12} color="t3">{t('Still to pay on {n} bills: ₹ {amount}', { n: data.counts.pending, amount: inr0(data.pendingAmount) })}</Txt> : null}
@@ -248,7 +248,9 @@ function BillsView({ firms }: { firms: { id: number; name: string }[] }) {
 /** the firm the ledger / notes are of: a firm switch when the number has several */
 function FirmPick({ firms, value, onChange }: { firms: { id: number; name: string }[]; value: number; onChange: (id: number) => void }) {
   if (firms.length < 2) return null;
-  return <Pills value={String(value)} onChange={(k) => onChange(Number(k))} items={firms.map((a) => ({ key: String(a.id), label: a.name }))} />;
+  // the chosen firm first, so it is in view
+  const list = [...firms].sort((a, b) => Number(b.id === value) - Number(a.id === value));
+  return <Pills value={String(value)} onChange={(k) => onChange(Number(k))} items={list.map((a) => ({ key: String(a.id), label: a.name }))} />;
 }
 
 /** Outstanding of every firm on this number (a party group): together, then firm by firm with its bills */
@@ -354,7 +356,7 @@ export default function Accounts() {
             {(sec === 'ledger' || sec === 'outstanding') && <IB icon="download" label={t(busy ? 'Downloading statement' : 'Download statement')} dim onPress={busy ? undefined : () => void download()} />}
           </View>
           <Seg<Sec> fill fs={13} value={sec} onChange={(k) => { setSec(k); setMsg(null); }} items={[
-            { key: 'outstanding', label: t('Outstanding') }, { key: 'bills', label: t('Bills') }, { key: 'ledger', label: t('Ledger') }, { key: 'notes', label: t('Notes') }]} />
+            { key: 'outstanding', label: t('Outstanding') }, { key: 'bills', label: t('Bills') }, { key: 'ledger', label: t('Ledger') }, { key: 'notes', label: t('Dr / Cr') }]} />
         </Hdr>
       }
       style={{ paddingTop: 14 }} gap={12}>

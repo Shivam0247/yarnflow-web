@@ -131,3 +131,49 @@ export function FirmRows({ firms, current, onPick }: { firms: Firm[]; current: n
     </View>
   );
 }
+
+/* ------------------------------------------------------------------ sauda progress
+ * sent → approved → dispatched. A part dispatch does not tick the last step: that bar fills by the kg sent
+ * (60% sent = 60% full) and turns green only when the whole sauda has gone. */
+const STAGE: Record<string, number> = { 'Rate offered': 1, 'New rate from sales': 1, 'Waiting approval': 1, Confirmed: 2, 'Part dispatched': 3, Delivered: 4 };
+const STEP_NAMES = ['Sent', 'Approved', 'Dispatched'] as const;
+const LAST = STEP_NAMES.length - 1;
+
+export function SaudaSteps({ s, compact }: { s: Pick<SaudaRow, 'label' | 'status' | 'qty' | 'dispatched'>; compact?: boolean }) {
+  const { c, dark } = useTheme();
+  if (s.status === 'REJECTED' || s.status === 'CANCELLED') return null;
+  const stage = STAGE[s.label] ?? 0;
+  const all = stage >= 4;
+  const part = !all && s.dispatched > 0 && s.qty > 0 ? Math.min(0.99, s.dispatched / s.qty) : 0;
+  const ok = dark ? '#4ADE80' : '#15803D';
+  const busy = '#2563EB';
+  // how full each step's bar is (0..1)
+  const fill = (i: number) => (i < LAST ? (stage >= i + 1 || part > 0 ? 1 : 0) : all ? 1 : part);
+  const colour = all ? ok : c.t1;
+  const pct = Math.floor(part * 100);
+  return (
+    <View style={{ gap: 6 }} accessibilityRole="progressbar"
+      accessibilityLabel={all ? t('All dispatched') : part ? t('{a} of {b} kg sent', { a: Math.round(s.dispatched).toLocaleString('en-IN'), b: Math.round(s.qty).toLocaleString('en-IN') }) : t(s.label)}>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {STEP_NAMES.map((x, i) => (
+          <View key={x} style={{ flex: 1, height: compact ? 4 : 6, borderRadius: compact ? 2 : 3, backgroundColor: c.s3, overflow: 'hidden' }}>
+            <View style={{ width: `${fill(i) * 100}%`, height: '100%', borderRadius: compact ? 2 : 3, backgroundColor: i === LAST && part ? busy : colour }} />
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        {STEP_NAMES.map((x, i) => {
+          const on = fill(i) > 0;
+          const name = i === LAST && part ? `${t('Dispatching')} ${pct}%` : t(x);
+          return <Txt key={x} size={10} w={on ? 600 : 400} color={on ? 't2' : 't3'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: i === LAST && part ? busy : undefined }}>{name}</Txt>;
+        })}
+      </View>
+      {part ? (
+        <Txt size={12} color="t2" num>
+          {t('{a} of {b} kg sent', { a: Math.round(s.dispatched).toLocaleString('en-IN'), b: Math.round(s.qty).toLocaleString('en-IN') })}
+          <Txt size={12} color="t3"> · {t('{n} kg to come', { n: Math.round(s.qty - s.dispatched).toLocaleString('en-IN') })}</Txt>
+        </Txt>
+      ) : null}
+    </View>
+  );
+}

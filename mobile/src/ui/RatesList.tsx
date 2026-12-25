@@ -75,7 +75,7 @@ export function RatesList({ staff }: { staff?: boolean }) {
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             {active.map((a) => (
               <Pressable key={a.l} onPress={a.clear} accessibilityLabel={t('Remove filter {name}', { name: t(a.l) })}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingLeft: 10, paddingRight: 8, borderRadius: 999, backgroundColor: c.s2 }}>
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingLeft: 10, paddingRight: 8, borderRadius: 14, backgroundColor: c.s2 }}>
                 <Txt size={12} w={500}>{t(a.l)}</Txt><Icon name="x" size={14} color={c.t2} />
               </Pressable>
             ))}
@@ -140,7 +140,7 @@ export function RatesList({ staff }: { staff?: boolean }) {
                   const on = ty === type;
                   return (
                     <Pressable key={ty} onPress={() => setType(ty)} accessibilityState={{ selected: on }}
-                      style={{ height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? c.ib : c.bd, backgroundColor: on ? c.ib : c.bg, justifyContent: 'center' }}>
+                      style={{ height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: on ? c.ib : c.bd, backgroundColor: on ? c.ib : c.bg, justifyContent: 'center' }}>
                       <Txt size={14} w={on ? 500 : 400} style={{ color: on ? c.it : c.t2 }}>{t(ty)}</Txt>
                     </Pressable>
                   );

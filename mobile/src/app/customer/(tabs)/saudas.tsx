@@ -8,7 +8,7 @@ import { dmy, hm, initials, rupees } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { useTheme, weight } from '@/theme';
-import type { SaudaRow } from '@/ui/cust';
+import { SaudaSteps, type SaudaRow } from '@/ui/cust';
 import { Hdr, IB, Lg, Pills, Seg, T } from '@/ui/d';
 import { Icon } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
@@ -16,7 +16,6 @@ import { Empty, ErrorView, Loading, Page } from '@/ui/layout';
 import { t } from '@/lib/i18n';
 
 type F = 'active' | 'delivered' | 'all';
-const STAGE: Record<string, number> = { 'Rate offered': 1, 'Waiting approval': 1, Confirmed: 2, Packed: 3, 'Part dispatched': 4, Delivered: 5 };
 const kg = (n: number) => `${Math.round(n).toLocaleString('en-IN')} kg`;
 
 function note(s: SaudaRow) {
@@ -24,15 +23,12 @@ function note(s: SaudaRow) {
   if (s.counter) return t('Sales can book it at ₹ {rate}/kg · tap to accept or decline', { rate: s.counter.rate.toFixed(2) });
   if (s.offerNote && s.status === 'PENDING_APPROVAL') return t('You offered ₹ {rate}/kg (list ₹ {list}) · sales will confirm', { rate: s.offerNote.rate.toFixed(2), list: s.offerNote.list.toFixed(2) });
   if (s.label === 'Waiting approval') return t('With sales for approval');
-  if (s.label === 'Packed') return t('Packed & weighed · transporter shown after e-way bill');
   if (s.label === 'Part dispatched') return t('{a} of {b} kg sent', { a: s.dispatched.toLocaleString('en-IN'), b: Math.round(s.qty).toLocaleString('en-IN') }) + (s.lastBill ? ` · ${t('last bill {no}', { no: s.lastBill.number })}` : '');
   if (s.label === 'Delivered') return s.lastBill ? t('All {qty} dispatched · bill {no}', { qty: kg(s.qty), no: s.lastBill.number }) : t('Delivered');
-  if (s.label === 'Confirmed') return t('Rate approved · packing next');
+  if (s.label === 'Confirmed') return t('Rate approved · dispatch next');
   return '';
 }
 
-/** where a sauda is: sent → approved → packed → dispatched (part or all) */
-const STEPS = ['Sent', 'Approved', 'Packed', 'Dispatched'] as const;
 const rate2 = (n: number) => `₹ ${n.toFixed(2)}`;
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -45,14 +41,11 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 function Card({ s, showFirm }: { s: SaudaRow; showFirm: boolean }) {
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const l = s.lines[0];
   const moving = s.label === 'Part dispatched' || s.label === 'Delivered' || !!s.counter;
-  const stage = STAGE[s.label] ?? 0;
   const ended = s.status === 'REJECTED' || s.status === 'CANCELLED';
-  const done = (i: number) => !ended && stage >= [1, 2, 3, 4][i] + (i === 0 ? 0 : 0);
   const open = () => router.push({ pathname: '/customer/sauda/[id]', params: { id: String(s.id), acc: String(s.firmId ?? '') } });
-  const ok = dark ? '#4ADE80' : '#15803D';
   return (
     <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${s.number}, ${t(s.label)}`}
       style={({ pressed }) => ({ borderWidth: 1, borderColor: c.bd, borderRadius: 14, padding: 14, gap: 12, backgroundColor: pressed ? c.s1 : c.bg })}>
@@ -73,18 +66,8 @@ function Card({ s, showFirm }: { s: SaudaRow; showFirm: boolean }) {
         <Stat label="Value" value={rupees(s.counter?.value ?? s.amount)} />
       </View>
 
-      {/* progress: four steps (a rejected / cancelled sauda shows none) */}
-      {!ended ? (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {STEPS.map((x, i) => <View key={x} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: done(i) ? (stage >= 5 ? ok : c.t1) : c.s3 }} />)}
-          </View>
-          <View style={{ flexDirection: 'row' }}>
-            {STEPS.map((x, i) => <Txt key={x} size={10} w={done(i) ? 600 : 400} color={done(i) ? 't2' : 't3'} numberOfLines={1} style={{ flex: 1 }}>{t(x)}</Txt>)}
-          </View>
-          {s.label === 'Part dispatched' ? <Txt size={12} color="t2">{t('{a} of {b} kg sent', { a: Math.round(s.dispatched).toLocaleString('en-IN'), b: Math.round(s.qty).toLocaleString('en-IN') })}</Txt> : null}
-        </View>
-      ) : null}
+      {/* progress: four steps; a part dispatch fills the last one by the kg sent (none for a rejected / cancelled sauda) */}
+      <SaudaSteps s={s} compact />
       {note(s) && s.label !== 'Part dispatched' ? <Txt size={13} color={ended ? 'hot' : 't2'}>{note(s)}</Txt> : null}
 
       {/* sauda no., when, which firm · actions */}

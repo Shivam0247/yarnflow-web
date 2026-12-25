@@ -144,7 +144,7 @@ function TabButton({ isFocused, tab, ...rest }: TabButtonProps) {
   return (
     <Pressable {...rest} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={t(tab.label)}
       style={{ flex: 1, alignItems: 'center', gap: 3, minWidth: 0 }}>
-      <View style={{ width: 48, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.s2 : 'transparent' }}>
+      <View style={{ width: 48, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.s2 : 'transparent' }}>
         <Icon name={tab.icon} size={20} color={on ? c.t1 : c.t3} />
         {!!tab.badge && (
           <View style={{ position: 'absolute', top: -4, right: 6, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>

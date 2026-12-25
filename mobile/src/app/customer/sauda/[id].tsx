@@ -7,7 +7,7 @@ import { amt2, dmy, hm, rupees, dmyAt } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { useTheme } from '@/theme';
-import { CUST_TABS, type SaudaRow } from '@/ui/cust';
+import { CUST_TABS, SaudaSteps, type SaudaRow } from '@/ui/cust';
 import { Hdr, IB, T, type TagTone } from '@/ui/d';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Button, Txt } from '@/ui/kit';
@@ -82,6 +82,7 @@ export default function TrackScreen() {
       {loading && !s ? <Loading /> : error && !s ? <ErrorView error={error} onRetry={reload} /> : s ? (
         <>
           <View style={card}>
+            <SaudaSteps s={s} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {[[t('Sauda'), s.qty], [t('Dispatched'), s.dispatched], [t('Balance'), s.pending]].map(([k, v]) => (
                 <View key={k as string} style={{ flex: 1, gap: 2 }}><Txt size={12} color="t3">{k}</Txt><Txt size={16} w={600} num>{kgs(v as number)} kg</Txt></View>

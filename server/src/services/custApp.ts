@@ -17,14 +17,14 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /* ------------------------------------------------------------------ sauda status, as the designs word it */
 export type Tone = 'orange' | 'blue' | 'green' | 'red' | 'gray';
-export function saudaStatus(status: string, offer: boolean, scheduled: boolean, dispatched: number, counter = false): { label: string; tone: Tone } {
+export function saudaStatus(status: string, offer: boolean, dispatched: number, counter = false): { label: string; tone: Tone } {
   if (status === 'PENDING_APPROVAL' && counter) return { label: 'New rate from sales', tone: 'orange' };
   if (status === 'PENDING_APPROVAL') return offer ? { label: 'Rate offered', tone: 'orange' } : { label: 'Waiting approval', tone: 'orange' };
   if (status === 'REJECTED') return { label: 'Not approved', tone: 'red' };
   if (status === 'CANCELLED') return { label: 'Cancelled', tone: 'gray' };
   if (status === 'COMPLETED' || status === 'CLOSED') return { label: 'Delivered', tone: 'green' };
   if (status === 'PARTIAL' || dispatched > 0) return { label: 'Part dispatched', tone: 'blue' };
-  if (scheduled) return { label: 'Packed', tone: 'blue' };
+  // a dispatch planned but not yet billed is still Confirmed for the customer: the app has no Packed step
   return { label: 'Confirmed', tone: 'green' };
 }
 
@@ -42,30 +42,6 @@ const billsOfOrder = (ids: number[]) => sql`
   left join transporters t on t.id = sv.transporter_id
   where ol.voucher_id in ${sql.raw('(' + (ids.length ? ids.join(',') : '0') + ')')}
   group by ol.voucher_id, sv.id, t.name`;
-
-/**
- * Which of these orders have a dispatch schedule made for them: one made here points at the order line; the old
- * software's names the order (orderCode). Asked for a page of orders at once (each an index lookup), never per row
- * inside the orders' query, where Postgres would read every dispatch schedule.
- */
-export async function scheduledOrders(db: Tx, ids: number[]) {
-  if (!ids.length) return new Set<number>();
-  const list = sql.raw('(' + ids.join(',') + ')');
-  const out = new Set<number>();
-  for (const r of (await db.execute<Row>(sql`select distinct ol.voucher_id as id from voucher_lines ol join voucher_lines dl on dl.order_line_id = ol.id join vouchers dv on dv.id = dl.voucher_id
-      where ol.voucher_id in ${list} and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED'`)).rows) out.add(Number(r.id));
-  // the old software's: the orders' codes first, then the schedule lines naming them (an index lookup per code)
-  const legacy = (await db.execute<Row>(sql`select id, legacy_code as code, company_id as co from vouchers where id in ${list} and legacy_code is not null`)).rows.filter((r) => !out.has(Number(r.id)));
-  if (legacy.length) {
-    // one index lookup per order (LATERAL … LIMIT 1): a join over all the codes at once makes Postgres read every line
-    const pairs = sql.join(legacy.map((r) => sql`(${Number(r.id)}::int, ${S(r.code)}::text, ${Number(r.co)}::int)`), sql`, `);
-    const hits = (await db.execute<Row>(sql`select c.id from (values ${pairs}) c(id, code, co)
-      cross join lateral (select 1 from voucher_lines dl join vouchers dv on dv.id = dl.voucher_id
-        where dl.extra ? 'orderCode' and dl.extra->>'orderCode' = c.code and dv.company_id = c.co and dv.type = 'DISPATCH_SCHEDULE' and dv.status <> 'CANCELLED' limit 1) x`)).rows;
-    for (const h of hits) out.add(Number(h.id));
-  }
-  return out;
-}
 
 const ACTIVE = ['PENDING_APPROVAL', 'OPEN', 'PARTIAL'];
 const DELIVERED = ['COMPLETED'];
@@ -108,14 +84,13 @@ async function saudasOf(db: Tx, accs: PortalAccount[], q: { filter?: string; lim
       left join brands lb on lb.company_id = i.company_id and upper(btrim(lb.name)) = upper(btrim(l.brand))
     where l.voucher_id in ${sql.raw('(' + vids.join(',') + ')')} order by l.line_no`)).rows : [];
   const bills = vids.length ? (await db.execute<Row>(billsOfOrder(vids))).rows : [];
-  const sched = await scheduledOrders(db, rows.map((r) => Number(r.id)));
   const list = rows.map((r) => {
     const id = Number(r.id);
     const ls = lines.filter((l) => Number(l.vid) === id);
     const bs = bills.filter((b) => Number(b.orderId) === id);
     const sent = r2(bs.reduce((s, b) => s + N(b.qty), 0));
     const counter = r.status === 'PENDING_APPROVAL' && r.counterRate ? N(r.counterRate) : null;
-    const st = saudaStatus(S(r.status), !!r.offer, sched.has(id), sent, counter !== null);
+    const st = saudaStatus(S(r.status), !!r.offer, sent, counter !== null);
     const first = ls[0];
     return {
       id, number: S(r.number), date: S(r.date), createdAt: r.createdAt, status: S(r.status), ...st,

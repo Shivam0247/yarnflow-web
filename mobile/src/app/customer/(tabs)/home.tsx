@@ -1,13 +1,15 @@
+import { useState } from 'react';
 /** Customer app · Home: the whole party group's outstanding and latest saudas (every firm of the number), booking, usual yarns */
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { qs } from '@/lib/api';
+import { ApiError, qs } from '@/lib/api';
 import { useCatalog, mainGrade, denierParams, findDenier } from '@/lib/catalog';
 import { initials, rupees, r2s } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { openPdf } from '@/lib/pdf';
 import { useTheme } from '@/theme';
-import { AGING, FirmRows, Hh, SaudaRowView, type Firms, type SaudaRow } from '@/ui/cust';
+import { AGING, Hh, SaudaRowView, type Firms, type SaudaRow } from '@/ui/cust';
 import { Box, Chg, Dot, Hdr, IB, Lg, T } from '@/ui/d';
 import { Button, Logo, Txt } from '@/ui/kit';
 import { ErrorView, Loading, Page } from '@/ui/layout';
@@ -21,7 +23,7 @@ export type Usual = { itemId: number; brandId: number | null; brand: string | nu
 
 export default function HomeScreen() {
   const { c } = useTheme();
-  const { account, customer, selectAccount } = useSession();
+  const { account, customer } = useSession();
   const home = useApi<Home>(account ? `/portal/home${qs({ accountId: account.id })}` : null);
   const sd = useApi<{ rows: SaudaRow[] }>(customer ? `/portal/group/saudas${qs({ filter: 'all', limit: 6 })}` : null);
   // the latest saudas that still mean something (a cancelled one is in My saudas › All)
@@ -34,7 +36,6 @@ export default function HomeScreen() {
     const g = u.grade && hit?.d.grades[u.grade] ? u.grade : hit ? Object.keys(hit.d.grades)[0] : null;
     return { ...u, co: hit?.co.name ?? u.brand ?? '', cell: hit && g ? hit.d.grades[g] : null, g };
   });
-  const one = home.data?.outstanding;
 
   // Today's rates in the main grade (A+ when sold), one denier from each company
   const grade = mainGrade(cat.data);
@@ -43,10 +44,18 @@ export default function HomeScreen() {
     return d ? [{ co: co.name, d: d.name, itemId: d.itemId, brandId: d.brandId, rate: d.grades[grade].rate, change: d.grades[grade].change }] : [];
   }).slice(0, 3) : [];
   const many = (customer?.accounts.length ?? 0) > 1;
-  const all = useApi<Firms>(many ? '/portal/firms' : null);
+  // outstanding is the whole party group's (every firm of the number, one firm when that is all there is)
+  const all = useApi<Firms>(customer ? '/portal/firms' : null);
+  const [pdf, setPdf] = useState<'busy' | string | null>(null);
+  const download = async () => {
+    setPdf('busy');
+    try { await openPdf('/portal/firms/statement/pdf', 'Outstanding.pdf'); setPdf(null); }
+    catch (e) { setPdf(e instanceof ApiError ? e.message : t('Could not download the statement.')); }
+  };
   const group = all.data?.groups.length === 1 && all.data.firms.every((f) => f.groupId === all.data!.groups[0].id) ? all.data.groups[0].name : null;
   // the figures on top: the whole group when the number has several firms, else the firm
-  const o = many ? (all.data ? { net: all.data.net, overdue: all.data.overdue, aging: all.data.aging, creditLimit: 0, creditDays: 0, creditLeft: null as number | null } : undefined) : one;
+  const o = all.data ? { net: all.data.net, overdue: all.data.overdue, aging: all.data.aging } : undefined;
+  const pendingBills = all.data ? all.data.firms.reduce((n, f) => n + f.bills.length, 0) : 0;
   const total = o ? o.aging.reduce((a, b) => a + b, 0) : 0;
 
   return (
@@ -63,12 +72,12 @@ export default function HomeScreen() {
           <IB icon="bell" label={t('Notifications')} dim onPress={() => router.navigate('/customer/saudas')} />
         </Hdr>
       }
-      gap={20} refreshing={home.refreshing} onRefresh={() => { void home.reload(); void sd.reload(); void cat.reload(); if (many) void all.reload(); }}>
-      {(many ? all.loading && !all.data : home.loading && !home.data) ? <Loading /> : (many ? all.error && !all.data : home.error && !home.data) ? <ErrorView error={(many ? all.error : home.error)!} onRetry={many ? all.reload : home.reload} /> : o ? (
+      gap={20} refreshing={home.refreshing} onRefresh={() => { void home.reload(); void sd.reload(); void cat.reload(); void all.reload(); }}>
+      {all.loading && !all.data ? <Loading /> : all.error && !all.data ? <ErrorView error={all.error} onRetry={all.reload} /> : o ? (
         <Box>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
             <View>
-              <Txt size={13} color="t3">{t(o.net < 0 ? 'Advance' : 'Outstanding')}{many ? ` · ${t('all firms')}` : ''}</Txt>
+              <Txt size={13} color="t3">{t(o.net < 0 ? 'Advance' : 'Total outstanding')}{many ? ` · ${t('{n} firms', { n: all.data?.firms.length ?? 0 })}` : ''}</Txt>
               <Txt size={26} lh={34} w={600} num style={{ letterSpacing: -0.26 }}>{rupees(Math.abs(o.net))} <Txt size={15} w={500} color="t3">{t(o.net < 0 ? 'Cr' : 'Dr')}</Txt></Txt>
             </View>
             {o.overdue > 0 && <T tone="red" label={t('{amount} overdue', { amount: rupees(o.overdue) })} />}
@@ -83,29 +92,21 @@ export default function HomeScreen() {
               </View>
             </>
           )}
+          {pendingBills ? <Txt size={12} color="t3">{t(pendingBills === 1 ? '1 bill to pay' : '{n} bills to pay', { n: pendingBills })}</Txt> : null}
+          {/* the whole group's outstanding statement (the office's party-group outstanding print) */}
+          <Button icon="download" title={t('Download outstanding')} loading={pdf === 'busy'} disabled={pdf === 'busy'} onPress={() => void download()} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button flex title={t('View bills')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'bills' } })} />
+            <Button flex title={t('View bills')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: pendingBills ? 'outstanding' : 'bills' } })} />
             <Button flex title={t('View ledger')} onPress={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'ledger' } })} />
           </View>
-          {o.creditLimit > 0 && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.bd, paddingTop: 10 }}>
-              <Txt size={12} color="t3">{t('Credit limit')} {rupees(o.creditLimit)}{o.creditDays ? ` · ${t('{n} days', { n: o.creditDays })}` : ''}</Txt>
-              <Txt size={12} w={500} color={(o.creditLeft ?? 0) > 0 ? 'ok' : 'hot'}>{rupees(Math.abs(o.creditLeft ?? 0))} {t((o.creditLeft ?? 0) >= 0 ? 'left' : 'over')}</Txt>
-            </View>
-          )}
+          {pdf && pdf !== 'busy' ? <Txt size={12} color="hot">{pdf}</Txt> : null}
         </Box>
       ) : null}
 
       {/* the one thing a customer comes to do: book (the yarn and grade are chosen on Yarn rates) */}
       <Button large primary icon="plus" title={t('Book a sauda')} onPress={() => router.navigate('/customer/rates')} />
 
-      {many && all.data ? (
-        <View style={{ gap: 4 }}>
-          <Hh title={t('Your firms')} sub={t('{n} firms', { n: all.data.firms.length })}
-            link={t('Outstanding')} onLink={() => router.navigate({ pathname: '/customer/accounts', params: { tab: 'outstanding' } })} />
-          <FirmRows firms={all.data.firms} current={account?.id ?? null} onPick={(id) => { if (id !== account?.id) void selectAccount(id); }} />
-        </View>
-      ) : null}
+
 
       {mine.length ? (
         <View style={{ gap: 4 }}>

@@ -74,7 +74,7 @@ export default function PublishRates() {
               const on = till === o.k;
               return (
                 <Pressable key={o.l} onPress={() => setTill(o.k)} accessibilityRole="radio" accessibilityState={{ checked: on }}
-                  style={{ height: 32, paddingHorizontal: 12, borderRadius: 999, justifyContent: 'center', borderWidth: 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.t1 : 'transparent' }}>
+                  style={{ height: 32, paddingHorizontal: 12, borderRadius: 16, justifyContent: 'center', borderWidth: 1, borderColor: on ? c.t1 : c.bd, backgroundColor: on ? c.t1 : 'transparent' }}>
                   <Txt size={12} w={600} style={{ color: on ? c.bg : c.t2 }}>{t(o.l)}</Txt>
                 </Pressable>
               );

@@ -92,7 +92,7 @@ export function Seg<K extends string>({ value, items, onChange, fill, fs = 14 }:
           <Pressable key={it.key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(it.key)}
             style={[{ flex: 1, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
               on && (fill ? { backgroundColor: c.s3 } : { backgroundColor: c.bg, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 })]}>
-            <Txt size={fs} w={on ? (fill ? 500 : 600) : 400} color={on ? 't1' : 't3'} numberOfLines={1}>{t(it.label)}</Txt>
+            <Txt size={fs} w={on ? (fill ? 500 : 600) : 400} color={on ? 't1' : 't3'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t(it.label)}</Txt>
             {it.count !== undefined && (
               <View style={{ height: fs < 14 ? 16 : 18, paddingHorizontal: fs < 14 ? 5 : 6, borderRadius: 6, backgroundColor: c.s2, alignItems: 'center', justifyContent: 'center' }}>
                 <Txt size={fs < 14 ? 11 : 12} lh={fs < 14 ? 15 : 16} color="t2">{String(it.count)}</Txt>
@@ -114,7 +114,7 @@ export function Pills({ items, value, onChange }: { items: { key: string; label:
         const on = p.key === value;
         return (
           <Pressable key={p.key} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => onChange(p.key)}
-            style={{ height: 34, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: on ? c.ib : c.bd, backgroundColor: on ? c.ib : c.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: on ? c.ib : c.bd, backgroundColor: on ? c.ib : c.bg, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Txt size={14} w={500} style={{ color: on ? c.it : c.t2 }}>{p.label}</Txt>
             {p.n !== undefined && <Txt size={12} w={500} style={{ color: on ? c.it : c.t3, opacity: on ? 0.7 : 1 }}>{String(p.n)}</Txt>}
           </Pressable>

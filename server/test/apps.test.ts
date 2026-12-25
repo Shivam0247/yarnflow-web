@@ -279,7 +279,7 @@ describe('Customer app screens', () => {
     const all = await cust.ok(cust.get('/portal/saudas?filter=all&' + q()));
     expect(all.counts.all).toBeGreaterThan(0);
     expect(all.rows.length).toBe(all.counts.all);
-    const labels = new Set(['Rate offered', 'Waiting approval', 'Not approved', 'Cancelled', 'Delivered', 'Part dispatched', 'Packed', 'Confirmed']);
+    const labels = new Set(['Rate offered', 'Waiting approval', 'Not approved', 'Cancelled', 'Delivered', 'Part dispatched', 'Confirmed', 'New rate from sales']);
     for (const r of all.rows) expect(labels.has(r.label)).toBe(true);
     const t = await cust.ok(cust.get(`/portal/saudas/${all.rows[0].id}?` + q()));
     expect(t.pending).toBeGreaterThanOrEqual(0);
