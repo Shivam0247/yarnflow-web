@@ -3,6 +3,7 @@
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
+import { oldEntryKeys } from '@/dc/oldKeys';
 import Assistant from '@/components/Assistant/Assistant';
 import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
@@ -675,7 +676,11 @@ class Component extends DCLogic {
   globalKey(e) {
     if (this.srKey(e)) return;
     if (this.state.pl) { if (e.key === 'Escape') { e.preventDefault(); this.setState({ pl: null }); } return; }
-    if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
+    // old FrmPlySaleBill / FrmPlyPurchaseBill FrmMain_KeyDown: F2 / Ctrl+S / Alt+S save, Alt+D delete, Alt+C cancel,
+    // Ctrl+L the party's ledger
+    if (oldEntryKeys(e, { save: () => this.save(), remove: () => this.remove(), cancel: () => this.cancel(), ledgerOf: () => this.state.f.partyId, go: (h) => this.go(h), sfx: this.sfx() })) return;
+    // old F11: the stock ledger of the item in focus (OpenItemLedgerFromSalePurchase 'STOCKLEDGER')
+    if (e.key === 'F11') { const r = this.state.rows[this.rowAt()]; if (r && r.itemName) { e.preventDefault(); try { window.localStorage.setItem('yf-reg', JSON.stringify({ key: 'stkled', q: r.itemName, show: true })); } catch (x) {} this.go('Registers' + this.sfx() + '.dc.html'); } return; }
     if (e.key === 'F3') { e.preventDefault(); if (!this.isRet() && !this.isPRet()) this.openPick(); return; }
     if (e.key === 'Escape') {
       if (document.querySelector('.lkp, .dfp')) return; // an open dropdown / calendar closes first
@@ -686,6 +691,15 @@ class Component extends DCLogic {
     }
   }
   backHref() { const b = this.state.back; return b ? b.href : this.k().reg + this.sfx() + '.dc.html'; }
+  /** the grid row the cursor is in (its cells are b-<row key>-<column>); none: the last row with an item */
+  rowAt() {
+    const id = (document.activeElement && document.activeElement.id) || '';
+    const rows = this.state.rows;
+    const at = rows.findIndex((r) => id.startsWith('b-' + r.key + '-'));
+    if (at >= 0) return at;
+    for (let i = rows.length - 1; i >= 0; i--) if (rows[i].itemName) return i;
+    return -1;
+  }
   cellKey(e, i, key, last) {
     if (e.key === 'Delete' && e.ctrlKey) { e.preventDefault(); this.delRow(i); return; }
     if (key === 'itemName' && (e.key === 'Enter' || e.key === 'F4')) {

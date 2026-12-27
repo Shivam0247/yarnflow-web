@@ -22,7 +22,9 @@ class Component extends DCLogic {
   dmy(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
   async componentDidMount() {
     const api = this.api(); if (!api) return;
-    let key = 'salpur'; try { const m = window.localStorage.getItem('yf-reg'); if (m) { window.localStorage.removeItem('yf-reg'); key = m; } } catch (e) {}
+    // opened for one register: its key, or { key, q, show } from an entry screen (F11: the item's stock ledger, shown at once)
+    let key = 'salpur', q0 = '', show0 = false;
+    try { const m = window.localStorage.getItem('yf-reg'); if (m) { window.localStorage.removeItem('yf-reg'); if (m.startsWith('{')) { const o = JSON.parse(m); key = o.key || key; q0 = o.q || ''; show0 = !!o.show; } else key = m; } } catch (e) {}
     this.onKey = (e) => { try { window.localStorage.removeItem('yf-reg'); } catch (x) {} if (e && e.detail) this.setKey(e.detail); };
     try { window.addEventListener('yf-reg', this.onKey); } catch (e) {}
     try {
@@ -30,7 +32,7 @@ class Component extends DCLogic {
       const fy = api.fy || {}; const t = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
       const end = fy.endDate && fy.endDate < t ? fy.endDate : t;
       const cos = {}; cos[String(api.session.companyId || (meta.companies[0] || {}).id)] = true;
-      this.setState({ meta, cos, from: this.dmy((end.slice(0, 7) + '-01')), to: this.dmy(end) }, () => this.setKey(key));
+      this.setState({ meta, cos, from: this.dmy((end.slice(0, 7) + '-01')), to: this.dmy(end) }, () => { this.setKey(key); if (q0) this.setState({ q: q0 }, () => { if (show0) void this.show(); }); });
     } catch (e) { this.setState({ note: api.message(e), err: true }); }
   }
   componentWillUnmount() { try { window.removeEventListener('yf-reg', this.onKey); } catch (e) {} }

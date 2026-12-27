@@ -3,6 +3,7 @@
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
+import { oldEntryKeys } from '@/dc/oldKeys';
 import Assistant from '@/components/Assistant/Assistant';
 import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
@@ -381,6 +382,10 @@ class Component extends DCLogic {
       if (this.state.gp) { e.preventDefault(); this.saveGrade(); return; }
       if (this.state.tm) { e.preventDefault(); this.okTerms(); return; }
     }
+    // old FrmOrderGst FrmMain_KeyDown: F2 / Ctrl+S / Alt+S save, Alt+D delete, Alt+C cancel, Ctrl+L party ledger, Ctrl+P preview
+    // (not while one of its windows is open: grade rates, pending orders, terms)
+    if (!this.state.gp && !this.state.pd && !this.state.tm && oldEntryKeys(e, { save: () => this.save(), remove: () => this.remove(), cancel: () => this.cancel(),
+      print: () => window.print(), ledgerOf: () => this.state.f.partyId, go: (h) => this.go(h), sfx: this.sfx() })) return;
     if (e.key === 'Escape') {
       if (this.state.gp) { e.preventDefault(); this.closeGrade(); return; }
       if (this.state.pd) { e.preventDefault(); this.setState({ pd: null }); return; }

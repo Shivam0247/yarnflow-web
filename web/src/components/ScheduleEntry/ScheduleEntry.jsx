@@ -3,6 +3,7 @@
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
+import { oldEntryKeys } from '@/dc/oldKeys';
 import Assistant from '@/components/Assistant/Assistant';
 import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
@@ -304,7 +305,8 @@ class Component extends DCLogic {
   globalKey(e) {
     if (this.srKey(e)) return;
     if (this.state.pl) { if (e.key === 'Escape') { e.preventDefault(); this.setState({ pl: null }); } return; }
-    if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
+    // old FrmDispatchSchedule_KeyDown: F2 / Ctrl+S save, Ctrl+L the party's ledger
+    if (oldEntryKeys(e, { save: () => this.save(), ledgerOf: () => this.state.f.partyId, go: (h) => this.go(h), sfx: this.sfx() })) return;
     if (e.key === 'Escape') {
       if (document.querySelector('.lkp, .dfp')) return; // an open dropdown / calendar closes first
       e.preventDefault();
