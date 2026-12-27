@@ -28,6 +28,11 @@ describe('old menus', () => {
     const me = await ua.ok(ua.get('/auth/me'));
     expect(me.rights['18']).toBe('SE');
     expect((await ua.post('/masters/accounts', { name: 'X Party', groupId: w.g('Surat Debtors'), kind: 'CUSTOMER' })).status).toBe(403);
+    // Show: the sale bills open; purchase bills (no Show) do not, as the list or one bill
+    expect((await ua.get('/vouchers/sale-bills')).status).toBe(200);
+    const pl = await ua.get('/vouchers/purchase-bills');
+    expect(pl.status).toBe(403);
+    expect(pl.body.error.message).toBe("You Don't Have Show Permission In Purchase Bill...!!!");
   });
 
   it('adjusts an on-account receipt against bills (Adjustment Module)', async () => {

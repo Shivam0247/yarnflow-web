@@ -48,7 +48,7 @@ export async function runSaved(ctx: Ctx, regId: number, f: SqFilter) {
   if (!d) throw notFound('Report format');
   const port = PORTS[regId];
   if (!port) throw unprocessable(`"${d.name}" is not available yet`);
-  const rows = await port(ctx, f);
+  const rows = await port(ctx, await safeFilter(ctx, f));
   const cols = (d.cols ?? []).map((c) => ({ ...c, field: fieldOf(c.sel) }));
   // no grid definition saved: the old grid showed every column of the query
   const shown = cols.some((c) => c.show) ? cols : Object.keys(rows[0] ?? {}).map((k, i) => ({ sel: k, cap: k, sum: null, filter: null, show: true, seq: i, dec: null, fmt: null, field: k }));
@@ -56,6 +56,21 @@ export async function runSaved(ctx: Ctx, regId: number, f: SqFilter) {
 }
 
 /* ------------------------------------------------------------------ filters */
+/**
+ * The filter as asked, limited to what this user's books may show: dates as dates, companies only of this group
+ * (the company signed in to and its branches), cost centres only of those companies. Anything else is dropped, so a
+ * report can never read another group's books.
+ */
+async function safeFilter(ctx: Ctx, f: SqFilter): Promise<SqFilter> {
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  if (!DAY.test(f.from) || !DAY.test(f.to)) throw unprocessable('Dates as YYYY-MM-DD');
+  if (f.from > f.to) throw unprocessable('From date is after To date');
+  const group = (await ctx.db.execute<{ id: number }>(sql`select id from companies where id = ${ctx.mcId} or master_company_id = ${ctx.mcId}`)).rows.map((r) => Number(r.id));
+  const co = ids(f.companies).filter((n) => group.includes(n));
+  const ccIds = ids(f.costCenters);
+  const cc = ccIds.length ? (await ctx.db.execute<{ id: number }>(sql`select id from cost_centers where company_id in ${sql.raw('(' + group.join(',') + ')')} and id in ${sql.raw('(' + ccIds.join(',') + ')')}`)).rows.map((r) => Number(r.id)) : [];
+  return { ...f, companies: co.join(',') || undefined, costCenters: cc.join(',') || undefined };
+}
 const ids = (v?: string) => (v ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
 /** company + cost centre + date range on a voucher alias */
 function scope(ctx: Ctx, f: SqFilter, v = 'v', dateCol = 'date'): SQL {

@@ -15,4 +15,6 @@ if ! docker compose up -d --build; then
   exit 1
 fi
 docker image prune -f >/dev/null
+# the HTTPS proxy reads its settings once: restarted when they changed (a file replaced by git is not seen otherwise)
+if ! git -C .. diff --quiet "$old" "$new" -- deploy/Caddyfile; then docker compose restart caddy >/dev/null && echo "$(date) ✓ HTTPS settings reloaded"; fi
 echo "$(date) ✓ updated $old → $new"

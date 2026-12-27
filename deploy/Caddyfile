@@ -1,5 +1,14 @@
 # HTTPS certificates are obtained and renewed automatically for your domain.
 {$DOMAIN} {
 	encode gzip
+	# browsers: HTTPS only, no sniffing of file types, no showing the ERP inside another site, no full address sent on
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+		-Server
+	}
 	reverse_proxy app:4000
 }

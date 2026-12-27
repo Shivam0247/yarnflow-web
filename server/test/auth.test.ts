@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client, getApp, login, makeUser, makeWorld, type World } from './helpers.js';
+import { resetLoginGuard } from '../src/services/loginGuard.js';
 
 let w: World;
 beforeAll(async () => {
@@ -21,6 +22,30 @@ describe('authentication', () => {
     const r = await new Client(w.app).post('/auth/login', { email: w.admin.email, password: 'nope' });
     expect(r.status).toBe(401);
     expect(r.body.error.message).toMatch(/wrong email or password/i);
+  });
+
+  it('stops password guessing: 5 wrong passwords and the email waits, even with the right one', async () => {
+    resetLoginGuard();
+    const c = new Client(w.app);
+    for (let i = 0; i < 5; i++) expect((await c.post('/auth/login', { email: w.admin.email, password: 'guess' + i })).status).toBe(401);
+    const r = await c.post('/auth/login', { email: w.admin.email, password: w.admin.password });
+    expect(r.status).toBe(429);
+    expect(r.body.error.message).toMatch(/try again in 15 minutes/);
+    // an unknown email is answered the same way as a wrong password
+    expect((await c.post('/auth/login', { email: 'nobody@nowhere.in', password: 'x' })).body.error.message).toMatch(/wrong email or password/i);
+    resetLoginGuard();
+    expect((await c.post('/auth/login', { email: w.admin.email, password: w.admin.password })).status).toBe(200);
+  });
+
+  it('a saved report never reads another group\'s books, whatever companies are asked for', async () => {
+    const other = await makeWorld('Auth other group');
+    const list = (await w.api.ok(w.api.get('/saved-queries'))) as { regId: number; available: boolean }[];
+    const reg = list.find((x) => x.available);
+    expect(reg).toBeTruthy();
+    const mine = await w.api.ok(w.api.get(`/saved-queries/${reg!.regId}/data?from=2020-04-01&to=2030-03-31`));
+    const asked = await w.api.ok(w.api.get(`/saved-queries/${reg!.regId}/data?from=2020-04-01&to=2030-03-31&companies=${other.company.id}`));
+    expect(asked.rows).toEqual(mine.rows);
+    expect((await w.api.get(`/saved-queries/${reg!.regId}/data?from=2020-04-01'--&to=2030-03-31`)).status).toBe(422);
   });
 
   it('validates the login body', async () => {

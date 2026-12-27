@@ -8,15 +8,22 @@ import { auditLogs, companies, financialYears, userCompanies, users } from '../d
 import { fyRange } from '../lib/dates.js';
 import { conflict, notFound, unauthorized, unprocessable } from '../lib/errors.js';
 import { endUser } from './appAuth.js';
+import { checkLogin, loginFailed, loginOk } from './loginGuard.js';
 import { requireRole, type Ctx, type Role } from './context.js';
 import { createCompany } from './setup.js';
 
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1) });
 
-export async function verifyLogin(db: Tx, raw: unknown) {
+/** a hash of nothing: an unknown email takes as long to check as a known one, so timing tells nothing */
+const NO_USER_HASH = bcrypt.hashSync('no such user', 10);
+
+export async function verifyLogin(db: Tx, raw: unknown, ip = '') {
   const { email, password } = loginSchema.parse(raw);
+  checkLogin(email, ip);
   const [u] = await db.select().from(users).where(eq(users.email, email));
-  if (!u || !u.isActive || !(await bcrypt.compare(password, u.passwordHash))) throw unauthorized('Wrong email or password');
+  const ok = await bcrypt.compare(password, u?.passwordHash ?? NO_USER_HASH);
+  if (!u || !u.isActive || !ok) { loginFailed(email, ip); throw unauthorized('Wrong email or password'); }
+  loginOk(email);
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, u.id));
   return u;
 }

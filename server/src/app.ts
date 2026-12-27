@@ -41,7 +41,8 @@ export interface AppDeps {
 }
 
 export async function buildApp({ db, logger = false }: AppDeps) {
-  const app = Fastify({ logger: logger ? { level: 'info' } : false, ajv: { customOptions: { coerceTypes: true } } });
+  // behind the HTTPS proxy (Caddy) the visitor's address comes in X-Forwarded-For: trusted for that one hop only
+  const app = Fastify({ logger: logger ? { level: 'info' } : false, ajv: { customOptions: { coerceTypes: true } }, trustProxy: config.trustProxy });
   await app.register(cors, { origin: config.corsOrigin, credentials: true });
   await app.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: config.jwtExpiresIn } });
 

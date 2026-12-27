@@ -25,6 +25,8 @@ services:
     environment:
       DATABASE_URL: postgres://yarnflow:${DB_PASSWORD}@db:5432/yarnflow
       JWT_SECRET: ${JWT_SECRET}
+      # the visitor's address for sign-in limits comes from Caddy's X-Forwarded-For
+      TRUST_PROXY: "1"
       YF_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       HOST: 0.0.0.0
       PORT: "4000"

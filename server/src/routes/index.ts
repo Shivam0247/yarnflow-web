@@ -1,6 +1,7 @@
 /**
  * All REST routes (prefix /api). See docs/API.md for the full reference.
  */
+import { assertRight, formOfDoc } from '../services/rights.js';
 import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -74,7 +75,7 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
 
   /* ------------------------------------------------------------- auth */
   app.post('/api/auth/login', async (req) => {
-    const u = await admin.verifyLogin(db, req.body);
+    const u = await admin.verifyLogin(db, req.body, req.ip);
     const token = app.jwt.sign({ sub: u.id, role: u.role });
     return { token, user: await admin.profile(db, u.id) };
   });
@@ -387,7 +388,12 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
   }
 
   /* ---------------------------------------------------------- vouchers */
-  app.get('/api/vouchers/:slug', read((ctx, req) => docs.listDocs(ctx, typeOf(req), q(req) as never)));
+  // the old FormPermission "Show": a user with rights set sees a register only with Show on its menu (an ADMIN always)
+  app.get('/api/vouchers/:slug', read(async (ctx, req) => {
+    const def = typeOf(req);
+    await assertRight(ctx, formOfDoc(def.type, (q(req) as { subtype?: string }).subtype), 'show');
+    return docs.listDocs(ctx, def, q(req) as never);
+  }));
   /** a document of this type by its number in the year (old forms: Enter on Bill No opens that bill) */
   app.get('/api/vouchers/:slug/by-number', read(async (ctx, req) => {
     const def = typeOf(req); const no = String(q(req).number ?? '').trim();
@@ -450,7 +456,12 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
     if (!forType) throw badRequest('Pass ?for=<document slug>');
     return docs.pendingLines(ctx, typeOf(req).type, forType, Number(q(req).partyId) || undefined);
   }));
-  app.get('/api/vouchers/:slug/:id', read((ctx, req) => docs.getDoc(ctx, typeOf(req), idParam(req))));
+  app.get('/api/vouchers/:slug/:id', read(async (ctx, req) => {
+    const def = typeOf(req);
+    const d = await docs.getDoc(ctx, def, idParam(req));
+    await assertRight(ctx, formOfDoc(def.type, (d as { subtype?: string | null }).subtype), 'show');
+    return d;
+  }));
   app.get('/api/vouchers/:slug/:id/print', read((ctx, req) => printData(ctx, typeOf(req), idParam(req))));
   app.get('/api/vouchers/:slug/:id/related', read((ctx, req) => docs.related(ctx, typeOf(req), idParam(req))));
   // Import Excel Data → Purchase Bill Import (old FrmImportExcelData): Get Data marks the bills already in; Save makes the rest
