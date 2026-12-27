@@ -4,7 +4,7 @@
  * one (as the old menu did), a report its screen. Alt+M / T / R / Y / O open the old menus.
  *
  * The screen in front comes first: on an entry screen the keys it uses itself (F2 save, F3 number, Ctrl+L the party's
- * ledger, Ctrl+P print …) stay with it, and Ctrl+A / C / X / V / Z inside a text box stay text editing.
+ * ledger, Ctrl+P print …, and any it names in data-own-keys) stay with it, and Ctrl+A / C / X / V / Z inside a text box stay text editing.
  */
 export type HotTarget = { caption?: string; page?: 'Main' | 'ManageDesk'; menu?: string; act?: 'org' };
 
@@ -47,6 +47,9 @@ export function hotTarget(e: KeyboardEvent): HotTarget | null {
   if (typing && TEXT_EDIT.has(k)) return null;
   // an open window (a lookup, a dialog) keeps the keyboard
   if (document.querySelector('.lkp, .dfp, [role="dialog"], .ov')) return null;
-  if (ENTRY_OWN.has(k) && document.querySelector('[data-entry]')) return null;
+  const entry = document.querySelector('[data-entry]');
+  if (entry && ENTRY_OWN.has(k)) return null;
+  // a screen with keys of its own (the order form's F7 / F8 / F9) names them on its entry element
+  if (entry && (entry.getAttribute('data-own-keys') || '').split(' ').includes(k)) return null;
   return t;
 }

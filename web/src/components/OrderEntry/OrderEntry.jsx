@@ -108,6 +108,19 @@ class Component extends DCLogic {
     const gid = pg ? pg.id : p && p.partyGroupId ? p.partyGroupId : null;
     return gid ? 'g' + gid : 'p' + f.partyId;
   }
+  /** F7 / F8 / F9 of the old order form: what the party group still has on order, its outstanding, the broker's outstanding
+   *  (from the year's start to today, sale side for a sales order and purchase side for a purchase order) */
+  groupKey(k) {
+    const f = this.state.f;
+    const ck = this.creditKey(); const gid = ck && ck[0] === 'g' ? ck.slice(1) : '';
+    const pgName = gid && this.state.lk ? ((this.state.lk.partyGroups || []).find((g) => String(g.id) === gid) || {}).name || f.partyGroup || '' : f.partyGroup || '';
+    if (k === 'F9' ? !f.brokerId : !gid) { this.setState({ note: k === 'F9' ? 'Please Select Broker' : 'Please Select Party Group', err: true }); return; }
+    if (k === 'F7') { try { window.localStorage.setItem('yf-reg', JSON.stringify({ key: this.props.kind === 'purchase' ? 'poreg' : 'soreg', q: pgName, show: true })); } catch (x) {} this.go('Registers' + this.sfx() + '.dc.html'); return; }
+    const fy = (this.api() && this.api().fy) || {}; const t = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const q = { from: fy.startDate || t, to: t, choice: 'pending', by: 'group', types: this.props.kind === 'purchase' ? 'PUR,PURRTN,GENPUR' : 'SAL,SALRTN,GENSAL' };
+    if (k === 'F8') q.partyGroups = gid; else q.brokers = String(f.brokerId);
+    try { window.open('/print/outstanding?' + new URLSearchParams(q).toString(), '_blank'); } catch (x) {}
+  }
   async loadCredit() {
     const key = this.creditKey(); const api = this.api();
     if (!api || key === this._ck) return;
@@ -382,6 +395,8 @@ class Component extends DCLogic {
       if (this.state.gp) { e.preventDefault(); this.saveGrade(); return; }
       if (this.state.tm) { e.preventDefault(); this.okTerms(); return; }
     }
+    // old bar buttons: F7 Groupwise Pending Order, F8 Groupwise OS (the party group's outstanding), F9 Brokerwise OS
+    if (!this.state.gp && !this.state.pd && !this.state.tm && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'F7' || e.key === 'F8' || e.key === 'F9')) { e.preventDefault(); this.groupKey(e.key); return; }
     // old FrmOrderGst FrmMain_KeyDown: F2 / Ctrl+S / Alt+S save, Alt+D delete, Alt+C cancel, Ctrl+L party ledger, Ctrl+P preview
     // (not while one of its windows is open: grade rates, pending orders, terms)
     if (!this.state.gp && !this.state.pd && !this.state.tm && oldEntryKeys(e, { save: () => this.save(), remove: () => this.remove(), cancel: () => this.cancel(),
@@ -836,7 +851,7 @@ class OrderEntryView extends Component {
     return (
       <>
         <style>{CSS}</style>
-      <div className={`app ${v.theme ?? ""}`} data-entry="1" data-enter-map={v.enterMap}>
+      <div className={`app ${v.theme ?? ""}`} data-entry="1" data-enter-map={v.enterMap} data-own-keys="F7 F8 F9">
         <div className="sbw">
           <Sidebar active={v.sideKey} />
         </div>
