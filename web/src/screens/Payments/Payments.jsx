@@ -748,6 +748,15 @@ class Component extends DCLogic {
       isPay: k === 'p' && !cash, ccl: st.bal && Number(st.bal.creditLimit) ? this.inr(st.bal.creditLimit, 2) : '', bankLocked: !!st.bankLocked, canAdd: cash && k !== 'c',
       modes: MODES, setMode: (e) => { const v = e.target.value; this.setState({ f: { ...this.state.f, modeName: v } }); if (v !== 'CHEQUE' && !this.state.edit) { /* old: a mode other than CHEQUE clears the cheque no */ this.setState({ rows: this.state.rows.map((r) => ({ ...r, chequeNo: k === 'p' ? '' : r.chequeNo })) }); } else if (v === 'CHEQUE' && k === 'p' && !this.state.edit) this.state.rows.forEach((r, i) => { if (r.partyId && !r.chequeNo) this.nextCheque(i); }); },
       docNo: st.nextNo || '', dayName,
+      // old TxtVoucherNo_KeyDown: F3 lets a voucher no be typed (on a new entry), Enter opens that voucher of the book
+      noEdit: !!st.noEdit, noText: st.noText || '',
+      noKey: (e) => {
+        if (e.key === 'F3' && !st.edit) { e.preventDefault(); e.stopPropagation(); this.setState({ noEdit: true, noText: '' }); return; }
+        if (st.noEdit && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); const q = st.noText; this.setState({ noEdit: false, noText: '' }); if (String(q).trim()) void this.findVoucher(q); else this.focusId('p-dt'); }
+        if (st.noEdit && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.setState({ noEdit: false, noText: '' }); }
+      },
+      noChange: (e) => this.setState({ noText: e.target.value }),
+      noBlur: () => { if (this.state.noEdit) this.setState({ noEdit: false, noText: '' }); },
       setDate: (v) => {
         const fy = this.api() && this.api().fy; const iso = this.iso(v);
         if (iso && fy && fy.startDate && fy.endDate && (iso < fy.startDate.slice(0, 10) || iso > fy.endDate.slice(0, 10))) { this.setState({ f: { ...this.state.f, date: this.today() }, note: 'Please Enter Date Between ' + this.dmy(fy.startDate) + 'TO' + this.dmy(fy.endDate), err: true }); this.focusId('p-dt'); return; }
@@ -958,7 +967,8 @@ class PaymentsView extends Component {
                     <label htmlFor="p-no">
                       Voucher No
                     </label>
-                    <input id="p-no" className="fi" type="text" value={v.docNo} readOnly tabIndex="0" data-stop="1" />
+                    <input id="p-no" className="fi" type="text" value={v.noEdit ? v.noText : v.docNo} readOnly={!v.noEdit} tabIndex="0" data-stop="1" data-enter={v.noEdit ? 'keep' : undefined}
+                      title="F3: type a voucher no, Enter opens it" onKeyDown={v.noKey} onChange={v.noChange} onBlur={v.noBlur} />
                   </div>
                   <div className="oc">
                     <label htmlFor="p-dt">
