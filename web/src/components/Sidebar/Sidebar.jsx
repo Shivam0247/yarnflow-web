@@ -3,6 +3,7 @@
 // Markup, styles, sample data and behaviour are identical to the design.
 import { Fragment } from 'react';
 import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
+import { hotTarget } from '@/dc/hotkeys';
 
 import CSS from './Sidebar.css?raw';
 
@@ -14,13 +15,29 @@ class Component extends DCLogic {
   componentDidMount() { const rd = () => { try { const v = window.localStorage.getItem('yf-sb-col'); const c = v === '1'; if (c !== this.state.col) this.setState({ col: c }); } catch (e) {} }; this._rd = rd; rd(); try { window.addEventListener('storage', rd); window.addEventListener('focus', rd); } catch (e) {}
     // Ctrl+K (Cmd+K) finds a menu from anywhere; Esc closes an open menu panel
     this._key = (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'k') { e.preventDefault(); if (this.state.col) this.setCol(false); this.setState({ pop: null, orgOpen: false }); setTimeout(() => { try { const i = document.getElementById('yf-sb-q'); i.focus(); i.select(); } catch (x) {} }, 40); return; }
-      if (e.key === 'Escape' && this.state.pop) { e.preventDefault(); this.setState({ pop: null }); } };
+      if (e.key === 'Escape' && this.state.pop) { e.preventDefault(); this.setState({ pop: null }); return; }
+      // the old main window's shortcuts (F8 Sale Bill, F6 Bank Receipt, Ctrl+M Party Master …): left to the screen in
+      // front when it uses the key itself — its own listener runs after this one, so the decision waits for it
+      const t = hotTarget(e); if (!t) return;
+      e.preventDefault();
+      setTimeout(() => this.hot(t), 0);
+    };
     try { window.addEventListener('keydown', this._key); } catch (e) {} }
   componentDidUpdate() {
     try { const on = !!this.state.pop; const nav = document.querySelector('nav.ysb'); const box = nav && nav.closest('.sbw');
       if (box && box.classList.contains('ysb-open') !== on) { if (on) this._sbTop = box.scrollTop; box.classList.toggle('ysb-open', on); if (!on && this._sbTop) box.scrollTop = this._sbTop; } } catch (e) {}
   }
   componentWillUnmount() { clearTimeout(this._openT); clearTimeout(this._closeT); try { window.removeEventListener('storage', this._rd); window.removeEventListener('focus', this._rd); window.removeEventListener('keydown', this._key); } catch (e) {} }
+  /** open what an old shortcut stands for: the menu entry of that caption (a new entry, or the screen), a menu, a page */
+  hot(t) {
+    const h = this._hot; if (!h) return;
+    if (t.act === 'org') { this.setState({ orgOpen: true, pop: null }); return; }
+    if (t.menu) { if (this.state.col) this.setCol(false); this.setState({ pop: t.menu }); return; }
+    if (t.page) { h.nav(h.L(t.page)); return; }
+    const x = h.all.find((i) => i.l === t.caption);
+    if (!x) return; // not on this user's menu (no rights)
+    if (x.nw) { x.ngo(); h.nav(x.nh); } else x.run();
+  }
   toggleTheme() {
     const t = (this.props.theme ?? 'dark') === 'light' ? 'dark' : 'light';
     try { window.localStorage.setItem('yf-theme', t); window.dispatchEvent(new Event('yf-theme')); } catch (e) {}
@@ -200,6 +217,7 @@ class Component extends DCLogic {
     const fav = this.favs();
     const favT = (id) => (e) => { if (e) { e.preventDefault(); e.stopPropagation(); } const cur = this.favs(); const nx = cur.indexOf(id) >= 0 ? cur.filter((x) => x !== id) : cur.concat([id]); try { window.localStorage.setItem('yf-sb-fav', JSON.stringify(nx)); } catch (x) {} this.setState({ fav: nx }); };
     const ALL = []; const byId = {}; const secOf = {}; const curOf = {};
+    this._hot = { all: ALL, nav: (h) => nav(h), L };
     const mk = (sec, secT, grpK, grpT, l, page, nPage, key, kind, code, leaf) => {
       if (!canSee(code)) return null;
       const id = sec + '/' + grpK + (leaf ? '' : '/' + l);
