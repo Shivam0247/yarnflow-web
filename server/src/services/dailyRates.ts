@@ -39,7 +39,7 @@ export async function dharaExtraOf(db: Tx, mcId: number, date: string) {
 const keyOf = (r: Record<string, unknown>) => `${Number(r.itemId)}|${Number(r.brandId) || 0}|${String(r.grade ?? '').trim().toUpperCase()}`;
 
 /** the latest list date before `date` (any status), to show yesterday's rate and the change */
-async function prevDate(db: Tx, mcId: number, date: string) {
+export async function prevDate(db: Tx, mcId: number, date: string) {
   const r = await db.execute<{ d: string | null }>(sql`select max(date)::text as d from daily_rates where company_id = ${mcId} and date < ${date}`);
   return r.rows[0]?.d ?? null;
 }
@@ -204,6 +204,17 @@ export async function fromOrders(ctx: Ctx, raw: unknown) {
     on conflict (company_id, date, item_id, coalesce(brand_id, 0), coalesce(grade, ''))
     do ${b.overwrite ? sql`update set rate = excluded.rate, remark = excluded.remark, updated_by_id = excluded.updated_by_id, updated_at = now()` : sql`nothing`}`);
   return { date: b.date, days: b.days, filled: r.rowCount ?? 0 };
+}
+
+/**
+ * Every yarn sold in the last year gets a rate: yarns sold in the last 30 days take their latest sauda's rate, then
+ * the ones last sold in 90 days, then in 365 — each pass only adds the yarns still missing, so the newest rate wins and
+ * a rate already on the list is kept. (A list started from one recent sauda would otherwise hold that one rate.)
+ */
+export async function fillFromSaudas(ctx: Ctx, date: string) {
+  let filled = 0;
+  for (const days of [30, 90, 365]) filled += (await fromOrders(ctx, { date, days })).filled;
+  return { date, filled };
 }
 
 /** publish a date's list: the apps show it from now on; returns how many rates went live */

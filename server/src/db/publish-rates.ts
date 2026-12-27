@@ -2,12 +2,12 @@
  * Publish today's rate list from the server, for each group of companies that sells: the same steps the office takes
  * in Daily Rate List / the Sales app's Today's rates, without signing in.
  *   1. today's list keeps any rate already on it;
- *   2. otherwise it starts from the last list (its rates kept), or, when there is none, from the latest saudas
- *      (each yarn / grade / brand at the rate of its latest approved sauda: last 30 days, else 90, else 365);
+ *   2. the last list's rates are added, then every other yarn / grade / brand sold in the last year at the rate of its
+ *      latest approved sauda (newest first: 30 days, then 90, then 365), so no yarn is left off;
  *   3. it is published until the next list (no "valid till"), as the office's admin, without notifying customers.
  * The list holds VND rates (a Dhara sauda counts at its rate less the Dhara difference); Dhara = rate + that difference
  * (the last list's, else ₹1).
- * A list already published today is left as it is. Run on the server:
+ * Run again any time: a list already complete is left as it is. Run on the server:
  *   docker compose exec -T app sh -c "cd server && npx tsx src/db/publish-rates.ts"
  */
 import { sql } from 'drizzle-orm';
@@ -34,21 +34,17 @@ try {
     const fy = (await db.execute<Row>(sql`select id, start_date::text as s from financial_years where company_id = ${mcId}
       order by (start_date <= ${today} and end_date >= ${today}) desc, start_date desc limit 1`)).rows[0];
     const ctx: Ctx = { db, userId: Number(admin.id), role: 'ADMIN', companyId: mcId, fyId: Number(fy?.id ?? 0), mcId, period: periodOf(String(fy?.s ?? today)) };
-    const list = await dr.getList(ctx, { date: today });
-    if (list.status === 'PUBLISHED') { console.log(`✓ ${g.name}: today's list is already published (${list.rows.filter((r) => r.rate !== null).length} rates)`); continue; }
-    let how = 'kept as it was';
-    if (list.status === 'EMPTY') {
-      const copied = await dr.copy(ctx, { to: today }).catch(() => null);
-      if (copied?.copied) how = `from the list of ${copied.from}`;
-      else {
-        let f = await dr.fromOrders(ctx, { date: today, days: 30 });
-        for (const days of [90, 365]) if (!f.filled) f = await dr.fromOrders(ctx, { date: today, days });
-        how = `from the latest saudas (last ${f.days} days)`;
-      }
-    }
+    // today's list: its own rates kept; the last list's rates added; then every other yarn sold in the last year at its
+    // latest sauda's rate, so no yarn is missing. Published again when anything was added.
+    const before = await dr.getList(ctx, { date: today });
+    const had = before.rows.filter((r) => r.rate !== null).length;
+    const copied = before.prevDate ? (await dr.copy(ctx, { to: today })).copied : 0;
+    const filled = (await dr.fillFromSaudas(ctx, today)).filled;
+    if (before.status === 'PUBLISHED' && !copied && !filled) { console.log(`✓ ${g.name}: today's list is already published with every yarn (${had} rates)`); continue; }
+    const how = [had ? `${had} already on today's list` : '', copied ? `${copied} from the list of ${before.prevDate}` : '', filled ? `${filled} from the latest saudas` : ''].filter(Boolean).join(', ');
     const r = await dr.publish(ctx, { date: today, validTill: null, notify: false }).catch((e: Error) => ({ error: e.message }));
     if ('error' in r) { failed = true; console.log(`✗ ${g.name}: ${r.error}`); }
-    else console.log(`✓ ${g.name}: ${r.rates} rates published for ${today}, ${how}`);
+    else console.log(`✓ ${g.name}: ${r.rates} rates published for ${today} (${how})`);
   }
 } catch (e) {
   failed = true;

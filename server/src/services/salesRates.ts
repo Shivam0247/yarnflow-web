@@ -32,8 +32,10 @@ export async function draft(ctx: Ctx) {
 export async function prepare(ctx: Ctx, raw: unknown) {
   requireRole(ctx, PUBLISHERS, 'publish the rates');
   const b = z.object({ from: z.enum(['last', 'saudas']) }).parse(raw);
-  if (b.from === 'last') await dr.copy(ctx, { to: today() });
-  else await dr.fromOrders(ctx, { date: today(), days: 30 });
+  // the last list's rates first (when it is asked for and there is one); every other yarn sold in the last year from
+  // its latest sauda, so no yarn is left off today's list
+  if (b.from === 'last' && (await dr.prevDate(ctx.db, ctx.mcId, today()))) await dr.copy(ctx, { to: today() });
+  await dr.fillFromSaudas(ctx, today());
   return draft(ctx);
 }
 
