@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { getApp, makeWorld, type World } from './helpers.js';
+import { getApp, login, makeUser, makeWorld, type World } from './helpers.js';
 
 let w: World;
 let so: any, pb: any, ds: any, orderLine: any, stockLine: any;
@@ -97,5 +97,35 @@ describe('dispatch schedule from order and purchase stock', () => {
     expect(r.status).toBe(409);
     expect(r.body.error.message).toMatch(/E-Invoice Found/);
     expect((await w.api.del(`/vouchers/dispatch-schedules/${d2.id}`)).status).toBe(409);
+  });
+
+  it('old Sales Lock Qty: a user may schedule up to the set kg over a Yarn order, an admin any; not set = never over', async () => {
+    const pb3 = await w.api.ok(w.api.post('/vouchers/purchase-bills', { date: '2026-09-12', partyId: w.localSupplier.id, lines: [{ itemId: w.item2.id, brand: 'Garden', lotNo: 'G9', grade: 'A', qty: 2000, pcs: 40, rate: 120 }] }));
+    const st = await w.api.ok(w.api.get(`/dispatch-schedule/stock?itemId=${w.item2.id}&supplierId=${w.localSupplier.id}`));
+    const g9 = st.rows.find((x: any) => x.purchaseId === pb3.number);
+    const mk = async () => {
+      const o = await w.api.ok(w.api.post('/vouchers/sales-orders', { date: '2026-10-01', partyId: w.customer.id, millId: w.localSupplier.id, lines: [{ itemId: w.item2.id, grade: 'A', qty: 300, rate: 157.5 }] }));
+      const ol = (await w.api.ok(w.api.get('/dispatch-schedule/orders?to=2026-10-02'))).rows.find((r: any) => r.voucherId === o.id);
+      return (qty: number) => body(qty, { refNo: o.number, lines: [{ ...body(qty).lines[0], lotNo: 'G9', purchaseRef: pb3.number, stockLineId: g9.lineId, sourceLineId: ol.lineId }] });
+    };
+    const u = await makeUser(w.db, 'SALES', [w.company.id]);
+    const sales = await login(w.app, u.email, u.password, w.company.id, w.fy.id);
+    // not set: nobody goes over the order
+    const a = await mk();
+    expect((await sales.post('/vouchers/dispatch-schedules', a(330))).status).toBe(422);
+    // set to 50 kg (as the books brought over): up to 350 on a 300 kg order
+    await w.db.execute(sql`update companies set extra = coalesce(extra, '{}'::jsonb) || '{"saleLockQty": 50}'::jsonb where id = ${w.company.id}`);
+    const b = await mk();
+    const over = await sales.post('/vouchers/dispatch-schedules', b(360));
+    expect(over.status).toBe(422);
+    expect(over.body.error.message).toMatch(/Order Quantity More then Schedule Quantity.\r\nYour Schedule Is Lock. Please Contact Admin./);
+    const ok = await sales.ok(sales.post('/vouchers/dispatch-schedules', b(340)));
+    expect(ok.status).toBe('COMPLETED');
+    // an admin is not held
+    const c = await mk();
+    expect((await w.api.post('/vouchers/dispatch-schedules', c(420))).status).toBe(201);
+    // the setting shows on the company screen and can be switched off
+    expect((await w.api.ok(w.api.get('/company'))).saleLockQty).toBe(50);
+    expect((await w.api.ok(w.api.patch('/company', { saleLockQty: null }))).saleLockQty).toBeNull();
   });
 });

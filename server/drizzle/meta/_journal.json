@@ -428,6 +428,13 @@
       "when": 1799002988000,
       "tag": "0060_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1799003048000,
+      "tag": "0061_sale_lock_qty",
+      "breakpoints": true
     }
   ]
 }

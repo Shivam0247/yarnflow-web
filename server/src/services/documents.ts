@@ -244,6 +244,7 @@ interface SourceLine {
   vStatus: string;
   vPartyId: number | null;
   vNumber: string;
+  vOrderType: string | null;
 }
 
 async function loadSourceLines(db: Tx, companyId: number, ids: number[]) {
@@ -252,7 +253,7 @@ async function loadSourceLines(db: Tx, companyId: number, ids: number[]) {
     .select({
       id: voucherLines.id, voucherId: voucherLines.voucherId, qty: voucherLines.qty, pcs: voucherLines.pcs,
       orderLineId: voucherLines.orderLineId, lineStatus: voucherLines.lineStatus,
-      vType: vouchers.type, vStatus: vouchers.status, vPartyId: vouchers.partyId, vNumber: vouchers.number
+      vType: vouchers.type, vStatus: vouchers.status, vPartyId: vouchers.partyId, vNumber: vouchers.number, vOrderType: vouchers.orderType
     })
     .from(voucherLines)
     .innerJoin(vouchers, eq(vouchers.id, voucherLines.voucherId))
@@ -308,6 +309,20 @@ async function autoCloseQty(db: Tx, companyId: number, type: VoucherType) {
   const r = (await db.execute<{ q: string | null }>(sql`select (m.extra->>${key}) as q from companies c join companies m on m.id = coalesce(c.master_company_id, c.id) where c.id = ${companyId}`)).rows[0];
   const n = Number(r?.q ?? 0);
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/**
+ * The old ValuesMst setting 50 "Sales Lock Qty?" (on, 50 kg in the books brought over), checked when a dispatch
+ * schedule is saved (FrmDispatchSchedule BtnSave_Click): on a Yarn order a user may schedule up to this many kg more
+ * than the order has pending ("Order Quantity More then Schedule Quantity. Your Schedule Is Lock. Please Contact
+ * Admin."); an admin, and orders of the other types, are not held. null = not set (a new company): a schedule never
+ * goes over what the order has pending.
+ */
+export async function scheduleLockQty(db: Tx, companyId: number): Promise<number | null> {
+  const r = (await db.execute<{ q: string | null }>(sql`select (m.extra->>'saleLockQty') as q from companies c join companies m on m.id = coalesce(c.master_company_id, c.id) where c.id = ${companyId}`)).rows[0];
+  if (r?.q === null || r?.q === undefined || r.q === '') return null;
+  const n = Number(r.q);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 /** Recompute OPEN / PARTIAL / COMPLETED for orders and schedules */
@@ -498,6 +513,8 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
         const anyParty = def.type === 'PURCHASE_BILL' && stype === 'PURCHASE_ORDER';
         const groupOf = async (id: number | null) => (id ? (await db.select({ g: accounts.partyGroupId }).from(accounts).where(eq(accounts.id, id)))[0]?.g ?? null : null);
         const myGroup = party ? party.partyGroupId ?? null : null;
+        const lockQty = def.type === 'DISPATCH_SCHEDULE' && stype === 'SALES_ORDER' ? await scheduleLockQty(db, ctx.companyId) : null;
+        const perOrder = new Map<number, { want: number; left: number; number: string; yarn: boolean }>();
         for (const id of ids) {
           const s = src.get(id)!;
           if (had.has(id)) continue;
@@ -518,9 +535,23 @@ async function prepare(ctx: Ctx, def: TypeDef, input: DocIn, existingId?: number
           }
           const want = bySource.get(id) ?? 0;
           const left = r3(s.qty - (used.get(id) ?? 0));
+          // a schedule against an order under the old Sales Lock Qty: checked per order below
+          if (def.type === 'DISPATCH_SCHEDULE' && stype === 'SALES_ORDER' && lockQty !== null) {
+            const o = perOrder.get(s.voucherId) ?? { want: 0, left: 0, number: s.vNumber, yarn: (s.vOrderType ?? 'Yarn') === 'Yarn' };
+            o.want += want; o.left += Math.max(0, left);
+            perOrder.set(s.voucherId, o);
+            continue;
+          }
           const allowed = ['SALE_RETURN', 'PURCHASE_RETURN', 'DISPATCH_SCHEDULE'].includes(def.type) ? left + 0.0005 : left * (1 + TOLERANCE) + 0.0005;
           if (want > allowed) {
             throw unprocessable(`Quantity ${want} is more than pending ${Math.max(0, left)} on ${s.vNumber}`, { sourceLineId: id, pending: left });
+          }
+        }
+        if (lockQty !== null && ctx.role !== 'ADMIN') {
+          for (const o of perOrder.values()) {
+            if (o.yarn && o.want > r3(o.left) + lockQty + 0.0005) {
+              throw unprocessable(`Order Quantity More then Schedule Quantity.\r\nYour Schedule Is Lock. Please Contact Admin. (${o.number}: pending ${r3(o.left)}, schedule ${r3(o.want)}, lock ${lockQty} kg)`, { pending: r3(o.left) });
+            }
           }
         }
       }
