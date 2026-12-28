@@ -8,6 +8,7 @@ import Assistant from '@/components/Assistant/Assistant';
 import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
 import Sidebar from '@/components/Sidebar/Sidebar';
+import UploadDocument from '@/components/UploadDocument/UploadDocument';
 
 import CSS from './BillEntry.css?raw';
 
@@ -675,6 +676,7 @@ class Component extends DCLogic {
   /* ---------------------------------------------------------------- keys */
   globalKey(e) {
     if (this.srKey(e)) return;
+    if (this.state.ud) return; // the Upload Document window handles its own keys
     if (this.state.pl) { if (e.key === 'Escape') { e.preventDefault(); this.setState({ pl: null }); } return; }
     // old FrmPlySaleBill / FrmPlyPurchaseBill FrmMain_KeyDown: F2 / Ctrl+S / Alt+S save, Alt+D delete, Alt+C cancel,
     // Ctrl+L the party's ledger
@@ -1131,7 +1133,10 @@ class Component extends DCLogic {
       setInvDate: (v) => { const a = this.iso(v), b = this.iso(this.state.f.date); if (a && b && a > b) { this.setState({ f: { ...this.state.f, invDate: '' }, note: 'Invoice Date Gater Then Bill Date', err: true }); this.focusId('b-idt'); return; } this.setF({ invDate: v }); },
       note: st.note, noteCls: st.err ? 'tag t-red' : 'muted', busy: !!st.busy, saveLabel: st.busy ? 'Saving…' : 'Save',
       save: () => this.save(), remove: () => this.remove(), cancel: () => this.cancel(), einvoice: () => this.einvoice(),
-      print: () => { if (doc) try { window.open('/print/' + k.slug + '/' + doc.id, '_blank'); } catch (e) {} }
+      print: () => { if (doc) try { window.open('/print/' + k.slug + '/' + doc.id, '_blank'); } catch (e) {} },
+      // old toolbar Upload Document (FrmFileUpload): the files kept against this saved bill
+      ud: doc && st.ud === doc.id ? { id: doc.id, title: k.title + ' ' + doc.number, close: () => this.setState({ ud: false }) } : null,
+      openUd: () => { if (doc) this.setState({ ud: doc.id }); }
     };
   }
 }
@@ -2168,6 +2173,10 @@ class BillEntryView extends Component {
             <div style={{"flex":"1"}} />
             {v.isRec ? (
               <>
+                <button className="btn" type="button" onClick={v.openUd} data-enter="skip">
+                  Upload Document
+                </button>
+                {' '}
                 <button className="btn" type="button" onClick={v.print} data-enter="skip">
                   Print
                 </button>
@@ -2311,6 +2320,7 @@ class BillEntryView extends Component {
             </div>
           </>
         ) : null}
+        {v.ud ? <UploadDocument entity="voucher" id={v.ud.id} title={v.ud.title} onClose={v.ud.close} /> : null}
       </div>
       </>
     );

@@ -9,6 +9,7 @@ import { bump, bumpChan, mastersVersion } from './lib/cache.js';
  *   X-FY-Id:       <financial year>  (optional — defaults to the latest FY)
  */
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import jwt from '@fastify/jwt';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -45,6 +46,8 @@ export async function buildApp({ db, logger = false }: AppDeps) {
   const app = Fastify({ logger: logger ? { level: 'info' } : false, ajv: { customOptions: { coerceTypes: true } }, trustProxy: config.trustProxy });
   await app.register(cors, { origin: config.corsOrigin, credentials: true });
   await app.register(jwt, { secret: config.jwtSecret, sign: { expiresIn: config.jwtExpiresIn } });
+  // uploaded documents: one file a request, at most 15 MB (more is refused before it is read in full)
+  await app.register(multipart, { limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 5, fieldSize: 1000 } });
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ZodError) {

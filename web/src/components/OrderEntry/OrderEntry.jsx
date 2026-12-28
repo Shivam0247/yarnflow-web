@@ -9,6 +9,7 @@ import DateField from '@/components/DateField/DateField';
 import Lookup from '@/components/Lookup/Lookup';
 import Share from '@/components/Share/Share';
 import Sidebar from '@/components/Sidebar/Sidebar';
+import UploadDocument from '@/components/UploadDocument/UploadDocument';
 
 import CSS from './OrderEntry.css?raw';
 
@@ -384,6 +385,7 @@ class Component extends DCLogic {
     }
   }
   globalKey(e) {
+    if (this.state.ud) return; // the Upload Document window handles its own keys
     // old FrmOrderGst bar: S&how Record (Alt+H), |< < > >| (Ctrl+Home / Ctrl+PgUp / Ctrl+PgDn / Ctrl+End), Serach Bill (Ctrl+F)
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) { e.preventDefault(); this.go(this.K().listPage + this.sfx() + '.dc.html'); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -823,6 +825,9 @@ class Component extends DCLogic {
           pos: at >= 0 ? (at + 1).toLocaleString('en-IN') + ' / ' + nv.length.toLocaleString('en-IN') : this.state.doc ? '' : 'New', title: 'Position of this order in the book (by date)' };
       })(),
       noKey: (e) => this.noKey(e), setOrdMode: (e) => this.setF({ ordModeSet: e.target.value }), sideKey: isRec ? K.side[0] : K.side[1], aiPage: K.ai,
+      // old toolbar Upload Document (FrmFileUpload, Doc_FType SalOrder): the files kept against this saved order
+      ud: doc && this.state.ud === doc.id ? { id: doc.id, title: (this.props.kind === 'purchase' ? 'Purchase Order ' : 'Sales Order ') + doc.number, close: () => this.setState({ ud: false }) } : null,
+      openUd: () => { if (doc) this.setState({ ud: doc.id }); }, canUd: !!doc,
       regHref: K.listPage + sfx + '.dc.html', regLabel: isRec ? K.reg : K.regNew, backHref: BK ? BK.href : K.listPage + sfx + '.dc.html',
       ua: this.uaVals(isRec, doc),
       recTitle: isRec ? recNo : 'New order', recTag: stL, recTagC: isRec ? TAGC[stL] || 'tag' : 'tag', recNo, isRec,
@@ -1954,6 +1959,14 @@ class OrderEntryView extends Component {
               </>
             ) : null}
             {' '}
+{v.canUd ? (
+              <>
+                <button className="btn" type="button" onClick={v.openUd} data-enter="skip">
+                  Upload Document
+                </button>
+                {' '}
+              </>
+            ) : null}
             <button className="btn pr" type="button" onClick={v.save} disabled={v.busy} data-save="1">
               {v.saveLabel}
             </button>
@@ -2328,6 +2341,7 @@ class OrderEntryView extends Component {
             </div>
           </>
         ) : null}
+        {v.ud ? <UploadDocument entity="voucher" id={v.ud.id} title={v.ud.title} onClose={v.ud.close} /> : null}
       </div>
       </>
     );

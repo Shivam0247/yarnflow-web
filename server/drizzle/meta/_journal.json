@@ -421,6 +421,13 @@
       "when": 1799002928000,
       "tag": "0059_auto_close_qty",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1799002988000,
+      "tag": "0060_attachments",
+      "breakpoints": true
     }
   ]
 }

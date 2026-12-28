@@ -22,6 +22,8 @@ import * as rights from '../services/rights.js';
 import * as bankPrints from '../services/bankPrints.js';
 import * as importBills from '../services/importBills.js';
 import * as docs from '../services/documents.js';
+import * as attachments from '../services/attachments.js';
+import { readFile } from 'node:fs/promises';
 import { SHARED_BOOK_TYPES, usableBooks } from '../services/setup.js';
 import * as openings from '../services/openings.js';
 import * as eway from '../services/eway.js';
@@ -165,6 +167,33 @@ export async function registerRoutes(app: FastifyInstance, kit: RouteKit) {
    * browser that already has this version gets a 304 instead of ~1.4 MB again. Balances change with every
    * document, so they come separately from /api/lookups/balances.
    */
+  // documents kept against an entry or a master (the old File Upload)
+  app.get('/api/attachments', read((ctx, req) => attachments.list(ctx, q(req) as { entity?: string; id?: string })));
+  app.post('/api/attachments', async (req, reply) => {
+    const ctx: Ctx = { ...(await scope(req)), db };
+    const part = await req.file();
+    if (!part) throw badRequest('Choose a file to upload');
+    const data = await part.toBuffer().catch((e: { code?: string }) => {
+      if (e?.code === 'FST_REQ_FILE_TOO_LARGE') throw badRequest('The file is larger than 15 MB');
+      throw e;
+    });
+    const f = part.fields as Record<string, { value?: unknown } | undefined>;
+    const r = await attachments.add(ctx, { entity: f.entity?.value, id: f.id?.value, note: (f.note?.value as string) ?? null, fileName: part.filename, data });
+    reply.status(201);
+    return r;
+  });
+  app.get('/api/attachments/:id/file', async (req, reply) => {
+    const ctx: Ctx = { ...(await scope(req)), db };
+    const f = await attachments.file(ctx, idParam(req));
+    const body = await readFile(f.full).catch(() => { throw notFound('The file of this document'); });
+    // shown in the browser when it can be (PDF, pictures), else saved; the name kept as uploaded
+    const inline = /^(application\/pdf|image\/)/.test(f.mime);
+    reply.header('content-type', f.mime).header('x-content-type-options', 'nosniff')
+      .header('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.fileName)}`);
+    return reply.send(body);
+  });
+  app.delete('/api/attachments/:id', write((ctx, req) => attachments.remove(ctx, idParam(req))));
+
   app.get('/api/lookups', async (req, reply) => {
     const ctx: Ctx = { ...(await scope(req)), db };
     if ((req.query as Record<string, string>).compact !== '1') {

@@ -11,7 +11,9 @@ export const config = {
   corsOrigin: (env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((s) => s.trim()),
   isTest: env.NODE_ENV === 'test',
   /** behind the deploy's Caddy (TRUST_PROXY=1): X-Forwarded-For is believed only from a proxy on the private network */
-  trustProxy: env.TRUST_PROXY === '1' ? 'loopback,linklocal,uniquelocal' : false
+  trustProxy: env.TRUST_PROXY === '1' ? 'loopback,linklocal,uniquelocal' : false,
+  /** where uploaded documents are kept (the deploy keeps it on its own disk volume) */
+  uploadDir: env.UPLOAD_DIR ?? (env.NODE_ENV === 'test' ? '/tmp/yarnflow-test-uploads' : './uploads')
 };
 
 /**

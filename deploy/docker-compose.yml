@@ -47,9 +47,12 @@ services:
       APP_DEMO_LOGINS: ${APP_DEMO_LOGINS:-}
       APP_DEMO_CODE: ${APP_DEMO_CODE:-}
       APP_DEMO_UNTIL: ${APP_DEMO_UNTIL:-}
+      # documents uploaded against bills, orders and brokers (the old File Upload); kept in deploy/uploads
+      UPLOAD_DIR: /uploads
     volumes:
       - ${EXPORT_DIR:-./export}:/export:ro
       - ./reports:/reports
+      - ./uploads:/uploads
   caddy:
     image: caddy:2
     restart: unless-stopped

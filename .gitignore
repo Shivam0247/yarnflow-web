@@ -9,3 +9,6 @@
 coverage
 dist
 node_modules
+uploads/
+server/uploads/
+deploy/uploads/

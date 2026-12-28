@@ -6,6 +6,7 @@ import { DCLogic, useTheme, DcLink, sx } from '@/dc/runtime';
 import Assistant from '@/components/Assistant/Assistant';
 import Lookup from '@/components/Lookup/Lookup';
 import Sidebar from '@/components/Sidebar/Sidebar';
+import UploadDocument from '@/components/UploadDocument/UploadDocument';
 
 import CSS from './MasterForm.css?raw';
 
@@ -400,6 +401,7 @@ class Component extends DCLogic {
   setChg(id, patch) { const chg = { ...this.state.chg }; chg[id] = { ...(chg[id] || {}), ...patch }; this.setState({ chg }); }
 
   globalKey(e) {
+    if (this.state.ud) return; // the Upload Document window handles its own keys
     if (e.key === 'F2') { e.preventDefault(); this.save(); return; }
     if (e.key === 'Escape') { if (document.querySelector('.lkp, .dfp')) return; e.preventDefault(); if (this.state.id || Object.keys(this.state.chg).length) this.cancel(); else this.go('Masters' + this.sfx() + '.dc.html'); }
   }
@@ -530,6 +532,9 @@ class Component extends DCLogic {
     const total = rows0.length; const shown = rows.length;
     return {
       ...base, title: sp.t, unknown: false, hasForm: !sp.grid, isGrid: !!sp.grid, hasList: true, fields, rates, kids, grid,
+      // old FrmBrokerMst bar Upload Document (Doc_FType Mistry): the files kept against the saved party group / broker
+      canUd: !!sp.person && !!st.id, openUd: () => { if (sp.person && st.id) this.setState({ ud: st.id }); },
+      ud: sp.person && st.id && st.ud === st.id ? { id: st.id, title: sp.t.replace(' Master', '') + ' ' + ((st.v && st.v.name) || ''), close: () => this.setState({ ud: false }) } : null,
       editTag: st.id ? 'Editing' : '', noDel: !!st.busy || !st.id, delLabel: sp.special === 'block' ? 'Unblock' : 'Delete',
       listTitle: sp.grid ? ({ opening: 'Party Opening Balance', items: 'Item Opening Stock', ratio: 'Capital Accounts' })[sp.grid] : sp.listTitle || 'Show Record', count: st.rows ? total.toLocaleString('en-IN') + ' records' : 'Loading…',
       cols, rows, foot, none: !!st.rows && total === 0, noneMsg: qq ? 'Nothing matches' : 'No record yet — fill the form above and Save',
@@ -780,6 +785,14 @@ class MasterFormView extends Component {
                     {v.note}
                   </span>
                   <div style={{"flex":"1"}} />
+                  {v.canUd ? (
+                    <>
+                      <button className="btn" type="button" onClick={v.openUd} data-enter="skip">
+                        Upload Document
+                      </button>
+                      {' '}
+                    </>
+                  ) : null}
                   <button className="btn pr" type="button" onClick={v.save} disabled={v.busy} data-save="1">
                     {v.saveLabel}{" "}
                     <kbd>
@@ -970,6 +983,7 @@ class MasterFormView extends Component {
         <div className="aiw">
           <Assistant page="mast" />
         </div>
+        {v.ud ? <UploadDocument entity="person" id={v.ud.id} title={v.ud.title} onClose={v.ud.close} /> : null}
       </div>
       </>
     );

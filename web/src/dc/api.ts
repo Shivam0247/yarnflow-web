@@ -238,6 +238,45 @@ export const YF_API = {
   patch: <T = any>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T = any>(path: string) => request<T>('DELETE', path),
 
+  /** send one file (multipart) with the session's headers; fields go before the file, as the server reads them */
+  async upload<T = any>(path: string, file: File, fields: Record<string, string | number> = {}): Promise<T> {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, String(v));
+    fd.append('file', file, file.name);
+    const headers: Record<string, string> = {};
+    if (session) {
+      headers.authorization = 'Bearer ' + session.token;
+      headers['x-company-id'] = String(session.companyId);
+      headers['x-fy-id'] = String(session.fyId);
+    }
+    setPending(1);
+    try {
+      const res = await fetch('/api' + path, { method: 'POST', headers, body: fd });
+      const text = await res.text();
+      let data: any = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+      if (res.status === 401 && session) { save(null); navigate?.('/login'); }
+      if (!res.ok) throw new ApiError(res.status, data?.error?.message ?? (res.status === 413 ? 'The file is larger than 15 MB' : res.statusText), data);
+      return data as T;
+    } finally { setPending(-1); }
+  },
+  /** a file the server keeps (an uploaded document), fetched with the session's headers */
+  async blob(path: string): Promise<Blob> {
+    const headers: Record<string, string> = {};
+    if (session) {
+      headers.authorization = 'Bearer ' + session.token;
+      headers['x-company-id'] = String(session.companyId);
+      headers['x-fy-id'] = String(session.fyId);
+    }
+    const res = await fetch('/api' + path, { headers });
+    if (!res.ok) {
+      let msg = res.statusText;
+      try { msg = JSON.parse(await res.text())?.error?.message ?? msg; } catch { /* keep the status text */ }
+      throw new ApiError(res.status, msg, null);
+    }
+    return res.blob();
+  },
+
   /**
    * A whole register (every row of the year) in one request, with only the fields the screen shows.
    * Sent as columns + rows so each field name travels once; expanded back to objects here

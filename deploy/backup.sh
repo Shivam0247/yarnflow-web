@@ -11,4 +11,6 @@ if [ "$free" -lt "$need" ]; then echo "$(date) ✗ backup skipped: only $((free/
 f="backups/yarnflow-$(date +%Y%m%d-%H%M).dump"
 docker compose exec -T db pg_dump -U yarnflow -d yarnflow -Fc > "$f.part" && mv "$f.part" "$f"
 ls -1t backups/yarnflow-*.dump | tail -n +$((KEEP + 1)) | xargs -r rm --
+# uploaded documents: each is written once under a new name, so copying only the new ones keeps a full copy
+if [ -d uploads ]; then mkdir -p backups/uploads && cp -an uploads/. backups/uploads/; fi
 echo "$(date) backup $f $(du -h "$f" | cut -f1)"
