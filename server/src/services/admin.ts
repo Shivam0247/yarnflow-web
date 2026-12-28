@@ -158,8 +158,14 @@ export async function addCompany(db: Tx, userId: number, role: Role, raw: unknow
 export async function getCompany(ctx: Ctx) {
   const [c] = await ctx.db.select().from(companies).where(eq(companies.id, ctx.companyId));
   if (!c) throw notFound('Company');
-  return c;
+  const [m] = c.masterCompanyId ? await ctx.db.select({ extra: companies.extra }).from(companies).where(eq(companies.id, c.masterCompanyId)) : [c];
+  const mx = (m?.extra ?? {}) as Record<string, unknown>;
+  // the old ValuesMst settings 23 / 24 (one for the whole business: kept on the main company)
+  return { ...c, saleAutoCloseQty: Number(mx.saleAutoCloseQty ?? 0), purAutoCloseQty: Number(mx.purAutoCloseQty ?? 0) };
 }
+
+/** kg left at which an order line closes by itself: 0 = never (sales and purchase saudas, for all companies of the business) */
+const AUTO_CLOSE = z.coerce.number().min(0, 'Auto close kg cannot be negative').max(100000);
 
 export async function updateCompany(ctx: Ctx, raw: unknown) {
   requireRole(ctx, ['ADMIN'], 'edit company settings');
@@ -167,8 +173,13 @@ export async function updateCompany(ctx: Ctx, raw: unknown) {
   const cur = (await getCompany(ctx)) as Record<string, unknown>;
   const r = { ...((raw ?? {}) as Record<string, unknown>) };
   for (const k of ['gstin', 'pan', 'pincode', 'stateCode', 'email']) if (k in r && cur[k] != null && String(r[k] ?? '').trim().toUpperCase() === String(cur[k]).trim().toUpperCase()) delete r[k];
+  const auto: Record<string, number> = {};
+  for (const k of ['saleAutoCloseQty', 'purAutoCloseQty'] as const) if (k in r) { auto[k] = AUTO_CLOSE.parse(r[k] === '' ? 0 : r[k]); delete r[k]; }
   const d = companySchema.partial().parse(r);
   await ctx.db.update(companies).set({ ...d, updatedAt: new Date() }).where(eq(companies.id, ctx.companyId));
+  if (Object.keys(auto).length) {
+    await ctx.db.execute(sql`update companies set extra = coalesce(extra, '{}'::jsonb) || ${JSON.stringify(auto)}::jsonb, updated_at = now() where id = ${ctx.mcId}`);
+  }
   return getCompany(ctx);
 }
 

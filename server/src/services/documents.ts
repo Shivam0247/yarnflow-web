@@ -300,6 +300,16 @@ async function orderVouchersOf(db: Tx, orderLineIds: (number | null | undefined)
   return rows.map((r) => r.v);
 }
 
+/** the kg left at which an order line closes by itself (the old ValuesMst "Sales / Purchase Soda Auto Close Qty", kept on
+ *  the main company: saleAutoCloseQty / purAutoCloseQty); 0 = off, and for anything but an order */
+async function autoCloseQty(db: Tx, companyId: number, type: VoucherType) {
+  const key = type === 'SALES_ORDER' ? 'saleAutoCloseQty' : type === 'PURCHASE_ORDER' ? 'purAutoCloseQty' : null;
+  if (!key) return 0;
+  const r = (await db.execute<{ q: string | null }>(sql`select (m.extra->>${key}) as q from companies c join companies m on m.id = coalesce(c.master_company_id, c.id) where c.id = ${companyId}`)).rows[0];
+  const n = Number(r?.q ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 /** Recompute OPEN / PARTIAL / COMPLETED for orders and schedules */
 export async function refreshStatuses(db: Tx, voucherIds: number[]) {
   const ids = [...new Set(voucherIds.filter(Boolean))];
@@ -311,11 +321,25 @@ export async function refreshStatuses(db: Tx, voucherIds: number[]) {
     const lines = await db.select().from(voucherLines).where(eq(voucherLines.voucherId, v.id));
     const cons = CONSUMERS[v.type as VoucherType]!;
     const used = await consumedQty(db, lines.map((l) => l.id), cons.types, cons.by);
+    const upto = await autoCloseQty(db, v.companyId, v.type as VoucherType);
     let anyDone = false;
     let allDone = lines.length > 0;
     for (const l of lines) {
       const u = used.get(l.id) ?? 0;
       if (u > 0) anyDone = true;
+      // the old "Sales / Purchase Soda Auto Close Qty": once something has gone against a line, a line with this many
+      // kg or fewer left closes by itself; it opens again if what went against it is taken back
+      const x = (l.extra ?? {}) as Record<string, unknown>;
+      const left = l.qty - u;
+      const auto = upto > 0 && u > 0 && left <= upto + 0.0005;
+      if (auto && l.lineStatus !== 'CLOSED') {
+        await db.update(voucherLines).set({ lineStatus: 'CLOSED', extra: { ...x, autoClosed: true, ...(x.st24 !== undefined ? { st24: 'CLOSE' } : {}) } }).where(eq(voucherLines.id, l.id));
+        l.lineStatus = 'CLOSED';
+      } else if (!auto && l.lineStatus === 'CLOSED' && x.autoClosed) {
+        const { autoClosed: _a, ...rest } = x;
+        await db.update(voucherLines).set({ lineStatus: null, extra: { ...rest, ...(x.st24 !== undefined ? { st24: 'PENDING' } : {}) } }).where(eq(voucherLines.id, l.id));
+        l.lineStatus = null;
+      }
       const closed = l.lineStatus === 'CLOSED' || u >= l.qty * 0.995 - 0.0005;
       if (!closed) allDone = false;
     }

@@ -169,6 +169,30 @@ describe('dispatch schedule → sale bill', () => {
     expect((await w.api.ok(w.api.get(`/vouchers/sales-orders/${so.id}`))).status).toBe('COMPLETED');
   });
 
+  it('closes a sauda line by itself with 50 kg or less left (old Sales Soda Auto Close Qty), and opens it again', async () => {
+    await w.api.ok(w.api.patch('/company', { saleAutoCloseQty: 50 }));
+    expect((await w.api.ok(w.api.get('/company'))).saleAutoCloseQty).toBe(50);
+    const o = await w.api.ok(w.api.post('/vouchers/sales-orders', soBody(w, { lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 500, rate: 180 }] })));
+    const pl = (await w.api.ok(w.api.get(`/vouchers/sales-orders/pending-lines?for=sale-bills&partyId=${w.customer.id}`))).find((l: any) => l.voucherId === o.id);
+    // 460 of 500 billed: 40 kg left, within 50 → the sauda is done and no longer pending
+    const b = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: '2026-10-04', partyId: w.customer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 460, rate: 180, sourceLineId: pl.lineId }] }));
+    const done = await w.api.ok(w.api.get(`/vouchers/sales-orders/${o.id}`));
+    expect(done.status).toBe('COMPLETED');
+    expect(done.lines[0].lineStatus).toBe('CLOSED');
+    expect((await w.api.ok(w.api.get(`/vouchers/sales-orders/pending-lines?for=sale-bills&partyId=${w.customer.id}`))).find((l: any) => l.voucherId === o.id)).toBeUndefined();
+    // the bill taken back: 500 kg left again → open again
+    await w.api.ok(w.api.del(`/vouchers/sale-bills/${b.id}`));
+    const back = await w.api.ok(w.api.get(`/vouchers/sales-orders/${o.id}`));
+    expect(back.status).toBe('OPEN');
+    expect(back.lines[0].lineStatus).toBeNull();
+    // off (0): a line stays open until fully billed
+    await w.api.ok(w.api.patch('/company', { saleAutoCloseQty: 0 }));
+    const b2 = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: '2026-10-04', partyId: w.customer.id, lines: [{ itemId: w.item.id, lotNo: 'L1', grade: 'A+', qty: 460, rate: 180, sourceLineId: pl.lineId }] }));
+    expect((await w.api.ok(w.api.get(`/vouchers/sales-orders/${o.id}`))).status).toBe('PARTIAL');
+    await w.api.ok(w.api.del(`/vouchers/sale-bills/${b2.id}`));
+    await w.api.ok(w.api.del(`/vouchers/sales-orders/${o.id}`));
+  });
+
   it('charges IGST to an out-of-state party', async () => {
     const b = await w.api.ok(w.api.post('/vouchers/sale-bills', { date: '2026-10-05', partyId: w.outCustomer.id, lines: [{ itemId: w.item2.id, lotNo: 'M1', grade: 'A', qty: 100, rate: 140 }] }));
     expect(b.interState).toBe(true);

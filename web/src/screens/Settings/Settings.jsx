@@ -10,7 +10,9 @@ import Sidebar from '@/components/Sidebar/Sidebar';
 
 /* ----- screen logic (same as the design) ----- */
 const CO = [['name', 'Company Name'], ['shortName', 'Short Name'], ['legalName', 'Legal Name'], ['gstin', 'GST No.'], ['pan', 'PAN No.'], ['phone', 'Phone'], ['address1', 'Address 1'], ['address2', 'Address 2'], ['city', 'City'],
-  ['state', 'State'], ['stateCode', 'State Code'], ['pincode', 'Pincode'], ['email', 'Email'], ['bankName', 'Bank Name'], ['bankAccountNo', 'Bank A/c No.'], ['ifsc', 'IFSC'], ['poApprovalLimit', 'PO approval limit'], ['ewbThreshold', 'E-way bill above (Rs)']];
+  ['state', 'State'], ['stateCode', 'State Code'], ['pincode', 'Pincode'], ['email', 'Email'], ['bankName', 'Bank Name'], ['bankAccountNo', 'Bank A/c No.'], ['ifsc', 'IFSC'], ['poApprovalLimit', 'PO approval limit'], ['ewbThreshold', 'E-way bill above (Rs)'],
+  // the old ValuesMst 23 / 24: kg left at which a sauda line closes by itself after a dispatch / bill (0 = never; all companies of the business)
+  ['saleAutoCloseQty', 'Sales Soda Auto Close Qty (kg)'], ['purAutoCloseQty', 'Purchase Soda Auto Close Qty (kg)']];
 const RC = [['show', 'Show'], ['add', 'Add'], ['edit', 'Edit'], ['delete', 'Delete'], ['print', 'Print'], ['approve', 'Approve']];
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { tab: 'co', co: {}, newCo: { name: '', fyLabel: '' }, users: [], uid: null, uf: null, rights: null, q: '', fys: [], fyNew: '', note: '', err: false }; }
@@ -44,6 +46,7 @@ class Component extends DCLogic {
         const r = await api.post('/companies', body); this.say('Company created: ' + r.name + ' — sign out and in again to open it'); return; }
       const body = {}; Object.keys(st.co).forEach((k) => { if (st.co[k] !== '') body[k] = st.co[k]; else if (k !== 'name') body[k] = null; });
       ['poApprovalLimit', 'ewbThreshold'].forEach((k) => { if (body[k] != null) body[k] = Number(body[k]); else delete body[k]; });
+      ['saleAutoCloseQty', 'purAutoCloseQty'].forEach((k) => { body[k] = body[k] == null ? 0 : Number(body[k]); });
       await api.patch('/company', body); this.say('Save Successfully...');
     } catch (e) { this.say(api.message(e), true); }
   }
